@@ -238,7 +238,13 @@ func (h *Handler) sessionAction(w http.ResponseWriter, r *http.Request, escapedT
 		}
 		done = "discarded"
 	}
-	http.Redirect(w, r, web.SessionPath(tenant, sid)+"?done="+done, http.StatusSeeOther)
+	// The release part of the page is the view that the form came from.
+	view := ""
+	switch action {
+	case "release", "object", "discard":
+		view = "#release"
+	}
+	http.Redirect(w, r, web.SessionPath(tenant, sid)+"?done="+done+view, http.StatusSeeOther)
 }
 
 // discard removes a staged artifact that the release of a session kept back through the

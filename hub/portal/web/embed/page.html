@@ -35,38 +35,57 @@
 {{else if eq .Mode "session"}}{{with .Session}}<p class="back"><a class="db-link" href="{{$.Back}}">All sessions</a></p>
 {{if .Limited}}<p class="muted" data-limited>You did not take part in this session. You see what it released, as every member of the tenant does.</p>
 {{template "release" .Release}}{{else}}
-<dl class="facts" data-session="{{.SessionId}}"{{if .Running}} data-running{{end}}>
-<dt>Started (UTC)</dt><dd>{{.Started}}</dd>
-<dt>Ended (UTC)</dt><dd>{{if .Running}}<span class="db-badge" data-semantic="successful" data-emphasis="weak">running</span> <small>This page shows the session as it was when you opened it.</small>{{else}}{{.Ended}}{{end}}</dd>
-{{if .Source}}<dt>Imported</dt><dd data-origin><span class="db-badge" data-semantic="warning" data-emphasis="weak">imported</span> {{.Source}}{{if .ImportTitle}}: {{.ImportTitle}}{{end}} <small>by {{.Importer}}. The office did not see this conversation happen.</small></dd>{{end}}
-<dt>Participants</dt><dd><div class="tags">{{range .Participants}}<span class="db-tag{{if .Agent}} agent{{end}}" data-emphasis="weak" data-participant="{{.ParticipantId}}" title="{{.ParticipantId}}">{{.Name}}</span>{{end}}</div></dd>
-</dl>
-{{with .Release}}{{template "release" .}}
-{{if .Quotes}}<div class="callout critical" role="alert" data-quotes><p>The hub did not release the session: staged files quote sentences that are off the record, word for word. The places:</p>
+<div class="session">
+{{with .Release}}{{if .Quotes}}<div class="db-notification" data-semantic="critical" data-show-icon="false" role="alert" data-quotes><div data-area="content"><p>The hub did not release the session: staged files quote sentences that are off the record, word for word. The places:</p>
 <ul>{{range .Quotes}}<li data-quote="{{.Path}}:{{.Line}}"><code>{{.Path}}</code>, line {{.Line}}: the sentence of event {{.UtteranceEventId}}</li>{{end}}</ul>
 <p>Correct these files, or release anyway if the quotes may be shared.</p>
-<form class="db-stack" data-direction="row" data-wrap="true" data-width="auto" data-alignment="center" method="post" action="{{.ReleasePath}}" data-form="release-anyway"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.AnywayCommand}}"><input type="hidden" name="accept_quotes" value="{{.QuoteToken}}"><button class="db-button danger" data-variant="brand" data-wrap="false" type="submit">Release anyway</button></form></div>{{end}}
-{{if .MayRelease}}<div class="db-stack" data-direction="row" data-wrap="true" data-width="auto" data-alignment="center" data-actions><form method="post" action="{{.ReleasePath}}" data-form="release"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.ReleaseCommand}}"><button class="db-button" data-variant="brand" data-wrap="false" type="submit">Release now</button></form>
-{{if .Waiting}}<form method="post" action="{{.ObjectPath}}" data-form="object"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.ObjectCommand}}"><button class="db-button" data-wrap="false" type="submit">Object</button></form>{{end}}</div>{{end}}{{end}}
-{{with .Edit}}<h2>Trim and delete</h2>
-{{if .Deleted}}<p data-deleted><span class="db-badge" data-semantic="critical" data-emphasis="weak">deleted</span> <small>The session is not in the session list. Restore it to show it again.</small></p>
-<form class="db-stack" data-direction="row" data-wrap="true" data-width="auto" data-alignment="center" method="post" action="{{.RestorePath}}" data-form="restore"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.RestoreCommand}}"><button class="db-button" data-variant="brand" data-wrap="false" type="submit">Restore</button></form>
-{{else}}{{if .Trimmed}}<p data-trimmed><span class="db-badge" data-semantic="warning" data-emphasis="weak">trimmed</span> <small>The page shows the events up to event {{.TrimmedAfter}}. Later events do not count.</small></p>{{end}}
-<form class="db-stack form-narrow" method="post" action="{{.TrimPath}}" data-form="trim"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.TrimCommand}}">
+<form class="inline-form" method="post" action="{{.ReleasePath}}" data-form="release-anyway"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.AnywayCommand}}"><input type="hidden" name="accept_quotes" value="{{.QuoteToken}}"><button class="db-button danger" data-variant="brand" data-wrap="false" type="submit">Release anyway</button></form></div></div>{{end}}{{end}}
+{{with .Edit}}{{if .Deleted}}<div class="db-notification" data-semantic="critical" data-show-icon="false" role="status" data-deleted><div data-area="content"><span class="db-badge" data-semantic="critical" data-emphasis="weak">deleted</span> The session is not in the session list. Restore it to show it again.</div></div>
+{{else if .Trimmed}}<div class="db-notification" data-semantic="warning" data-show-icon="false" role="status" data-trimmed><div data-area="content"><span class="db-badge" data-semantic="warning" data-emphasis="weak">trimmed</span> The page shows the events up to event {{.TrimmedAfter}}. Later events do not count.</div></div>{{end}}{{end}}
+<dl class="strip" data-session="{{.SessionId}}"{{if .Running}} data-running{{end}}>
+<div><dt>Started (UTC)</dt><dd>{{.Started}}</dd></div>
+<div><dt>Ended (UTC)</dt><dd>{{if .Running}}<span class="db-badge" data-semantic="successful" data-emphasis="weak">running</span> <small>This page shows the session as it was when you opened it.</small>{{else}}{{.Ended}}{{end}}</dd></div>
+{{if .Source}}<div data-origin><dt>Imported</dt><dd><span class="db-badge" data-semantic="warning" data-emphasis="weak">imported</span> {{.Source}}{{if .ImportTitle}}: {{.ImportTitle}}{{end}} <small>by {{.Importer}}. The office did not see this conversation happen.</small></dd></div>{{end}}
+<div><dt>Participants</dt><dd><div class="tags">{{range .Participants}}<span class="db-tag{{if .Agent}} agent{{end}}" data-emphasis="weak" data-participant="{{.ParticipantId}}" title="{{.ParticipantId}}">{{.Name}}</span>{{end}}</div></dd></div>
+</dl>
+{{$rel := .Release}}{{$edit := .Edit}}{{if or $rel.MayRelease $edit}}<div class="action-bar" data-actions>
+{{if $rel.MayRelease}}<form class="inline-form" method="post" action="{{$rel.ReleasePath}}" data-form="release"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{$rel.ReleaseCommand}}"><button class="db-button" data-variant="brand" data-wrap="false" type="submit">Release now</button></form>
+{{if $rel.Waiting}}<form class="inline-form" method="post" action="{{$rel.ObjectPath}}" data-form="object"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{$rel.ObjectCommand}}"><button class="db-button" data-variant="outlined" data-wrap="false" type="submit">Object</button></form>{{end}}{{end}}
+{{with $edit}}<details class="more" data-more><summary class="db-button" data-variant="outlined" data-wrap="false">More</summary>
+<div class="more-panel">{{if .Deleted}}<form class="inline-form" method="post" action="{{.RestorePath}}" data-form="restore"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.RestoreCommand}}"><button class="db-button" data-variant="brand" data-wrap="false" type="submit">Restore</button></form>
+{{else}}<form class="db-stack" method="post" action="{{.TrimPath}}" data-form="trim"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.TrimCommand}}">
 <div class="db-select" data-show-icon-trailing="false"><label for="trim-last-event">Last sentence that counts</label><select id="trim-last-event" name="last_event_id">{{range .Choices}}<option value="{{.EventId}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}<option value="{{.EndId}}"{{if not .Trimmed}} selected{{end}}>Keep everything</option></select></div>
-<div class="db-stack" data-direction="row" data-wrap="true" data-width="auto" data-alignment="center"><button class="db-button" data-wrap="false" type="submit">Trim</button></div></form>
-<form class="db-stack" data-direction="row" data-wrap="true" data-width="auto" data-alignment="center" method="post" action="{{.DeletePath}}" data-form="delete"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.DeleteCommand}}"><button class="db-button danger" data-variant="brand" data-wrap="false" type="submit">Delete</button></form>{{end}}{{end}}
-<h2>Minutes</h2>
-{{if .Minutes}}<div class="prose" data-minutes{{if .MinutesRunning}} data-running-minutes{{end}}>{{if .MinutesRunning}}<p class="muted">The running minutes; the session has not stored minutes yet.</p>{{end}}{{.Minutes}}</div>{{else}}<p class="empty" data-empty="minutes">Nobody wrote minutes.</p>{{end}}
+<div><button class="db-button" data-variant="outlined" data-wrap="false" type="submit">Trim</button></div></form>
+<form class="inline-form" method="post" action="{{.DeletePath}}" data-form="delete"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="command_id" value="{{.DeleteCommand}}"><button class="db-button danger" data-variant="brand" data-wrap="false" type="submit">Delete</button><small>The session leaves the session list. You can restore it.</small></form>{{end}}</div></details>{{end}}
+</div>{{end}}
+<div class="views">
+{{/* The anchors of the views: the page shows the view that the address names (:target), and the minutes when it names none. They sit above the sub-navigation, so a click does not move it. */}}
+<span class="anchor" id="minutes"></span><span class="anchor" id="decisions"></span><span class="anchor" id="notes"></span><span class="anchor" id="transcript"></span><span class="anchor" id="release"></span>
+<section class="view" data-view="minutes" aria-label="Minutes">{{template "session-nav" (.Nav "minutes")}}
+<div class="minutes-layout">
+<div class="minutes-doc">{{if .Minutes}}<article class="prose doc" data-minutes{{if .MinutesRunning}} data-running-minutes{{end}}>{{if .MinutesRunning}}<p class="muted">The running minutes; the session has not stored minutes yet.</p>{{end}}{{.Minutes}}</article>{{else}}<p class="empty" data-empty="minutes">Nobody wrote minutes.</p>{{end}}</div>
+{{template "minutes-panel" .}}
+</div></section>
+<section class="view" data-view="decisions" aria-label="Decisions and tasks">{{template "session-nav" (.Nav "decisions")}}
 <h2>Decisions</h2>
 {{if .Decisions}}<ol class="records">{{range .Decisions}}<li data-decision="{{.Id}}"><div class="prose">{{.Text}}</div><small>{{.Author}}, {{.Time}} UTC</small></li>{{end}}</ol>{{else}}<p class="empty" data-empty="decisions">No decisions.</p>{{end}}
 <h2>Tasks</h2>
-{{if .Tasks}}<div class="db-table" data-mobile-variant="list"><table><thead class="db-table-head"><tr class="db-table-row"><th class="db-table-header-cell">Task</th><th class="db-table-header-cell">Status</th><th class="db-table-header-cell">Assignee</th></tr></thead>
+{{if .Tasks}}<div class="db-table" data-mobile-variant="list"><table class="tasks"><thead class="db-table-head"><tr class="db-table-row"><th class="db-table-header-cell">Task</th><th class="db-table-header-cell">Status</th><th class="db-table-header-cell">Assignee</th></tr></thead>
 <tbody class="db-table-body">{{range .Tasks}}<tr class="db-table-row" data-task="{{.Ref}}"><td class="db-table-data-cell" data-header="Task"><div class="cell">{{.Title}}</div></td><td class="db-table-data-cell" data-header="Status"><div class="cell">{{.Status}}</div></td><td class="db-table-data-cell" data-header="Assignee"><div class="cell">{{.Assignee}}</div></td></tr>{{end}}</tbody></table></div>{{else}}<p class="empty" data-empty="tasks">No tasks.</p>{{end}}
+</section>
+<section class="view" data-view="notes" aria-label="Notes">{{template "session-nav" (.Nav "notes")}}
 <h2>Notes</h2>
-{{if .Notes}}<ol class="records">{{range .Notes}}<li data-note="{{.Id}}"><div class="prose">{{.Text}}</div><small>{{.Author}}, {{.Time}} UTC</small>{{range .Tags}} <span class="db-tag" data-emphasis="weak" data-tag>{{.}}</span>{{end}}</li>{{end}}</ol>{{else}}<p class="empty" data-empty="notes">No notes.</p>{{end}}
+{{if .Notes}}<ol class="records">{{range .Notes}}<li data-note="{{.Id}}"><div class="prose">{{.Text}}</div><small>{{.Author}}, {{.Time}} UTC</small>{{if .Tags}}<div class="tags">{{range .Tags}}<span class="db-tag" data-emphasis="weak" data-tag>{{.}}</span>{{end}}</div>{{end}}</li>{{end}}</ol>{{else}}<p class="empty" data-empty="notes">No notes.</p>{{end}}
+</section>
+<section class="view" data-view="transcript" aria-label="Transcript">{{template "session-nav" (.Nav "transcript")}}
 <h2>Transcript</h2>
-{{if .Lines}}<ol class="transcript">{{range .Lines}}<li data-utterance="{{.EventId}}" data-participant="{{.SpeakerId}}"><time>{{.Time}}</time><span class="speaker{{if .Agent}} agent{{end}}">{{.Speaker}}</span><span class="text">{{.Text}}</span>{{if .Corrected}} <small class="corrected">(corrected)</small>{{end}}</li>{{end}}</ol>{{else}}<p class="empty" data-empty="transcript">Nothing was said.</p>{{end}}
+{{if .Lines}}<ol class="transcript">{{range .Lines}}<li data-utterance="{{.EventId}}" data-participant="{{.SpeakerId}}"><time>{{.Time}}</time><span class="speaker{{if .Agent}} agent{{end}}">{{.Speaker}}</span><span class="text">{{.Text}}</span>{{if .Corrected}}<small class="corrected">(corrected)</small>{{end}}</li>{{end}}</ol>{{else}}<p class="empty" data-empty="transcript">Nothing was said.</p>{{end}}
+</section>
+<section class="view" data-view="release" aria-label="Release">{{template "session-nav" (.Nav "release")}}
+{{template "release" .Release}}
+</section>
+</div>
+</div>
 {{end}}{{end}}
 {{else if eq .Mode "members"}}<div class="db-table" data-mobile-variant="list"><table>
 <thead class="db-table-head"><tr class="db-table-row"><th class="db-table-header-cell">User</th><th class="db-table-header-cell">Role</th><th class="db-table-header-cell">Since</th></tr></thead>

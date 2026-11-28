@@ -983,12 +983,13 @@ office session release weekly --accept-quotes <token>   # release despite quotes
 - **The grace period ends with quotes.** Then the hub does not release the session but holds it,
   as if someone had objected. A human who took part releases it with the token. A session without
   humans is released at its end all the same.
-- **In the portal**, the page of a session shows the release status, when the hub releases it,
+- **In the portal**, the page of a session has five views: Minutes, Decisions and tasks, Notes,
+  Transcript and Release. The Release view shows the release status, when the hub releases it,
   and the staged artifacts to everyone who took part and to the tenant admins. A human who took
-  part gets a button to release and, while the session waits, one to object. If the hub refuses a
-  release because of quotes, the page lists the places and a button "Release anyway". Other members
-  see a session only after its release: the released artifacts, who released them and their
-  authors.
+  part gets a button "Release now" and, while the session waits, a button "Object" in the bar
+  under the title. If the hub refuses a release because of quotes, the page lists the places and
+  a button "Release anyway" above the views. Other members see a session only after its release:
+  the released artifacts, who released them and their authors.
 - After the end, a session takes only the release, the objection, notes about artifacts and,
   until the release, marks off the record.
 
