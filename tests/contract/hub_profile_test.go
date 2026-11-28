@@ -141,6 +141,7 @@ func hubFingerprint(t *testing.T, hub *contracttest.Hub) string {
 // hub: the client has no OFFICE_HUB, OFFICE_CA_CERT or OFFICE_TENANT. The tenant of the profile
 // takes part in the calls, and a flag overrides a single value of the profile.
 func TestHubAddAndUse(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	c := m.profileClient(m.user("ada", "Ada", "human"))
 	fp := hubFingerprint(t, m.srv)
@@ -184,6 +185,7 @@ func TestHubAddAndUse(t *testing.T) {
 // confirms. With --fingerprint it compares the fingerprint instead of asking, in any notation of
 // the hexadecimal digits, and a wrong fingerprint writes nothing.
 func TestHubAddConfirmation(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	fp := hubFingerprint(t, m.srv)
 	nothing := func(c *profileClient, what string) {
@@ -243,6 +245,7 @@ func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
 // TestHubAddKeepsTheFile: "office hub add" keeps the comments and the other settings of the user
 // file, replaces a profile of the same name, and refuses to change a file that is not valid.
 func TestHubAddKeepsTheFile(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	c := m.profileClient(m.user("ada", "Ada", "human"))
 	fp := hubFingerprint(t, m.srv)
@@ -278,6 +281,7 @@ func TestHubAddKeepsTheFile(t *testing.T) {
 // one. "office hub remove" removes a profile of the user file, the default if it is the same
 // profile, and its stored certificate, but not the certificate of another profile.
 func TestHubListAndRemove(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	c := m.profileClient(m.user("ada", "Ada", "human"))
 	fp := hubFingerprint(t, m.srv)
@@ -343,6 +347,7 @@ func TestHubListAndRemove(t *testing.T) {
 // stored certificate and no confirmation. The test makes its own authority and hands it to the
 // client as the system roots (SSL_CERT_FILE, which Go reads on Linux).
 func TestHubPublicCertificate(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "linux" {
 		t.Skip("the test hands the authority to the client with SSL_CERT_FILE, which only Linux reads")
 	}
@@ -427,6 +432,7 @@ func makeCertificate(t *testing.T, dir, ip string) (caFile, certFile, keyFile st
 // relative to the root of its file. With only these keys in the user file, the client reaches
 // the hub.
 func TestConnectionKeysInFiles(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	c := newProfileClient(t, "", m.runtime) // the key comes from the files
@@ -494,6 +500,7 @@ func TestConnectionKeysInFiles(t *testing.T) {
 // Profiles of both files are merged key by key, and a profile without a certificate means the
 // system roots, even if the folder has a hub.crt.
 func TestHubProfileSelection(t *testing.T) {
+	t.Parallel()
 	c := newProfileClient(t, "", filepath.Join(t.TempDir(), "run"))
 	c.writeUser(`hub-profile: a
 hubs:
@@ -558,6 +565,7 @@ func str(v any) string { s, _ := v.(string); return s }
 // TestHubProfileText: "office config show" names the active profile and the source of each value
 // in text.
 func TestHubProfileText(t *testing.T) {
+	t.Parallel()
 	c := newProfileClient(t, filepath.Join(t.TempDir(), "k.pem"), filepath.Join(t.TempDir(), "run"))
 	c.writeUser("hubs:\n  work:\n    hub: https://work.example.org:8740\n    tenant: acme\n", nil)
 	out := c.ok("config", "show", "--hub-profile", "work")
@@ -574,6 +582,7 @@ func TestHubProfileText(t *testing.T) {
 // TestHubProfileErrors: wrong connection settings are errors (exit 2) that name the file and the
 // key, and a profile that is not defined names the profile and the source of the choice.
 func TestHubProfileErrors(t *testing.T) {
+	t.Parallel()
 	c := newProfileClient(t, filepath.Join(t.TempDir(), "k.pem"), filepath.Join(t.TempDir(), "run"))
 	for _, tc := range []struct{ file, want string }{
 		{"hub: ftp://x\n", `key hub: want the address of a hub`},

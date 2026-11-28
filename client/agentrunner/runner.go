@@ -51,6 +51,9 @@ type Options struct {
 	// Wake chooses the wake strategy and its model (dec-agent-runner-delivery,
 	// dec-byo-decision-model). The zero value: wake the agent at each change of speaker.
 	Wake Wake
+	// TokenCheck is how often the runner of a team agent renews the token file of the agent. Zero:
+	// 20 seconds.
+	TokenCheck time.Duration
 	// Stderr receives the log of the runner and the stderr of the harness. Nil: os.Stderr.
 	Stderr io.Writer
 	// Dial dials the office hub (if-client-core).
@@ -110,7 +113,7 @@ func Run(ctx context.Context, o Options) error {
 	officeEnv := []acp.EnvVariable{absEnv(coreapi.EnvHub, cfg.Hub), absEnv(coreapi.EnvCACert, cfg.CACert),
 		absEnv(coreapi.EnvRuntimeDir, cfg.RuntimeDir), absEnv(coreapi.EnvTenant, cfg.Tenant)}
 	if cfg.TeamAgent != "" {
-		tokenFile, err := keepTokenFile(ctx, cancel, m, cfg, logf)
+		tokenFile, err := keepTokenFile(ctx, cancel, m, cfg, o.TokenCheck, logf)
 		if err != nil {
 			return err
 		}
@@ -237,7 +240,10 @@ func absConfig(cfg coreapi.Config) (coreapi.Config, error) {
 // the harness has the token of the agent and not the key of the agent launcher (dec-team-agents).
 // When the hub refuses a new token for good (the team agent was removed, the agent launcher left
 // the tenant or lost the key), keepTokenFile cancels ctx with this reason and the run ends.
-func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, m *meeting, cfg coreapi.Config, logf func(string, ...any)) (string, error) {
+func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, m *meeting, cfg coreapi.Config, every time.Duration, logf func(string, ...any)) (string, error) {
+	if every <= 0 {
+		every = 20 * time.Second
+	}
 	dir := filepath.Join(cfg.RuntimeDir, "tokens")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
@@ -248,7 +254,7 @@ func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, m *meeti
 	}
 	go func() {
 		defer func() { _ = os.Remove(file) }()
-		t := time.NewTicker(20 * time.Second)
+		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
 			select {

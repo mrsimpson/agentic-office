@@ -81,7 +81,9 @@ type agentFile struct {
 	RoleFile string   `yaml:"role-file" office:"path"`
 	Allow    []string `yaml:"allow"`
 	Cwd      string   `yaml:"cwd" office:"path"`
-	Wake     wakeFile `yaml:"wake"`
+	// TokenCheck is how often the runner of a team agent renews the token of the agent.
+	TokenCheck string   `yaml:"token-check" office:"duration"`
+	Wake       wakeFile `yaml:"wake"`
 }
 
 // wakeFile is the mapping agent.wake: the wake strategy and its model.
@@ -116,19 +118,20 @@ func isConnectionKey(key string) bool {
 
 // The keys of the settings.
 const (
-	keySession   = "agent.session"
-	keyHarness   = "agent.harness"
-	keyRole      = "agent.role"
-	keyRoleFile  = "agent.role-file"
-	keyAllow     = "agent.allow"
-	keyCwd       = "agent.cwd"
-	keyStrategy  = "agent.wake.strategy"
-	keyCommand   = "agent.wake.command"
-	keyURL       = "agent.wake.url"
-	keyModel     = "agent.wake.model"
-	keyThreshold = "agent.wake.threshold"
-	keyTimeout   = "agent.wake.timeout"
-	keyKeyEnv    = "agent.wake.key-env"
+	keySession    = "agent.session"
+	keyHarness    = "agent.harness"
+	keyRole       = "agent.role"
+	keyRoleFile   = "agent.role-file"
+	keyAllow      = "agent.allow"
+	keyCwd        = "agent.cwd"
+	keyTokenCheck = "agent.token-check"
+	keyStrategy   = "agent.wake.strategy"
+	keyCommand    = "agent.wake.command"
+	keyURL        = "agent.wake.url"
+	keyModel      = "agent.wake.model"
+	keyThreshold  = "agent.wake.threshold"
+	keyTimeout    = "agent.wake.timeout"
+	keyKeyEnv     = "agent.wake.key-env"
 )
 
 // alternatives are keys that exclude each other. One layer may set only one key of a group. A
@@ -145,10 +148,11 @@ var wakeKeys = map[string][]string{
 
 // The defaults of the settings that have one.
 var configDefaults = map[string]any{
-	keyStrategy:  WakeTurnEnd,
-	keyThreshold: 0.5,
-	keyTimeout:   10 * time.Second,
-	keyKeyEnv:    EnvDecideKey,
+	keyStrategy:   WakeTurnEnd,
+	keyThreshold:  0.5,
+	keyTimeout:    10 * time.Second,
+	keyTokenCheck: 20 * time.Second,
+	keyKeyEnv:     EnvDecideKey,
 }
 
 // Kinds of a source, from the lowest layer to the highest.
@@ -431,12 +435,14 @@ func (l layer) check() error {
 	if v, ok := l.values[keyThreshold].(float64); ok && (v <= 0 || v > 1) {
 		return fmt.Errorf("key %s: must be above 0 and at most 1", keyThreshold)
 	}
-	if v, ok := l.values[keyTimeout].(string); ok {
-		d, err := time.ParseDuration(v)
-		if err != nil || d <= 0 {
-			return fmt.Errorf("key %s: want a positive duration such as \"10s\", got %q", keyTimeout, v)
+	for _, k := range []string{keyTimeout, keyTokenCheck} {
+		if v, ok := l.values[k].(string); ok {
+			d, err := time.ParseDuration(v)
+			if err != nil || d <= 0 {
+				return fmt.Errorf("key %s: want a positive duration such as \"%s\", got %q", k, configDefaults[k], v)
+			}
+			l.values[k] = d
 		}
-		l.values[keyTimeout] = d
 	}
 	if v, ok := l.values[keyKeyEnv].(string); ok && !envName.MatchString(v) {
 		return fmt.Errorf("key %s: want the name of an environment variable, such as %q (never the key itself)", keyKeyEnv, EnvDecideKey)

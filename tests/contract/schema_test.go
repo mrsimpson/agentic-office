@@ -72,6 +72,7 @@ func wantSchemaRefused(t *testing.T, what string, err error, schema string) {
 // A new session records the schema of the hub: every tree head carries it (GetTreeHead, the
 // stream, session.ended), and the signature covers it, so it cannot be swapped.
 func TestSchemaRecordedAndSigned(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "First.")
@@ -106,6 +107,7 @@ func TestSchemaRecordedAndSigned(t *testing.T) {
 // The verification code of the interface checks a log only with its own schema: a head of
 // another schema fails with ErrSchema, also with a valid signature of the hub.
 func TestSchemaVerificationFailsForAnotherSchema(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "First.")
@@ -146,6 +148,7 @@ func TestSchemaVerificationFailsForAnotherSchema(t *testing.T) {
 // The hub rejects an offered copy whose tree head has another schema, even with a valid
 // signature of the hub, and its log stays as it is.
 func TestSchemaOfferOfAnotherSchemaIsRejected(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "First.")
@@ -167,6 +170,7 @@ func TestSchemaOfferOfAnotherSchemaIsRejected(t *testing.T) {
 // stream, tree heads with its schema, proofs), but the hub does not continue it: new commands and
 // offers fail with failed_precondition. A session of the schema of the hub goes on as before.
 func TestSchemaStoredSessionOfAnotherSchema(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "1h")
 	ada := srv.Participant(t, "ada", "Ada", human)
 	oldSID, newSID := "s-"+coreapi.NewCommandID(), "s-"+coreapi.NewCommandID()

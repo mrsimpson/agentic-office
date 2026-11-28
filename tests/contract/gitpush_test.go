@@ -127,6 +127,7 @@ func refused(t *testing.T, srv *contracttest.Hub, tenant, before, out string, co
 // a removal. Main moves, a second clone fetches the result, and the followers of the changes
 // interface get one event for each push.
 func TestGitPushAccepted(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human)
 	cy := srv.Participant(t, "cy", "Cy", human)
@@ -180,6 +181,7 @@ func TestGitPushAccepted(t *testing.T) {
 
 // A new tenant has a first commit without an artifact. The first push goes on top of it.
 func TestGitPushFirstCommit(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	f := followChanges(t, ada.Clients)
@@ -204,6 +206,7 @@ func TestGitPushFirstCommit(t *testing.T) {
 // A push on an old base is refused, and the answer tells the participant to fetch and merge. After
 // that the push works.
 func TestGitPushOldBase(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	cy := srv.Participant(t, "cy", "Cy", human)
@@ -234,6 +237,7 @@ func TestGitPushOldBase(t *testing.T) {
 // Every new commit must have the participant of the token as its author. One commit with another
 // name or address refuses the whole push.
 func TestGitPushAuthor(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human)
 	writeDoc(t, ada, "documents/seed.md", "seed\n")
@@ -263,6 +267,7 @@ func TestGitPushAuthor(t *testing.T) {
 
 // Only main can change, and only forward: no other branch, no tag, no deletion, no forced push.
 func TestGitPushOnlyMainForward(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	writeDoc(t, ada, "documents/a.md", "a\n")
@@ -299,6 +304,7 @@ func TestGitPushOnlyMainForward(t *testing.T) {
 // Only Markdown and YAML files change. A removal of such a file is allowed; all other file types, links and
 // hidden path elements are refused.
 func TestGitPushFileTypesAndPaths(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	writeDoc(t, ada, "documents/seed.md", "seed\n")
@@ -335,6 +341,7 @@ func TestGitPushFileTypesAndPaths(t *testing.T) {
 // A file that fails the check of its schema refuses the push with the reasons. Only the final
 // state of the push counts: a file that is broken in one commit and fixed in the next is fine.
 func TestGitPushInvalidFiles(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	writeDoc(t, ada, "documents/seed.md", "seed\n")
@@ -373,6 +380,7 @@ func randomText(t *testing.T, n int) string {
 // A push that is too large is refused with a clear message: the pack, one file, and the number of
 // files each have a limit that the hub takes as an option.
 func TestGitPushLimits(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-git-max-push-mib", "1", "-git-max-file-kib", "64", "-git-max-files", "3")
 	ada := srv.Participant(t, "ada", "Ada", human)
 	writeDoc(t, ada, "documents/seed.md", "seed\n")
@@ -414,6 +422,7 @@ func TestGitPushLimits(t *testing.T) {
 
 // A push while the hub itself commits through its interfaces loses no change on either side.
 func TestGitPushWhileHubCommits(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	cy := srv.Participant(t, "cy", "Cy", human)
@@ -440,7 +449,10 @@ func TestGitPushWhileHubCommits(t *testing.T) {
 			if code == 0 {
 				break
 			}
-			if !strings.Contains(out, "fetch first") && !strings.Contains(out, "git fetch") && !strings.Contains(out, "non-fast-forward") {
+			// Main may also move between the check of the push and the update of the ref. Git then
+			// refuses the update with the old value; the answer is the same: fetch, merge, push.
+			if !strings.Contains(out, "fetch first") && !strings.Contains(out, "git fetch") && !strings.Contains(out, "non-fast-forward") &&
+				!strings.Contains(out, "incorrect old value") {
 				t.Fatalf("push %d refused for another reason\n%s", i, out)
 			}
 			p.mustGit("pull", "-q", "--no-rebase", "--no-edit")
@@ -464,6 +476,7 @@ func TestGitPushWhileHubCommits(t *testing.T) {
 
 // A token that is not a member of the tenant cannot push, and two tenants never mix.
 func TestGitPushMembersAndTenants(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t)
 	writeDoc(t, m.ada, "documents/seed.md", "seed\n")
 	writeDoc(t, m.bob, "documents/seed.md", "seed\n")

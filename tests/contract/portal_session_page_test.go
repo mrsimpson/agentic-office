@@ -37,6 +37,7 @@ func inView(n *html.Node) bool { return within(n, withAttr("data-view", "")) }
 // a More menu. The page has no inline style and no script, and the notice about quotes is not in a
 // view, so no view hides it.
 func TestPortalSessionPageStructure(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	bot := m.join("Bot", kAgent)
@@ -166,6 +167,7 @@ func TestPortalSessionPageStructure(t *testing.T) {
 // holds them and lists them in the ingest queue until a document cites them; then the panel names
 // the documents that cite them. It also counts what the session produced, with links to the views.
 func TestPortalMinutesPanel(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	m.say(ada, "We hire two people.")

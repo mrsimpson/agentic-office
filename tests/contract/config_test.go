@@ -75,6 +75,7 @@ func yamlList(items ...string) string {
 // and the role file from it, with no flag and no command after "--". A relative path in the user
 // file is relative to the configuration folder.
 func TestConfigUserFile(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -91,6 +92,7 @@ func TestConfigUserFile(t *testing.T) {
 // start directory. Keys that the project file does not set (the harness) still come from the
 // user file.
 func TestConfigProjectFile(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -98,7 +100,8 @@ func TestConfigProjectFile(t *testing.T) {
 
 	home := userConfig(t, "agent:\n  session: not-this-session\n  role: please say \"user role\"\n  harness: "+
 		yamlList(contracttest.ACPDouble(t))+"\n", nil)
-	start := startDir(t, "agent:\n  session: "+sid+"\n  role-file: roles/minutes.md\n",
+	// token-check is for team agents only; a personal agent ignores it without an error.
+	start := startDir(t, "agent:\n  session: "+sid+"\n  role-file: roles/minutes.md\n  token-check: 5s\n",
 		map[string]string{"roles/minutes.md": `You are Bot. please say "Bot from the project file."`})
 	bot.agentRunIn(t, start, []string{"XDG_CONFIG_HOME=" + home})
 	waitUtterance(t, adaLog, "bot", "Bot from the project file.")
@@ -108,6 +111,7 @@ func TestConfigProjectFile(t *testing.T) {
 // both. The command after "--" overrides the harness of a file, and --wake turn-end overrides the
 // wake strategy of a file without an error about the model of that file.
 func TestConfigEnvAndFlags(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -134,6 +138,7 @@ func TestConfigEnvAndFlags(t *testing.T) {
 // the key comes from the environment variable that agent.wake.key-env names. A key-env that
 // names a variable that is not set is an error.
 func TestConfigDecisionModelKeyEnv(t *testing.T) {
+	t.Parallel()
 	s1 := newSystemOne(t, false)
 	file := "agent:\n  wake:\n    strategy: decision-model\n    url: " + s1.srv.URL + "/v1/systemone\n    model: jev-1.14.0\n    threshold: 0.5\n    key-env: MY_DECIDE_KEY\n"
 	home := userConfig(t, file, nil)
@@ -159,12 +164,16 @@ func TestConfigDecisionModelKeyEnv(t *testing.T) {
 // are errors (exit 2) that name the file and the key, in "office config show" and in "office
 // agent run".
 func TestConfigErrors(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ file, want string }{
 		{"agent:\n  key: sk-123\n", "line 2: unknown key agent.key"},
 		{"agent:\n  wake:\n    api-key: sk-123\n", "line 3: unknown key agent.wake.api-key"},
 		{"agent:\n  wake:\n    threshold: high\n", "line 3, key agent.wake.threshold: want a number"},
 		{"agent:\n  harness: opencode acp\n", "line 2, key agent.harness: want a list of texts"},
 		{"agent:\n  wake:\n    timeout: 5\n", "line 3, key agent.wake.timeout: want a duration"},
+		{"agent:\n  token-check: 0s\n", `key agent.token-check: want a positive duration such as "20s", got "0s"`},
+		{"agent:\n  token-check: five\n", `key agent.token-check: want a positive duration such as "20s", got "five"`},
+		{"agent:\n  token-check: 5\n", "line 2, key agent.token-check: want a duration"},
 		{"agent:\n  wake:\n    key-env: sk-abc-123\n", "key agent.wake.key-env: want the name of an environment variable"},
 		{"agent:\n  wake:\n    strategy: turn-end\n    url: http://x\n", "key agent.wake.url does not go with agent.wake.strategy"},
 		{"agent:\n  wake:\n    strategy: always\n", "key agent.wake.strategy: must be"},
@@ -197,6 +206,7 @@ func TestConfigErrors(t *testing.T) {
 // and the environment, with the source of each, in text and with --json. It shows whether the
 // key variable is set, never the key.
 func TestConfigShow(t *testing.T) {
+	t.Parallel()
 	home := userConfig(t, `agent:
   session: from-user
   harness: [opencode, acp]
@@ -210,7 +220,7 @@ func TestConfigShow(t *testing.T) {
     key-env: OFFICE_DECIDE_KEY
 `, nil)
 	userFile := filepath.Join(home, "agentic-office", "client", "config.yaml")
-	start := startDir(t, "agent:\n  role: You keep the minutes.\n  wake:\n    strategy: llm\n    command: ./judge\n", nil)
+	start := startDir(t, "agent:\n  role: You keep the minutes.\n  token-check: 5s\n  wake:\n    strategy: llm\n    command: ./judge\n", nil)
 	projectFile := filepath.Join(start, ".office", "config.yaml")
 	env := []string{"XDG_CONFIG_HOME=" + home, "OFFICE_SESSION=from-env", "OFFICE_DECIDE_KEY=very-secret", "OFFICE_JSON="}
 
@@ -253,6 +263,7 @@ func TestConfigShow(t *testing.T) {
 		"agent.allow":          {value: []any{"office_*"}, source: "user", from: userFile},
 		"agent.role":           {value: "You keep the minutes.", source: "project", from: projectFile},
 		"agent.role-file":      {absent: true}, // replaced by agent.role of the project file
+		"agent.token-check":    {value: "5s", source: "project", from: projectFile},
 		"agent.wake.strategy":  {value: "llm", source: "project", from: projectFile},
 		"agent.wake.command":   {value: "./judge", source: "project", from: projectFile},
 		"agent.wake.url":       {absent: true}, // replaced by agent.wake.command of the project file
@@ -293,6 +304,7 @@ func TestConfigShow(t *testing.T) {
 	// Without files, only the defaults remain.
 	out, _, code = contracttest.RunIn(t, startDir(t, "", nil), "office", []string{"XDG_CONFIG_HOME=" + t.TempDir(), "OFFICE_SESSION=", "OFFICE_DECIDE_KEY="}, nil, "config", "show")
 	if code != 0 || !strings.Contains(out, "(not found)") || !regexp.MustCompile(`agent\.wake\.strategy +"turn-end" +default\n`).MatchString(out) ||
+		!regexp.MustCompile(`agent\.token-check +20s +default\n`).MatchString(out) ||
 		strings.Contains(out, "agent.session") || strings.Contains(out, "not used") || !strings.Contains(out, "is not set") {
 		t.Errorf("config show without files: exit %d:\n%s", code, out)
 	}

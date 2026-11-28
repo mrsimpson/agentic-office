@@ -71,6 +71,7 @@ func checkImported(t *testing.T, u *officeUser, sid string) {
 // --json gives the event range and the signed tree head. A file that is not in the format is a
 // usage error, and nothing is imported.
 func TestCLIImport(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	file := filepath.Join(t.TempDir(), "conversation.json")
@@ -171,6 +172,7 @@ func TestCLIImport(t *testing.T) {
 // TestMCPImport: session_import takes the conversation as an object or as a file and returns the
 // same result as the CLI.
 func TestMCPImport(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	s := startMCP(t, bot)
@@ -208,6 +210,7 @@ func TestMCPImport(t *testing.T) {
 // TestCLISessionList: office session list shows the sessions that the participant may see, with
 // the mark of an import, and --json gives the list.
 func TestCLISessionList(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	if v := ada.ok("session", "list"); fmt.Sprint(v["sessions"]) != "[]" {

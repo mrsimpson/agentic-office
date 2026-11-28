@@ -28,6 +28,7 @@ import (
 // interval: the raw log with the original of an off-the-record sentence and its mark, and the
 // tree head signed by the hub, which verifies.
 func TestArchiveSessionAfterEnd(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-archive-interval", "1h")
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "Public.")
@@ -71,6 +72,7 @@ func TestArchiveSessionAfterEnd(t *testing.T) {
 // While a session runs, the hub writes it at the interval. Every write is one commit with the log
 // as it was then and a tree head over exactly that log; each log extends the one before.
 func TestArchiveWritesAtInterval(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-archive-interval", "200ms")
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "One.")
@@ -110,6 +112,7 @@ func TestArchiveWritesAtInterval(t *testing.T) {
 // When the hub stops, it writes the changed sessions a last time. A session ID that is not safe
 // as a file name is stored under "=" plus its base64url form.
 func TestArchiveOnStopAndUnsafeName(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "1h")
 	repo := srv.SessionLogsDir()
 	ada := srv.Participant(t, "ada", "Ada", identityv1.ActorKind_ACTOR_KIND_HUMAN)
@@ -158,6 +161,7 @@ func createDoc(t *testing.T, a *contracttest.Actor, path, content string) (*docu
 // commit with the files of the change, and nothing is left in the directory of the repository
 // but the Git data.
 func TestArchiveCommitIsOneCommitInABareRepository(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	repo := srv.ArchiveDir()
@@ -194,6 +198,7 @@ func TestArchiveCommitIsOneCommitInABareRepository(t *testing.T) {
 // A commit that fails leaves nothing visible: main does not move, and the file is not readable.
 // The next change of the same file works.
 func TestArchiveFailedCommitLeavesNothingVisible(t *testing.T) {
+	t.Parallel()
 	gate := contracttest.NewGitGate(t)
 	srv := contracttest.StartHub(t, gate.Env)
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -234,6 +239,7 @@ func TestArchiveFailedCommitLeavesNothingVisible(t *testing.T) {
 // builds its change on the new state and tries again: both changes are in main, in one line of
 // commits.
 func TestArchiveRetriesWhenMainMoved(t *testing.T) {
+	t.Parallel()
 	race := contracttest.NewGitRace(t, contracttest.DefaultTenant)
 	srv := contracttest.StartHub(t, race.Env)
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -274,6 +280,7 @@ func TestArchiveRetriesWhenMainMoved(t *testing.T) {
 // When the foreign commit changed the same file, the change fails with a clear error and writes
 // nothing: the foreign change stays as it is.
 func TestArchiveConflictWhenAFileChangedMeanwhile(t *testing.T) {
+	t.Parallel()
 	race := contracttest.NewGitRace(t, contracttest.DefaultTenant)
 	srv := contracttest.StartHub(t, race.Env)
 	ada := srv.Participant(t, "ada", "Ada", human)

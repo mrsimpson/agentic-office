@@ -155,6 +155,7 @@ func commitsOf(t *testing.T, srv *contracttest.Hub, path string) int {
 // token, get growing IDs and a time, and come back oldest first, filtered by session and paged
 // by the cursor. A decision of a session that is not released is staged.
 func TestDecisionsRecordAndList(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bot := srv.Participant(t, "bot", "Bot", agent)
@@ -236,6 +237,7 @@ func TestDecisionsRecordAndList(t *testing.T) {
 // TestNotesAddAndList: notes work like decisions, in their own list with their own IDs. Without
 // a limit the hub returns at most 100 notes, and never more than 1000.
 func TestNotesAddAndList(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bot := srv.Participant(t, "bot", "Bot", agent)
@@ -293,6 +295,7 @@ func TestNotesAddAndList(t *testing.T) {
 // TestRecordsIdempotent: a repeated command_id returns the stored record; reusing it for another
 // record fails. Each record type has its own command IDs.
 func TestRecordsIdempotent(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bot := srv.Participant(t, "bot", "Bot", agent)
@@ -364,6 +367,7 @@ func TestRecordsIdempotent(t *testing.T) {
 
 // TestRecordsErrors: bad requests, a wrong author, no token and stage links.
 func TestRecordsErrors(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	okD := func() *decisionv1.RecordDecisionRequest {
@@ -448,6 +452,7 @@ func TestRecordsErrors(t *testing.T) {
 // TestRecordsSurviveRestart: the hub reads the records back from the archive when it starts.
 // IDs and idempotency go on after the restart.
 func TestRecordsSurviveRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bot := srv.Participant(t, "bot", "Bot", agent)
@@ -515,6 +520,7 @@ func TestRecordsSurviveRestart(t *testing.T) {
 // archive before EndSession returns. A session without minutes, or with blank minutes at the
 // end, stores nothing.
 func TestSessionEndStoresMinutes(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "1h")
 	ada := srv.Participant(t, "ada", "Ada", human)
 	scribe := srv.Participant(t, "scribe", "Scribe", agent)
@@ -629,6 +635,7 @@ func TestSessionEndStoresMinutes(t *testing.T) {
 // The restored session has ended, so it takes no new commands, and its minutes stay the ones
 // stored at the end.
 func TestSessionEndStoresMinutesAfterRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	ctx := ctx10(t)
@@ -664,6 +671,7 @@ func TestSessionEndStoresMinutesAfterRestart(t *testing.T) {
 // not a note. The push is accepted, the notes do not list it, its name takes no number, and the
 // hub still starts with it.
 func TestPageInTheNotesIsNoNote(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	p := newPusher(t, srv, ada, "Ada", contracttest.DefaultTenant)

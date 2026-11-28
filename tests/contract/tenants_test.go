@@ -38,6 +38,7 @@ func tenantList(t *testing.T, a *contracttest.Actor) (map[string]*tenantv1.Tenan
 // Only a system admin creates, lists and removes tenants. A tenant starts with its first tenant
 // admin; the system admin does not become a member.
 func TestTenantsCreateListRemove(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	ada := srv.User(t, "ada", "Ada", human)
@@ -112,6 +113,7 @@ func TestTenantsCreateListRemove(t *testing.T) {
 
 // Tenants and memberships survive a restart, with their validity.
 func TestTenantsSurviveRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	srv.User(t, "ada", "Ada", human)
@@ -138,6 +140,7 @@ func TestTenantsSurviveRestart(t *testing.T) {
 
 // A manual edit of the hub repository that breaks a rule of the tenants stops the hub.
 func TestHubRepositoryWithBrokenTenantsStopsTheHub(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	srv.User(t, "ada", "Ada", human)
 	if err := createTenant(t, srv.Admin(t), "acme", "ada"); err != nil {
@@ -180,6 +183,7 @@ func TestHubRepositoryWithBrokenTenantsStopsTheHub(t *testing.T) {
 // repository and not in a tenant repository. A tenant repository is created with the tenant and
 // stays when the tenant is removed.
 func TestTenantRepositories(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	srv.User(t, "ada", "Ada", human)

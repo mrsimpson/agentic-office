@@ -17,6 +17,7 @@ const healthPath = "/healthz"
 
 // A probe gets 200 and "ok" without a token or a cookie, and no cookie is set.
 func TestHealthAnswersWithoutLogin(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	res, body := fetch(t, srv.HTTPClient(t), srv.URL+healthPath)
 	if res.StatusCode != http.StatusOK {
@@ -35,6 +36,7 @@ func TestHealthAnswersWithoutLogin(t *testing.T) {
 
 // HEAD works too (some load balancers use it); other methods are refused.
 func TestHealthAcceptsOnlyReadMethods(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	hc := srv.HTTPClient(t)
 	head, err := hc.Head(srv.URL + healthPath)
@@ -58,6 +60,7 @@ func TestHealthAcceptsOnlyReadMethods(t *testing.T) {
 
 // The health check changes no other address: the root and the stage stay 404 for an anonymous GET.
 func TestHealthLeavesOtherAddressesAlone(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	hc := srv.HTTPClient(t)
 	for _, p := range []string{"/", "/stage/"} {

@@ -48,6 +48,7 @@ The price is 40 EUR per seat (see [the plain page](plain.md)).
 // each wrong field with a reason in plain words. The artifact check gives the same answer for a
 // pushed file.
 func TestDocumentFrontMatterCheck(t *testing.T) {
+	t.Parallel()
 	const s, p = "office.document.v1", "documents/acme.md"
 	with := func(fields string) string { return "---\nschema: office.document.v1\n" + fields + "---\n# Page\n" }
 	cases := []checkCase{
@@ -128,6 +129,7 @@ func TestDocumentFrontMatterCheck(t *testing.T) {
 // link of a document that leads to no file, and nothing for links with a scheme, to a place in
 // the page, or in code. Only documents get hints.
 func TestDocumentLinkHints(t *testing.T) {
+	t.Parallel()
 	files := map[string]bool{"documents/a.md": true, "documents": true, "documents/area/b.md": true, "documents/area": true,
 		"minutes/000012.yaml": true, "minutes": true}
 	exists := func(p string) bool { return files[p] }
@@ -168,6 +170,7 @@ func TestDocumentLinkHints(t *testing.T) {
 // An invalid document is refused with the reasons and writes nothing; a document without front
 // matter, or with every field, is written.
 func TestDocumentFrontMatterOnInterface(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	ctx := ctx10(t)
@@ -210,6 +213,7 @@ func TestDocumentFrontMatterOnInterface(t *testing.T) {
 // that leads nowhere and writes the document all the same. A link to a staged document, whose
 // stub lies in the repository, works; so does a link to a released file.
 func TestDocumentHintsOnInterface(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	a := m.a(ada)
@@ -263,6 +267,7 @@ func TestDocumentHintsOnInterface(t *testing.T) {
 // never refuses the push. The push sees its own new state, so links between the files of one push
 // work, and so does a link to a stub.
 func TestGitPushDocumentFrontMatterAndHints(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	const tenant = contracttest.DefaultTenant
@@ -310,6 +315,7 @@ func TestGitPushDocumentFrontMatterAndHints(t *testing.T) {
 // TestMemorySkillPageIsValid: the example page of the skill office-memory follows the schema of
 // documents, so an agent that copies it writes a valid page.
 func TestMemorySkillPageIsValid(t *testing.T) {
+	t.Parallel()
 	skill, err := os.ReadFile("../../skills/office-memory/SKILL.md")
 	if err != nil {
 		t.Fatal(err)

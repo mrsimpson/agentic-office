@@ -73,6 +73,7 @@ func writeDoc(t *testing.T, a *contracttest.Actor, path, content string) {
 // A member clones the artifact repository of the tenant with the token as the password. The clone
 // shows a document that the documents interface wrote, and a later fetch shows later changes.
 func TestGitAccessCloneAndFetch(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human)
 	helper, token := gitHelper(t), tokenOf(t, ada)
@@ -114,6 +115,7 @@ func TestGitAccessCloneAndFetch(t *testing.T) {
 
 // Without a token, with a garbled one and with an expired one Git gets 401 and a Basic challenge.
 func TestGitAccessNeedsToken(t *testing.T) {
+	t.Parallel()
 	const ttl = time.Second
 	srv := contracttest.StartHub(t, nil, "-token-ttl", ttl.String())
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -153,6 +155,7 @@ func TestGitAccessNeedsToken(t *testing.T) {
 // A member of another tenant, the token of a stage link, a system admin and a tenant that does not
 // exist all get the same answer: 404 with the same body.
 func TestGitAccessHidesTenants(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t)
 	join2(t, m.ada, "weekly")
 	link := stageLink(t, m.ada, "weekly")
@@ -205,6 +208,7 @@ func TestGitAccessHidesTenants(t *testing.T) {
 // Two tenants never see each other, also through a path in the address. Other addresses than the
 // smart protocol of one repository answer 404.
 func TestGitAccessSeparatesTenants(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t)
 	writeDoc(t, m.ada, "documents/acme.md", "acme only\n")
 	writeDoc(t, m.bob, "documents/globex.md", "globex only\n")
@@ -249,6 +253,7 @@ func TestGitAccessSeparatesTenants(t *testing.T) {
 // A clone holds no session log. The text of an off-the-record sentence is in no file of the clone
 // and in no object of its history, and no other reference than main is served.
 func TestGitAccessServesNoSessionLogs(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "100ms")
 	ada := srv.Participant(t, "ada", "Ada", human)
 	const secret, public = "Off the record sentence of Ada.", "Public sentence of Ada."
@@ -292,6 +297,7 @@ func TestGitAccessServesNoSessionLogs(t *testing.T) {
 // Git access never serves the staging repository of a tenant (dec-staging-repository): a clone
 // holds nothing that is staged, and no address leads to the staging repository.
 func TestGitAccessServesNoStaging(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	staging := srv.TenantStagingDir(contracttest.DefaultTenant)

@@ -49,6 +49,7 @@ func teamAgentOf(t *testing.T, srv *contracttest.Hub, a *contracttest.Actor, id,
 // A tenant admin creates and removes team agents, every member lists them, and the ID is a
 // participant ID of the whole hub.
 func TestTeamAgentsCreateListRemove(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human) // tenant admin of acme
 	bob := srv.Participant(t, "bob", "Bob", human) // member
@@ -96,6 +97,7 @@ func TestTeamAgentsCreateListRemove(t *testing.T) {
 // Every member may start a team agent. The token names the agent as the participant, and its
 // display name names the agent launcher and the version. Others cannot get one.
 func TestTeamAgentToken(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bob := srv.Participant(t, "bob", "Bob", human)
@@ -142,6 +144,7 @@ func TestTeamAgentToken(t *testing.T) {
 // A team agent is in a session once. The same agent launcher gets the first join again, another one
 // is told "already joined". The join names the agent launcher and the version.
 func TestTeamAgentJoinsOnce(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bob := srv.Participant(t, "bob", "Bob", human)
@@ -190,6 +193,7 @@ func TestTeamAgentJoinsOnce(t *testing.T) {
 // A token as a team agent ends when the team agent is removed, when its agent launcher leaves the
 // tenant, and when the key of the agent launcher is revoked.
 func TestTeamAgentTokenEnds(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -229,6 +233,7 @@ func TestTeamAgentTokenEnds(t *testing.T) {
 // The definition is a file at agents/<agent ID>.yaml. A member pushes it with Git and the hub checks
 // the schema; an agent, a team agent too, changes no definition and removes none.
 func TestTeamAgentDefinitionFile(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bob := srv.Participant(t, "bob", "Bob", human)
@@ -303,6 +308,7 @@ func TestTeamAgentDefinitionFile(t *testing.T) {
 // a server. Only a tenant admin of its tenant, or a system admin, adds or revokes such a key. The
 // agent with its own key works in its tenant like a member, and no more.
 func TestTeamAgentWithKey(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	ada := srv.Participant(t, "ada", "Ada", human) // tenant admin of acme

@@ -92,6 +92,7 @@ func isDeckStub(id string, d *slidesv1.Deck) bool {
 // before the release, naming the session; other changes are refused. A released document changes
 // in the artifact repository and is not held. The release moves the documents.
 func TestStagedDocuments(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	admin := m.reader // the first participant is the tenant admin
 	ada := m.join("Ada", kHuman)
@@ -257,6 +258,7 @@ func TestStagedDocuments(t *testing.T) {
 // TestStagedDocumentAgainAfterRemoval: a participant removes a staged document and creates it
 // again in the same session; its stub stays as it is.
 func TestStagedDocumentAgainAfterRemoval(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	first, err := createDocIn(t, m.a(ada), m.sid, "documents/again.md", "# First\n")
@@ -285,6 +287,7 @@ func TestStagedDocumentAgainAfterRemoval(t *testing.T) {
 // member gets the stub. Every participant changes or removes it before the release, naming the
 // session; other changes are refused. The release moves the decks, and a restart keeps them.
 func TestStagedDecks(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	admin := m.reader
 	ada := m.join("Ada", kHuman)
@@ -435,6 +438,7 @@ func TestStagedDecks(t *testing.T) {
 // and deck of its own session with their content; a staged document and deck of another session
 // show as their stubs.
 func TestStageShowsStagedArtifactsOfItsSession(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t, "-release-grace-period", "1h")
 	st := openStage(t, m.srv, m.link)
 	bot := m.joinAs("Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)

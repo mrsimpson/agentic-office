@@ -112,6 +112,7 @@ func parsePage(t *testing.T, b []byte) page {
 // TestSlidesRenderAndGet: a deck gets the ID "slides/<n>", keeps its input and its rendered HTML,
 // and anyone with a participant token can fetch it by its ID.
 func TestSlidesRenderAndGet(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	bot := srv.Participant(t, "bot", "Bot", agent)
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -173,6 +174,7 @@ func TestSlidesRenderAndGet(t *testing.T) {
 // TestSlidesDeterministic: the same deck gives byte-equal content, whoever renders it, with
 // another command ID, on another hub (con-no-intelligence). Another deck gives other content.
 func TestSlidesDeterministic(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	bot := srv.Participant(t, "bot", "Bot", agent)
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -221,6 +223,7 @@ func srv2Render(t *testing.T) []byte {
 // TestSlidesIdempotent: a repeated render returns the stored deck and makes no commit; a reused
 // command ID with another deck or author fails.
 func TestSlidesIdempotent(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	bot := srv.Participant(t, "bot", "Bot", agent)
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -257,6 +260,7 @@ func TestSlidesIdempotent(t *testing.T) {
 
 // TestSlidesErrors: bad requests, a wrong author, no token, stage links and unknown IDs.
 func TestSlidesErrors(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	ok := func() *slidesv1.RenderDeckRequest {
@@ -327,6 +331,7 @@ func TestSlidesErrors(t *testing.T) {
 
 // TestSlidesEscapeText: all text of a deck is shown as text. Nothing in it becomes markup.
 func TestSlidesEscapeText(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	bot := srv.Participant(t, "bot", "Bot", agent)
 	hostile := []string{
@@ -401,6 +406,7 @@ func sameSlides(a, b []*slidesv1.Slide) bool {
 // TestSlidesInArchive: a render returns only after its commit. The commit holds the input as
 // YAML (slides/NNNNNN.yaml) and nothing else. The rendered deck is not committed.
 func TestSlidesInArchive(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	bot := srv.Participant(t, "bot", "Bot", agent)
 	deck := budgetDeck()
@@ -453,6 +459,7 @@ func TestSlidesInArchive(t *testing.T) {
 // TestSlidesRenderStoredInput: the input in the archive is enough to get the deck again. Rendering
 // it again, on the same hub or on another one, gives the same output byte for byte.
 func TestSlidesRenderStoredInput(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	deck := budgetDeck()
@@ -492,6 +499,7 @@ func TestSlidesRenderStoredInput(t *testing.T) {
 // keeps its input and gets the same output again (the hub renders it from the stored input), IDs do not start again, and a repeat is still a duplicate. The old
 // file of the artifact tools is not written.
 func TestSlidesSurviveRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	req := budgetDeck()
@@ -536,6 +544,7 @@ func TestSlidesSurviveRestart(t *testing.T) {
 // TestSlidesBadArchive: a deck in the archive that is not valid stops the start of the hub with an
 // error that names the file.
 func TestSlidesBadArchive(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	render(t, ada, budgetDeck())

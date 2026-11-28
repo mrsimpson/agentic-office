@@ -11,6 +11,9 @@ through its interfaces:
   restarts it with the same file. `Hub.Participant` registers a key for a test
   participant and returns authenticated clients. It never imports the package that
   implements the block.
+- Every contract test calls `t.Parallel()` as its first statement, so that the suite runs in a few
+  minutes. A test that cannot run in parallel says why in a comment right above the function,
+  `// not parallel: <reason>`; `tests/architecture` fails and names every test that does neither.
 - `tests/contract/stub_example_test.go` shows a test against a stub service.
 - `tests/contract/mcp_test.go` starts `office mcp` and talks to it over stdio with the MCP Go SDK
   client: every tool and its result, the log path that receives the events of all participants,

@@ -123,6 +123,7 @@ func newDoc(t *testing.T, a *contracttest.Actor, path, content string) string {
 // A commit of the archive gives one event with the new version, the same version as the read
 // interface. A change gives kind changed. Every follower gets every event.
 func TestArtifactChangesOfArchiveCommits(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	cy := srv.Participant(t, "cy", "Cy", human)
@@ -156,6 +157,7 @@ func TestArtifactChangesOfArchiveCommits(t *testing.T) {
 // A path prefix limits the events to the artifacts below it. The prefix "documents/a" does not
 // match "documents/ab".
 func TestArtifactChangesPathPrefix(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	filtered := followChanges(t, ada.Clients, "documents/a")
@@ -181,6 +183,7 @@ func TestArtifactChangesPathPrefix(t *testing.T) {
 // Only Markdown and YAML files are named, and never a session log. A change that touches only
 // other files gives no event.
 func TestArtifactChangesNameOnlyArtifacts(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "1h")
 	ada := srv.Participant(t, "ada", "Ada", human)
 	f := followChanges(t, ada.Clients)
@@ -206,6 +209,7 @@ func TestArtifactChangesNameOnlyArtifacts(t *testing.T) {
 // An outsider, a caller of another tenant and a stage link get nothing; a caller without a token
 // is not known. The events of another tenant do not reach a follower.
 func TestArtifactChangesAreForMembers(t *testing.T) {
+	t.Parallel()
 	tt := newTwoTenants(t)
 	acme := followChanges(t, tt.ada.Clients)
 	globex := followChanges(t, tt.bob.Clients)
@@ -248,6 +252,7 @@ func TestArtifactChangesAreForMembers(t *testing.T) {
 // A follower that never reads must not hold up the commits, and it does not hold up another
 // follower.
 func TestArtifactChangesSlowFollowerDoesNotBlock(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	ctx, cancel := context.WithCancel(context.Background())

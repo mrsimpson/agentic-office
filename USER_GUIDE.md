@@ -1311,7 +1311,9 @@ What you can rely on:
   their own keys.
 - **Leaving ends it.** The token of the agent stops working at once when you leave the tenant,
   when your key is revoked, or when a tenant admin removes the agent
-  (`office team-agent remove minutes`).
+  (`office team-agent remove minutes`). The runner then stops by itself: it renews the token of the
+  agent every 20 seconds, and when the hub refuses a new token for good, it ends. Usually there is
+  no reason to change this interval (`--token-check` or `agent.token-check`, for example `5s`).
 
 Any member can change a definition, and the change reaches everyone who starts the agent next.
 That is why the runner asks again after a change. Read the question each time.
@@ -1594,6 +1596,11 @@ OFFICE_KEY="$CFG/agents/claude/key.pem" office agent run
 (`key-env`). So nobody finds a key in the repository. If two models need two keys, give them two
 variables, for example `key-env: TYPESAFE_KEY` in one file and `key-env: CLOUDFLARE_KEY` in the
 other.
+
+Two keys are rarely needed: `agent.wake.timeout` (`--decide-timeout`, default `10s`) and
+`agent.token-check` (`--token-check`, default `20s`). The second one sets how often the runner of a
+team agent renews the token of the agent. It has no effect for a personal agent. Usually there is no
+reason to change it.
 
 A typo stops the command and names the file, the line and the key, for example
 `line 6: unknown key agent.wake.modell`. To see what the runner will use and where each value

@@ -81,6 +81,7 @@ func eventsOf(t *testing.T, a *contracttest.Actor, sid string) []*sessionstreamv
 // The same session ID in two tenants is two sessions. Decisions, notes, tasks and decks of one
 // tenant are not visible in the other, also for a user who is a member of both.
 func TestTenantsAreSeparated(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t)
 
 	join2(t, m.ada, "weekly")
@@ -133,6 +134,7 @@ func TestTenantsAreSeparated(t *testing.T) {
 // A call names a tenant, and the caller must be a member. Anyone else gets the answer for a tenant
 // that does not exist: a user of another tenant, a system admin, and a name nobody has.
 func TestTenantAccess(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t)
 	join := func(a *contracttest.Actor) error {
 		_, err := a.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
@@ -178,6 +180,7 @@ func TestTenantAccess(t *testing.T) {
 // A stage link belongs to the tenant of the user who creates it. It shows the session of this
 // tenant, and it ends when the tenant is removed.
 func TestStageLinkBelongsToTheTenant(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t)
 	join2(t, m.ada, "weekly")
 	join2(t, m.bob, "weekly")
@@ -216,6 +219,7 @@ func TestStageLinkBelongsToTheTenant(t *testing.T) {
 
 // Each tenant keeps its content in its own repository, and a restart restores it.
 func TestTenantContentLivesInTheTenantRepository(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t, "-archive-interval", "100ms")
 	join2(t, m.ada, "weekly")
 	join2(t, m.bob, "weekly")

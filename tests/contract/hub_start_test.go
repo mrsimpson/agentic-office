@@ -18,6 +18,7 @@ import (
 // TestFailedStartWritesNothing: a start without the signing key or without a valid first system
 // admin fails before it writes to the data directory, and says how to fix the call.
 func TestFailedStartWritesNothing(t *testing.T) {
+	t.Parallel()
 	signing := filepath.Join(t.TempDir(), "signing.key")
 	keygen(t, signing)
 	pub := auth.FormatPublicKey(auth.PublicKey(newKey(t)))
@@ -52,6 +53,7 @@ func TestFailedStartWritesNothing(t *testing.T) {
 // TestRestartWithOtherTLSHosts: a restart with -tls-hosts that the self-signed certificate does
 // not cover does not start and names the fix. A name that the certificate covers starts.
 func TestRestartWithOtherTLSHosts(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)

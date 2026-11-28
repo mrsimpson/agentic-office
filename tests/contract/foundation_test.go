@@ -24,6 +24,7 @@ import (
 // answers with its own result or error, not "not found" or "unimplemented". session_test.go,
 // identity_test.go, records_test.go, tasks_test.go and slides_test.go cover the services.
 func TestServerMountsEveryInterface(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	c := srv.Participant(t, "ada", "Ada", human)
 	ctx := context.Background()
@@ -53,6 +54,7 @@ func TestServerMountsEveryInterface(t *testing.T) {
 // Connect's own protocol is plain HTTP with JSON over TLS, so clients need no special library.
 // The token goes into the Authorization header.
 func TestPlainHTTPWithJSON(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	hc := srv.HTTPClient(t)
 	post := func(path, token, body string) (int, []byte) {
@@ -133,6 +135,7 @@ func TestPlainHTTPWithJSON(t *testing.T) {
 }
 
 func TestServerStopsCleanly(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	code, err := srv.Stop(5 * time.Second)
 	if err != nil || code != 0 {
@@ -141,6 +144,7 @@ func TestServerStopsCleanly(t *testing.T) {
 }
 
 func TestCLIVersionAndUsage(t *testing.T) {
+	t.Parallel()
 	out, _, code := contracttest.Run(t, "office", nil, "version")
 	if code != 0 || strings.TrimSpace(out) == "" {
 		t.Fatalf("office version: exit %d, stdout %q", code, out)

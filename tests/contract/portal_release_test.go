@@ -56,6 +56,7 @@ func formOf(t *testing.T, doc *html.Node, name string) url.Values {
 // anyway: the refused command again, with the token. After the release, every member sees the released artifacts, who released
 // them, and their authors, but not the transcript.
 func TestPortalRelease(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	bot := m.join("Bot", kAgent)
@@ -166,6 +167,7 @@ func TestPortalRelease(t *testing.T) {
 // the session see it on the page as not released, because the path is taken, and everyone else
 // reads the pushed file.
 func TestPortalShowsArtifactNotReleased(t *testing.T) {
+	t.Parallel()
 	args := []string{"-release-grace-period", "1h"}
 	m := newMeetingArgs(t, args...)
 	ada := m.join("Ada", kHuman)
@@ -236,6 +238,7 @@ func TestPortalShowsArtifactNotReleased(t *testing.T) {
 // sentence; the delete takes the session out of the list of the tenant until it is restored.
 // An agent gets no forms.
 func TestPortalTrimAndDelete(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	bot := m.join("Bot", kAgent)

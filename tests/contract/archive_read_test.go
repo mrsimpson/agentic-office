@@ -20,6 +20,7 @@ import (
 // A participant reads a file with its content and its version, and lists a directory. The
 // version stays the same while the file does not change and differs between files.
 func TestArchiveReadFileAndList(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	ctx := ctx10(t)
@@ -69,6 +70,7 @@ func TestArchiveReadFileAndList(t *testing.T) {
 
 // Paths that cannot be read, and callers that may not read.
 func TestArchiveReadRefuses(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	ctx := ctx10(t)

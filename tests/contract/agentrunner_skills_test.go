@@ -71,6 +71,7 @@ func checkShippedSkill(t *testing.T, dir string) {
 // shows up as a change. A later start replaces the office's own copy. The first prompt does not
 // mention the skill, but names the session.
 func TestAgentRunnerSkills(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	dir := t.TempDir()
@@ -131,6 +132,7 @@ func TestAgentRunnerSkills(t *testing.T) {
 // TestAgentRunnerForeignSkill: a skill folder of the same name that the office did not write
 // stays as it is. The runner warns and does not link it for Claude Code.
 func TestAgentRunnerForeignSkill(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	dir := t.TempDir()

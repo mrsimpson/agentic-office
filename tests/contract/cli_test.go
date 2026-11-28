@@ -35,9 +35,12 @@ type machine struct {
 	admin   *officeUser
 }
 
-func newMachine(t *testing.T) *machine {
+func newMachine(t *testing.T) *machine { return newMachineWith(t) }
+
+// newMachineWith is newMachine with extra flags for the hub, for example "-token-ttl", "2s".
+func newMachineWith(t *testing.T, hubArgs ...string) *machine {
 	t.Helper()
-	srv := contracttest.StartHub(t, nil)
+	srv := contracttest.StartHub(t, nil, hubArgs...)
 	m := &machine{t: t, srv: srv, runtime: filepath.Join(t.TempDir(), "run")}
 	adminKey := filepath.Join(t.TempDir(), "admin.pem")
 	if err := auth.WriteKey(adminKey, srv.AdminKey); err != nil {
@@ -227,6 +230,7 @@ func eventOf(t *testing.T, v map[string]any) (string, *sessionstreamv1.Event) {
 func newSession() string { return "s-" + coreapi.NewCommandID() }
 
 func TestCLIKeysAndAdmin(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	u := m.userWithKey(filepath.Join(t.TempDir(), "keys", "ada.pem"))
 	k := u.ok("key", "create")
@@ -296,6 +300,7 @@ func TestCLIKeysAndAdmin(t *testing.T) {
 }
 
 func TestCLIJoinPrintsStageLink(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	sid := newSession()
@@ -324,6 +329,7 @@ func TestCLIJoinPrintsStageLink(t *testing.T) {
 }
 
 func TestCLIJoinPrintsPath(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	sid := newSession()
@@ -377,6 +383,7 @@ func TestCLIJoinPrintsPath(t *testing.T) {
 }
 
 func TestCLICommandsAppearInLog(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -478,6 +485,7 @@ func TestCLICommandsAppearInLog(t *testing.T) {
 }
 
 func TestCLISessionChoice(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	bot.fails(1, "no_session", "say", "hello")
@@ -504,6 +512,7 @@ func TestCLISessionChoice(t *testing.T) {
 
 // TestCLISlides: slides render and slides get against the real slides part of the hub.
 func TestCLISlides(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -583,6 +592,7 @@ func idsOf(rs []map[string]any) string {
 // TestCLIRecords: decision record and list, note add and list, and minutes show and list
 // against the real hub, with the minutes that a session stores when it ends.
 func TestCLIRecords(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -712,6 +722,7 @@ func TestCLIRecords(t *testing.T) {
 // file or a recorder is missing, join fails with a clear message and the participant does not
 // join (so it is never shown as captured without ears).
 func TestCLIEarsCheck(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	dir := t.TempDir()
@@ -755,6 +766,7 @@ func TestCLIEarsCheck(t *testing.T) {
 }
 
 func TestCLILeaveAndRejoin(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -787,6 +799,7 @@ func TestCLILeaveAndRejoin(t *testing.T) {
 }
 
 func TestCLIGatewayView(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	sid := newSession()
@@ -920,6 +933,7 @@ func refsOfJSON(ts []map[string]any) string {
 // TestCLITasks: task create, get, list and update against the real hub. Refs are passed back as
 // printed; statuses have short names.
 func TestCLITasks(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -1016,6 +1030,7 @@ func TestCLITasks(t *testing.T) {
 // TestCLIDocuments: document create, change, get and list against the real hub. A change needs
 // the version that was read; a stale one fails with aborted.
 func TestCLIDocuments(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -1079,6 +1094,7 @@ func TestCLIDocuments(t *testing.T) {
 // TestCLIPortalLink: office portal link gives every user a link: at the tenant it works in, or at
 // the start page with --tenant "". A tenant of which the user is no member fails in plain words.
 func TestCLIPortalLink(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bob := m.user("bob", "Bob", "human")
 	v := bob.ok("portal", "link")

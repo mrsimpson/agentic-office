@@ -42,6 +42,7 @@ func definitionVersion(t *testing.T, a *contracttest.Actor, agent string) string
 
 // A tenant admin creates and removes team agents with the CLI, and every member lists them.
 func TestTeamAgentCLI(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada, bob := m.user("ada", "Ada", "human"), m.user("bob", "Bob", "human")
 
@@ -67,6 +68,7 @@ func TestTeamAgentCLI(t *testing.T) {
 // agent, and its harness gets a token and never the key of the agent launcher. Another member who
 // starts the same agent in the same session is told "already joined".
 func TestTeamAgentRun(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada, bob := m.user("ada", "Ada", "human"), m.user("bob", "Bob", "human")
 	ada.ok("team-agent", "create", "minutes", "--name", "Minutes keeper")
@@ -149,6 +151,7 @@ func TestTeamAgentRun(t *testing.T) {
 
 // A definition that changed since it was confirmed is shown again, with the added tools first.
 func TestTeamAgentDefinitionChanged(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	ada.ok("team-agent", "create", "minutes")
@@ -175,20 +178,26 @@ func TestTeamAgentDefinitionChanged(t *testing.T) {
 }
 
 // A runner of a team agent stops when a tenant admin removes the agent: its token ends at once, and
-// the runner cannot get a new one.
+// the runner cannot get a new one. The hub gives short tokens and the runner checks its token
+// often, so that the test does not wait for the usual intervals. The token of the pusher is a fixed
+// text, so it is fetched right before the push and the lifetime leaves room for a slow machine.
 func TestTeamAgentRemovedStopsRunner(t *testing.T) {
-	m := newMachine(t)
+	t.Parallel()
+	m := newMachineWith(t, "-token-ttl", "3s")
 	ada, bob := m.user("ada", "Ada", "human"), m.user("bob", "Bob", "human")
 	ada.ok("team-agent", "create", "minutes")
 	adaActor := ada.actorOf(t)
 	p := newPusher(t, m.srv, adaActor, "Ada", contracttest.DefaultTenant)
 	p.commitFile("agents/minutes.yaml", "schema: office.agent.v1\nrole: You keep the minutes. please say \"Minutes keeper here.\"\n")
+	p.token = tokenOf(t, adaActor)
 	p.mustPush()
 	version := definitionVersion(t, adaActor, "minutes")
 	sid := newSession()
 	adaLog := ada.join(sid).LogPath
 
-	run, _ := bob.agentRun(t, sid, "--team-agent", "minutes", "--confirm", version)
+	// The project file asks for a slow check; the flag wins over it.
+	run, _ := bob.agentRunIn(t, startDir(t, "agent:\n  token-check: 1h\n", nil), nil, "--session", sid,
+		"--team-agent", "minutes", "--confirm", version, "--token-check", "1s", "--", contracttest.ACPDouble(t))
 	waitUtterance(t, adaLog, "minutes", "Minutes keeper here.")
 	ada.ok("team-agent", "remove", "minutes")
 	// Someone speaks, so that the runner has a reason to call the hub.
@@ -198,7 +207,7 @@ func TestTeamAgentRemovedStopsRunner(t *testing.T) {
 	}
 	select {
 	case <-run.Done():
-	case <-time.After(60 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatalf("the runner of a removed team agent did not stop:\n%s", run.Stderr())
 	}
 }
@@ -207,6 +216,7 @@ func TestTeamAgentRemovedStopsRunner(t *testing.T) {
 // joins as the agent with that key, as for a personal agent, and takes its role from the same
 // definition. Its join names no agent launcher, and the harness gets the key, not a token file.
 func TestTeamAgentRunWithOwnKey(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	ada.ok("team-agent", "create", "minutes")

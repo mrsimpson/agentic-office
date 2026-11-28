@@ -38,6 +38,9 @@ type AgentOptions struct {
 	DecideKey       string
 	DecideThreshold float64
 	DecideTimeout   time.Duration
+	// TokenCheck is how often the runner of a team agent renews the token file of the agent. It
+	// has no effect for a personal agent.
+	TokenCheck time.Duration
 }
 
 // The wake strategies of --wake.
@@ -70,7 +73,7 @@ var agentFlags = []struct{ flag, key string }{
 	{"session", keySession}, {"role", keyRole}, {"role-file", keyRoleFile}, {"allow", keyAllow},
 	{"cwd", keyCwd}, {"wake", keyStrategy}, {"decide-cmd", keyCommand},
 	{"decide-url", keyURL}, {"decide-model", keyModel}, {"decide-threshold", keyThreshold},
-	{"decide-timeout", keyTimeout},
+	{"decide-timeout", keyTimeout}, {"token-check", keyTokenCheck},
 }
 
 // flagOf returns the flag of a key, with its dashes, or the key if it has no flag.
@@ -99,7 +102,7 @@ func (s settings) name(key string) string {
 // cmdAgentRun runs the agent runner: office agent run --session S [--role T | --role-file F]
 // [--allow PATTERN]... [--cwd DIR] [--wake turn-end|llm|decision-model]
 // [--decide-cmd CMD | --decide-url URL --decide-model M] [--decide-threshold P]
-// [--decide-timeout D] -- <harness command>. Every option can also come from a
+// [--decide-timeout D] [--token-check D] -- <harness command>. Every option can also come from a
 // configuration file (concept-client-configuration).
 func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 	role := fs.String("role", "", "the role of the agent, in plain words (agent.role)")
@@ -113,6 +116,7 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 	decideModel := fs.String("decide-model", "", "the model name for --decide-url (agent.wake.model)")
 	decideThreshold := fs.Float64("decide-threshold", 0.5, "with --wake "+WakeDecisionModel+": the probability from which an answer counts as yes (agent.wake.threshold)")
 	decideTimeout := fs.Duration("decide-timeout", 10*time.Second, "after this time without an answer, a check of the model has failed (agent.wake.timeout)")
+	tokenCheck := fs.Duration("token-check", 20*time.Second, "with a team agent: how often the runner renews the token of the agent, and so how soon it notices that the team agent was removed; usually there is no reason to change it (agent.token-check)")
 	teamAgent := fs.String("team-agent", "", "run the team agent of this tenant with this ID: its role, tools and wake strategy come from its definition, and the agent writes as the team agent (see office help team-agent run)")
 	confirm := fs.String("confirm", "", "with --team-agent: the version of the definition that you confirm, so that the runner does not ask")
 	return func(args []string) error {
@@ -127,6 +131,8 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 			return usagef("--decide-threshold must be above 0 and at most 1")
 		case set["decide-timeout"] && *decideTimeout <= 0:
 			return usagef("--decide-timeout must be positive")
+		case set["token-check"] && *tokenCheck <= 0:
+			return usagef("--token-check must be positive")
 		case set["team-agent"] && *teamAgent == "":
 			return usagef("--team-agent needs the ID of a team agent")
 		case set["confirm"] && !set["team-agent"]:
@@ -186,7 +192,8 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		flagValues := map[string]any{"session": e.session, "role": *role, "role-file": *roleFile,
 			"allow": []string(allow), "cwd": *cwd, "wake": *wake,
 			"decide-cmd": *decideCmd, "decide-url": *decideURL, "decide-model": *decideModel,
-			"decide-threshold": *decideThreshold, "decide-timeout": *decideTimeout}
+			"decide-threshold": *decideThreshold, "decide-timeout": *decideTimeout,
+			"token-check": *tokenCheck}
 		for _, f := range agentFlags {
 			if set[f.flag] {
 				s.apply(layer{src: source{Kind: sourceFlag, From: "--" + f.flag}, values: map[string]any{f.key: flagValues[f.flag]}})
@@ -228,10 +235,11 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		}
 		threshold, _ := s[keyThreshold].Value.(float64)
 		timeout, _ := s[keyTimeout].Value.(time.Duration)
+		check, _ := s[keyTokenCheck].Value.(time.Duration)
 		return RunAgent(e.ctx, AgentOptions{Config: agentCfg, Session: session, Role: r, Harness: harness,
 			Allow: s.list(keyAllow), AlsoAllow: teamAllow, Cwd: s.str(keyCwd), Office: office, Version: Version, Stderr: e.stderr,
 			Wake: s.str(keyStrategy), DecideCommand: s.str(keyCommand), DecideURL: s.str(keyURL),
-			DecideModel: s.str(keyModel), DecideKey: key, DecideThreshold: threshold, DecideTimeout: timeout})
+			DecideModel: s.str(keyModel), DecideKey: key, DecideThreshold: threshold, DecideTimeout: timeout, TokenCheck: check})
 	}
 }
 

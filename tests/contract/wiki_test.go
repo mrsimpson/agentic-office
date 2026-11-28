@@ -165,6 +165,7 @@ const acmePage = "# ACME GmbH\n\nA customer since 2025. See [pricing](../pricing
 // lead nowhere are listed. The released sources that no document cites are the ingest queue. The
 // search ranks by words.
 func TestWikiView(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	p := newPusher(t, srv, ada, "Ada", contracttest.DefaultTenant)
@@ -311,6 +312,7 @@ It starts in January.
 // A staged document and a staged note have stubs in the artifact repository. The stubs are not
 // in the index, the search or the queue, and a link to a stub is not broken.
 func TestWikiLeavesStubsOut(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	sid := "s-" + coreapi.NewCommandID()
@@ -340,6 +342,7 @@ func TestWikiLeavesStubsOut(t *testing.T) {
 
 // The view is not stored: after a restart, the hub builds it again from the repository.
 func TestWikiRebuildsAfterRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	addTaggedNote(t, ada, "Rebuild me.", "", "restart")
@@ -364,6 +367,7 @@ func TestWikiRebuildsAfterRestart(t *testing.T) {
 // Each tenant has its own view, and only its members read it. A call needs a token, and a stage
 // link cannot read the wiki.
 func TestWikiTenantsAndTokens(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t)
 	addTaggedNote(t, m.ada, "An acme note.", "", "shared")
 	addTaggedNote(t, m.bob, "A globex note.", "", "shared")
@@ -408,6 +412,7 @@ func wantAuthor(t *testing.T, what string, got *wikiv1.Author, name, id string, 
 // (a human or an agent) and when, the time of the newest cited source, and for an artifact that a
 // release brought, who wrote it in the session and who released it when.
 func TestWikiTrust(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	bot := m.join("Bot", kAgent)

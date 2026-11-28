@@ -40,6 +40,7 @@ func wantEvent(t *testing.T, what string, ev *changesv1.FollowResponse, want ...
 // artifacts with the new version, the same for every follower. Several files in one push are one
 // event, ordered by path.
 func TestArtifactChangesOfPushes(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	cy := srv.Participant(t, "cy", "Cy", human)
@@ -88,6 +89,7 @@ func TestArtifactChangesOfPushes(t *testing.T) {
 // A push that changes no artifact gives no event: the next event is the next real change. The
 // same holds for a push of two commits whose final state equals the state before.
 func TestArtifactChangesNoEventWithoutChange(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	f := followChanges(t, ada.Clients)
@@ -115,6 +117,7 @@ func TestArtifactChangesNoEventWithoutChange(t *testing.T) {
 // A change by push and a commit of the archive that follow each other are both reported, in the
 // order in which main moved.
 func TestArtifactChangesPushThenCommit(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	f := followChanges(t, ada.Clients)
@@ -130,6 +133,7 @@ func TestArtifactChangesPushThenCommit(t *testing.T) {
 // A follower with path prefixes gets only the artifacts below them from a push; an event with
 // none of them is not sent to it. The prefix "notes" does not match "notes-old".
 func TestArtifactChangesPushPathPrefix(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	all, some := followChanges(t, ada.Clients), followChanges(t, ada.Clients, "notes", "plan.md")
@@ -158,6 +162,7 @@ func TestArtifactChangesPushPathPrefix(t *testing.T) {
 
 // A follower that has gone is removed and does not disturb a push or a commit.
 func TestArtifactChangesGoneFollowerDoesNotDisturb(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	ctx, cancel := context.WithCancel(context.Background())

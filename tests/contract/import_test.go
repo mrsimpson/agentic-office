@@ -106,6 +106,7 @@ func utt(speaker, text string) *sessionimportv1.ImportedUtterance {
 // the archive deliver the same log, and the signed tree heads cover it. A repeated page stores
 // nothing new.
 func TestImportInPages(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "1h")
 	im := newImporter(t, srv, "importer")
 	spoken := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
@@ -196,6 +197,7 @@ func TestImportInPages(t *testing.T) {
 // other. A participant joins, writes the minutes and ends the session; the hub stores the minutes.
 // Decisions refer to the imported session.
 func TestImportThenDeriveRecords(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	im := newImporter(t, srv, "scribe")
 	im.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(),
@@ -230,6 +232,7 @@ func TestImportThenDeriveRecords(t *testing.T) {
 
 // TestImportRules: what a page must contain, and when the hub rejects it.
 func TestImportRules(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	im := newImporter(t, srv, "importer")
 	other := srv.Participant(t, "other", "Other", human)
@@ -336,6 +339,7 @@ func TestImportRules(t *testing.T) {
 // TestImportSurvivesRestart: an import that is not complete is restored from the archive after a
 // clean stop of the hub, and continues with its next page.
 func TestImportSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "1h")
 	im := newImporter(t, srv, "importer")
 	im.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(),
@@ -367,6 +371,7 @@ func TestImportSurvivesRestart(t *testing.T) {
 // speakers are marked "imported", and imported contributions show their original time. Before the
 // import is complete, the stage says so.
 func TestStageShowsImportedSession(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	im := newImporter(t, srv, "ada")
 	said := time.Date(2026, 11, 2, 9, 30, 0, 0, time.UTC)
@@ -439,6 +444,7 @@ func baseOf(us ...*sessionimportv1.ImportedUtterance) *sessionimportv1.ImportBas
 // conversation that changed, for another participant, for a session that is not imported, and
 // after the session ended.
 func TestImportExtend(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	im := newImporter(t, srv, "importer")
 	other := srv.Participant(t, "other", "Other", human)
@@ -532,6 +538,7 @@ func TestImportExtend(t *testing.T) {
 // TestImportContinue: an import that stopped halfway continues with a page whose base names the
 // utterances that arrived, and completes (#51).
 func TestImportContinue(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	im := newImporter(t, srv, "importer")
 	hello := utt("ada", "Hello.")

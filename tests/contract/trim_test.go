@@ -47,6 +47,7 @@ func (m *meeting) listed(a *contracttest.Actor, includeDeleted bool) *sessionlis
 }
 
 func TestTrimAndDeleteTakeOnlyAnEndedSession(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", kHuman)
 	first := m.say(ada, "We start.")
@@ -61,6 +62,7 @@ func TestTrimAndDeleteTakeOnlyAnEndedSession(t *testing.T) {
 }
 
 func TestTrimIsAnEventAndCanBeUndone(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", kHuman)
 	first := m.say(ada, "The meeting is cancelled.")
@@ -101,6 +103,7 @@ func TestTrimIsAnEventAndCanBeUndone(t *testing.T) {
 }
 
 func TestDeleteHidesAndRestoreShowsTheSession(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", kHuman)
 	m.say(ada, "Short meeting.")
@@ -127,6 +130,7 @@ func TestDeleteHidesAndRestoreShowsTheSession(t *testing.T) {
 }
 
 func TestTrimAndDeleteAreForHumansWhoTookPartAndTenantAdmins(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", kHuman)
 	bot := m.join("Bot", kAgent)

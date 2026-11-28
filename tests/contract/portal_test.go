@@ -57,6 +57,7 @@ func fetch(t *testing.T, hc *http.Client, url string) (*http.Response, string) {
 // system admin the pages show the users and their keys, a revoked key, the tenants and the system
 // admins.
 func TestPortalAdministration(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	srv.Participant(t, "ada", "Ada Lovelace", human)
@@ -186,6 +187,7 @@ func TestPortalAdministration(t *testing.T) {
 // system admin gets a link, but no administration: no links in the navigation, and the pages
 // refuse.
 func TestPortalRefusesOthers(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	srv.Participant(t, "ada", "Ada", human)
 	bob := srv.Participant(t, "bob", "Bob", human)
@@ -280,6 +282,7 @@ func keyWorks(t *testing.T, srv *contracttest.Hub, key ed25519.PrivateKey) bool 
 // An admin creates a user with a form, gives the user a second key with the same form and revokes
 // a key after a confirmation. A key works until it is revoked.
 func TestPortalRegistersAndRevokesKeys(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	b := signIn(t, srv)
 
@@ -358,6 +361,7 @@ func TestPortalRegistersAndRevokesKeys(t *testing.T) {
 // The forms refuse posts that do not come from a page of the view, bad input and keys that cannot
 // be changed. The form keeps what the admin typed.
 func TestPortalFormsRefuse(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	b := signIn(t, srv)
@@ -477,6 +481,7 @@ func current(doc *html.Node) []string {
 // sees its role and the sessions page; a tenant admin also sees the members; and a tenant of which
 // the user is no member does not exist. A link may only name a tenant of the user.
 func TestPortalTenants(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human) // the tenant admin of the default tenant
 	bob := srv.Participant(t, "bob", "Bob", human)
@@ -582,6 +587,7 @@ func TestPortalTenants(t *testing.T) {
 // member who never joined it gets 404. A running session shows its running minutes. A session ID
 // with a slash works.
 func TestPortalSessionView(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human) // tenant admin
 	bob := srv.Participant(t, "bob", "Bob", human)

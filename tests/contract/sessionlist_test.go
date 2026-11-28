@@ -50,6 +50,7 @@ func joinAs(t *testing.T, a *contracttest.Actor, sid string) {
 // tenant; a stage link sees none. Ended sessions that only the archive holds after a restart stay
 // in the list.
 func TestSessionList(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human) // tenant admin
 	bob := srv.Participant(t, "bob", "Bob", human)
@@ -117,6 +118,7 @@ func TestSessionList(t *testing.T) {
 // heads and the activities, for a running session and for an ended one that only the archive
 // holds.
 func TestSessionStreamRights(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human) // tenant admin
 	bob := srv.Participant(t, "bob", "Bob", human)
