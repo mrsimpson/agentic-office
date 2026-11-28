@@ -101,7 +101,8 @@ func previewPages() []previewPage {
 			Participants: chips(human("ada", "Ada Lovelace"), agent("minutes-keeper", "Minutes keeper")),
 			Minutes:      markdownHTML("# Weekly planning\n\nWe agreed to ship the preview first."),
 			Lines: []lineView{{EventId: 3, Time: "09:31:02", Speaker: "Ada Lovelace", SpeakerId: "ada", Text: "Let us start."},
-				{EventId: 4, Time: "09:31:40", Speaker: "Minutes keeper", SpeakerId: "minutes-keeper", Agent: true, Text: "I take the minutes."}}}
+				{EventId: 4, Time: "09:31:40", Speaker: "Minutes keeper", SpeakerId: "minutes-keeper", Agent: true, Text: "I take the minutes."}},
+			Panel: &panelView{State: "staged", Path: "minutes/000001.yaml", QueueHref: web.WikiQueuePath(tenantID), Stored: "2026-11-20 10:30"}}
 	}
 	release := func(id, state string) *releaseView {
 		r := &releaseView{State: state, ReleasePath: web.ReleasePath(tenantID, id), ObjectPath: web.ObjectPath(tenantID, id),
@@ -164,6 +165,17 @@ func previewPages() []previewPage {
 		Choices: []choiceView{{EventId: 10, Label: "09:35:00 Ada Lovelace: A sentence of the transcript."}, {EventId: 20, Label: "09:40:00 Ada Lovelace: Another sentence", Selected: true}}}
 	full.Release.Artifacts = append(full.Release.Artifacts, artifactView{Path: "notes/000003.md", Staged: true, NotReleased: true, Version: "v1", Command: "d1",
 		Content: "A note whose path is taken."})
+	citeEntry := func(p, title string) entryView {
+		return entryView{Path: p, Href: web.WikiArtifactPath(tenantID, p), Title: title, Schema: "office.document.v1"}
+	}
+	full.Panel = &panelView{State: "ingested", Path: "minutes/000001.yaml", Href: web.WikiArtifactPath(tenantID, "minutes/000001.yaml"), QueueHref: web.WikiQueuePath(tenantID),
+		Stored: "2026-11-20 10:30", Written: "2026-11-20 10:30", Released: "2026-11-20 11:30", ReleasedBy: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"},
+		CitedBy: []citeView{{entryView: citeEntry("documents/roadmap.md", "Roadmap"), Changed: "2026-11-21 09:00", Newest: "2026-11-20 10:30"},
+			{entryView: citeEntry("documents/a-document-with-a-very-long-title/the-title-is-long-and-so-is-the-path.md", "A document with a very long title that must wrap in the side panel"),
+				Changed: "2026-11-19 09:00", Newest: "2026-11-20 10:30", Older: true}},
+		Links:     []linkView{{Path: "decisions/000001.yaml", Href: web.WikiArtifactPath(tenantID, "decisions/000001.yaml"), Title: "Ship the preview first"}, {Path: "documents/missing.md", Broken: true}},
+		Backlinks: []entryView{citeEntry("documents/roadmap.md", "Roadmap")}}
+
 	fp := sessionPage("portal-session-full.html", "Session page: minutes, decisions, tasks, notes, transcript, trim and delete", "weekly-planning-ended", full,
 		"The session is trimmed. Events after the chosen sentence no longer count.", "")
 	fp.active = web.SessionPath(tenantID, "weekly-planning-ended")
@@ -171,6 +183,7 @@ func previewPages() []previewPage {
 
 	running := base("weekly-planning")
 	running.Running, running.Ended = true, ""
+	running.Panel = &panelView{State: "running", QueueHref: web.WikiQueuePath(tenantID)}
 	running.Release = release("weekly-planning", "open")
 	running.MinutesRunning = true
 	rp := sessionPage("portal-session-running.html", "Session page: a running session shows the session as it was when opened", "weekly-planning", running, "", "")

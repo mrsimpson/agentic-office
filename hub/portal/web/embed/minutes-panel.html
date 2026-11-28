@@ -1,0 +1,27 @@
+<aside class="panel" aria-label="The minutes in the wiki" data-panel>
+{{with .Panel}}<h2>In the wiki</h2>
+{{if eq .State "ingested"}}<p><span class="db-badge" data-semantic="successful" data-emphasis="weak" data-ingest="ingested">ingested</span> {{len .CitedBy}} {{if eq (len .CitedBy) 1}}document cites{{else}}documents cite{{end}} these minutes.</p>
+{{else if eq .State "queue"}}<p><span class="db-badge" data-semantic="warning" data-emphasis="weak" data-ingest="queue">not ingested</span> The wiki has these minutes, but no document cites them yet. They wait in the <a class="db-link" href="{{.QueueHref}}">ingest queue</a>.</p>
+{{else if eq .State "staged"}}<p><span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="staged">not in the wiki yet</span> The wiki holds released files only. These minutes wait for the <a class="db-link" href="#release">release</a> of the session.</p>
+{{else if eq .State "waiting"}}<p><span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="waiting">not in the wiki yet</span> The session is released, but the wiki does not show the file yet. It follows a release a moment later.</p>
+{{else if eq .State "running"}}<p><span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="running">running</span> The session runs. The hub stores its minutes when it ends.</p>
+{{else if eq .State "unstored"}}<p><span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="none">no minutes</span> The session stored no minutes, so nothing of it is in the wiki.</p>
+{{else}}<p><span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="unknown">unknown</span> The wiki did not answer. The portal cannot tell whether these minutes are in it.</p>{{end}}
+{{if .Href}}<p class="small"><a class="db-link" href="{{.Href}}" data-wiki-page="{{.Path}}">Open in the wiki</a></p>{{end}}
+{{if .CitedBy}}<h3>Cited by</h3>
+<ul class="refs" data-cited-by>{{range .CitedBy}}<li data-cited-by-entry="{{.Path}}"><a class="db-link name" data-wrap="true" href="{{.Href}}">{{.Title}}</a>{{if .Changed}}<br><small>changed {{.Changed}} UTC{{if .Older}}, a cited source is newer{{end}}</small>{{end}}</li>{{end}}</ul>{{end}}
+{{if or .Stored .Released .Written}}<dl class="facts-compact">
+{{if .Stored}}<div><dt>Stored by the hub</dt><dd>{{.Stored}} UTC</dd></div>{{end}}
+{{if .Written}}<div><dt>Last change</dt><dd>{{.Written}} UTC</dd></div>{{end}}
+{{if .Released}}<div><dt>Released</dt><dd data-released>{{.Released}} UTC{{if .ReleasedBy}} by {{.ReleasedBy.Name}}{{else}} by the hub{{end}}</dd></div>{{end}}
+</dl>{{end}}
+{{if .Links}}<h3>Links</h3>{{template "wiki-links" .Links}}{{end}}
+{{if .Backlinks}}<h3>Backlinks</h3><ul class="refs">{{range .Backlinks}}<li><a class="db-link name" data-wrap="true" href="{{.Href}}">{{.Title}}</a></li>{{end}}</ul>{{end}}
+{{end}}
+<h2>The session produced</h2>
+<ul class="produced" data-produced>
+<li><a class="db-link" href="#decisions" data-produced-link="decisions"><b>{{len .Decisions}}</b> {{if eq (len .Decisions) 1}}decision{{else}}decisions{{end}}</a></li>
+<li><a class="db-link" href="#decisions" data-produced-link="tasks"><b>{{len .Tasks}}</b> {{if eq (len .Tasks) 1}}task{{else}}tasks{{end}}</a></li>
+<li><a class="db-link" href="#notes" data-produced-link="notes"><b>{{len .Notes}}</b> {{if eq (len .Notes) 1}}note{{else}}notes{{end}}</a></li>
+</ul>
+</aside>

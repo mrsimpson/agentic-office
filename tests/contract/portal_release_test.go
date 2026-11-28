@@ -117,6 +117,9 @@ func TestPortalRelease(t *testing.T) {
 	res, body = post(t, b, page+"/release", refused)
 	doc = parseDoc(t, body)
 	quotes := one(t, doc, "data-quotes", "")
+	if inView(quotes) {
+		t.Errorf("the notice about the quotes lies in a view that the page may hide")
+	}
 	if res.StatusCode != http.StatusConflict || len(findAll(quotes, withAttr("data-quote", "documents/plan.md:5"))) != 1 ||
 		strings.Contains(strings.ToLower(text(quotes)), "leave the company") {
 		t.Fatalf("release with a quote: status %d\n%s", res.StatusCode, text(doc))

@@ -30,6 +30,17 @@
 //     the session runs), the records and the transcript: a sentence off the record is a
 //     placeholder and does not appear, a correction replaces the text. A session ID may hold a
 //     slash; the pages of a tenant work on the escaped path.
+//   - The page shows one view at a time: #minutes (the default), #decisions (decisions and tasks),
+//     #notes, #transcript and #release. All views are in the page. The style sheet shows the one
+//     that the address names (:target) and the minutes when it names none, so the links can be
+//     shared and no script runs. Above the views stand the notices (the refusal because of quotes,
+//     deleted, trimmed), a summary strip and the action bar (release, object, and the menu More
+//     with trim and delete or restore).
+//   - Next to the minutes stands a side panel (minutesPanel) that answers "are these minutes in the
+//     wiki?" from the wiki interface: stored minutes that wait for the release are "not in the wiki
+//     yet" (the wiki holds released files only); released minutes are in the ingest queue, or
+//     ingested when documents cite them (GetArtifact of the file, cited by, links, backlinks, the
+//     time of the release). If the wiki fails, the panel says that it cannot tell.
 //   - The page of a session also shows its release (release.go, concept-session-release): the
 //     status and the deadline from GetRelease of the session commands, and the staged artifacts,
 //     read through the archive read API, which serves the staged version to the readers of the

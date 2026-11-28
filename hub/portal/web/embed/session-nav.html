@@ -1,0 +1,1 @@
+<nav class="subnav views-nav" aria-label="Views of the session">{{range .}}<a href="#{{.Id}}" data-view-link="{{.Id}}"{{if .On}} aria-current="page"{{end}}>{{.Label}}{{if .Hint}} <small>{{.Hint}}</small>{{end}}</a>{{end}}</nav>

@@ -531,9 +531,15 @@ administration. It shows what the key of the user may see:
 - a system admin, in addition: the users with their keys, the tenants and the system admins, with
   the forms to register users and keys and to revoke keys.
 
-The page of a session shows its readers its release (`concept-session-release`): the status, the
-deadline, the staged artifacts and the artifacts that the release kept back. There, a human who
-took part releases, confirms quotes off the record, objects, and discards a kept artifact.
+The page of a session shows one view at a time: the minutes, the decisions and tasks, the notes,
+the transcript or the release. The minutes come first. Next to them, a side panel says whether the
+minutes are in the wiki (they are not before the release of the session), which documents cite
+them, and what the session produced. A short action bar holds the release and the objection, and a
+menu with trim and delete. The release view shows its readers the release
+(`concept-session-release`): the status, the deadline, the staged artifacts and the artifacts that
+the release kept back. There, a human who took part releases, confirms quotes off the record,
+objects, and discards a kept artifact. A refusal because of quotes stands above the views, so no
+view hides it.
 
 ```arc42
 :::interface

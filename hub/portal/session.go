@@ -3,9 +3,11 @@ package portal
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -24,6 +26,8 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/session/streamapi/sessionstreamv1connect"
 	taskv1 "github.com/mrsimpson/agentic-office/hub/tasks/api"
 	"github.com/mrsimpson/agentic-office/hub/tasks/api/taskv1connect"
+	wikiv1 "github.com/mrsimpson/agentic-office/hub/wiki/api"
+	"github.com/mrsimpson/agentic-office/hub/wiki/api/wikiv1connect"
 )
 
 // markdown renders minutes, decisions and notes. Raw HTML and unsafe links are left out.
@@ -52,11 +56,68 @@ type sessionView struct {
 	Decisions, Notes          []recordView
 	Tasks                     []taskView
 	Release                   *releaseView
-	Edit                      *editView // the trim and delete controls of an ended session
+	Edit                      *editView  // the trim and delete controls of an ended session
+	Panel                     *panelView // where the minutes are in the wiki; nil when the page cannot tell
 	// Limited is set for a member who may not read the session: the page shows only what the
 	// session released.
 	Limited bool
 }
+
+// viewLink is one item of the sub-navigation of the session page.
+type viewLink struct {
+	Id, Label, Hint string // Hint is a count, or the release state
+	On              bool
+}
+
+// Nav returns the items of the sub-navigation. active is the view that the copy of the navigation
+// belongs to: every view holds its own copy, so the item that is marked current is always right,
+// although the page switches the views with CSS only.
+func (v sessionView) Nav(active string) []viewLink {
+	count := func(n int) string { return strconv.Itoa(n) }
+	rel := ""
+	if v.Release != nil {
+		rel = v.Release.State
+	}
+	items := []viewLink{{Id: "minutes", Label: "Minutes"},
+		{Id: "decisions", Label: "Decisions and tasks", Hint: count(len(v.Decisions) + len(v.Tasks))},
+		{Id: "notes", Label: "Notes", Hint: count(len(v.Notes))},
+		{Id: "transcript", Label: "Transcript", Hint: count(len(v.Lines))},
+		{Id: "release", Label: "Release", Hint: rel}}
+	for i := range items {
+		items[i].On = items[i].Id == active
+	}
+	return items
+}
+
+// panelView tells whether the minutes of a session are in the wiki, and where. It holds only what
+// the wiki interface and the release say.
+type panelView struct {
+	// State is one of: running (the session runs), unstored (the session stored no minutes),
+	// staged (the session is not released, and the wiki holds released artifacts only), waiting
+	// (released, but the wiki does not have the file yet), queue (in the wiki, cited by no
+	// document), ingested (cited by a document), unknown (the portal cannot tell).
+	State string
+	// Path is the file of the stored minutes in the archive; Href its page in the wiki.
+	Path, Href, QueueHref string
+	Stored                string // when the hub stored the minutes
+	Written, Released     string // from the trust data of the wiki
+	ReleasedBy            *authorView
+	CitedBy               []citeView
+	Links                 []linkView
+	Backlinks             []entryView
+}
+
+// citeView is a document that cites the minutes. Changed is when the document was last changed;
+// Older is set when it is older than its newest cited source, so the minutes may hold more than
+// the document says.
+type citeView struct {
+	entryView
+	Changed, Newest string
+	Older           bool
+}
+
+// maxCitedChecked is the most citing documents whose trust data the page reads.
+const maxCitedChecked = 8
 
 // editView is the trim and delete part of the page of an ended session (dec-session-trim-delete).
 type editView struct {
@@ -161,8 +222,10 @@ func (h *Handler) sessionPage(w http.ResponseWriter, r *http.Request, c *backend
 		h.denied(w, err)
 		return
 	}
+	var stored *minutesv1.Minutes
 	if len(minutes) > 0 {
-		v.Minutes, v.MinutesRunning = markdownHTML(minutes[len(minutes)-1].GetText()), false
+		stored = minutes[len(minutes)-1]
+		v.Minutes, v.MinutesRunning = markdownHTML(stored.GetText()), false
 	}
 	decisions, err := listAll(func(after uint32) ([]*decisionv1.Decision, error) {
 		res, err := decisionv1connect.NewDecisionServiceClient(cc).ListDecisions(ctx, &decisionv1.ListDecisionsRequest{AfterId: after, SessionId: sid, Limit: 100})
@@ -218,11 +281,66 @@ func (h *Handler) sessionPage(w http.ResponseWriter, r *http.Request, c *backend
 		v.Edit.TrimCommand, v.Edit.DeleteCommand, v.Edit.RestoreCommand = commandID(), commandID(), commandID()
 	}
 	v.Release.CSRF = csrf(ck.Value)
+	v.Panel = minutesPanel(ctx, cc, tenant, v.Running, stored)
 	if q := extra.refusal; q != nil {
 		v.Release.Quotes, v.Release.QuoteToken, v.Release.AnywayCommand = q.GetQuotes(), q.GetQuoteToken(), extra.refusedCmd
 	}
 	render(w, extra.status, c.me, web.SessionsPath(tenant), tenant, map[string]any{"Title": sid, "Section": "Session", "Mode": "session",
 		"Session": v, "Back": web.SessionsPath(tenant), "CSRF": csrf(ck.Value), "Notice": extra.notice, "Error": extra.error})
+}
+
+// minutesPanel answers "are the minutes of this session in the wiki, and where?" with what the
+// wiki interface says about the file of the stored minutes. The wiki holds released artifacts
+// only, so minutes that wait for the release are not there yet. A failed call gives the state
+// "unknown": the page says that it cannot tell.
+func minutesPanel(ctx context.Context, cc *connect.Client, tenant string, running bool, stored *minutesv1.Minutes) *panelView {
+	p := &panelView{QueueHref: web.WikiQueuePath(tenant)}
+	switch {
+	case running:
+		p.State = "running"
+		return p
+	case stored == nil:
+		p.State = "unstored"
+		return p
+	}
+	p.Path = fmt.Sprintf("minutes/%06d.yaml", stored.GetId())
+	p.Stored = formatTime(stored.GetTime())
+	if stored.GetStaged() {
+		p.State = "staged"
+		return p
+	}
+	wiki := wikiv1connect.NewWikiServiceClient(cc)
+	res, err := wiki.GetArtifact(ctx, &wikiv1.GetArtifactRequest{Path: p.Path})
+	if code := connect.CodeOf(err); code == connect.CodeNotFound || code == connect.CodeInvalidArgument {
+		p.State = "waiting" // the view of the wiki follows the release a moment later
+		return p
+	}
+	if err != nil {
+		p.State = "unknown"
+		return p
+	}
+	p.Href = web.WikiArtifactPath(tenant, p.Path)
+	t := trustOf(res.GetTrust())
+	p.Written, p.Released, p.ReleasedBy = t.LastChange, t.ReleasedAt, t.ReleasedBy
+	p.Links, p.Backlinks = links(tenant, res.GetLinks()), entries(tenant, res.GetBacklinks())
+	for i, a := range res.GetCitedBy() {
+		c := citeView{entryView: entryOf(tenant, a)}
+		if i < maxCitedChecked {
+			// The trust data of the citing document tells whether a source is newer than the page.
+			if doc, err := wiki.GetArtifact(ctx, &wikiv1.GetArtifactRequest{Path: a.GetPath()}); err == nil {
+				tr := doc.GetTrust()
+				c.Changed, c.Newest = formatTime(tr.GetLastChange()), formatTime(tr.GetNewestSourceTime())
+				c.Older = tr.GetNewestSourceTime() != nil && tr.GetLastChange() != nil &&
+					tr.GetNewestSourceTime().AsTime().After(tr.GetLastChange().AsTime())
+			}
+		}
+		p.CitedBy = append(p.CitedBy, c)
+	}
+	p.State = "queue"
+	if len(p.CitedBy) > 0 {
+		p.State = "ingested"
+	}
+	return p
 }
 
 // listAll reads every page of a list of records that pages by the ID of the last record.

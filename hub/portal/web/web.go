@@ -244,7 +244,7 @@ func Load(fsys fs.FS) (*Templates, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, part := range []string{"release", "wiki", "wiki-author", "wiki-entries", "wiki-links"} {
+	for _, part := range []string{"release", "wiki", "wiki-author", "wiki-entries", "wiki-links", "session-nav", "minutes-panel"} {
 		if text, err = read(part + ".html"); err != nil {
 			return nil, err
 		}
