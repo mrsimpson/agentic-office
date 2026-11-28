@@ -7,11 +7,14 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
 	"html/template"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -33,8 +36,8 @@ import (
 const previewHelp = `office-hub preview: the pages of the stage and the portal with fixture data
 
 usage:
-  office-hub preview [-addr 127.0.0.1:8099] [-src DIR]   serve the pages on this computer
-  office-hub preview -out DIR [-src DIR]                 write the pages as HTML files and exit
+  office-hub preview [-addr 127.0.0.1:8099] [-src DIR] [-theme DIR]   serve the pages on this computer
+  office-hub preview -out DIR [-src DIR] [-theme DIR]                 write the pages as HTML files and exit
 
 For work on the design of the stage and the portal. It starts no hub: there is no session, no
 login and no archive, and nothing leaves this computer. The pages are made by the real
@@ -56,6 +59,13 @@ pages point to the files, links to the style sheets to their relative path.
 Without the source tree (no hub/stage/web/embed below -src), the preview uses the templates that
 are built into the program, and the pages do not reload.
 
+Theme: -theme DIR shows the pages with another base style sheet. DIR holds base.css and,
+optionally, fonts/*.woff2. The preview serves that base.css instead of the built-in one and the
+fonts at /stage/assets/fonts/ and /portal/assets/fonts/ (-out writes them next to the pages). Then
+the pages also send their real Content-Security-Policy with font-src 'self' added; without -theme
+the preview sends none. The theme folder is made by "make ui-db-theme", for people who may use the
+design of Deutsche Bahn. It needs the source tree (-src). Never commit or publish what is in it.
+
 Flags:
 `
 
@@ -76,6 +86,7 @@ type previewAsset struct {
 // previewSource says where the templates come from.
 type previewSource struct {
 	stage, portal string // directories of the template files; empty: built into the program
+	theme         string // a folder with base.css and fonts/*.woff2 that replaces the base; empty: none
 }
 
 // onDisk reports whether the templates are read from a source tree.
@@ -96,12 +107,62 @@ func isDir(p string) bool {
 	return err == nil && fi.IsDir()
 }
 
-// version changes when a template file changes: it is the newest modification time.
+// themeBase is the style sheet in the theme folder that replaces the base.
+const themeBase = "base.css"
+
+// themeFS is the file system of a set of templates with the base style sheet of the theme folder
+// in place of its own. Everything else comes from the set.
+type themeFS struct {
+	fs.FS
+	theme string
+}
+
+func (t themeFS) Open(name string) (fs.File, error) {
+	if name == themeBase {
+		return os.Open(filepath.Join(t.theme, themeBase))
+	}
+	return t.FS.Open(name)
+}
+
+// fonts returns the font files of the theme folder (fonts/*.woff2) as static files of the stage and
+// of the portal, at the addresses below their asset folders. A theme may have no fonts.
+func (s previewSource) fonts() ([]previewAsset, error) {
+	es, err := os.ReadDir(filepath.Join(s.theme, "fonts"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var assets []previewAsset
+	for _, e := range es {
+		if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".woff2") {
+			continue
+		}
+		body, err := os.ReadFile(filepath.Join(s.theme, "fonts", e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		for _, prefix := range []string{stageweb.AssetPrefix, portalweb.AssetPrefix} {
+			assets = append(assets, previewAsset{Path: prefix + "fonts/" + e.Name(), Type: "font/woff2", Body: body})
+		}
+	}
+	return assets, nil
+}
+
+// version changes when a template file or the theme changes: it is the newest modification time.
 func (s previewSource) version() string {
 	if !s.onDisk() {
 		return "built-in"
 	}
 	var newest int64
+	if s.theme != "" {
+		for _, p := range []string{filepath.Join(s.theme, themeBase), filepath.Join(s.theme, "fonts")} {
+			if fi, err := os.Stat(p); err == nil && fi.ModTime().UnixNano() > newest {
+				newest = fi.ModTime().UnixNano()
+			}
+		}
+	}
 	for _, dir := range []string{s.stage, s.portal} {
 		es, _ := os.ReadDir(dir)
 		for _, e := range es {
@@ -118,12 +179,20 @@ func (s previewSource) version() string {
 func (s previewSource) render() ([]previewPage, []previewAsset, error) {
 	var errs []error
 	st, pt := stageweb.Embedded(), portalweb.Embedded()
+	if s.theme != "" && !s.onDisk() {
+		return nil, nil, errors.New("-theme needs the source tree: no templates below -src")
+	}
 	if s.onDisk() {
+		stageFS, portalFS := fs.FS(os.DirFS(s.stage)), fs.FS(os.DirFS(s.portal))
+		if s.theme != "" {
+			// The pages link the base by a hash of its content, so they are made with the theme's.
+			stageFS, portalFS = themeFS{stageFS, s.theme}, themeFS{portalFS, s.theme}
+		}
 		var err error
-		if st, err = stageweb.Load(os.DirFS(s.stage)); err != nil {
+		if st, err = stageweb.Load(stageFS); err != nil {
 			return nil, nil, fmt.Errorf("stage templates in %s: %w", s.stage, err)
 		}
-		if pt, err = portalweb.Load(os.DirFS(s.portal)); err != nil {
+		if pt, err = portalweb.Load(portalFS); err != nil {
 			return nil, nil, fmt.Errorf("portal templates in %s: %w", s.portal, err)
 		}
 	}
@@ -147,6 +216,11 @@ func (s previewSource) render() ([]previewPage, []previewAsset, error) {
 	}
 	for _, a := range pt.Assets {
 		assets = append(assets, previewAsset{Path: a.Path(), Type: a.Type, Body: a.Body})
+	}
+	if s.theme != "" {
+		fonts, err := s.fonts()
+		errs = append(errs, err)
+		assets = append(assets, fonts...)
 	}
 	return pages, assets, errors.Join(errs...)
 }
@@ -203,6 +277,51 @@ func withReload(html []byte) []byte {
 		return append(html, reloadScript...)
 	}
 	return append(append(append([]byte{}, html[:i]...), reloadScript...), html[i:]...)
+}
+
+// reloadScriptHash is the hash of the inline script of the live preview, for a policy that allows
+// scripts by hash only.
+var reloadScriptHash = func() string {
+	body := strings.TrimSuffix(strings.TrimPrefix(reloadScript, "<script>"), "</script>")
+	sum := sha256.Sum256([]byte(body))
+	return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+}()
+
+// previewCSP is the policy that a page gets in a preview with a theme: the real policy of the page
+// plus font-src 'self', so the fonts of the theme load and nothing else opens up. In the live preview
+// the reload script and its request are allowed as well, by hash and for the same origin.
+func previewCSP(real string, live bool) string {
+	dirs := strings.Split(real, "; ")
+	add := func(name, value string) {
+		for i, d := range dirs {
+			if d != name && !strings.HasPrefix(d, name+" ") {
+				continue
+			}
+			if !strings.Contains(" "+d+" ", " "+value+" ") {
+				dirs[i] = d + " " + value
+			}
+			return
+		}
+		dirs = append(dirs, name+" "+value)
+	}
+	add("font-src", "'self'")
+	if live {
+		add("script-src", reloadScriptHash)
+		add("connect-src", "'self'")
+	}
+	return strings.Join(dirs, "; ")
+}
+
+// pageCSP returns the real policy of a fixture page: the portal has one policy, the stage one for a
+// session page and one for an error page (the fixtures of error pages have no address).
+func pageCSP(p previewPage) string {
+	switch {
+	case p.Portal:
+		return portalweb.CSP
+	case p.Path == "":
+		return stageweb.ErrorCSP
+	}
+	return stageweb.PageCSP
 }
 
 // routeKey normalises an address for the lookup of a fixture page: no trailing slash (except the
@@ -286,13 +405,19 @@ func (s *previewServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	cur := s.current()
 	live := s.src.onDisk()
-	send := func(html []byte) {
+	// The pages of the product, with the policy of the product when a theme asks for fonts. The
+	// start page is no page of the product and has none.
+	send := func(html []byte, csp string) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if csp != "" && s.src.theme != "" {
+			w.Header().Set("Content-Security-Policy", previewCSP(csp, live))
+		}
 		if live {
 			html = withReload(html)
 		}
 		_, _ = w.Write(html)
 	}
+	sendPage := func(p previewPage) { send(p.HTML, pageCSP(p)) }
 	// The static files of the pages, at the addresses of the real stage and portal.
 	if a, ok := cur.assets[r.URL.Path]; ok {
 		w.Header().Set("Content-Type", a.Type)
@@ -301,21 +426,21 @@ func (s *previewServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	path := routePath(r.URL.Path)
 	if path == "/" || path == "/index.html" {
-		send(indexPage(cur.pages, cur.err, live, func(p previewPage) string { return p.Name }))
+		send(indexPage(cur.pages, cur.err, live, func(p previewPage) string { return p.Name }), "")
 		return
 	}
 	if p, ok := cur.byName[strings.TrimPrefix(path, "/")]; ok {
-		send(p.HTML)
+		sendPage(p)
 		return
 	}
 	if r.URL.RawQuery != "" {
 		if p, ok := cur.routes[path+"?"+r.URL.RawQuery]; ok {
-			send(p.HTML)
+			sendPage(p)
 			return
 		}
 	}
 	if p, ok := cur.routes[path]; ok {
-		send(p.HTML)
+		sendPage(p)
 		return
 	}
 	msg := "This address is no fixture page. The start page lists them."
@@ -384,6 +509,7 @@ func preview(args []string) {
 	addr := fset.String("addr", "127.0.0.1:8099", "listen address; a loopback address only (port 0 picks a free port)")
 	src := fset.String("src", ".", "root of a checkout of the repository; the templates and style sheets are read from there")
 	out := fset.String("out", "", "write every page as an HTML file into this directory, with index.html, and exit")
+	theme := fset.String("theme", "", "a folder with base.css and fonts/*.woff2 that replaces the base style sheet (make ui-db-theme); needs -src")
 	usage := func(w io.Writer) {
 		fmt.Fprint(w, previewHelp)
 		fset.SetOutput(w)
@@ -398,6 +524,15 @@ func preview(args []string) {
 		os.Exit(2)
 	}
 	source := openPreviewSource(*src)
+	if *theme != "" {
+		if _, err := os.Stat(filepath.Join(*theme, themeBase)); err != nil {
+			log.Fatalf("the theme folder %s has no %s: %v (make ui-db-theme builds one)", *theme, themeBase, err)
+		}
+		if !source.onDisk() {
+			log.Fatalf("-theme needs the source tree: no templates below %s (%s)", *src, stageweb.SourceDir)
+		}
+		source.theme = *theme
+	}
 	if !source.onDisk() {
 		log.Printf("no templates below %s (%s): using the templates that are built into this program; the pages do not reload",
 			*src, stageweb.SourceDir)

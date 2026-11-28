@@ -38,6 +38,59 @@ and commit the result.
 The build also fails when a rule reads a custom property that no style sheet defines (except a short
 list of properties that the web components would set with scripts).
 
+## DB theme (local, optional)
+
+For people who may use the design of the Deutsche Bahn (DB employees and contractors). It shows the
+pages of the stage and the portal with the DB theme and the DB fonts instead of our neutral theme,
+so DB can see how the project looks in its own design. Nothing of it is part of the repository or
+of a release.
+
+**Licence limit.** The DB theme and the DB fonts are DB Designs under the DB Designs License: for
+DB and its contractors only, not to be redistributed. So they are never committed and never shipped.
+The build writes only to `bin/ui-db-theme/` (git ignores `bin/`) and refuses any other place. The
+folder holds a `LICENSE-NOTICE.txt` that says this. A contract test fails when a font or an
+encrypted file is committed, or when a committed `base.css` has an `@font-face`.
+
+**What you need.**
+
+- Node.js.
+- The decrypted fonts of the DB theme. Install the packages as in your other DB projects (from the
+  DB inner-source registry, or from the DB marketing portal for the password of the encrypted
+  files). The fonts are in `@db-ux-inner-source/db-theme-fonts` (or `@db-ux/db-theme-fonts`, where
+  the files are decrypted). The files must be `*.woff2`, not `*.enc`.
+- `DB_THEME_SRC`: the `node_modules` folder of a project that has these packages installed. There is
+  no default, because a path on one computer does not belong in the repository.
+
+The theme style sheet comes from the public package `@db-ux/db-theme`, pinned in `db/package.json`
+and `db/package-lock.json` (version 7.3.1, the generation of the base 6.5.0). Its style sheets are
+not encrypted. The build installs it into `db/node_modules` without running its install scripts.
+
+**Make targets.**
+
+```
+make ui-db-theme DB_THEME_SRC=/path/to/a-db-project/node_modules
+make ui-dev THEME=db DB_THEME_SRC=...       # same as make ui-dev-db
+make ui-preview THEME=db DB_THEME_SRC=...   # same as make ui-preview-db
+```
+
+- `ui-db-theme` builds `bin/ui-db-theme/` (`base.css`, `fonts/*.woff2`, `LICENSE-NOTICE.txt`) with
+  `build-db.js`. It uses the same component list as `make ui-css` (both read `base.js`), and puts the
+  DB theme where our `theme.css` is. It keeps the DB text font in regular and bold and the head
+  font in regular and black, and rewrites the font addresses to `fonts/<file>`. The font files are
+  copied byte for byte. It leaves out the other `@font-face` rules and the declarations that point to
+  images (logos, scrollbar buttons).
+- `ui-dev THEME=db` builds the theme and serves the preview with `-theme bin/ui-db-theme`.
+- `ui-preview THEME=db` writes the static pages, the theme and the fonts to `bin/ui-preview-db`.
+- Any other value of `THEME` is an error. Without `THEME` the targets are as before.
+
+**The preview.** `office-hub preview -theme DIR` serves `DIR/base.css` in place of the built-in
+base, and `DIR/fonts/*.woff2` at `/stage/assets/fonts/` and `/portal/assets/fonts/`. The pages then
+send their real Content-Security-Policy with `font-src 'self'` added. Without `-theme` the preview
+and the hub are unchanged: the pages allow no fonts.
+
+**Never commit the output.** `bin/ui-db-theme/` and `bin/ui-preview-db/` hold DB design assets. Do not
+publish them, attach them to an issue or a pull request, or put them into an image or a release.
+
 ## Size
 
 Measured with `make ui-css` (version 6.5.0, 26 components): 568,641 bytes raw, 49,233 bytes gzip,
