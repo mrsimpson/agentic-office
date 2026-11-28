@@ -17,13 +17,13 @@
 //     that scripts cannot read (office_portal, one hour), and redirects to the tenant that the
 //     link names, else to the start page. A used or expired link gives an error page.
 //   - Every page asks the auth API who the user is (WhoAmI) and builds the navigation from it:
-//     the tenants of the user, the pages of the open tenant, and the administration for a system
-//     admin. Every page then asks the interfaces in-process with the token, so the portal has
+//     the pages of the open tenant (Wiki, Sessions and, for a tenant admin, Members), the other
+//     tenants to switch to, and the administration for a system admin. Every page then asks the interfaces in-process with the token, so the portal has
 //     exactly the rights of the key and no rights of its own. A tenant of which the user is no
 //     member does not exist for it (404).
-//   - The page of a tenant lists the sessions that the user may see, the newest first: those it
-//     joined or imported, and every session for a tenant admin. It asks the session list with the
-//     tenant of the page.
+//   - The start page of a tenant is the home of its wiki (see below). The page /sessions lists the
+//     sessions that the user may see, the newest first: those it joined or imported, and every
+//     session for a tenant admin. It asks the session list with the tenant of the page.
 //   - The page of a session (session.go) reads the log from the session stream, which decides who
 //     may read it (a refusal gives 404), and the minutes, decisions, notes and tasks of the session
 //     from their interfaces. It shows the header, the stored minutes (the running minutes while
@@ -51,11 +51,15 @@
 //     keeps the sentence that the user chooses with everything up to the next sentence, and calls
 //     TrimSession; the transcript and the running minutes of the page then stop there, and the
 //     portal writes the stored minutes again from the log up to the cut (or removes them when no
-//     minutes count). "Delete" and "Restore" call DeleteSession and RestoreSession. The list of a
-//     tenant leaves out deleted sessions; "?deleted=1" shows them.
+//     minutes count). "Delete" and "Restore" call DeleteSession and RestoreSession. The sessions
+//     page leaves out deleted sessions; "?deleted=1" shows them.
 //   - The wiki of a tenant (wiki.go, concept-wiki) asks the view of the wiki (if-wiki-api) with
-//     the tenant of the page; every member reads it. /wiki is the index with every tag and its
-//     count, and ?tag=<tag> filters it. /wiki/a/<path> is one artifact: what the index says about
+//     the tenant of the page; every member reads it. The start page of the tenant is the home:
+//     tiles with the size of the ingest queue, the number of broken links and the number of
+//     minutes in the queue (the sources whose schema is office.minutes.v1), the minutes that no
+//     document cites yet as "needs review", every tag with its count (?tag=<tag> filters), the
+//     pages, and the search box. It uses ListArtifacts, ListIngestQueue and ListBrokenLinks, and
+//     shows no trust data, because the list carries none. /wiki/a/<path> is one artifact: what the index says about
 //     it, its content from the archive read API, its links, its backlinks, its cited sources and
 //     the documents that cite it. A Markdown file shows its front matter as written (the status,
 //     owner and reviews of a document) and its text rendered without raw HTML; a link in the text
@@ -64,8 +68,8 @@
 //     a form without scripts and its hits, best first. /wiki/broken lists the links that lead
 //     nowhere, /wiki/queue the sources that no document cites yet. The view leaves out staged
 //     artifacts, so their pages give 404.
-//   - The start page lists the tenants of the user. A user with one tenant and no administration
-//     goes straight to that tenant.
+//   - The start page of the portal (/portal/) lists the tenants of the user. A user with one tenant
+//     and no administration goes straight to the wiki home of that tenant.
 //   - Register a key: "Register key" opens a form with the user ID, the display name (needed for a
 //     new user), the kind and the base64 public key that "office key show" prints. It calls
 //     CreateUser for a new user and AddKey for a known one. A refusal shows its message on the

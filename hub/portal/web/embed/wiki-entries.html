@@ -1,4 +1,5 @@
-{{if .}}<table class="wiki"><tr><th>Artifact</th><th>Summary</th><th>Tags</th></tr>
-{{range .}}<tr data-entry="{{.Path}}"><td><a class="name" href="{{.Href}}">{{.Title}}</a>{{if .Source}} <span class="badge imported">source</span>{{end}}<br><small><code>{{.Path}}</code></small></td>
-<td>{{.Summary}}</td><td><div class="chips">{{range .Tags}}<a class="chip" href="{{.Href}}" data-tag="{{.Tag}}">{{.Tag}}</a>{{end}}</div></td></tr>
-{{end}}</table>{{end}}
+{{if .}}<div class="db-table" data-mobile-variant="list"><table class="wiki">
+<thead class="db-table-head"><tr class="db-table-row"><th class="db-table-header-cell">Artifact</th><th class="db-table-header-cell">Summary</th><th class="db-table-header-cell">Tags</th></tr></thead>
+<tbody class="db-table-body">{{range .}}<tr class="db-table-row" data-entry="{{.Path}}"><td class="db-table-data-cell" data-header="Artifact"><div class="cell"><a class="db-link name" data-wrap="true" href="{{.Href}}">{{.Title}}</a>{{if .Source}} <span class="db-badge" data-semantic="informational" data-emphasis="weak">source</span>{{end}}<br><small><code>{{.Path}}</code></small></div></td>
+<td class="db-table-data-cell" data-header="Summary"><div class="cell">{{.Summary}}</div></td><td class="db-table-data-cell" data-header="Tags"><div class="cell"><div class="tags">{{range .Tags}}<a class="chip" href="{{.Href}}" data-tag="{{.Tag}}">{{.Tag}}</a>{{end}}</div></div></td></tr>
+{{end}}</tbody></table></div>{{end}}

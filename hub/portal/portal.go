@@ -293,8 +293,12 @@ func (h *Handler) keys(w http.ResponseWriter, r *http.Request) {
 	}
 	keys := keyRows(res.GetUsers())
 	notice := map[string]string{"registered": "The key is registered.", "revoked": "The key is revoked."}[r.URL.Query().Get("done")]
-	h.page(w, c.me, web.KeysPath, "", map[string]any{"Title": "Users and keys", "Section": "Administration", "Keys": keys, "Notice": notice})
+	h.page(w, c.me, web.KeysPath, "", map[string]any{"Title": "Users and keys", "Section": "Administration", "Keys": keys, "Notice": notice,
+		"Action": actionView{Href: web.NewKeyPath, Label: "Register key"}})
 }
+
+// actionView is the one action of the page header: a link that looks like the main button.
+type actionView struct{ Href, Label string }
 
 // tenantView is a tenant as the page shows it.
 type tenantView struct {

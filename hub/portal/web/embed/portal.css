@@ -1,81 +1,149 @@
-:root { color-scheme: light dark; --bg: #fafaf8; --text: #111; --muted: #777; --line: #e4e4df; --soft: #f0f0ec; --ink: #111; --on-ink: #fff;
-  --live: #1f8a52; --rec: #c0392b; --warn: #b7791f; }
-@media (prefers-color-scheme: dark) { :root { --bg: #0c0c0d; --text: #ececec; --muted: #8a8a90; --line: #26262a; --soft: #17171a; --ink: #ececec; --on-ink: #0c0c0d;
-  --live: #3ddc97; --rec: #ff6b5e; --warn: #f5b84b; } }
+/* The portal pages: layout and what the DB UX base (base.css) does not give. Colours, type and
+   sizes come from the tokens of base.css. The pages have no inline styles (style-src 'self'). */
+:root { --muted: var(--db-adaptive-on-bg-basic-emphasis-70-default); --line: var(--db-adaptive-on-bg-basic-emphasis-60-default);
+  --soft: var(--db-adaptive-bg-basic-level-2-default); --ink: var(--db-adaptive-on-bg-basic-emphasis-100-default);
+  --crit: var(--db-critical-origin-default); --warn: var(--db-warning-on-bg-basic-emphasis-80-default); }
 * { box-sizing: border-box; }
 html { font-size: clamp(15px, 1.1vw, 24px); }
-body { margin: 0; background: var(--bg); color: var(--text); font-family: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif; line-height: 1.5; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
-nav { border-right: 1px solid var(--line); padding: 1.6rem 1.2rem; }
-.brand { display: flex; align-items: center; gap: 0.7rem; font-weight: 600; margin-bottom: 0.6rem; color: var(--text); text-decoration: none; }
-.me { color: var(--muted); font-size: 0.85rem; margin: 0 0 1.4rem 1.8rem; }
-a.name { color: var(--text); }
-.logo { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--ink); }
-.eyebrow, h2 { margin: 0; font-size: 0.7rem; font-weight: 500; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); }
-nav .eyebrow { margin: 1.4rem 0.6rem 0.4rem; }
-nav a { display: block; padding: 0.4rem 0.6rem; color: var(--muted); text-decoration: none; border-left: 2px solid transparent; }
-nav a.on { color: var(--text); border-left-color: var(--ink); font-weight: 600; }
-main { padding: 2rem 3rem 3rem; max-width: 70rem; }
-h1 { margin: 0.2rem 0 1.6rem; font-size: 1.8rem; font-weight: 400; font-family: Georgia, "Times New Roman", serif; }
-table { width: 100%; border-collapse: collapse; }
-th { text-align: left; padding: 0.6rem 0.8rem; font-size: 0.7rem; font-weight: 500; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--text); }
-td { padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.who { display: flex; align-items: center; gap: 0.8rem; }
-.avatar { flex: none; width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--text); display: grid; place-items: center; font-size: 0.68rem; font-weight: 600; }
-.avatar::before { content: attr(data-initials); }
-.avatar.agent { border-radius: 0; }
-.name { font-weight: 600; }
-small, .muted { color: var(--muted); }
-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; color: var(--muted); }
-.badge { display: inline-flex; align-items: center; gap: 0.4em; font-size: 0.75rem; font-weight: 500; padding: 0 0.6em; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); }
-.badge::before { content: ""; width: 0.5em; height: 0.5em; border-radius: 50%; background: currentColor; }
-.badge.active { color: var(--live); border-color: currentColor; }
-.badge.revoked { color: var(--rec); border-color: currentColor; }
-.badge.admin { color: var(--text); border-color: var(--text); }
+body { margin: 0; line-height: 1.5; display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
+.skip { position: absolute; inset-inline-start: 0.5rem; inset-block-start: -4rem; padding: 0.4rem 0.8rem; background: var(--soft); z-index: 10; }
+.skip:focus { inset-block-start: 0.5rem; }
+
+/* Navigation: a column on wide screens, a strip above the page on narrow ones. A link never wraps. */
+nav.side { padding: 1.5rem 1rem; border-inline-end: 1px solid var(--line); position: sticky; inset-block-start: 0; align-self: start;
+  max-block-size: 100vh; overflow-y: auto; min-inline-size: 0; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.logo { flex: none; inline-size: 1.1rem; block-size: 1.1rem; border-radius: 50%; background: var(--db-brand-origin-default); }
+.me { margin: 0.2rem 0 0 1.7rem; color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+.eyebrow { margin: 0; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+nav.side .group { margin-block-start: 1.4rem; }
+nav.side .group .eyebrow { margin: 0 0 0.3rem 0.4rem; overflow-wrap: anywhere; }
+nav.side .db-navigation > menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+nav.side .db-navigation-item { inline-size: 100%; }
+nav.side .db-navigation-item a { white-space: nowrap; justify-content: flex-start; text-align: start; }
+nav.side .db-navigation-item::after { display: none; }
+nav.side .db-navigation-item a[aria-current="page"] { background-color: var(--soft); }
+@media (max-width: 59.99em) {
+  body { display: block; }
+  nav.side { position: static; max-block-size: none; overflow: visible; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1.5rem;
+    padding: 0.6rem 1rem; border-inline-end: 0; border-block-end: 1px solid var(--line); }
+  .me { margin: 0; }
+  nav.side .group { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
+  nav.side .group .eyebrow { margin: 0; white-space: nowrap; }
+  nav.side .db-navigation > menu { flex-direction: row; flex-wrap: wrap; }
+  nav.side .db-navigation-item { inline-size: auto; }
+  nav.side .db-navigation-item a[aria-current="page"] { text-decoration: underline; text-underline-offset: 0.25em; }
+}
+
+main { padding: 2rem 3rem 3rem; max-inline-size: 72rem; min-inline-size: 0; }
+@media (max-width: 59.99em) { main { padding: 1.25rem 1rem 2.5rem; } }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; margin-block-end: 1.5rem; }
+.page-head h1 { margin: 0.1rem 0 0; overflow-wrap: anywhere; }
+.action-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+h2 { margin: 1.8rem 0 0.6rem; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.muted, small { color: var(--muted); }
 .empty { color: var(--muted); }
-h2 { margin: 1.6rem 0 0.6rem; }
-.chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.chip { font-size: 0.8rem; padding: 0 0.55em; border: 1px solid var(--line); border-radius: 99px; }
-.chip.agent { border-radius: 0; }
-.badge.imported { color: var(--warn); border-color: currentColor; }
-.back { margin: -1rem 0 1rem; }
-.prose { max-width: 46rem; }
-.prose > :first-child { margin-top: 0; }
-ol.records, ol.transcript { list-style: none; margin: 0; padding: 0; max-width: 54rem; }
-ol.records li { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
-ol.transcript li { display: grid; grid-template-columns: 4.6rem 9rem minmax(0, 1fr) auto; gap: 0.8rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.back { margin: 1rem 0; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+
+summary { cursor: pointer; }
+.db-notification { margin-block-end: 1.25rem; max-inline-size: 40rem; }
+
+/* Wiki home: the bar, the health tiles and the lists */
+.wikibar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; margin-block-end: 1.5rem; }
+/* The sub-navigation of the wiki: a strip of tab-like links. It scrolls sideways when it is too narrow. */
+.subnav { display: flex; flex-wrap: nowrap; gap: 0.25rem; overflow-x: auto; max-inline-size: 100%; border-block-end: 1px solid var(--line); }
+.subnav a { flex: none; padding: 0.5rem 0.9rem; margin-block-end: -1px; border-block-end: 3px solid transparent; text-decoration: none; white-space: nowrap; color: var(--muted); }
+.subnav a:hover { color: var(--ink); background-color: var(--soft); }
+.subnav a[aria-current="page"] { color: var(--ink); font-weight: 700; border-block-end-color: var(--ink); }
+.wikibar form { flex: 1 1 16rem; max-inline-size: 26rem; flex-direction: row; inline-size: auto; align-items: center; }
+.wikibar .db-input { flex: 1; min-inline-size: 0; }
+/* The search field shows its placeholder only: no icon font is shipped, so the base icons are off and the room they take is given back. */
+.wikibar .db-input:has(input[type=search]) { --db-form-component-padding-inline-start: var(--db-spacing-fixed-sm); --db-form-component-padding-inline-end: var(--db-spacing-fixed-sm); }
+.db-input input::-webkit-search-cancel-button, .db-input input::-webkit-search-decoration { display: none !important; }
+.section-title { margin-block-start: 2rem; }
+.tiles { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; }
+.tiles .db-card { padding: 0; }
+.tiles .tile { display: flex; flex-direction: column; padding: 0.9rem 1rem; text-decoration: none; color: var(--ink); }
+.tiles .tile:hover .tile-label { text-decoration: underline; }
+.tile-count { font-size: 1.9rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile-label { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-block-end: 0.4rem; }
+ul.refs { list-style: none; margin: 0; padding: 0; max-inline-size: 54rem; }
+ul.refs li { padding: 0.4rem 0; border-block-end: 1px solid var(--line); }
+.db-table small { overflow-wrap: anywhere; }
+.db-badge, .db-tag { white-space: nowrap; }
+
+/* People and keys */
+.who { display: flex; align-items: center; gap: 0.8rem; }
+.avatar { flex: none; inline-size: 2rem; block-size: 2rem; border-radius: 50%; border: 1px solid var(--ink); display: grid; place-items: center; font-size: 0.68rem; font-weight: 600; }
+.avatar::before { content: attr(data-initials); }
+.avatar.agent { border-radius: 0.3rem; }
+
+/* A session and an artifact */
+.facts { max-inline-size: 38rem; margin: 0 0 1.4rem; }
+.facts dt { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-block-start: 0.8rem; }
+.facts dd { margin: 0.1rem 0 0; overflow-wrap: anywhere; }
+.prose { max-inline-size: 46rem; overflow-wrap: anywhere; }
+.prose > :first-child { margin-block-start: 0; }
+.prose pre, .prose table { max-inline-size: 100%; overflow-x: auto; display: block; }
+ol.records, ol.transcript { list-style: none; margin: 0; padding: 0; max-inline-size: 54rem; }
+ol.records li { padding: 0.6rem 0; border-block-end: 1px solid var(--line); }
+ol.transcript li { display: grid; grid-template-columns: 4.6rem 9rem minmax(0, 1fr) auto; gap: 0.8rem; padding: 0.35rem 0; border-block-end: 1px solid var(--line); }
 ol.transcript time { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .speaker { font-weight: 600; overflow-wrap: anywhere; }
 .corrected { color: var(--muted); }
-.toolbar { display: flex; justify-content: flex-end; margin: -3.2rem 0 1.4rem; }
-.button, button { font: inherit; font-size: 0.9rem; font-weight: 500; padding: 0.4rem 1.1rem; border: 1px solid var(--ink); border-radius: 0; background: var(--ink); color: var(--on-ink); text-decoration: none; cursor: pointer; }
-.button.quiet, button.quiet { background: none; color: var(--text); border-color: var(--line); }
-button.danger { background: var(--rec); border-color: var(--rec); color: #fff; }
-.link { color: var(--muted); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 0.2em; }
-form.stack { display: flex; flex-direction: column; gap: 1.2rem; max-width: 34rem; }
-label { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 600; font-size: 0.9rem; }
-label small { font-weight: 400; }
-input, select, textarea { font: inherit; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 0; background: var(--bg); color: var(--text); }
-input:focus, select:focus, textarea:focus { outline: 1px solid var(--ink); border-color: var(--ink); }
-textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; min-height: 4.5rem; }
-.buttons { display: flex; gap: 0.8rem; align-items: center; }
-.notice, .error { margin: 0 0 1.4rem; padding: 0.6rem 1rem; border-left: 3px solid var(--live); background: var(--soft); max-width: 40rem; }
-.error { border-left-color: var(--rec); }
-.facts { max-width: 34rem; margin: 0 0 1.4rem; }
-.facts dt { font-size: 0.7rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin-top: 0.8rem; }
-.facts dd { margin: 0.1rem 0 0; }
-.placeholder { max-width: 30rem; padding: 2rem 0; }
-pre.artifact { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); padding: 0.8rem 1rem; max-width: 54rem; }
-summary { cursor: pointer; }
-[data-actions] { margin: 0 0 1.4rem; }
-.placeholder p { color: var(--muted); }
-.wikibar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin: -0.6rem 0 1.6rem; }
-.wikibar form { display: flex; gap: 0.5rem; }
-.wikibar a.on { color: var(--text); font-weight: 600; text-decoration: none; }
-a.chip { color: var(--text); text-decoration: none; }
-a.chip.on { border-color: var(--ink); font-weight: 600; }
-.chip small { margin-left: 0.1em; }
-ul.refs { list-style: none; margin: 0; padding: 0; max-width: 54rem; }
-ul.refs li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 39.99em) { ol.transcript li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+pre.artifact { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); padding: 0.8rem 1rem; max-inline-size: 54rem; }
+.callout { max-inline-size: 40rem; margin: 0 0 1.4rem; padding: 0.6rem 1rem; border-inline-start: 3px solid var(--line); background: var(--soft); }
+.callout.critical { border-inline-start-color: var(--crit); }
+
+/* Forms and actions. A group of buttons wraps as a whole; a button never wraps its label. */
+.form-narrow { max-inline-size: 34rem; }
+.db-button { white-space: nowrap; }
+.db-stack[data-actions] { margin: 0 0 1.4rem; }
+.db-stack[data-width=auto] { inline-size: fit-content; }
+.db-input small, .db-select small, .db-textarea small { color: var(--muted); }
+.db-textarea textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; min-block-size: 4.5rem; }
+/* A danger action is the brand button in the critical colour. */
+.db-button.danger { --db-brand-origin-default: var(--db-critical-origin-default); --db-brand-origin-hovered: var(--db-critical-origin-hovered);
+  --db-brand-origin-pressed: var(--db-critical-origin-pressed); --db-brand-on-origin-default: var(--db-critical-on-origin-default);
+  --db-brand-on-bg-basic-emphasis-70-default: var(--db-critical-origin-default); }
+
 body.error { display: block; }
 body.error main { padding: 4rem 3rem; }
 body.error h1 { color: var(--warn); }
+
+/* A table cell holds one block, so that its text, links and badges flow as one piece. */
+.db-table-data-cell > .cell { min-inline-size: 0; overflow-wrap: anywhere; }
+/* Column proportions of the tables with long content (the track variables are the ones of the table). */
+table.wiki { --db-table-column-size-0: 3fr; --db-table-column-size-1: 3fr; --db-table-column-size-2: 2fr; }
+table.sessions { --db-table-column-size-0: 3fr; --db-table-column-size-1: 1fr; --db-table-column-size-2: 1fr; --db-table-column-size-3: 3fr; }
+
+/* Inline code is a quiet monospace span. The base paints code and links that hold only code in the
+   inverted colours (black on white); these rules take that back with the same selectors. */
+code:not([class]), a:has(code:not([class]):only-child), a:has(code:not([class]):only-child):hover, a:has(code:not([class]):only-child):active {
+  background-color: transparent; color: inherit; }
+code, code:not([class]) { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; overflow-wrap: anywhere;
+  background-color: var(--soft); color: inherit; padding: 0.05em 0.35em; border-radius: var(--db-border-radius-xs); }
+pre:not([class]):has(code) { background-color: var(--soft); color: inherit; }
+pre code, pre code:not([class]) { background-color: transparent; padding: 0; }
+
+/* Chips: a tag of the filter and a tag in a list are links. Each is an outlined pill; the active tag of the
+   filter is filled. All chips have the same padding, so the filled one is as large as the others. */
+.chip { display: inline-block; box-sizing: border-box; min-block-size: 1.75rem; max-inline-size: 100%; padding: 0.2rem 0.7rem; line-height: 1.3;
+  border: 1px solid var(--db-adaptive-on-bg-basic-emphasis-70-default); border-radius: var(--db-border-radius-sm); background-color: transparent;
+  color: var(--ink); font-size: 0.85rem; font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  vertical-align: middle; }
+.chip:hover { background-color: var(--soft); }
+.chip small { color: var(--muted); font-size: inherit; font-weight: 400; line-height: inherit; margin-inline-start: 0.2em; }
+.chip[aria-current="true"], .chip[aria-current="true"]:hover { background-color: var(--db-brand-origin-default); border-color: var(--db-brand-origin-default);
+  color: var(--db-brand-on-origin-default); }
+.chip[aria-current="true"] small { color: inherit; opacity: 0.8; }
+.tags .db-tag { max-inline-size: 100%; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A select shows a caret that is drawn with borders: no icon font is shipped. */
+.db-select { position: relative; }
+.db-select::after { content: ""; position: absolute; inset-inline-end: 0.9rem; inset-block-start: 50%; inline-size: 0.5rem; block-size: 0.5rem;
+  border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.db-select select { padding-inline-end: 2.2rem; }

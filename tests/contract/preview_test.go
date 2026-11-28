@@ -35,8 +35,9 @@ var previewAnchors = map[string][]string{
 	"stage-error-other-session.html":  {`data-status="403"`},
 	"portal-home.html":                {"data-nav=", "data-tenant="},
 	"portal-home-empty.html":          {`data-empty="tenants"`},
-	"portal-tenant.html":              {"data-session=", "data-running", "data-imported", "data-deleted", "data-participant=", "data-role"},
-	"portal-tenant-empty.html":        {`data-empty="sessions"`},
+	"portal-sessions.html":            {"data-session=", "data-running", "data-imported", "data-deleted", "data-participant=", "data-role"},
+	"portal-sessions-deleted.html":    {"data-deleted", "data-session="},
+	"portal-sessions-empty.html":      {`data-empty="sessions"`},
 	"portal-session-open.html":        {`data-release="open"`, "data-minutes"},
 	"portal-session-waiting.html":     {`data-release="waiting"`, "data-deadline", `data-form="release"`, `data-form="object"`},
 	"portal-session-held.html":        {`data-release="held"`},
@@ -47,7 +48,8 @@ var previewAnchors = map[string][]string{
 	"portal-session-imported.html":    {"data-origin"},
 	"portal-session-deleted.html":     {`data-form="restore"`},
 	"portal-session-quotes.html":      {"data-quotes", `data-form="release-anyway"`, "data-error"},
-	"portal-wiki-index.html":          {"data-tags", "data-tag-filter=", "data-entry=", "data-wikibar"},
+	"portal-wiki-index.html":          {"data-tags", "data-tag-filter=", "data-entry=", "data-wikibar", `data-count="queue"`, `data-count="broken"`, `data-count="minutes"`, "data-needs-review"},
+	"portal-wiki-healthy.html":        {`data-count="queue"`, "data-entry="},
 	"portal-wiki-tag.html":            {`data-filter="customers"`},
 	"portal-wiki-empty.html":          {`data-empty="wiki"`},
 	"portal-wiki-artifact.html":       {"data-kind", "data-status", "data-owner", "data-review=", "data-front-matter", "data-content", "data-link=", "data-broken-link", "data-last-change", "data-released"},
@@ -62,7 +64,7 @@ var previewAnchors = map[string][]string{
 	"portal-wiki-queue.html":          {"data-entry="},
 	"portal-wiki-queue-empty.html":    {`data-empty="queue"`},
 	"portal-members.html":             {"data-member=", "data-nav="},
-	"portal-member-tenant.html":       {"data-nav=", "data-session="},
+	"portal-member-sessions.html":     {"data-nav=", "data-session="},
 	"portal-admin-keys.html":          {"data-key=", "data-participant=", "data-notice"},
 	"portal-admin-keys-empty.html":    {"data-nav="},
 	"portal-admin-key-new.html":       {`data-form="register"`, "data-error"},
@@ -114,14 +116,14 @@ func TestPreviewWritesEveryFixturePage(t *testing.T) {
 		}
 	}
 	// A page of the portal links to the other pages by file, so the folder works as it is.
-	if tenant := readPreviewFile(t, filepath.Join(out, "portal-tenant.html")); !strings.Contains(tenant, `href="portal-wiki-index.html"`) {
-		t.Errorf("the navigation of portal-tenant.html does not link the wiki page by file")
+	if tenant := readPreviewFile(t, filepath.Join(out, "portal-sessions.html")); !strings.Contains(tenant, `href="portal-wiki-index.html"`) {
+		t.Errorf("the navigation of portal-sessions.html does not link the wiki page by file")
 	}
 	// The style sheets that the pages link are written next to the pages and linked by their
 	// relative path, so the folder works as it is.
 	for _, c := range []struct{ page, dir, own string }{
 		{"stage-live.html", "stage/assets/", "stage"}, {"stage-error.html", "stage/assets/", "stage"},
-		{"portal-tenant.html", "portal/assets/", "portal"}, {"portal-error.html", "portal/assets/", "portal"},
+		{"portal-sessions.html", "portal/assets/", "portal"}, {"portal-error.html", "portal/assets/", "portal"},
 	} {
 		page := readPreviewFile(t, filepath.Join(out, c.page))
 		sheets := regexp.MustCompile(`<link rel="stylesheet" href="(`+regexp.QuoteMeta(c.dir)+`(?:base|`+c.own+`)-[0-9a-f]{12}\.css)">`).FindAllStringSubmatch(page, -1)
@@ -140,7 +142,7 @@ func TestPreviewWritesEveryFixturePage(t *testing.T) {
 		readPreviewFile(t, filepath.Join(out, filepath.FromSlash(c.dir), "third-party-notices.txt"))
 	}
 	// The pages are static: no reload script, no stream.
-	for _, name := range []string{"stage-live.html", "portal-tenant.html", "index.html"} {
+	for _, name := range []string{"stage-live.html", "portal-sessions.html", "index.html"} {
 		if strings.Contains(readPreviewFile(t, filepath.Join(out, name)), "__version") {
 			t.Errorf("%s has the reload script of the live preview", name)
 		}
@@ -226,9 +228,9 @@ func TestPreviewServesStageAndPortal(t *testing.T) {
 	for _, c := range []struct{ path, want string }{
 		{"/", `data-preview-page="stage-live.html"`},
 		{"/stage/weekly-planning", `data-participant="ada"`},
-		{"/portal/t/acme/", `data-session="weekly-planning"`},
-		{"/portal/t/acme/wiki", "data-tag-filter="},
-		{"/portal/t/acme/wiki?tag=customers", `data-filter="customers"`},
+		{"/portal/t/acme/sessions", `data-session="weekly-planning"`},
+		{"/portal/t/acme/", "data-tag-filter="},
+		{"/portal/t/acme/?tag=customers", `data-filter="customers"`},
 		{"/portal-admin-keys.html", "data-key="},
 	} {
 		res, body := get(c.path)

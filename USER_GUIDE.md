@@ -331,8 +331,9 @@ keeps at least one tenant admin, and the hub at least one system admin.
 The last key of a user cannot be revoked.
 
 Every user has a web portal in the browser. It shows what your key may see: your tenants, the
-sessions of a tenant in which you took part (a tenant admin sees all of them), the wiki of a tenant
-to its members (see [Work on documents](#work-on-documents)), the members of a tenant to its
+wiki of a tenant on its start page and the sessions of a tenant in which you took part (a tenant
+admin sees all of them) on a page of their own, both to its members (see
+[Work on documents](#work-on-documents)), the members of a tenant to its
 tenant admins, and the administration to system admins. There a system
 admin lists all users and keys, creates a user or adds a key with a form, and revokes a key after a
 confirmation, and sees the tenants and the system admins, read only. Tenants and memberships stay
@@ -699,10 +700,13 @@ To work on the files with your own tools, or to let an agent with a shell do it,
 [Work on files in a local directory](#work-on-files-in-a-local-directory).
 
 **Read the wiki in the portal.** All released artifacts of a tenant form its wiki. Every member
-reads it in the portal (`office portal link`), under **Wiki** in the navigation:
+reads it in the portal (`office portal link`). The start page of your tenant is the home of the
+wiki, and **Wiki** in the navigation leads back to it:
 
-- **Index**: every artifact with its title, summary and tags. Click a tag to see only the
-  artifacts with it; the number next to a tag counts its artifacts.
+- **Home**: three tiles count the ingest queue, the broken links and the minutes that no document
+  cites yet. Under **Needs review** you find these minutes. Below, every artifact shows with its
+  title, summary and tags. Click a tag to see only the artifacts with it; the number next to a tag
+  counts its artifacts.
 - **An artifact**: its text, with the links between artifacts as links between pages of the portal,
   its links and the pages that link to it (backlinks). A document also shows the sources it cites;
   a decision, minutes or a note shows the documents that cite it. A document shows its front
@@ -914,7 +918,7 @@ office meeting end
 - After `office meeting end`, what the session created waits for its release; see the next section.
 - `office session list` lists the sessions in which you took part or that you imported, the newest
   first, with start, end and participants; a tenant admin sees every session of the tenant. The
-  portal shows the same list on the page of the tenant (`office portal link`). Open a session there
+  portal shows the same list under **Sessions** in the navigation (`office portal link`). Open a session there
   to read it: its minutes, decisions, tasks, notes and transcript, and its release with the staged
   artifacts. Sentences off the record do not appear.
 - A decision or a note is linked to a session only with `--session`, and only a participant of

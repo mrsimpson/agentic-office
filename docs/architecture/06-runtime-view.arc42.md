@@ -419,8 +419,9 @@ sequenceDiagram
 
 A user asks for a link with the CLI. The identity part creates a code that works once and returns
 the link. The user opens it in a browser. The portal swaps the code for an access token of the
-key, keeps the token and shows the start page of the tenant that the link names. Every page
-then asks the interfaces of the hub with this token: for example the meeting session for the
+key, keeps the token and shows the start page of the tenant that the link names, which is the
+home of its wiki. Every page then asks the interfaces of the hub with this token: for example the
+wiki for the pages, the ingest queue and the broken links, or the meeting session for the
 sessions that the user may see. A used, expired or unknown code gives an error page.
 
 ```arc42
@@ -428,7 +429,7 @@ sessions that the user may see. A used, expired or unknown code gives an error p
 id: rs-user-opens-portal
 title: A user opens the portal
 trigger: A user asks for a portal link
-involves: bb-cli, bb-client-core, bb-identity, bb-portal, bb-session-service, bb-participant-client, bb-office-hub
+involves: bb-cli, bb-client-core, bb-identity, bb-portal, bb-wiki, bb-participant-client, bb-office-hub
 :::
 ```
 
@@ -437,7 +438,7 @@ involves: bb-cli, bb-client-core, bb-identity, bb-portal, bb-session-service, bb
 id: seq-user-opens-portal
 notation: mermaid-sequence
 scenario: rs-user-opens-portal
-aliases: actor_human=actor-human, bb_cli=bb-cli, bb_identity=bb-identity, bb_portal=bb-portal, bb_session_service=bb-session-service
+aliases: actor_human=actor-human, bb_cli=bb-cli, bb_identity=bb-identity, bb_portal=bb-portal, bb_wiki=bb-wiki
 :::
 ```
 
@@ -447,21 +448,21 @@ sequenceDiagram
     participant bb_cli as office CLI
     participant bb_identity as Identity
     participant bb_portal as Portal
-    participant bb_session_service as Meeting session
+    participant bb_wiki as Wiki
     actor_human->>bb_cli: ask for a portal link
     bb_cli->>bb_identity: create portal link
     bb_identity-->>bb_cli: link with a code that works once
     actor_human->>bb_portal: opens the link in a browser
     bb_portal->>bb_identity: exchange the code
     bb_identity-->>bb_portal: access token of the key
-    bb_portal->>bb_session_service: list the sessions that I may see, with the token
-    bb_session_service-->>bb_portal: sessions with start, end and participants
-    bb_portal-->>actor_human: start page of the tenant
+    bb_portal->>bb_wiki: pages, ingest queue and broken links of the tenant, with the token
+    bb_wiki-->>bb_portal: artifacts, sources that no document cites, links that lead nowhere
+    bb_portal-->>actor_human: start page of the tenant: the wiki home
 ```
 
 ## A user reads a session in the portal
 
-A user opens a session from the list on the page of a tenant. The portal reads the log of the
+A user opens a session from the sessions page of a tenant. The portal reads the log of the
 session from the session stream with the token of the user. The meeting session answers only who
 may read the session (`concept-multi-tenancy`); for everybody else the session does not exist,
 and the portal shows that. A sentence off the record comes as a placeholder and does not appear.
@@ -473,7 +474,7 @@ was opened.
 :::runtime-scenario
 id: rs-user-reads-session
 title: A user reads a session in the portal
-trigger: A user opens a session from the list of a tenant
+trigger: A user opens a session from the sessions page of a tenant
 involves: bb-portal, bb-session-service, bb-records, bb-tasks, bb-office-hub
 :::
 ```

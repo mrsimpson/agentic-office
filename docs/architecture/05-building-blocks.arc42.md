@@ -516,8 +516,13 @@ path: hub/wiki/api
 ### Portal
 
 A browser view for every user of the hub (`dec-web-portal`), in the design of the stage
-(`dec-ui-base`). It opens on the wiki of the tenant; the sessions of the tenant are a page of their
-own. It shows what the key of the user may see:
+(`dec-ui-base`). It exists to browse the wiki of a tenant and to check that what the office knows
+is ingested; reading the minutes is its key interaction. The start page of a tenant is the home of
+its wiki: the size of the ingest queue, the number of broken links, the minutes that no document
+cites yet, the tags, the pages and the search. The sessions of the tenant are a page of their own;
+an ended session is a read-only archive. The navigation offers the wiki, the sessions, the members
+(tenant admins only), a switch to the other tenants of the user and, for a system admin, the
+administration. It shows what the key of the user may see:
 
 - every member of a tenant: the sessions that the member may read (`concept-multi-tenancy`),
   read-only, with their transcript and their artifacts; the released artifacts of the tenant; and

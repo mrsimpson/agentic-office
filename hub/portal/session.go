@@ -131,8 +131,8 @@ func (h *Handler) sessionPage(w http.ResponseWriter, r *http.Request, c *backend
 			// The released artifacts of a session are for every member (concept-session-release).
 			if rel, rerr := release(ctx, cc, tenant, sid); rerr == nil {
 				data := map[string]any{"Title": sid, "Section": "Session", "Mode": "session",
-					"Session": sessionView{SessionId: sid, Limited: true, Release: rel}, "Back": web.TenantPath(tenant)}
-				render(w, extra.status, c.me, web.TenantPath(tenant), tenant, data)
+					"Session": sessionView{SessionId: sid, Limited: true, Release: rel}, "Back": web.SessionsPath(tenant)}
+				render(w, extra.status, c.me, web.SessionsPath(tenant), tenant, data)
 				return
 			}
 		}
@@ -221,8 +221,8 @@ func (h *Handler) sessionPage(w http.ResponseWriter, r *http.Request, c *backend
 	if q := extra.refusal; q != nil {
 		v.Release.Quotes, v.Release.QuoteToken, v.Release.AnywayCommand = q.GetQuotes(), q.GetQuoteToken(), extra.refusedCmd
 	}
-	render(w, extra.status, c.me, web.TenantPath(tenant), tenant, map[string]any{"Title": sid, "Section": "Session", "Mode": "session",
-		"Session": v, "Back": web.TenantPath(tenant), "CSRF": csrf(ck.Value), "Notice": extra.notice, "Error": extra.error})
+	render(w, extra.status, c.me, web.SessionsPath(tenant), tenant, map[string]any{"Title": sid, "Section": "Session", "Mode": "session",
+		"Session": v, "Back": web.SessionsPath(tenant), "CSRF": csrf(ck.Value), "Notice": extra.notice, "Error": extra.error})
 }
 
 // listAll reads every page of a list of records that pages by the ID of the last record.

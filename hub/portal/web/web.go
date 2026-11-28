@@ -5,7 +5,9 @@
 //
 //	GET  /portal/login?code=<code>        swaps the code of a portal link for a session
 //	GET  /portal/                         the start page: the tenants of the user
-//	GET  /portal/t/<tenant>/              the start page of a tenant: the role and the sessions
+//	GET  /portal/t/<tenant>/              the start page of a tenant: the wiki home (health tiles, minutes
+//	                                      that wait for review, tags, pages); ?tag=<tag> filters it
+//	GET  /portal/t/<tenant>/sessions      the sessions of a tenant; ?deleted=1 shows deleted ones too
 //	GET  /portal/t/<tenant>/s/<session>   one session: transcript, minutes, records, release
 //	POST /portal/t/<tenant>/s/<session>/release  releases the session (a human who took part)
 //	POST /portal/t/<tenant>/s/<session>/trim     cuts an ended session off after an event
@@ -13,7 +15,6 @@
 //	POST /portal/t/<tenant>/s/<session>/restore  restores a deleted session
 //	POST /portal/t/<tenant>/s/<session>/object   objects to the release (a human who took part)
 //	GET  /portal/t/<tenant>/members       the members of a tenant (tenant admins)
-//	GET  /portal/t/<tenant>/wiki          the index of the wiki of a tenant; ?tag=<tag> filters it
 //	GET  /portal/t/<tenant>/wiki/a/<path> one artifact of the wiki, with its links and backlinks
 //	GET  /portal/t/<tenant>/wiki/search   searches the wiki; ?q=<words>
 //	GET  /portal/t/<tenant>/wiki/broken   the links of the wiki that lead nowhere
@@ -87,8 +88,11 @@ type Asset struct {
 // Path returns the address of the asset.
 func (a Asset) Path() string { return AssetPrefix + a.Name }
 
-// TenantPath is the start page of a tenant.
+// TenantPath is the start page of a tenant. It is the home of the wiki of the tenant.
 func TenantPath(tenant string) string { return TenantPrefix + url.PathEscape(tenant) + "/" }
+
+// SessionsPath is the list of the sessions of a tenant.
+func SessionsPath(tenant string) string { return TenantPrefix + url.PathEscape(tenant) + "/sessions" }
 
 // SessionPath is the page of one session of a tenant.
 func SessionPath(tenant, session string) string {
@@ -118,11 +122,14 @@ func RestorePath(tenant, session string) string { return SessionPath(tenant, ses
 // MembersPath is the page with the members of a tenant.
 func MembersPath(tenant string) string { return TenantPrefix + url.PathEscape(tenant) + "/members" }
 
-// WikiPath is the index of the wiki of a tenant.
-func WikiPath(tenant string) string { return TenantPrefix + url.PathEscape(tenant) + "/wiki" }
+// WikiPrefix is the start of the pages below the wiki home of a tenant (an artifact, the search,
+// the broken links and the ingest queue). The home itself is TenantPath.
+func WikiPrefix(tenant string) string { return TenantPrefix + url.PathEscape(tenant) + "/wiki" }
 
-// WikiTagPath is the index of the wiki of a tenant, filtered by a tag.
-func WikiTagPath(tenant, tag string) string { return WikiPath(tenant) + "?tag=" + url.QueryEscape(tag) }
+// WikiTagPath is the wiki home of a tenant, filtered by a tag.
+func WikiTagPath(tenant, tag string) string {
+	return TenantPath(tenant) + "?tag=" + url.QueryEscape(tag)
+}
 
 // WikiArtifactPath is the page of one artifact of the wiki. The path of the artifact keeps its
 // slashes; each part is escaped.
@@ -131,17 +138,17 @@ func WikiArtifactPath(tenant, artifact string) string {
 	for i, p := range parts {
 		parts[i] = url.PathEscape(p)
 	}
-	return WikiPath(tenant) + "/a/" + strings.Join(parts, "/")
+	return WikiPrefix(tenant) + "/a/" + strings.Join(parts, "/")
 }
 
 // WikiSearchPath is the search of the wiki of a tenant; the query is the parameter q.
-func WikiSearchPath(tenant string) string { return WikiPath(tenant) + "/search" }
+func WikiSearchPath(tenant string) string { return WikiPrefix(tenant) + "/search" }
 
 // WikiBrokenPath lists the links of the wiki that lead nowhere.
-func WikiBrokenPath(tenant string) string { return WikiPath(tenant) + "/broken" }
+func WikiBrokenPath(tenant string) string { return WikiPrefix(tenant) + "/broken" }
 
 // WikiQueuePath lists the sources that no document cites yet (the ingest queue).
-func WikiQueuePath(tenant string) string { return WikiPath(tenant) + "/queue" }
+func WikiQueuePath(tenant string) string { return WikiPrefix(tenant) + "/queue" }
 
 // CSP is the Content-Security-Policy of every page. The pages cannot be framed.
 const CSP = "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
