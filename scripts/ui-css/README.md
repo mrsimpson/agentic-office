@@ -54,12 +54,40 @@ encrypted file is committed, or when a committed `base.css` has an `@font-face`.
 **What you need.**
 
 - Node.js.
-- The decrypted fonts of the DB theme. Install the packages as in your other DB projects (from the
-  DB inner-source registry, or from the DB marketing portal for the password of the encrypted
-  files). The fonts are in `@db-ux-inner-source/db-theme-fonts` (or `@db-ux/db-theme-fonts`, where
-  the files are decrypted). The files must be `*.woff2`, not `*.enc`.
-- `DB_THEME_SRC`: the `node_modules` folder of a project that has these packages installed. There is
-  no default, because a path on one computer does not belong in the repository.
+- The decrypted fonts of the DB theme, in a `node_modules` folder (see "Get the decrypted fonts").
+- `DB_THEME_SRC`: the path of that `node_modules` folder. There is no default, because a path on one
+  computer does not belong in the repository. Export it in your shell profile, or pass it to
+  `make`.
+
+**Get the decrypted fonts.** The fonts are in the package `db-theme-fonts`. In the public npm
+registry the files are encrypted (`*.enc`) and need a password from the DB marketing portal. In the
+DB inner-source registry they are decrypted (`*.woff2`). These steps are *not verified against the
+registry*: the author could not reach it. Please correct this section after your first run.
+
+1. Find the registry of the scope `@db-ux-inner-source` in the `.npmrc` of a DB project that uses
+   the DB theme. It is one line: `@db-ux-inner-source:registry=<your DB inner-source registry>`.
+   This repository does not name the address, because it is public. You need to be in the DB
+   network (or on the VPN), and you may need to log in to the registry as in that project.
+2. In an empty folder, put that line into a new `.npmrc` and install the fonts:
+
+   ```
+   npm init -y
+   npm install --ignore-scripts @db-ux-inner-source/db-theme-fonts
+   ```
+
+3. Check that `node_modules/@db-ux-inner-source/db-theme-fonts/build/assets/` holds `*.woff2` files
+   and no `*.enc` files. The build stops with a clear message if it finds only `*.enc`.
+4. Set `DB_THEME_SRC` to the `node_modules` folder of that project. A DB project that already
+   has the packages installed works as well: point `DB_THEME_SRC` at its `node_modules`.
+
+If the registry is not reachable (`ENOTFOUND` or a time-out), you are not in the DB network. The
+neutral theme (`make ui-dev`) needs none of this.
+
+**Size of the first run.** `make ui-dev THEME=db` installs the tool twice: `scripts/ui-css` and
+`scripts/ui-css/db`. The second folder holds the theme package and its icon package, about 69 MB
+(measured with `npm ci --ignore-scripts`). The build does not use the icons. The output in
+`bin/ui-db-theme/` is the base style sheet and four font files of about 142 KB together (size of the
+files in the DB project that the author used).
 
 The theme style sheet comes from the public package `@db-ux/db-theme`, pinned in `db/package.json`
 and `db/package-lock.json` (version 7.3.1, the generation of the base 6.5.0). Its style sheets are
