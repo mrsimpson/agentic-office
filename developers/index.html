@@ -191,6 +191,10 @@ that the environment sets, because the tests take their environment from it.</p>
 <td>Writes the same pages as HTML files to <code dir="auto">bin/ui-preview</code> and fails when a page does not render</td>
 </tr>
 <tr>
+<td><code dir="auto">make ui-dev THEME=db</code>, <code dir="auto">make ui-preview THEME=db</code> (short: <code dir="auto">ui-dev-db</code>, <code dir="auto">ui-preview-db</code>; builds with <code dir="auto">ui-db-theme</code>)</td>
+<td>Optional and local: the same pages with the theme and fonts of the Deutsche Bahn. Needs Node.js and <code dir="auto">DB_THEME_SRC</code> (see <a href="https://github.com/mrsimpson/agentic-office/blob/main/scripts/ui-css/README.md"><code dir="auto">scripts/ui-css/README.md</code></a>). The output in <code dir="auto">bin/</code> holds DB design assets: for DB use only, never commit or publish it</td>
+</tr>
+<tr>
 <td><code dir="auto">make ui-css</code></td>
 <td>Rebuilds the base style sheet of the stage and the portal from the DB UX Design System (needs Node.js; see <a href="https://github.com/mrsimpson/agentic-office/blob/main/scripts/ui-css/README.md"><code dir="auto">scripts/ui-css/README.md</code></a>). The output is committed, so the hub builds without Node.js</td>
 </tr>
