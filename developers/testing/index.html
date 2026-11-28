@@ -66,6 +66,9 @@ follows the same contract) and uses only its interfaces. <code dir="auto">contra
 restarts it with the same file. <code dir="auto">Hub.Participant</code> registers a key for a test
 participant and returns authenticated clients. It never imports the package that
 implements the block.</li>
+<li>Every contract test calls <code dir="auto">t.Parallel()</code> as its first statement, so that the suite runs in a few
+minutes. A test that cannot run in parallel says why in a comment right above the function,
+<code dir="auto">// not parallel: &lt;reason&gt;</code>; <code dir="auto">tests/architecture</code> fails and names every test that does neither.</li>
 <li><code dir="auto">tests/contract/stub_example_test.go</code> shows a test against a stub service.</li>
 <li><code dir="auto">tests/contract/mcp_test.go</code> starts <code dir="auto">office mcp</code> and talks to it over stdio with the MCP Go SDK
 client: every tool and its result, the log path that receives the events of all participants,

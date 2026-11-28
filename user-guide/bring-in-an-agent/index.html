@@ -211,7 +211,9 @@ so an agent cannot rewrite its own role or the role of another agent. Members ch
 their own keys.</li>
 <li><strong>Leaving ends it.</strong> The token of the agent stops working at once when you leave the tenant,
 when your key is revoked, or when a tenant admin removes the agent
-(<code dir="auto">office team-agent remove minutes</code>).</li>
+(<code dir="auto">office team-agent remove minutes</code>). The runner then stops by itself: it renews the token of the
+agent every 20 seconds, and when the hub refuses a new token for good, it ends. Usually there is
+no reason to change this interval (<code dir="auto">--token-check</code> or <code dir="auto">agent.token-check</code>, for example <code dir="auto">5s</code>).</li>
 </ul>
 <p>Any member can change a definition, and the change reaches everyone who starts the agent next.
 That is why the runner asks again after a change. Read the question each time.</p>
@@ -408,6 +410,10 @@ files in with the project. For example, <code dir="auto">agents/minutes/.office/
 (<code dir="auto">key-env</code>). So nobody finds a key in the repository. If two models need two keys, give them two
 variables, for example <code dir="auto">key-env: TYPESAFE_KEY</code> in one file and <code dir="auto">key-env: CLOUDFLARE_KEY</code> in the
 other.</p>
+<p>Two keys are rarely needed: <code dir="auto">agent.wake.timeout</code> (<code dir="auto">--decide-timeout</code>, default <code dir="auto">10s</code>) and
+<code dir="auto">agent.token-check</code> (<code dir="auto">--token-check</code>, default <code dir="auto">20s</code>). The second one sets how often the runner of a
+team agent renews the token of the agent. It has no effect for a personal agent. Usually there is no
+reason to change it.</p>
 <p>A typo stops the command and names the file, the line and the key, for example
 <code dir="auto">line 6: unknown key agent.wake.modell</code>. To see what the runner will use and where each value
 comes from, run <code dir="auto">office config show</code> in the same folder. It shows whether the key variable is
