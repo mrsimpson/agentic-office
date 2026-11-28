@@ -80,6 +80,7 @@ that the environment sets, because the tests take their environment from it.
 | `make docs-serve` | Builds the site and serves it at `http://localhost:4321/agentic-office/` |
 | `make ui-dev` | Serves the pages of the stage and the portal with fixture data at `http://127.0.0.1:8099/` (`office-hub preview`). It needs no session, no login and no Node.js. It reads the templates and style sheets from this checkout, so a change shows after a reload. The stage script does not run there, so live updates are not shown |
 | `make ui-preview` | Writes the same pages as HTML files to `bin/ui-preview` and fails when a page does not render |
+| `make ui-dev THEME=db`, `make ui-preview THEME=db` (short: `ui-dev-db`, `ui-preview-db`; builds with `ui-db-theme`) | Optional and local: the same pages with the theme and fonts of the Deutsche Bahn. Needs Node.js and `DB_THEME_SRC` (see [`scripts/ui-css/README.md`](scripts/ui-css/README.md)). The output in `bin/` holds DB design assets: for DB use only, never commit or publish it |
 | `make ui-css` | Rebuilds the base style sheet of the stage and the portal from the DB UX Design System (needs Node.js; see [`scripts/ui-css/README.md`](scripts/ui-css/README.md)). The output is committed, so the hub builds without Node.js |
 | `make lint` | Checks the Protobuf contracts with `buf lint` |
 | `make generate` | Regenerates the Go code of the contracts next to their `.proto` files |
