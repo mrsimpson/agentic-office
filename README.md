@@ -78,6 +78,9 @@ that the environment sets, because the tests take their environment from it.
 | `make performance` | Runs the quality scenarios with their timing criteria and their full lengths (build tags `e2e,performance`; about 35 minutes) and lists their numbers. Meant for the reference host |
 | `make docs` | Builds the documentation site (`docs/site/`, Starlight) into `docs/site/dist/`. It builds the programs first, because the command reference comes from their help (needs whisper.cpp and Node.js) |
 | `make docs-serve` | Builds the site and serves it at `http://localhost:4321/agentic-office/` |
+| `make ui-dev` | Serves the pages of the stage and the portal with fixture data at `http://127.0.0.1:8099/` (`office-hub preview`). It needs no session, no login and no Node.js. It reads the templates and style sheets from this checkout, so a change shows after a reload. The stage script does not run there, so live updates are not shown |
+| `make ui-preview` | Writes the same pages as HTML files to `bin/ui-preview` and fails when a page does not render |
+| `make ui-css` | Rebuilds the base style sheet of the stage and the portal from the DB UX Design System (needs Node.js; see [`scripts/ui-css/README.md`](scripts/ui-css/README.md)). The output is committed, so the hub builds without Node.js |
 | `make lint` | Checks the Protobuf contracts with `buf lint` |
 | `make generate` | Regenerates the Go code of the contracts next to their `.proto` files |
 | `make check-generated` | Fails when the committed generated code differs from what the contracts produce |
@@ -106,6 +109,7 @@ runs only when files that matter to it changed:
 | Contracts and contract tests (`make check-generated`, `make contract`) | Go code, Protobuf contracts, `go.mod`, `buf*.yaml`, `Makefile`, `tests/`, the CI workflow |
 | End-to-end tests (`make e2e-all`) | the same as the contract tests |
 | Docsite (`make docs`) | `docs/`, the user guide, the READMEs, `AGENTS.md`, `hub/`, `client/`, `go.mod`, `go.sum`, `Makefile`, the docsite scripts and workflows |
+| UI preview (`office-hub preview -out`) | `hub/stage/`, `hub/portal/`, the CI workflow; it uploads the pages as the artifact `ui-preview` and fails when a page does not render |
 | Container images build | `Dockerfile`, `.dockerignore`, `hub/`, `client/`, `go.mod`, `go.sum`, `Makefile`, the CI workflow |
 
 A skipped job counts as passed. A manual run of the workflow runs every job. The CI builds the
@@ -189,7 +193,8 @@ tests/                    external actors: may use interfaces only (see tests/RE
 docs/architecture/        the arc42 architecture
 docs/site/                the documentation site (Starlight); its pages are made at build time
 docs/testing/             manual tests (the microphone test)
-scripts/                  try-local.sh, which the user guide describes
+scripts/                  try-local.sh, which the user guide describes; ui-css/ builds the base style
+                          sheet of the stage and the portal (Node.js, development time only)
 ```
 
 ## Contracts
