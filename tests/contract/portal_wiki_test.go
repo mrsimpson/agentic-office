@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -40,8 +41,13 @@ See also [the plan](missing.md) and [the web](https://example.org/).
 <script>alert("no")</script>
 `
 
-// wikiPath is the address of a page of the wiki of a tenant in the portal.
+// wikiPath is the address of a page of the wiki of a tenant in the portal. The home of the wiki
+// is the start page of the tenant: rest is empty or a query ("?tag=x"). Every other page lies
+// below /wiki.
 func wikiPath(tenant, rest string) string {
+	if rest == "" || strings.HasPrefix(rest, "?") {
+		return "/portal/t/" + url.PathEscape(tenant) + "/" + rest
+	}
 	return "/portal/t/" + url.PathEscape(tenant) + "/wiki" + rest
 }
 
@@ -276,5 +282,86 @@ func TestPortalWikiTenants(t *testing.T) {
 	res, body := fetch(t, stage, m.srv.URL+wikiPath("acme", ""))
 	if res.StatusCode == http.StatusOK || strings.Contains(body, "acme note") {
 		t.Errorf("a stage link opens the wiki: status %d", res.StatusCode)
+	}
+}
+
+// The start page of a tenant is the home of its wiki: the health tiles, the minutes that wait for
+// review, the tag filter and the list of pages. The tiles count the same data as the pages of the
+// ingest queue and of the broken links. The minutes among the sources of the queue are listed as
+// "needs review"; a source that is no minutes is not.
+func TestPortalWikiHome(t *testing.T) {
+	srv := contracttest.StartHub(t, nil)
+	ada := srv.Participant(t, "ada", "Ada", human)
+	bob := srv.Participant(t, "bob", "Bob", human)
+	tenant := contracttest.DefaultTenant
+	home := "/portal/t/" + tenant + "/"
+
+	// An empty wiki: no tile counts anything, nothing needs review.
+	b, _, doc := openPortal(t, srv, bob, tenant)
+	if len(findAll(doc, withAttr("data-empty", "wiki"))) != 1 || len(findAll(doc, withAttr("data-needs-review", ""))) != 0 {
+		t.Errorf("the home of an empty wiki: %q", text(doc))
+	}
+	for _, c := range []string{"queue", "broken", "minutes"} {
+		if n := findAll(doc, withAttr("data-count", c)); len(n) != 1 || text(n[0]) != "0" {
+			t.Errorf("the tile %s of an empty wiki: %q", c, text(doc))
+		}
+	}
+
+	p := newPusher(t, srv, ada, "Ada", tenant)
+	p.write("notes/000001.md", `---
+schema: office.note.v1
+id: 1
+author_participant_id: ada
+author_kind: AUTHOR_KIND_HUMAN
+time: "2026-11-16T10:00:00Z"
+command_id: pushed-note-1
+tags: [pricing]
+---
+The new price for ACME.
+`)
+	p.write("minutes/000001.yaml", minutesYAML(1, "Weekly sync about the roadmap."))
+	p.write("decisions/000001.yaml", decisionYAML(1, "We hire two people."))
+	p.write("documents/pricing.md", pricingPage)
+	p.commit("add a small wiki")
+	p.mustPush()
+	waitFor(t, "the pushed artifacts in the wiki", func() bool {
+		return slices.Equal(wikiQueue(t, ada), []string{"decisions/000001.yaml", "minutes/000001.yaml"})
+	})
+
+	doc = openPage(t, b, srv, home, http.StatusOK)
+	wantList(t, "the pages of the home", entryPaths(doc), []string{"decisions/000001.yaml", "documents/pricing.md", "minutes/000001.yaml", "notes/000001.md"})
+	// The tiles count what the pages of the queue and of the broken links list.
+	queue := entryPaths(openPage(t, b, srv, wikiPath(tenant, "/queue"), http.StatusOK))
+	broken := findAll(openPage(t, b, srv, wikiPath(tenant, "/broken"), http.StatusOK), func(n *html.Node) bool { _, ok := attr(n, "data-broken"); return ok })
+	for c, want := range map[string]int{"queue": len(queue), "broken": len(broken), "minutes": 1} {
+		if n := findAll(doc, withAttr("data-count", c)); len(n) != 1 || text(n[0]) != strconv.Itoa(want) || want == 0 {
+			t.Errorf("the tile %s: want %d: %q", c, want, text(doc))
+		}
+	}
+	// The minutes that no document cites wait for review; the decision in the queue does not.
+	review := findAll(doc, func(n *html.Node) bool { _, ok := attr(n, "data-needs-review-entry"); return ok })
+	if len(review) != 1 {
+		t.Fatalf("needs review: %d entries\n%s", len(review), text(doc))
+	}
+	if v, _ := attr(review[0], "data-needs-review-entry"); v != "minutes/000001.yaml" {
+		t.Errorf("needs review lists %q", v)
+	}
+	if got := hrefs(review[0], strings.TrimSpace(text(findAll(review[0], byTag("a"))[0]))); len(got) != 1 || got[0] != wikiPath(tenant, "/a/minutes/000001.yaml") {
+		t.Errorf("the link of the minutes in needs review: %q", got)
+	}
+	// The tag filter works on the home and keeps the tiles.
+	filtered := openPage(t, b, srv, home+"?tag=pricing", http.StatusOK)
+	wantList(t, "the home tagged pricing", entryPaths(filtered), []string{"documents/pricing.md", "notes/000001.md"})
+	if len(findAll(filtered, withAttr("data-count", "queue"))) != 1 {
+		t.Errorf("the filtered home has no tiles")
+	}
+	// A page that cites the minutes takes them out of needs review.
+	p.write("documents/pricing.md", strings.Replace(pricingPage, "sources: [notes/000001.md, minutes/000009.yaml]", "sources: [notes/000001.md, minutes/000001.yaml, minutes/000009.yaml]", 1))
+	p.commit("cite the minutes")
+	p.mustPush()
+	waitFor(t, "the minutes cited", func() bool { return slices.Equal(wikiQueue(t, ada), []string{"decisions/000001.yaml"}) })
+	doc = openPage(t, b, srv, home, http.StatusOK)
+	if n := findAll(doc, withAttr("data-count", "minutes")); len(n) != 1 || text(n[0]) != "0" || len(findAll(doc, withAttr("data-needs-review", ""))) != 0 {
+		t.Errorf("the home after the citation: %q", text(doc))
 	}
 }

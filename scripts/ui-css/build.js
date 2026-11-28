@@ -35,7 +35,7 @@ const foundationFiles = [
 // Components that the pages use or will use. The component folder holds one style sheet per
 // component. Add a name here and run make ui-css to ship another component.
 const componentNames = [
-  "button", "notification", "tag", "badge", "table", "table-row", "table-head", "table-header-cell",
+  "button", "notification", "tag", "badge", "table", "table-row", "table-head", "table-body", "table-header-cell",
   "table-data-cell", "stack", "card", "section", "divider", "link", "infotext",
   "input", "select", "textarea", "checkbox",
   "navigation", "navigation-item", "tabs", "tab-list", "tab-item", "tab-panel",

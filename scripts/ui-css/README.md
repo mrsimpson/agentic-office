@@ -40,7 +40,7 @@ list of properties that the web components would set with scripts).
 
 ## Size
 
-Measured with `make ui-css` (version 6.5.0, 25 components): 568,533 bytes raw, 49,227 bytes gzip,
+Measured with `make ui-css` (version 6.5.0, 26 components): 568,641 bytes raw, 49,233 bytes gzip,
 for each copy. The page style sheets (`stage.css`, `portal.css`) come on top. The full bundle of
 the components package is 1.36 MB raw.
 

@@ -32,9 +32,13 @@ import (
 // searchLimit is the most hits that the search page shows.
 const searchLimit = 50
 
+// minutesSchema is the schema that the records part writes into the files of minutes. The wiki
+// gives it as the schema of an artifact, so it tells minutes from the other sources.
+const minutesSchema = "office.minutes.v1"
+
 // wikiView is the wiki part of a page.
 type wikiView struct {
-	Page                                         string // index, artifact, search, broken or queue
+	Page                                         string // index (the wiki home), artifact, search, broken or queue
 	IndexHref, SearchHref, BrokenHref, QueueHref string
 	Query                                        string
 	Tag                                          string // the filter of the index
@@ -42,6 +46,10 @@ type wikiView struct {
 	Artifacts                                    []entryView // the index, the hits or the queue
 	Broken                                       []brokenView
 	Artifact                                     *artifactPage
+	// The knowledge health on the home: the sources that no document cites yet, the links that lead
+	// nowhere, and the minutes among those sources. Review lists these minutes.
+	QueueCount, BrokenCount, MinutesCount int
+	Review                                []entryView
 }
 
 type tagView struct {
@@ -143,9 +151,9 @@ func (h *Handler) wikiClient(r *http.Request, tenant string) wikiv1connect.WikiS
 }
 
 // wiki serves the pages of the wiki of a tenant. page is the rest of the escaped path after
-// /portal/t/<tenant>/wiki.
+// /portal/t/<tenant>/wiki; the empty page is the home of the wiki, the start page of the tenant.
 func (h *Handler) wiki(w http.ResponseWriter, r *http.Request, c *backend, tenant, page string) {
-	v := &wikiView{IndexHref: web.WikiPath(tenant), SearchHref: web.WikiSearchPath(tenant), BrokenHref: web.WikiBrokenPath(tenant),
+	v := &wikiView{IndexHref: web.TenantPath(tenant), SearchHref: web.WikiSearchPath(tenant), BrokenHref: web.WikiBrokenPath(tenant),
 		QueueHref: web.WikiQueuePath(tenant)}
 	wiki := h.wikiClient(r, tenant)
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
@@ -163,6 +171,25 @@ func (h *Handler) wiki(w http.ResponseWriter, r *http.Request, c *backend, tenan
 			v.Tags = append(v.Tags, tagView{Tag: t.GetTag(), Count: t.GetCount(), Href: web.WikiTagPath(tenant, t.GetTag()), On: t.GetTag() == v.Tag})
 		}
 		v.Artifacts = entries(tenant, res.GetArtifacts())
+		// The health of the wiki: the same data as the pages of the queue and of the broken links.
+		queue, err := wiki.ListIngestQueue(ctx, &wikiv1.ListIngestQueueRequest{})
+		if err != nil {
+			h.denied(w, err)
+			return
+		}
+		broken, err := wiki.ListBrokenLinks(ctx, &wikiv1.ListBrokenLinksRequest{})
+		if err != nil {
+			h.denied(w, err)
+			return
+		}
+		v.QueueCount, v.BrokenCount = len(queue.GetSources()), len(broken.GetLinks())
+		for _, src := range queue.GetSources() {
+			if src.GetSchema() == minutesSchema {
+				v.Review = append(v.Review, entryOf(tenant, src))
+			}
+		}
+		v.MinutesCount = len(v.Review)
+		title = "Wiki"
 	case page == "/search":
 		v.Page, v.Query, title = "search", strings.TrimSpace(r.URL.Query().Get("q")), "Search the wiki"
 		if v.Query != "" {
@@ -227,7 +254,11 @@ func (h *Handler) wiki(w http.ResponseWriter, r *http.Request, c *backend, tenan
 }
 
 func (h *Handler) wikiPage(w http.ResponseWriter, status int, c *backend, tenant, title string, v *wikiView, errMsg string) {
-	render(w, status, c.me, web.WikiPath(tenant), tenant, map[string]any{"Title": title, "Section": tenant + " · Wiki",
+	section := tenant + " · Wiki"
+	if v.Page == "index" {
+		section = tenant
+	}
+	render(w, status, c.me, web.TenantPath(tenant), tenant, map[string]any{"Title": title, "Section": section,
 		"Mode": "wiki", "Wiki": v, "Error": errMsg})
 }
 

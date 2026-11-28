@@ -73,10 +73,10 @@ func sessionList() []sessionRow {
 func previewPages() []previewPage {
 	var ps []previewPage
 	add := func(p previewPage) { ps = append(ps, p) }
-	tenantPage := func(name, title string, rows []sessionRow, deleted bool) previewPage {
-		return previewPage{name: name, title: title, active: web.TenantPath(tenantID), tenant: tenantID, me: admin,
-			data: map[string]any{"Title": tenantID, "Section": "Tenant", "Mode": "tenant", "Tenant": tenantID, "Role": "tenant admin",
-				"Sessions": rows, "ShowDeleted": deleted, "TenantHref": web.TenantPath(tenantID)}}
+	sessionsPage := func(name, title string, rows []sessionRow, deleted bool) previewPage {
+		return previewPage{name: name, title: title, active: web.SessionsPath(tenantID), tenant: tenantID, me: admin,
+			data: map[string]any{"Title": "Sessions", "Section": tenantID, "Mode": "sessions", "Tenant": tenantID,
+				"Sessions": rows, "ShowDeleted": deleted, "SessionsHref": web.SessionsPath(tenantID)}}
 	}
 
 	add(previewPage{name: "portal-home.html", title: "Start page: the tenants of a system admin", active: web.HomePath, me: admin,
@@ -85,11 +85,14 @@ func previewPages() []previewPage {
 	add(previewPage{name: "portal-home-empty.html", title: "Start page: a user without a tenant", active: web.HomePath, me: loner,
 		data: map[string]any{"Title": "Your tenants", "Section": "Portal", "Mode": "home"}})
 
-	add(tenantPage("portal-tenant.html", "Tenant: sessions that run, were imported, trimmed and have a long name", sessionList(), false))
-	empty := tenantPage("portal-tenant-empty.html", "Tenant without a session", nil, false)
-	empty.active = web.TenantPath("globex")
+	add(sessionsPage("portal-sessions.html", "Sessions: sessions that run, were imported, trimmed and have a long name", sessionList(), false))
+	add(sessionsPage("portal-sessions-deleted.html", "Sessions with the deleted ones shown", sessionList(), true))
+	// The deleted ones show with ?deleted=1; the page keeps the same fixture rows.
+	ps[len(ps)-1].active = web.SessionsPath(tenantID) + "?deleted=1"
+	empty := sessionsPage("portal-sessions-empty.html", "Tenant without a session", nil, false)
+	empty.active = web.SessionsPath("globex")
 	empty.tenant = "globex"
-	empty.data["Title"], empty.data["Tenant"], empty.data["Role"], empty.data["TenantHref"] = "globex", "globex", "member", web.TenantPath("globex")
+	empty.data["Section"], empty.data["Tenant"], empty.data["SessionsHref"] = "globex", "globex", web.SessionsPath("globex")
 	add(empty)
 
 	// The session page in every release state.
@@ -120,8 +123,8 @@ func previewPages() []previewPage {
 	}
 	sessionPage := func(name, title, id string, v sessionView, notice, errMsg string) previewPage {
 		v.Release.CSRF = csrfPreview
-		return previewPage{name: name, title: title, active: web.TenantPath(tenantID), tenant: tenantID, me: admin,
-			data: map[string]any{"Title": id, "Section": "Session", "Mode": "session", "Session": v, "Back": web.TenantPath(tenantID),
+		return previewPage{name: name, title: title, active: web.SessionsPath(tenantID), tenant: tenantID, me: admin,
+			data: map[string]any{"Title": id, "Section": "Session", "Mode": "session", "Session": v, "Back": web.SessionsPath(tenantID),
 				"CSRF": csrfPreview, "Notice": notice, "Error": errMsg}}
 	}
 	for _, state := range []string{"open", "waiting", "held", "released"} {
@@ -208,12 +211,16 @@ func previewPages() []previewPage {
 		return e
 	}
 	newWiki := func(page string) *wikiView {
-		return &wikiView{Page: page, IndexHref: web.WikiPath(tenantID), SearchHref: web.WikiSearchPath(tenantID),
+		return &wikiView{Page: page, IndexHref: web.TenantPath(tenantID), SearchHref: web.WikiSearchPath(tenantID),
 			BrokenHref: web.WikiBrokenPath(tenantID), QueueHref: web.WikiQueuePath(tenantID)}
 	}
 	wikiPage := func(name, title, active string, v *wikiView, errMsg string) previewPage {
+		section := tenantID + " · Wiki"
+		if v.Page == "index" {
+			title, section = "Wiki", tenantID
+		}
 		return previewPage{name: name, title: title, active: active, tenant: tenantID, me: admin,
-			data: map[string]any{"Title": title, "Section": tenantID + " · Wiki", "Mode": "wiki", "Wiki": v, "Error": errMsg}}
+			data: map[string]any{"Title": title, "Section": section, "Mode": "wiki", "Wiki": v, "Error": errMsg}}
 	}
 	var manyTags []tagView
 	for _, t := range strings.Fields("architecture customers decisions database migration planning research release roadmap security slides stage portal wiki onboarding operations performance privacy testing a-tag-with-a-rather-long-name-to-check-wrapping") {
@@ -225,15 +232,25 @@ func previewPages() []previewPage {
 		entry("decisions/000001.yaml", "Ship the preview first", "", "office.decision.v1", true, "decisions"),
 		entry("notes/000001.md", "Customer reads the minutes", "The customer reads the minutes after a meeting.", "office.note.v1", true, "customers", "research"),
 	}
+	review := []entryView{
+		entry("minutes/000003.yaml", "Minutes of the weekly planning, 28 November", "", minutesSchema, true),
+		entry("minutes/000002.yaml", "Retrospective of the reporting team with all of its stakeholders and a title that is rather long", "", minutesSchema, true),
+	}
+	// The wiki home of a tenant that has everything: health, minutes that wait, many tags, pages.
 	idx := newWiki("index")
-	idx.Tags, idx.Artifacts = manyTags, docs
-	add(wikiPage("portal-wiki-index.html", "Wiki index with many tags", web.WikiPath(tenantID), idx, ""))
+	idx.Tags, idx.Artifacts, idx.Review = manyTags, docs, review
+	idx.QueueCount, idx.BrokenCount, idx.MinutesCount = 4, 2, len(review)
+	add(wikiPage("portal-wiki-index.html", "Wiki home with health tiles, minutes to review and many tags", web.TenantPath(tenantID), idx, ""))
 	filtered := newWiki("index")
 	filtered.Tag = "customers"
 	filtered.Tags = append([]tagView{tag("customers", 2, true)}, manyTags[:5]...)
 	filtered.Artifacts = docs[3:]
-	add(wikiPage("portal-wiki-tag.html", "Wiki index filtered by a tag", web.WikiPath(tenantID)+"?tag=customers", filtered, ""))
-	add(wikiPage("portal-wiki-empty.html", "Wiki index of an empty wiki", web.WikiPath(tenantID)+"?empty", newWiki("index"), ""))
+	filtered.QueueCount, filtered.BrokenCount = 4, 2
+	add(wikiPage("portal-wiki-tag.html", "Wiki home filtered by a tag", web.WikiTagPath(tenantID, "customers"), filtered, ""))
+	add(wikiPage("portal-wiki-empty.html", "Wiki home of an empty wiki", web.TenantPath(tenantID)+"?empty", newWiki("index"), ""))
+	healthy := newWiki("index")
+	healthy.Tags, healthy.Artifacts = manyTags[:3], docs[:2]
+	add(wikiPage("portal-wiki-healthy.html", "Wiki home without anything to review", web.TenantPath(tenantID)+"?healthy", healthy, ""))
 
 	art := newWiki("artifact")
 	art.Artifact = &artifactPage{Entry: docs[0], Kind: "page", FrontMatter: "status: approved\nowner: ada\nreviews:\n  - kai 2026-11-25\n",
@@ -286,10 +303,11 @@ func previewPages() []previewPage {
 		{ParticipantId: "minutes-keeper", Name: "Minutes keeper", KindName: "agent", KeyId: "fixture-key-minutes-keeper"},
 		{ParticipantId: "old-user", Name: "Old User", KindName: "human", KeyId: "fixture-key-old-user-laptop", Removed: true},
 	}
+	registerKey := actionView{Href: web.NewKeyPath, Label: "Register key"}
 	add(previewPage{name: "portal-admin-keys.html", title: "Administration: users and keys", active: web.KeysPath, me: admin,
-		data: map[string]any{"Title": "Users and keys", "Section": "Administration", "Keys": keys, "Notice": "The key is registered."}})
+		data: map[string]any{"Title": "Users and keys", "Section": "Administration", "Keys": keys, "Notice": "The key is registered.", "Action": registerKey}})
 	add(previewPage{name: "portal-admin-keys-empty.html", title: "Administration: no keys", active: web.KeysPath + "?empty", me: admin,
-		data: map[string]any{"Title": "Users and keys", "Section": "Administration"}})
+		data: map[string]any{"Title": "Users and keys", "Section": "Administration", "Action": registerKey}})
 	add(previewPage{name: "portal-admin-key-new.html", title: "Administration: register a key (with an error)", active: web.NewKeyPath, me: admin,
 		data: map[string]any{"Title": "Register a key", "Section": "Administration", "Mode": "register", "CSRF": csrfPreview,
 			"Form": formValues{ParticipantID: "ada", DisplayName: "Ada", Kind: "agent", PublicKey: "not a key"}, "Error": "The public key is not a base64 Ed25519 public key. Use the one that office key show prints."}})
@@ -304,8 +322,8 @@ func previewPages() []previewPage {
 		data: map[string]any{"Title": "System admins", "Section": "Administration", "Mode": "admins", "Keys": keys[:2]}})
 
 	// A member without administration sees a smaller navigation.
-	add(previewPage{name: "portal-member-tenant.html", title: "Tenant page of a member (no administration, no members link)", active: web.TenantPath(tenantID), tenant: tenantID, me: member,
-		data: map[string]any{"Title": tenantID, "Section": "Tenant", "Mode": "tenant", "Tenant": tenantID, "Role": "member",
-			"Sessions": sessionList()[:2], "TenantHref": web.TenantPath(tenantID)}})
+	add(previewPage{name: "portal-member-sessions.html", title: "Sessions page of a member (no administration, no members link)", active: web.SessionsPath(tenantID), tenant: tenantID, me: member,
+		data: map[string]any{"Title": "Sessions", "Section": tenantID, "Mode": "sessions", "Tenant": tenantID,
+			"Sessions": sessionList()[:2], "SessionsHref": web.SessionsPath(tenantID)}})
 	return ps
 }

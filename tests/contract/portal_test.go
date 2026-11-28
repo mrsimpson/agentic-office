@@ -462,42 +462,82 @@ func openPortal(t *testing.T, srv *contracttest.Hub, a *contracttest.Actor, tena
 	return b, res, parseDoc(t, body)
 }
 
-// The frame of the portal shows what the key may see: a member opens its tenant and sees its role,
-// a tenant admin also sees the members, and a tenant of which the user is no member does not
-// exist. A link may only name a tenant of the user.
+// current returns the labels of the navigation links that are marked as the current page.
+func current(doc *html.Node) []string {
+	var out []string
+	for _, a := range findAll(doc, func(n *html.Node) bool { _, ok := attr(n, "data-nav"); return ok }) {
+		if v, _ := attr(a, "aria-current"); v == "page" {
+			out = append(out, text(a))
+		}
+	}
+	return out
+}
+
+// The frame of the portal shows what the key may see: a member opens its tenant on the wiki home and
+// sees its role and the sessions page; a tenant admin also sees the members; and a tenant of which
+// the user is no member does not exist. A link may only name a tenant of the user.
 func TestPortalTenants(t *testing.T) {
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human) // the tenant admin of the default tenant
 	bob := srv.Participant(t, "bob", "Bob", human)
 	tenantPage := "/portal/t/" + contracttest.DefaultTenant + "/"
+	sessionsPage := "/portal/t/" + contracttest.DefaultTenant + "/sessions"
 	membersPage := "/portal/t/" + contracttest.DefaultTenant + "/members"
 
 	// Bob took part in one session; Ada, the tenant admin, in none.
 	weekly := "weekly-" + coreapi.NewCommandID()
 	joinAs(t, bob, weekly)
 
-	// A member: the link of the tenant opens its page with its sessions; no members, no
-	// administration.
+	// A member: the link of the tenant opens the wiki home, not the sessions. The navigation shows
+	// the wiki and the sessions, no members, no administration.
 	b, res, doc := openPortal(t, srv, bob, contracttest.DefaultTenant)
-	rows := findAll(doc, withAttr("data-session", weekly))
-	if len(rows) != 1 || len(findAll(rows[0], withAttr("data-participant", "bob"))) != 1 || !strings.Contains(text(rows[0]), "running") {
-		t.Errorf("sessions of bob: %q", text(doc))
-	}
 	if res.StatusCode != http.StatusOK || res.Request.URL.Path != tenantPage {
 		t.Fatalf("member: ends on %s with status %d", res.Request.URL.Path, res.StatusCode)
+	}
+	if len(findAll(doc, withAttr("data-wikibar", ""))) != 1 || len(findAll(doc, withAttr("data-count", "queue"))) != 1 ||
+		len(findAll(doc, withAttr("data-session", weekly))) != 0 {
+		t.Errorf("the start page of a member is not the wiki home: %q", text(doc))
 	}
 	if roles := findAll(doc, withAttr("data-role", "")); len(roles) != 1 || text(roles[0]) != "member" {
 		t.Errorf("role of bob: %q", text(doc))
 	}
-	if len(findAll(doc, withAttr("data-me", "bob"))) != 1 || len(findAll(doc, withAttr("data-nav", tenantPage))) == 0 ||
+	if len(findAll(doc, withAttr("data-me", "bob"))) != 1 || len(findAll(doc, withAttr("data-nav", tenantPage))) != 1 ||
+		len(findAll(doc, withAttr("data-nav", sessionsPage))) != 1 ||
 		len(findAll(doc, withAttr("data-nav", membersPage))) != 0 || len(findAll(doc, withAttr("data-nav", "/portal/admin/keys"))) != 0 {
 		t.Errorf("navigation of a member: %q", text(doc))
+	}
+	if cur := current(doc); len(cur) != 1 || cur[0] != "Wiki" {
+		t.Errorf("the current page in the navigation: %q", cur)
+	}
+
+	// The sessions page lists the sessions of the member.
+	res, body := fetch(t, b, srv.URL+sessionsPage)
+	doc = parseDoc(t, body)
+	rows := findAll(doc, withAttr("data-session", weekly))
+	if res.StatusCode != http.StatusOK || len(rows) != 1 || len(findAll(rows[0], withAttr("data-participant", "bob"))) != 1 || !strings.Contains(text(rows[0]), "running") {
+		t.Errorf("sessions of bob: status %d\n%q", res.StatusCode, text(doc))
+	}
+	if cur := current(doc); len(cur) != 1 || cur[0] != "Sessions" {
+		t.Errorf("the current page in the navigation of the sessions: %q", cur)
+	}
+	// The wiki home links the wiki pages, and the navigation links the sessions: every link works.
+	for _, link := range []string{sessionsPage, tenantPage, wikiPath(contracttest.DefaultTenant, "/queue"), wikiPath(contracttest.DefaultTenant, "/broken")} {
+		if r, _ := fetch(t, b, srv.URL+link); r.StatusCode != http.StatusOK {
+			t.Errorf("link %s: status %d", link, r.StatusCode)
+		}
 	}
 	if r, _ := fetch(t, b, srv.URL+membersPage); r.StatusCode != http.StatusForbidden {
 		t.Errorf("members page for a member: status %d", r.StatusCode)
 	}
 	if r, _ := fetch(t, b, srv.URL+"/portal/t/no-such-tenant/"); r.StatusCode != http.StatusNotFound {
 		t.Errorf("a foreign tenant: status %d", r.StatusCode)
+	}
+	if r, _ := fetch(t, b, srv.URL+"/portal/t/no-such-tenant/sessions"); r.StatusCode != http.StatusNotFound {
+		t.Errorf("the sessions of a foreign tenant: status %d", r.StatusCode)
+	}
+	// The wiki home has one address: the old address of the index is gone.
+	if r, _ := fetch(t, b, srv.URL+"/portal/t/"+contracttest.DefaultTenant+"/wiki"); r.StatusCode != http.StatusNotFound {
+		t.Errorf("the old address of the wiki index: status %d, want 404", r.StatusCode)
 	}
 	// One tenant and no administration: the start page leads to the tenant.
 	if r, _ := fetch(t, b, srv.URL+"/portal/"); r.Request.URL.Path != tenantPage {
@@ -506,11 +546,11 @@ func TestPortalTenants(t *testing.T) {
 
 	// The tenant admin sees the members, and every session of the tenant.
 	b, _, doc = openPortal(t, srv, ada, contracttest.DefaultTenant)
-	if len(findAll(doc, withAttr("data-session", weekly))) != 1 {
-		t.Errorf("sessions of the tenant admin: %q", text(doc))
-	}
 	if len(findAll(doc, withAttr("data-nav", membersPage))) != 1 {
 		t.Fatalf("navigation of the tenant admin: %q", text(doc))
+	}
+	if _, body := fetch(t, b, srv.URL+sessionsPage); len(findAll(parseDoc(t, body), withAttr("data-session", weekly))) != 1 {
+		t.Errorf("sessions of the tenant admin: %q", text(parseDoc(t, body)))
 	}
 	r, body := fetch(t, b, srv.URL+membersPage)
 	doc = parseDoc(t, body)
@@ -530,6 +570,9 @@ func TestPortalTenants(t *testing.T) {
 	}
 	if r, _ := fetch(t, b, srv.URL+tenantPage); r.StatusCode != http.StatusNotFound {
 		t.Errorf("tenant page for the system admin: status %d", r.StatusCode)
+	}
+	if r, _ := fetch(t, b, srv.URL+sessionsPage); r.StatusCode != http.StatusNotFound {
+		t.Errorf("sessions page for the system admin: status %d", r.StatusCode)
 	}
 }
 
@@ -566,7 +609,9 @@ func TestPortalSessionView(t *testing.T) {
 	}
 
 	// Running: the running minutes, and the note that the session runs.
-	b, _, doc := openPortal(t, srv, bob, contracttest.DefaultTenant)
+	b, _, _ := openPortal(t, srv, bob, contracttest.DefaultTenant)
+	_, listBody := fetch(t, b, srv.URL+"/portal/t/"+contracttest.DefaultTenant+"/sessions")
+	doc := parseDoc(t, listBody)
 	href := ""
 	for _, a := range findAll(doc, byTag("a")) {
 		if h, _ := attr(a, "href"); strings.Contains(h, "/s/") {

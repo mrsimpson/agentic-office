@@ -275,7 +275,7 @@ func TestPortalTrimAndDelete(t *testing.T) {
 	}
 
 	// Delete: the session leaves the list, and comes back with "show deleted".
-	list := m.srv.URL + "/portal/t/" + tenant + "/"
+	list := m.srv.URL + "/portal/t/" + tenant + "/sessions"
 	_, doc, _ = portalPage(t, b, page)
 	if res, _ := post(t, b, page+"/delete", formOf(t, doc, "delete")); res.StatusCode != http.StatusOK {
 		t.Fatalf("delete: status %d", res.StatusCode)

@@ -61,27 +61,38 @@ type navLink struct {
 
 type navGroup struct {
 	Group string
+	// Role is the role of the user in the tenant that the group names; empty for other groups.
+	Role  string
 	Links []navLink
 }
 
-// nav returns the navigation for the user: its tenants, the pages of the open tenant, and the
-// administration for a system admin. It shows only what the key may see (dec-web-portal).
+// nav returns the navigation for the user: the pages of the open tenant (the wiki, the sessions and,
+// for a tenant admin, the members), the other tenants to switch to, and the administration for a
+// system admin. It shows only what the key may see (dec-web-portal). The open tenant is not a link
+// of the switch: its wiki is the first link of its group.
 func (u *user) nav(active, tenant string) []navGroup {
 	link := func(href, label string) navLink { return navLink{Href: href, Label: label, On: href == active} }
 	var out []navGroup
-	if len(u.Memberships) > 0 {
-		g := navGroup{Group: "Tenants"}
-		for _, m := range u.Memberships {
-			g.Links = append(g.Links, link(web.TenantPath(m.GetTenantId()), m.GetTenantId()))
-		}
-		out = append(out, g)
-	}
-	if m, ok := u.membership(tenant); ok {
-		g := navGroup{Group: tenant, Links: []navLink{link(web.TenantPath(tenant), "Overview"), link(web.WikiPath(tenant), "Wiki")}}
+	m, open := u.membership(tenant)
+	if open {
+		g := navGroup{Group: tenant, Role: roleName(m), Links: []navLink{link(web.TenantPath(tenant), "Wiki"), link(web.SessionsPath(tenant), "Sessions")}}
 		if m.GetTenantAdmin() {
 			g.Links = append(g.Links, link(web.MembersPath(tenant), "Members"))
 		}
 		out = append(out, g)
+	}
+	title := "Tenants"
+	if open {
+		title = "Switch tenant"
+	}
+	sw := navGroup{Group: title}
+	for _, ms := range u.Memberships {
+		if !open || ms.GetTenantId() != tenant {
+			sw.Links = append(sw.Links, link(web.TenantPath(ms.GetTenantId()), ms.GetTenantId()))
+		}
+	}
+	if len(sw.Links) > 0 {
+		out = append(out, sw)
 	}
 	if u.SystemAdmin {
 		out = append(out, navGroup{Group: "Administration", Links: []navLink{link(web.KeysPath, "Users and keys"),
@@ -95,7 +106,7 @@ type tenantRow struct {
 	TenantId, Role, Href string
 }
 
-// home is the start page: the tenants of the user. A user with one tenant and no administration
+// home is the start page of the portal: the tenants of the user. A user with one tenant and no administration
 // goes straight to it.
 func (h *Handler) home(w http.ResponseWriter, r *http.Request) {
 	c, ok := h.client(w, r)
@@ -136,12 +147,14 @@ func (h *Handler) tenant(w http.ResponseWriter, r *http.Request, escaped, page s
 		h.session(w, r, c, tenant, escapedSession)
 		return
 	}
-	if page == "wiki" || strings.HasPrefix(page, "wiki/") {
+	if strings.HasPrefix(page, "wiki/") {
 		h.wiki(w, r, c, tenant, page[len("wiki"):])
 		return
 	}
 	switch page {
 	case "":
+		h.wiki(w, r, c, tenant, "") // the start page of a tenant is the home of its wiki
+	case "sessions":
 		// The sessions that the user may see (if-session-list), with the tenant of the page.
 		ck, _ := r.Cookie(web.CookieName)
 		list := sessionlistv1connect.NewSessionListServiceClient(connect.NewClient(h.opts.Hub, auth.StaticToken(ck.Value), auth.Tenant(tenant)))
@@ -152,9 +165,9 @@ func (h *Handler) tenant(w http.ResponseWriter, r *http.Request, escaped, page s
 			h.denied(w, err)
 			return
 		}
-		h.page(w, c.me, web.TenantPath(tenant), tenant, map[string]any{"Title": tenant, "Section": "Tenant", "Mode": "tenant",
-			"Tenant": tenant, "Role": roleName(m), "Sessions": sessionRows(tenant, res.GetSessions()),
-			"ShowDeleted": r.URL.Query().Get("deleted") == "1", "TenantHref": web.TenantPath(tenant)})
+		h.page(w, c.me, web.SessionsPath(tenant), tenant, map[string]any{"Title": "Sessions", "Section": tenant, "Mode": "sessions",
+			"Tenant": tenant, "Sessions": sessionRows(tenant, res.GetSessions()),
+			"ShowDeleted": r.URL.Query().Get("deleted") == "1", "SessionsHref": web.SessionsPath(tenant)})
 	case "members":
 		if !m.GetTenantAdmin() {
 			h.fail(w, http.StatusForbidden, "Not allowed", "Only a tenant admin sees the members of the tenant.")
