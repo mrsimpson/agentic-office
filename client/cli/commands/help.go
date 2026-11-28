@@ -865,7 +865,7 @@ tenant, agents/<agent>.yaml, that members change with Git (see "office help agen
 The record stays and the agent ID is never used again.`,
 		Examples: []string{"office team-agent remove minutes --tenant acme"}},
 	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed",
-		Usage: "agent run --session S [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [wake flags] -- <harness command>",
+		Usage: "agent run --session S [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [wake flags] [--token-check D] -- <harness command>",
 		Details: `Claude Code, opencode and Kiro work in turns: they finish a turn and wait. The runner starts the
 harness (the program after "--") as an Agent Client Protocol (ACP) agent, hands it the office
 tools of this meeting, tells it its role and wakes it. It joins the session with this key
@@ -908,6 +908,11 @@ the definition, a YAML file of the tenant at agents/<agent>.yaml with the schema
   wake:                     # optional
     strategy: turn-end      # turn-end, llm or decision-model
     threshold: 0.5          # for decision-model
+
+The runner of a team agent renews the token of the agent every 20 seconds (--token-check, key
+agent.token-check). When the hub refuses a new token for good, for example because a tenant admin
+removed the team agent, the runner stops. Usually there is no reason to change the interval. A
+personal agent ignores the flag.
 
 Members change the file with Git in their clone of the tenant ("office sync"); the hub checks the
 schema and refuses a push of an agent that changes it. The definition holds no command, no

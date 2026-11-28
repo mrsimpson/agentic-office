@@ -151,6 +151,7 @@ func (l *lost) say(text string) (*sessionstreamv1.Event, error) {
 // archive is a no-op, a forged copy fails, and of two peers that offer at once one fills in and
 // the other is a no-op. Then the IDs continue and the cursors of the peers stay valid.
 func TestRestoreFromArchiveThenPeer(t *testing.T) {
+	t.Parallel()
 	l := loseTail(t, "1m")
 	n := len(l.live.events)
 
@@ -280,6 +281,7 @@ func TestRestoreFromArchiveThenPeer(t *testing.T) {
 // When nobody fills in within the restore wait, the hub takes commands again and continues after
 // the archive. A copy of the old tail then forks from the log and fails.
 func TestRestoreForkedCopyFails(t *testing.T) {
+	t.Parallel()
 	l := loseTail(t, "500ms")
 	var next *sessionstreamv1.Event
 	waitUntil(t, 10*time.Second, "the hub takes commands after the restore wait", func() bool {
@@ -308,6 +310,7 @@ func TestRestoreForkedCopyFails(t *testing.T) {
 // After a stop with a last write, the archive is complete: the hub restores every session, ended
 // or not, and takes commands at once. A stage link cannot offer a copy.
 func TestRestoreAfterCleanStop(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "1h")
 	ada := srv.Participant(t, "ada", "Ada", identityv1.ActorKind_ACTOR_KIND_HUMAN)
 	running, ended := "s-"+coreapi.NewCommandID(), "s-"+coreapi.NewCommandID()

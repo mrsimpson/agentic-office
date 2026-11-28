@@ -88,6 +88,7 @@ func hrefs(n *html.Node, label string) []string {
 // sources and citations, a link that leads to the page of the other artifact, the search, the
 // broken links and the ingest queue.
 func TestPortalWiki(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bob := srv.Participant(t, "bob", "Bob", human)
@@ -242,6 +243,7 @@ func TestPortalWiki(t *testing.T) {
 // Each tenant shows its own wiki. A user who is no member of a tenant gets no wiki of it, and a
 // stage link gets no wiki at all.
 func TestPortalWikiTenants(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t)
 	addTaggedNote(t, m.ada, "An acme note.", "", "shared")
 	addTaggedNote(t, m.bob, "A globex note.", "", "shared")
@@ -290,6 +292,7 @@ func TestPortalWikiTenants(t *testing.T) {
 // ingest queue and of the broken links. The minutes among the sources of the queue are listed as
 // "needs review"; a source that is no minutes is not.
 func TestPortalWikiHome(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bob := srv.Participant(t, "bob", "Bob", human)

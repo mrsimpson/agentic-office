@@ -120,6 +120,7 @@ func (s *systemOne) serve(w http.ResponseWriter, r *http.Request) {
 // the choice "addressed" goes into the prompt; topic_closed adds that a block of topics has ended. The runner
 // logs the probabilities, never the key.
 func TestAgentRunnerDecisionModel(t *testing.T) {
+	t.Parallel()
 	s1 := newSystemOne(t, false)
 	mt := newMeetingWithRunner(t, []string{"OFFICE_DECIDE_KEY=s1-secret-key"},
 		"--wake", "decision-model", "--decide-url", s1.srv.URL+"/v1/systemone", "--decide-model", "jev-1.14.0")
@@ -184,6 +185,7 @@ func TestAgentRunnerDecisionModel(t *testing.T) {
 // TestAgentRunnerDecisionModelThreshold: --decide-threshold sets the probability from which an
 // answer counts as yes. The answer may come in the envelope of the Cloudflare REST API.
 func TestAgentRunnerDecisionModelThreshold(t *testing.T) {
+	t.Parallel()
 	s1 := newSystemOne(t, true)
 	mt := newMeetingWithRunner(t, nil, "--wake", "decision-model", "--decide-url", s1.srv.URL+"/client/v4/accounts/x/ai/run/@cf/cloudflare/clef",
 		"--decide-model", "clef-flash", "--decide-threshold", "0.7")
@@ -205,6 +207,7 @@ func TestAgentRunnerDecisionModelThreshold(t *testing.T) {
 // the first utterance after it, and switches back when the model answers. Nothing is lost and
 // nothing is sent twice. The test needs no clock: the three failures come at once.
 func TestAgentRunnerDecisionModelFallback(t *testing.T) {
+	t.Parallel()
 	s1 := newSystemOne(t, false)
 	mt := newMeetingWithRunner(t, nil, "--wake", "decision-model", "--decide-url", s1.srv.URL, "--decide-model", "jev-latest")
 	failures := func(n int) {

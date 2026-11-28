@@ -36,6 +36,7 @@ func (m *meeting) submit(pid string, req *sessioncommandsv1.SubmitUtteranceReque
 // events that a reader fetches; an utterance without the hint does not. A typed utterance cannot
 // carry the hint.
 func TestOverlapHintIsStoredAndPassedOn(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	with := m.submit(ada, m.voice(ada, "We should maybe ship it.", true))
@@ -67,6 +68,7 @@ func TestOverlapHintIsStoredAndPassedOn(t *testing.T) {
 // The placeholder of an utterance off the record does not carry the hint, and the log still
 // verifies: the leaf hash of the placeholder is the one of the original, which had the hint.
 func TestOverlapHintGoneFromPlaceholder(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "Public sentence.")
@@ -93,6 +95,7 @@ func TestOverlapHintGoneFromPlaceholder(t *testing.T) {
 // its first prompt. A wake-up without a hinted utterance has no note. The hint is also in the
 // local log of a participant.
 func TestAgentRunnerOverlapHint(t *testing.T) {
+	t.Parallel()
 	mt := newMeetingWithRunner(t, nil)
 	ada := mt.ada.actorOf(t)
 	voice := func(text string, overlap bool) uint32 {

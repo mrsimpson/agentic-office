@@ -12,6 +12,7 @@ import (
 // A plain "meeting end" tells the humans how to release; "session hold" and "session release"
 // pass the commands on, and the hub refuses an agent. "meeting end --release" ends and releases.
 func TestReleaseWithTheCLI(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	bot := m.user("bot", "Bot", "agent")
@@ -66,6 +67,7 @@ func TestReleaseWithTheCLI(t *testing.T) {
 // refusal is an error object with the code failed_precondition, the places and the token. The MCP
 // tool session_release returns the same error object and takes the token as acceptQuotes.
 func TestReleaseQuotesWithTheCLI(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	sid := newSession()

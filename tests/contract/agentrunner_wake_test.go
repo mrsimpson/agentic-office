@@ -120,6 +120,7 @@ func count(prompts []string, s string) int {
 // order, with the time, who spoke and their kind; never its own utterances; nothing twice. A
 // wake-up carries data only. A turn without new utterances wakes nobody.
 func TestAgentRunnerTurns(t *testing.T) {
+	t.Parallel()
 	mt := newMeetingWithRunner(t, nil)
 	mt.waitStderr("a new topic within a monologue is not detected")
 
@@ -180,6 +181,7 @@ func TestAgentRunnerTurns(t *testing.T) {
 // TestAgentRunnerBusy: while the agent works on a prompt, further turns are queued and sent
 // together in one prompt afterwards. Nothing is lost and nothing is sent twice.
 func TestAgentRunnerBusy(t *testing.T) {
+	t.Parallel()
 	mt := newMeetingWithRunner(t, nil)
 
 	mt.say(mt.ada, "Bot, please hold.")
@@ -218,6 +220,7 @@ func TestAgentRunnerBusy(t *testing.T) {
 // the agent, and neither does its placeholder; for a delivered one, the runner tells the agent
 // at once that it is off the record.
 func TestAgentRunnerOffTheRecord(t *testing.T) {
+	t.Parallel()
 	mt := newMeetingWithRunner(t, nil)
 
 	mt.say(mt.ada, "The salary of Bob is 5000.")
@@ -249,6 +252,7 @@ func TestAgentRunnerOffTheRecord(t *testing.T) {
 // whether it was meant for the meeting. A reply next to a spoken answer, or a turn without
 // reply, brings no such question (issue 170).
 func TestAgentRunnerUnspokenReply(t *testing.T) {
+	t.Parallel()
 	mt := newMeetingWithRunner(t, nil)
 
 	// The agent writes its answer only in its chat.
@@ -294,6 +298,7 @@ func TestAgentRunnerUnspokenReply(t *testing.T) {
 // dec-agent-activity): working while a prompt runs, with the short name of the tool it calls;
 // waiting when the turn has ended; and that a reply reached nobody after the runner asked once.
 func TestAgentRunnerActivity(t *testing.T) {
+	t.Parallel()
 	mt := newMeetingWithRunner(t, nil)
 	// Ada took part in the session, so she may watch its activities.
 	adaKey, err := auth.ReadKey(mt.ada.key)

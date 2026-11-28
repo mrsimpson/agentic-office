@@ -76,6 +76,7 @@ func sha(parts ...[]byte) []byte {
 // The tree head of a known log has its size and the RFC 9162 root hash of its events, and its
 // signature verifies with the key of the hub.
 func TestMerkleTreeHeadOfKnownLog(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "First.")
@@ -147,6 +148,7 @@ func TestMerkleTreeHeadOfKnownLog(t *testing.T) {
 // A consistency proof shows that a longer log extends a shorter one; a forged proof or a forged
 // head fails.
 func TestMerkleConsistencyProof(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	for i := 0; i < 6; i++ {
@@ -211,6 +213,7 @@ func TestMerkleConsistencyProof(t *testing.T) {
 
 // An inclusion proof shows that one event is in the tree; a changed event or a wrong ID fails.
 func TestMerkleInclusionProof(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	for i := 0; i < 4; i++ {
@@ -251,6 +254,7 @@ func TestMerkleInclusionProof(t *testing.T) {
 // A copy with a placeholder for an utterance off the record still verifies, and so does the
 // original copy. A placeholder cannot carry another leaf hash, and no other event can claim one.
 func TestMerklePlaceholderStillVerifies(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "Public sentence.")
@@ -303,6 +307,7 @@ func TestMerklePlaceholderStillVerifies(t *testing.T) {
 // session.ended carries the signed tree head of the log before it. The signature verifies with
 // the key of the hub, also after a restart of the hub: the key stays the same.
 func TestMerkleSessionEndedAndRestart(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "Done.")

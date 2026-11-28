@@ -67,6 +67,7 @@ func sameAsServer(t *testing.T, path string, server []string) {
 }
 
 func TestReplicatorResumesAfterKill(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	writer := m.srv.Participant(t, "writer", "Writer", agent)
@@ -147,6 +148,7 @@ func TestReplicatorResumesAfterKill(t *testing.T) {
 }
 
 func TestReplicatorTwoParticipantsOnOneMachine(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
 	bot := m.user("bot", "Bot", "agent")
@@ -177,6 +179,7 @@ func TestReplicatorTwoParticipantsOnOneMachine(t *testing.T) {
 }
 
 func TestReplicatorStopsOnSessionEnded(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -190,6 +193,7 @@ func TestReplicatorStopsOnSessionEnded(t *testing.T) {
 }
 
 func TestReplicatorStopsWhenParentDies(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -253,6 +257,7 @@ func TestReplicatorStopsWhenParentDies(t *testing.T) {
 // directly. Within 2 s after the network is back, the local log has all events, in order, without
 // gaps or duplicates.
 func TestReplicatorCatchesUpAfterNetworkDrop(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	proxy := contracttest.StartProxy(t, m.srv.URL)

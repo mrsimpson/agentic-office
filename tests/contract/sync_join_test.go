@@ -57,6 +57,7 @@ func (s *syncSet) pushFromSecondClone(t *testing.T, name, file, content string) 
 // the documents interface and a change by push arrive while the replicator runs. The follow ends
 // with the replicator.
 func TestSyncJoinFollowsTheClone(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	s := newSyncSet(t, srv)
 	wt := s.worktree(t, "mine")
@@ -96,6 +97,7 @@ func TestSyncJoinFollowsTheClone(t *testing.T) {
 // only, and the log of the replicator says nothing about the sync. This holds for a plain directory, a plain Git
 // repository and a Git repository that was not set up.
 func TestSyncJoinInOtherDirectoryDoesNothing(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	plain := t.TempDir()
 	repo := filepath.Join(s.u.work, "plain")
@@ -118,6 +120,7 @@ func TestSyncJoinInOtherDirectoryDoesNothing(t *testing.T) {
 // A problem with the clone never stops the join. It is reported once, in plain words, in the log of
 // the replicator. The follow goes on: after the problem is fixed, changes arrive.
 func TestSyncJoinReportsOwnCommitsOnce(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	contracttest.WriteFile(t, s.dir, "documents/own.md", "# Own\n")
 	s.u.mustGit(s.dir, "add", "-A")
@@ -142,6 +145,7 @@ func TestSyncJoinReportsOwnCommitsOnce(t *testing.T) {
 
 // The hub of the clone is not reachable: the join works, the problem is reported once.
 func TestSyncJoinReportsUnreachableHubOnce(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	s.u.mustGit(s.dir, "config", "remote.origin.url", "https://127.0.0.1:1/git/"+contracttest.DefaultTenant)
 
@@ -189,6 +193,7 @@ func (s *syncSet) startMCPIn(t *testing.T, dir string) *mcpServer {
 // meeting_join in the set-up directory and in a worktree of it follows the clone while the MCP
 // server runs, and the follow ends with the server.
 func TestSyncMCPJoinFollowsTheClone(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	wt := s.worktree(t, "mine")
 	for i, where := range []struct{ name, dir string }{{"set-up directory", s.dir}, {"worktree", wt}} {
@@ -218,6 +223,7 @@ func TestSyncMCPJoinFollowsTheClone(t *testing.T) {
 
 // meeting_join in another directory starts nothing and says nothing.
 func TestSyncMCPJoinInOtherDirectoryDoesNothing(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	m := s.startMCPIn(t, t.TempDir())
 	m.ok("meeting_join", map[string]any{"session": newSession()})
@@ -229,6 +235,7 @@ func TestSyncMCPJoinInOtherDirectoryDoesNothing(t *testing.T) {
 
 // A problem with the clone never fails meeting_join. It is reported once.
 func TestSyncMCPJoinReportsProblemsOnce(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	contracttest.WriteFile(t, s.dir, "documents/own.md", "# Own\n")
 	s.u.mustGit(s.dir, "add", "-A")

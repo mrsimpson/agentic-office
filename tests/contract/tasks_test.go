@@ -88,6 +88,7 @@ const (
 // filtered by status, assignee and session, and paged with the page token. Every task is a
 // YAML file in the archive, created in one commit.
 func TestTasksCreateGetList(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bot := srv.Participant(t, "bot", "Bot", agent)
@@ -219,6 +220,7 @@ func TestTasksCreateGetList(t *testing.T) {
 // changed it, and rewrites the file in a new commit. An update that changes nothing makes no
 // commit.
 func TestTasksUpdate(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bot := srv.Participant(t, "bot", "Bot", agent)
@@ -279,6 +281,7 @@ func TestTasksUpdate(t *testing.T) {
 // TestTasksIdempotent: a repeated create or update has no extra effect. Reusing a command ID for
 // other content, for another task, or across create and update fails.
 func TestTasksIdempotent(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bot := srv.Participant(t, "bot", "Bot", agent)
@@ -355,6 +358,7 @@ func TestTasksIdempotent(t *testing.T) {
 
 // TestTasksErrors: bad requests, an unknown task, a wrong participant, no token and stage links.
 func TestTasksErrors(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	tk := createTask(t, ada, &taskv1.CreateTaskRequest{Title: "Plan"})
@@ -448,6 +452,7 @@ func TestTasksErrors(t *testing.T) {
 // TestTasksSurviveRestart: the hub reads the tasks back from the archive when it starts. Refs,
 // revisions and idempotency of creates and updates go on after the restart.
 func TestTasksSurviveRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	t1 := createTask(t, ada, &taskv1.CreateTaskRequest{Title: "123", Description: "Line one\n\n  indented: yes # not a comment\n"})

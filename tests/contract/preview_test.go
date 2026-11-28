@@ -82,6 +82,7 @@ var previewEnv = []string{"HOME=" + os.TempDir()}
 // TestPreviewWritesEveryFixturePage: "preview -out" exits with 0, writes every fixture page as a
 // non-empty HTML file with the markers of the real page, and an index that links every file.
 func TestPreviewWritesEveryFixturePage(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "ui-preview")
 	stdout, stderr, code := contracttest.Run(t, "office-hub", previewEnv, "preview", "-out", out)
 	if code != 0 {
@@ -164,6 +165,7 @@ func readPreviewFile(t *testing.T, p string) string {
 // TestPreviewFailsOnBrokenTemplate: a template that does not render makes "preview -out" exit with
 // an error that names the page, so the CI job fails.
 func TestPreviewFailsOnBrokenTemplate(t *testing.T) {
+	t.Parallel()
 	src := t.TempDir()
 	for _, dir := range []string{"hub/stage/web/embed", "hub/portal/web/embed"} {
 		copyDir(t, filepath.Join("..", "..", filepath.FromSlash(dir)), filepath.Join(src, filepath.FromSlash(dir)))
@@ -213,6 +215,7 @@ var previewListening = regexp.MustCompile(`preview listening on (http://\S+)`)
 // at the addresses of the real pages, and the start page, from the templates on disk, with the
 // reload script. It listens on a loopback address only.
 func TestPreviewServesStageAndPortal(t *testing.T) {
+	t.Parallel()
 	p := contracttest.Start(t, "office-hub", previewEnv, "preview", "-addr", "127.0.0.1:0", "-src", filepath.Join("..", ".."))
 	base := p.WaitStderr(t, previewListening, 20*time.Second)
 	get := func(path string) (*http.Response, string) {
@@ -272,6 +275,7 @@ func TestPreviewServesStageAndPortal(t *testing.T) {
 // TestPreviewRefusesAddressOutsideTheComputer: the preview has no login, so it refuses an address
 // that other computers can reach.
 func TestPreviewRefusesAddressOutsideTheComputer(t *testing.T) {
+	t.Parallel()
 	for _, addr := range []string{"0.0.0.0:8099", ":8099", "192.0.2.1:8099"} {
 		_, stderr, code := contracttest.Run(t, "office-hub", previewEnv, "preview", "-addr", addr)
 		if code == 0 || !strings.Contains(stderr, "loopback") {
@@ -282,6 +286,7 @@ func TestPreviewRefusesAddressOutsideTheComputer(t *testing.T) {
 
 // TestPreviewIsNotPartOfTheHub: a normal hub run does not serve the preview pages or its version.
 func TestPreviewIsNotPartOfTheHub(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	hc := srv.HTTPClient(t)
 	for _, p := range []string{"/__version", "/index.html", "/stage-live.html", "/portal-home.html"} {

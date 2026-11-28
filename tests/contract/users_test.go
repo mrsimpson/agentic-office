@@ -63,6 +63,7 @@ func active(m *userv1.Membership) bool { return m != nil && m.GetValidUntil() ==
 // Step two: a system admin or the tenant admin assigns users to a tenant. The first member of a
 // tenant is a tenant admin. A tenant admin manages only its own tenant.
 func TestMembershipRights(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	ada := srv.User(t, "ada", "Ada", human)
@@ -135,6 +136,7 @@ func TestMembershipRights(t *testing.T) {
 
 // A system admin is never a member of a tenant, and no member is made a system admin.
 func TestSystemAdminIsNeverMember(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	ada := srv.User(t, "ada", "Ada", human)
@@ -176,6 +178,7 @@ func TestSystemAdminIsNeverMember(t *testing.T) {
 // Removing a user ends its validity, its memberships and its keys at once, and keeps the record,
 // so the ID is never used again.
 func TestRemoveUserKeepsTheRecord(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	ada := srv.User(t, "ada", "Ada", human)
@@ -245,6 +248,7 @@ func TestRemoveUserKeepsTheRecord(t *testing.T) {
 // At the first start the operator names the first system admin; without it the hub does not
 // start. Later starts ignore the flag.
 func TestFirstSystemAdmin(t *testing.T) {
+	t.Parallel()
 	key := newKey(t)
 	signing := filepath.Join(t.TempDir(), "signing.key")
 	keygen(t, signing)
@@ -299,6 +303,7 @@ func TestFirstSystemAdmin(t *testing.T) {
 // The hub loads the hub repository, checks the rules and does not start when a manual edit
 // breaks one: nobody gets rights by editing a file.
 func TestHubRepositoryBreakingARuleStopsTheHub(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.User(t, "ada", "Ada", human)
 	if err := createTenant(t, srv.Admin(t), "acme", "ada"); err != nil {
@@ -344,6 +349,7 @@ func TestHubRepositoryBreakingARuleStopsTheHub(t *testing.T) {
 
 // Users, keys and memberships survive a restart, with the validity of the memberships.
 func TestUsersSurviveRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.User(t, "ada", "Ada", human)
 	srv.User(t, "bob", "Bob", human)

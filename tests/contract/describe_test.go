@@ -45,6 +45,7 @@ command_id: c-7
 // block of the text is the title, the rest is the summary, and the relative links are paths from
 // the top of the repository.
 func TestRecordsDescription(t *testing.T) {
+	t.Parallel()
 	const d, m, n = "office.decision.v1", "office.minutes.v1", "office.note.v1"
 	cases := []struct {
 		name    string
@@ -110,6 +111,7 @@ func TestRecordsDescription(t *testing.T) {
 
 // TestTasksDescription: a task is described by its title and its description.
 func TestTasksDescription(t *testing.T) {
+	t.Parallel()
 	const s = "office.task.v1"
 	got, ok := tasksdescribe.Describe(s, "tasks/000002.yaml", []byte(taskFile))
 	if want := (tasksdescribe.Description{Title: "Buy milk"}); !ok || got != want {
@@ -133,6 +135,7 @@ func TestTasksDescription(t *testing.T) {
 // TestSlidesDescription: a deck is described by its title and the titles of its slides; its stub
 // as a stub only.
 func TestSlidesDescription(t *testing.T) {
+	t.Parallel()
 	const s = "office.slides.v1"
 	twoSlides := replace(t, deckFile, "author_participant_id", "  - title: Costs\nauthor_participant_id")
 	cases := []struct {
@@ -164,6 +167,7 @@ func TestSlidesDescription(t *testing.T) {
 // from the front matter, else the first heading, else the name of the file; summary, tags,
 // sources, status, owner and reviews from the front matter of the schema; links from the body.
 func TestDocumentsDescription(t *testing.T) {
+	t.Parallel()
 	const s = "office.document.v1"
 	cases := []struct {
 		name, schema, path, content string
@@ -221,6 +225,7 @@ func TestDocumentsDescription(t *testing.T) {
 // TestArtifactDescription: the description of the artifact check passes every file to the part that owns its
 // type and gives the same answer as that part, with the schema that the file names.
 func TestArtifactDescription(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, path, content string
 		want                artifactcheck.Description

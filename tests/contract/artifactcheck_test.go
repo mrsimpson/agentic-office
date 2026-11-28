@@ -129,6 +129,7 @@ func runChecks(t *testing.T, validate func(schema, path string, content []byte) 
 // TestRecordsCheck: the check of the records part names its schemas, accepts the files of a
 // decision, minutes and a note, and rejects every other file with reasons.
 func TestRecordsCheck(t *testing.T) {
+	t.Parallel()
 	want := []string{"office.decision.v1", "office.minutes.v1", "office.note.v1"}
 	got := recordscheck.Schemas()
 	slices.Sort(got)
@@ -183,6 +184,7 @@ func TestRecordsCheck(t *testing.T) {
 // TestTasksCheck: the check of the tasks part names its schema, accepts the file of a task and
 // rejects every other file with reasons.
 func TestTasksCheck(t *testing.T) {
+	t.Parallel()
 	if got := taskscheck.Schemas(); !slices.Equal(got, []string{"office.task.v1"}) {
 		t.Fatalf("schemas %v", got)
 	}
@@ -210,6 +212,7 @@ func TestTasksCheck(t *testing.T) {
 // TestSlidesCheck: the check of the slides part names its schema, accepts the file of a deck and
 // rejects every other file with reasons.
 func TestSlidesCheck(t *testing.T) {
+	t.Parallel()
 	if got := slidescheck.Schemas(); !slices.Equal(got, []string{"office.slides.v1"}) {
 		t.Fatalf("schemas %v", got)
 	}
@@ -234,6 +237,7 @@ func TestSlidesCheck(t *testing.T) {
 // TestDocumentsCheck: the check of the documents part names its schema, accepts any Markdown at
 // the path of a document, the stub of a document among it, and recognises the stub byte for byte.
 func TestDocumentsCheck(t *testing.T) {
+	t.Parallel()
 	if got := documentscheck.Schemas(); !slices.Equal(got, []string{"office.document.v1"}) {
 		t.Fatalf("schemas %v", got)
 	}
@@ -269,6 +273,7 @@ func TestDocumentsCheck(t *testing.T) {
 // other file, and asks the part that owns the schema. A stub at a path where its type cannot lie is
 // no stub, and neither is a file without a schema.
 func TestArtifactCheckKnowsTheStubs(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, path, content string
 		want                bool
@@ -308,6 +313,7 @@ type artifactCase struct {
 // TestArtifactCheck: the artifact check finds the schema that a Markdown or YAML file names, passes
 // the file to the part that owns the schema, and answers valid or invalid with reasons.
 func TestArtifactCheck(t *testing.T) {
+	t.Parallel()
 	front := func(schema string) string { return "---\nschema: " + schema + "\ntitle: A\n---\n# Text\n" }
 	cases := []artifactCase{
 		// Files that name a schema go to the owner.
@@ -387,6 +393,7 @@ func TestArtifactCheck(t *testing.T) {
 // TestArtifactCheckIsTheCheckOfTheOwner: the answer of the artifact check for a file with a schema
 // is the answer of the check of the part that owns the schema, with the same reasons.
 func TestArtifactCheckIsTheCheckOfTheOwner(t *testing.T) {
+	t.Parallel()
 	bad := replace(t, noteFile, "Call the bank.\n", "")
 	ownReasons := recordscheck.Validate("office.note.v1", "notes/000003.md", []byte(bad))
 	if len(ownReasons) == 0 {
@@ -445,6 +452,7 @@ func show(t *testing.T, srv *contracttest.Hub, rel string) string {
 // TestRecordsInterfaceUsesTheCheck: every record that the records interfaces write passes the
 // check of the part, and a hub rejects at its start what the check rejects.
 func TestRecordsInterfaceUsesTheCheck(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	recordDecision(t, ada, "Use Go.", "")
@@ -472,6 +480,7 @@ func TestRecordsInterfaceUsesTheCheck(t *testing.T) {
 // TestTasksInterfaceUsesTheCheck: every task that the task interface writes passes the check of
 // the part, also after an update, and a hub rejects at its start what the check rejects.
 func TestTasksInterfaceUsesTheCheck(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	t1 := createTask(t, ada, &taskv1.CreateTaskRequest{Title: "Buy milk", Description: "Line one\nline two"})
@@ -495,6 +504,7 @@ func TestTasksInterfaceUsesTheCheck(t *testing.T) {
 // TestSlidesInterfaceUsesTheCheck: every deck that the slides interface writes passes the check
 // of the part, and a hub rejects at its start what the check rejects.
 func TestSlidesInterfaceUsesTheCheck(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	render(t, ada, budgetDeck())

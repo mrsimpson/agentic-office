@@ -44,6 +44,7 @@ func (s *stubSession) Join(_ context.Context, req *sessioncommandsv1.JoinRequest
 
 // Example of a contract test against a stub service.
 func TestExampleAgainstStubSession(t *testing.T) {
+	t.Parallel()
 	url := contracttest.StartFake(t, func(cs *connect.Server) {
 		sessioncommandsv1connect.RegisterSessionCommandsServiceHandler(cs, &stubSession{byCmd: map[string]*sessioncommandsv1.JoinResponse{}})
 	})

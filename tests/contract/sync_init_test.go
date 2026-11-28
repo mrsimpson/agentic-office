@@ -112,6 +112,7 @@ func startSyncHub(t *testing.T) *contracttest.Hub {
 // get a token and the guard; the global configuration is not touched. The token is in no
 // configuration value.
 func TestSyncInitClonesTheTenant(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human)
 	writeDoc(t, ada, "documents/plan/budget.md", "# Budget\n")
@@ -184,6 +185,7 @@ func (u *syncUser) env2(name string) string {
 // A plain git fetch in the clone works with no token in the address or the arguments, also after
 // the token of the set-up has expired: the helper gets a fresh one from the hub each time.
 func TestSyncInitHelperGivesFreshTokens(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human)
 	writeDoc(t, ada, "documents/first.md", "# First\n")
@@ -223,6 +225,7 @@ func TestSyncInitHelperGivesFreshTokens(t *testing.T) {
 // A commit in the main directory is refused with a hint to use a worktree. A commit in a linked
 // worktree works and has the author of the participant.
 func TestSyncInitGuardsTheMainDirectory(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	writeDoc(t, srv.Participant(t, "ada", "Ada Lovelace", human), "documents/first.md", "# First\n")
 	u := syncMember(t, srv, "grace", "Grace Hopper")
@@ -261,6 +264,7 @@ func TestSyncInitGuardsTheMainDirectory(t *testing.T) {
 // A directory with files that are not part of a clone of this tenant is refused, and nothing in
 // it changes.
 func TestSyncInitRefusesForeignDirectories(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	writeDoc(t, srv.Participant(t, "ada", "Ada Lovelace", human), "documents/first.md", "# First\n")
 	u := syncMember(t, srv, "grace", "Grace Hopper")
@@ -300,6 +304,7 @@ func TestSyncInitRefusesForeignDirectories(t *testing.T) {
 
 // Running init again on a set-up clone is fine: it repairs the configuration and touches no file.
 func TestSyncInitTwice(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human)
 	writeDoc(t, ada, "documents/a.md", "# A\n")
@@ -351,6 +356,7 @@ func TestSyncInitTwice(t *testing.T) {
 
 // An empty directory that exists, and a directory that does not exist yet, both work.
 func TestSyncInitEmptyAndNewDirectories(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	writeDoc(t, srv.Participant(t, "ada", "Ada Lovelace", human), "documents/first.md", "# First\n")
 	u := syncMember(t, srv, "grace", "Grace Hopper")
@@ -368,6 +374,7 @@ func TestSyncInitEmptyAndNewDirectories(t *testing.T) {
 // A participant who is no member of the tenant, and a tenant that does not exist, get a clear
 // error, and no directory content is left behind.
 func TestSyncInitNeedsMembership(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	srv.Participant(t, "ada", "Ada Lovelace", human) // creates the tenant
 	bob := srv.User(t, "bob", "Bob", human)
@@ -397,6 +404,7 @@ func TestSyncInitNeedsMembership(t *testing.T) {
 
 // "office sync init --help" explains the command.
 func TestSyncInitHelp(t *testing.T) {
+	t.Parallel()
 	out, errOut, code := contracttest.Run(t, "office", helpEnv(t), "sync", "init", "--help")
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut)
@@ -410,6 +418,7 @@ func TestSyncInitHelp(t *testing.T) {
 
 // A new tenant has no artifact. The clone works and holds no document.
 func TestSyncInitEmptyTenant(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	u := syncMember(t, srv, "grace", "Grace Hopper")
 	dir := filepath.Join(u.work, "artifacts")

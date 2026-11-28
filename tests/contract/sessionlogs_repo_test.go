@@ -29,6 +29,7 @@ func speak(t *testing.T, a *contracttest.Actor, sid, text string) uint32 {
 // logs and verifies as before, records go to the artifact repository, and every tenant has its
 // own two repositories (dec-off-the-record).
 func TestSessionLogsLieInTheirOwnRepository(t *testing.T) {
+	t.Parallel()
 	m := newTwoTenants(t, "-archive-interval", "100ms")
 	const acmeSecret, globexSecret = "Acme secret sentence.", "Globex secret sentence."
 	for _, c := range []struct {

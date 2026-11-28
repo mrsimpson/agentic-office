@@ -126,7 +126,12 @@ func (s *Server) startReplicator(c coreapi.Client, j *coreapi.Joined) (int, erro
 		select {
 		case <-r.done:
 		default:
-			return os.Getpid(), nil
+			if control.Running(p.Log) {
+				return os.Getpid(), nil
+			}
+			// The replicator has released its file and is about to end (for example after the
+			// participant's own participant.left): wait for it, then start a new one.
+			<-r.done
 		}
 	}
 	r := s.NewReplicator(control.Options{Commands: c.Commands(), Stream: c.Stream(), SessionID: j.SessionID,

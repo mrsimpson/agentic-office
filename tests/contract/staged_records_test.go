@@ -74,6 +74,7 @@ func isStub(id uint32, r interface {
 // with a commit message that says nothing about the record. A record without a session is
 // released at once. The records check accepts a stub as a second form of its schema.
 func TestStagedRecordsRoutingAndStubs(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	bot := m.join("Bot", kAgent)
@@ -168,6 +169,7 @@ func TestStagedRecordsRoutingAndStubs(t *testing.T) {
 // record; every other member sees its stub. A filter by session never returns a stub, and the
 // minutes of a session that is not released are not found for a member who did not take part.
 func TestStagedRecordsReads(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	admin := m.reader // the first participant is the tenant admin
 	ada := m.join("Ada", kHuman)
@@ -225,6 +227,7 @@ func TestStagedRecordsReads(t *testing.T) {
 // removed record. Repeated commands stay idempotent across the move, and a record that names the
 // released session is released at once.
 func TestStagedRecordsChangeRemoveAndRelease(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	bot := m.join("Bot", kAgent)
@@ -367,6 +370,7 @@ func TestStagedRecordsChangeRemoveAndRelease(t *testing.T) {
 // TestStagedRecordsSurviveARestart: the hub reads the staged records back from the staging
 // repository when it starts, with their readers and their stubs.
 func TestStagedRecordsSurviveARestart(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	carl := m.register("Carl", kHuman).ParticipantID
@@ -395,6 +399,7 @@ func TestStagedRecordsSurviveARestart(t *testing.T) {
 // status (released) and the staging area disagree. A write that names the session is refused,
 // and the client repeats it later.
 func TestStagedRecordsWaitForTheMove(t *testing.T) {
+	t.Parallel()
 	gate := contracttest.NewArtifactGate(t, contracttest.DefaultTenant)
 	m := &meeting{t: t, srv: contracttest.StartHub(t, gate.Env, "-release-grace-period", "1h"), sid: "s-" + coreapi.NewCommandID(),
 		actors: map[string]*contracttest.Actor{}}

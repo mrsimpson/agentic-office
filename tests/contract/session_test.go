@@ -192,6 +192,7 @@ func wantCode(t *testing.T, what string, err error, code connect.Code) {
 // The participant ID in a session is the participant of the access token. A participant joins
 // once: a repeated join, with the same or a new command_id, returns the first join.
 func TestSessionJoinIsIdempotent(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.register("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	req := &sessioncommandsv1.JoinRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID(), DisplayName: "Ada L.",
@@ -248,6 +249,7 @@ func TestSessionJoinIsIdempotent(t *testing.T) {
 
 // Every command creates exactly one event, and a repeated command_id creates none.
 func TestSessionCommandsAreIdempotent(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	bot := m.join("Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT)
@@ -366,6 +368,7 @@ func TestSessionCommandsAreIdempotent(t *testing.T) {
 }
 
 func TestSessionRejectsInvalidCommands(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	bot := m.join("Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT)
@@ -452,6 +455,7 @@ func TestSessionRejectsInvalidCommands(t *testing.T) {
 // An off-the-record mark is a new event that points to the utterance. Only the speaker can mark it.
 // Later readers get the utterance as a placeholder with the same ID and without its text.
 func TestSessionOffTheRecordIsANewEvent(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	bot := m.join("Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT)
@@ -509,6 +513,7 @@ func TestSessionOffTheRecordIsANewEvent(t *testing.T) {
 // A subscriber that reconnects with its last event ID gets every later event exactly once,
 // also while events are written.
 func TestSessionResumeFromCursor(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	const total = 400 // utterances
@@ -582,6 +587,7 @@ func TestSessionResumeFromCursor(t *testing.T) {
 
 // After session.ended the stream closes and every new command fails.
 func TestSessionEnded(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	said := m.utterance(ada, "Goodbye")
@@ -633,6 +639,7 @@ func TestSessionEnded(t *testing.T) {
 
 // Many subscribers and many writers at the same time all see the same log.
 func TestSessionConcurrentSubscribers(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	const writers, perWriter, readers = 4, 50, 5
 	pids := make([]string, writers)
@@ -710,6 +717,7 @@ func actorKind(k sessionstreamv1.ParticipantKind) identityv1.ActorKind {
 // GetEvents returns the events after a cursor, with a limit, and placeholders for utterances that
 // are off the record (dec-events-from-cursor).
 func TestSessionGetEventsAfterCursor(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	bot := m.join("Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT)

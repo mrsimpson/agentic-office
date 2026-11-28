@@ -15,6 +15,7 @@ import (
 )
 
 func TestGitPushProtectsStubs(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	const tenant = contracttest.DefaultTenant

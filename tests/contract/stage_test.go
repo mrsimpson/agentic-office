@@ -343,6 +343,7 @@ func (m *stageMeeting) joinAs(name string, kind sessionstreamv1.ParticipantKind,
 // session. Without a token, with a bad token, with a participant token, or with a link for
 // another session, they fail with 401 or 403 and show no session data.
 func TestStagePageNeedsStageLink(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	ada := m.joinAs("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
 	m.say(ada, "the secret plan")
@@ -486,6 +487,7 @@ func attrHas(n *html.Node, key string) bool {
 // "portal". The page shows a plain link to a path on its own server, without a token and without a
 // referrer. Any other value shows no link.
 func TestStageShowsPortalAddress(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	portal := func(value string) []*html.Node {
 		_, body := get(t, m.srv, m.link+"&portal="+url.QueryEscape(value))
@@ -509,6 +511,7 @@ func TestStageShowsPortalAddress(t *testing.T) {
 }
 
 func TestStageShowsTheSession(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	st := openStage(t, m.srv, m.link)
 	st.wait("participants", "empty list", func(n *html.Node) bool { return len(findAll(n, withAttr("data-participant", ""))) == 0 })
@@ -695,6 +698,7 @@ func TestStageShowsTheSession(t *testing.T) {
 // TestStageLinkExpires: an expired stage link gives 401, and an open stage shows that the link
 // has expired and stops.
 func TestStageLinkExpires(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t, "-stage-link-ttl", "3s")
 	m.joinAs("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
 	st := openStage(t, m.srv, m.link)
@@ -711,6 +715,7 @@ func TestStageLinkExpires(t *testing.T) {
 // TestStageShowsDeckAfterRestart: a deck rendered before a restart of the hub is read back from
 // the archive, and the stage shows it by its ID.
 func TestStageShowsDeckAfterRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	deck := render(t, srv.Participant(t, "ada", "Ada", human), budgetDeck())
 	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
@@ -735,6 +740,7 @@ func TestStageShowsDeckAfterRestart(t *testing.T) {
 // the focused one marked, and gives a note for a path that cannot be read. Raw HTML of the author
 // does not reach the page.
 func TestStageShowsDocuments(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	st := openStage(t, m.srv, m.link)
 	bot := m.joinAs("Minute Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
@@ -840,6 +846,7 @@ func TestStageShowsDocuments(t *testing.T) {
 // the stage. Until there are minutes, a placeholder asks for an agent that takes them. When an
 // artifact gets the focus, the minutes move to the side.
 func TestStageShowsMinutesInTheMiddle(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	st := openStage(t, m.srv, m.link)
 	bot := m.joinAs("Minute Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
@@ -893,6 +900,7 @@ func TestStageShowsMinutesInTheMiddle(t *testing.T) {
 // (if-session-activity, dec-agent-activity): working with the short name of a tool, waiting, or
 // that an agent answered only in its own chat. An activity that ends disappears.
 func TestStageShowsActivity(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	ada := m.joinAs("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
 	bot := m.joinAs("Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
@@ -948,6 +956,7 @@ func TestStageShowsActivity(t *testing.T) {
 // portal listed three staged artifacts of a running session while the stage showed only the
 // document, because only the documents told the session about their writes.
 func TestStageListsStagedArtifactsOfRecords(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t, "-release-grace-period", "1h")
 	st := openStage(t, m.srv, m.link)
 	bot := m.joinAs("Minute Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
@@ -1021,6 +1030,7 @@ func TestStageListsStagedArtifactsOfRecords(t *testing.T) {
 // session staged and nothing that another session of the tenant staged. A focus on the path of
 // another session's staged artifact shows its stub, never its content.
 func TestStageShowsNothingOfOtherSessions(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-release-grace-period", "1h")
 	a := newStageMeetingOn(t, srv)
 	b := newStageMeetingOn(t, srv)
@@ -1081,6 +1091,7 @@ func TestStageShowsNothingOfOtherSessions(t *testing.T) {
 // TestStageShowsTheWholeTranscript: the transcript keeps the earlier utterances of a session, not
 // only the last few, so a reader can scroll back (#252).
 func TestStageShowsTheWholeTranscript(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	ada := m.joinAs("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
 	for i := 1; i <= 20; i++ {
@@ -1113,6 +1124,7 @@ func artifactURL(t *testing.T, link, path string) string {
 // changes nothing: the focus of the session stays. A path that the session does not have, a
 // document of another session, no token and the link of another session show nothing.
 func TestStageOpensAnArtifactForOneBrowser(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	bot := m.joinAs("Minute Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
 	a := m.actors[bot]
@@ -1190,6 +1202,7 @@ func TestStageOpensAnArtifactForOneBrowser(t *testing.T) {
 // the agents whose reply stayed in their own chat. It renders nothing while neither exists. It is
 // read-only: no form, no field and no button in any region.
 func TestStageNeedsAttention(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	ada := m.joinAs("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
 	bot := m.joinAs("Notes Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
@@ -1251,6 +1264,7 @@ func TestStageNeedsAttention(t *testing.T) {
 // out of it. The transcript region keeps every utterance and never carries the attribute of the feed.
 // The last sentence is the summary of the closed transcript drawer.
 func TestStageBotFeed(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	ada := m.joinAs("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
 	bot := m.joinAs("Notes Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
@@ -1288,6 +1302,7 @@ func TestStageBotFeed(t *testing.T) {
 // artifact address with the reserved path "minutes" answers the minutes, also while another
 // artifact is in the shared focus.
 func TestStageMinutesTab(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	st := openStage(t, m.srv, m.link)
 	bot := m.joinAs("Minute Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)

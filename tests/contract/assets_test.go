@@ -123,6 +123,7 @@ func cspDirectives(header string) map[string]string {
 // /stage/assets/, the files answer without a token, and the Content-Security-Policy of the page
 // and of the error page allows them and keeps default-src 'none'.
 func TestStageServesItsStyleSheets(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	res, body := get(t, m.srv, m.link)
 	if res.StatusCode != http.StatusOK {
@@ -161,6 +162,7 @@ func TestStageServesItsStyleSheets(t *testing.T) {
 // the whole mechanism, and a header check needs no browser. It confirms the evidence row of
 // dec-ui-base (the stage keeps inline styles because of artifacts in a frame).
 func TestStageKeepsInlineStylesForArtifacts(t *testing.T) {
+	t.Parallel()
 	m := newStageMeeting(t)
 	deck := render(t, m.reader, budgetDeck())
 	if !strings.Contains(string(deck.GetContent()), "<style") {
@@ -188,6 +190,7 @@ func TestStageKeepsInlineStylesForArtifacts(t *testing.T) {
 // Content-Security-Policy allows style sheets of the same origin only (no inline style), keeps
 // default-src 'none' and forbids framing.
 func TestPortalServesItsStyleSheets(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	srv.Participant(t, "ada", "Ada Lovelace", human)

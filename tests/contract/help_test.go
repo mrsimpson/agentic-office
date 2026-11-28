@@ -43,6 +43,7 @@ func listedCommands(t *testing.T, env []string) (commands, topics []string, over
 // TestHelpOfEveryCommand: every command that "office help" lists answers --help with its purpose,
 // a usage line and an example, and "office help <command>" prints the same.
 func TestHelpOfEveryCommand(t *testing.T) {
+	t.Parallel()
 	env := helpEnv(t)
 	names, _, _ := listedCommands(t, env)
 	if len(names) < 50 {
@@ -87,6 +88,7 @@ func TestHelpOfEveryCommand(t *testing.T) {
 // the commands below it in its own help. A topic of the same name ("config") wins in
 // "office help <group>".
 func TestHelpOfEveryGroup(t *testing.T) {
+	t.Parallel()
 	env := helpEnv(t)
 	names, topics, _ := listedCommands(t, env)
 	isTopic := map[string]bool{}
@@ -136,6 +138,7 @@ func TestHelpOfEveryGroup(t *testing.T) {
 
 // TestHelpSuggestsCommands: a mistyped command names the command that was probably meant.
 func TestHelpSuggestsCommands(t *testing.T) {
+	t.Parallel()
 	env := helpEnv(t)
 	for typed, want := range map[string]string{"meetng join": "meeting join", "join": "meeting join",
 		"admin tenat list": "admin tenant list"} {
@@ -152,6 +155,7 @@ func TestHelpSuggestsCommands(t *testing.T) {
 
 // TestHelpTopics: the topics are listed in "office help" and print text.
 func TestHelpTopics(t *testing.T) {
+	t.Parallel()
 	env := helpEnv(t)
 	_, topics, _ := listedCommands(t, env)
 	if len(topics) < 5 {
@@ -171,6 +175,7 @@ func TestHelpTopics(t *testing.T) {
 
 // TestHubHelp: office-hub explains its flags, and "keygen", with an example.
 func TestHubHelp(t *testing.T) {
+	t.Parallel()
 	for _, args := range [][]string{{"-h"}, {"--help"}, {"help"}} {
 		out, _, code := contracttest.Run(t, "office-hub", nil, args...)
 		if code != 0 {

@@ -142,6 +142,7 @@ func (s *syncSet) pushFile(t *testing.T, wt, file, content string) {
 // A change by the documents interface reaches the directory through "office sync". A second call
 // has nothing to do.
 func TestSyncUpdateBringsChangeByInterface(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	before := s.head(t, s.dir)
 	if res := s.sync(t); res.Updated || res.To != before {
@@ -178,6 +179,7 @@ func TestSyncUpdateBringsChangeByInterface(t *testing.T) {
 // A change by push from a second clone, and a change by push from a worktree of the first clone,
 // reach the main directory.
 func TestSyncUpdateBringsChangeByPush(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	s := newSyncSet(t, srv)
 
@@ -221,6 +223,7 @@ func TestSyncUpdateBringsChangeByPush(t *testing.T) {
 
 // Own commits in the main directory: sync stops, says so, and changes nothing.
 func TestSyncUpdateStopsOnOwnCommits(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	contracttest.WriteFile(t, s.dir, "documents/own.md", "# Own\n")
 	s.u.mustGit(s.dir, "add", "-A")
@@ -247,6 +250,7 @@ func TestSyncUpdateStopsOnOwnCommits(t *testing.T) {
 // Files that a participant changed and did not commit are never touched: an incoming change that
 // would overwrite them is refused, an unrelated change does not disturb them.
 func TestSyncUpdateKeepsUncommittedFiles(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	a := filepath.Join(s.dir, "documents/plan/a.md")
 	other := filepath.Join(s.dir, "notes.txt")
@@ -301,6 +305,7 @@ func TestSyncUpdateKeepsUncommittedFiles(t *testing.T) {
 // A directory that is not set up, a plain Git repository and a linked worktree are refused, by
 // "office sync" and by "office sync follow".
 func TestSyncRefusesWhatIsNotTheMainDirectory(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	empty := filepath.Join(s.u.work, "empty")
 	if err := os.MkdirAll(empty, 0o755); err != nil {
@@ -379,6 +384,7 @@ func (f *follower) stop() {
 // A follower brings changes of both kinds: by interface and by push, from a second clone and from
 // a worktree of its own clone. It updates once at the start.
 func TestSyncFollowBringsChanges(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	s := newSyncSet(t, srv)
 	writeDoc(t, s.ada, "documents/plan/early.md", "# Early\n")
@@ -403,6 +409,11 @@ func TestSyncFollowBringsChanges(t *testing.T) {
 	other.mustGit(otherWt, "commit", "-q", "-m", "push")
 	other.mustGit(otherWt, "push", "-q", "origin", "HEAD:main")
 	waitFile(t, filepath.Join(s.dir, "documents/plan/by-push.md"), "# Push\n")
+	// The follower writes the files before it moves main. A worktree made too early starts behind
+	// the hub, and its push is refused.
+	waitFor(t, "main equal to the hub", func() bool {
+		return s.head(t, s.dir) == strings.TrimSpace(contracttest.Git(t, srv.ArchiveDir(), "rev-parse", "main"))
+	})
 
 	wt := s.worktree(t, "mine")
 	s.pushFile(t, wt, "documents/plan/by-worktree.md", "# Worktree\n")
@@ -415,6 +426,7 @@ func TestSyncFollowBringsChanges(t *testing.T) {
 
 // A change that happened while no follower ran is caught up by the update at the start.
 func TestSyncFollowCatchesUpMissedEvents(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, contracttest.StartHub(t, nil))
 	f := startFollow(t, s.u, s.dir)
 	f.update()
@@ -436,6 +448,7 @@ func TestSyncFollowCatchesUpMissedEvents(t *testing.T) {
 // The hub stops and starts again on the same data directory and address: the follower connects
 // again, updates, and follows.
 func TestSyncFollowReconnectsAfterHubRestart(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	s := newSyncSet(t, srv)
 	f := startFollow(t, s.u, s.dir)
@@ -465,6 +478,7 @@ func TestSyncFollowReconnectsAfterHubRestart(t *testing.T) {
 // The access token ends while the follower runs (the hub here gives tokens that last two seconds):
 // the follower gets a new token, connects again, and changes still arrive.
 func TestSyncFollowSurvivesExpiredTokens(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	f := startFollow(t, s.u, s.dir)
 	f.update()
@@ -480,6 +494,7 @@ func TestSyncFollowSurvivesExpiredTokens(t *testing.T) {
 
 // Path prefixes limit the events that start an update. An update brings everything.
 func TestSyncFollowPathPrefixes(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, contracttest.StartHub(t, nil))
 	f := startFollow(t, s.u, s.dir, "--path", "documents/watched", "--path", "documents/also/one.md")
 	f.update()
@@ -506,6 +521,7 @@ func TestSyncFollowPathPrefixes(t *testing.T) {
 // An update that needs the participant does not stop the follower: after the participant has
 // fixed the problem, the next change brings everything.
 func TestSyncFollowGoesOnAfterAProblem(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, contracttest.StartHub(t, nil))
 	a := filepath.Join(s.dir, "documents/plan/a.md")
 	if err := os.WriteFile(a, []byte("# my edit\n"), 0o600); err != nil {
@@ -527,6 +543,7 @@ func TestSyncFollowGoesOnAfterAProblem(t *testing.T) {
 
 // The help texts explain both commands in plain words, each with an example.
 func TestSyncUpdateAndFollowHelp(t *testing.T) {
+	t.Parallel()
 	for name, wants := range map[string][]string{
 		"sync":        {"office sync:", "usage: office sync [<directory>]", "fast", "commits of its own", "rewrote", "Examples:", "office sync ~/artifacts", "office sync follow"},
 		"sync follow": {"office sync follow:", "usage: office sync follow [<directory>]", "--path", "Ctrl-C", "reconnect", "Examples:", "office sync follow ~/artifacts"},

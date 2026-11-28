@@ -55,6 +55,7 @@ func sameEvents(t *testing.T, what string, a, b []*sessionstreamv1.Event) {
 // from the archive: the same events (also the placeholder of a sentence off the record), the same
 // signed tree head, and every rule of an ended session still holds.
 func TestEndedSessionLeavesMemoryAndLoadsAgain(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-archive-interval", "100ms")
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "Public.")
@@ -122,6 +123,7 @@ func TestEndedSessionLeavesMemoryAndLoadsAgain(t *testing.T) {
 // A session ID of an ended session stays taken after the session left memory: it is not a new
 // session.
 func TestEvictedSessionIDIsNotNew(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-archive-interval", "100ms")
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.end(ada)
@@ -137,6 +139,7 @@ func TestEvictedSessionIDIsNotNew(t *testing.T) {
 // After a restart, the hub restores the sessions that have not ended. Ended sessions stay in the
 // archive and load when a call needs them.
 func TestRestartLeavesEndedSessionsInTheArchive(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-archive-interval", "100ms")
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "Before the end.")

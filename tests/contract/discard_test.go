@@ -39,6 +39,7 @@ func (m *meeting) unreleased(pid string) []string {
 // artifact repository, then a discard. The portal discards the last one with its form, and the
 // area goes with it. From then on, the readers of the session read Ben's files.
 func TestDiscardKeptArtifacts(t *testing.T) {
+	t.Parallel()
 	args := []string{"-release-grace-period", "1h"}
 	m := newMeetingArgs(t, args...)
 	ada := m.join("Ada", kHuman)

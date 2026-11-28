@@ -68,6 +68,7 @@ Configuration files (YAML, strict)
   agent.role-file         --role-file                  none
   agent.allow             --allow                      the office tools only
   agent.cwd               --cwd                        the current directory
+  agent.token-check       --token-check                20s
   agent.wake.strategy     --wake                       turn-end
   agent.wake.command      --decide-cmd                 none
   agent.wake.url          --decide-url                 none
@@ -76,6 +77,10 @@ Configuration files (YAML, strict)
   agent.wake.timeout      --decide-timeout             10s
   agent.wake.key-env      (none)                       OFFICE_DECIDE_KEY, the name of the variable that
                                                        holds the key of the model
+
+  agent.token-check is how often the runner of a team agent renews the token of the agent, and
+  so how soon it notices that the team agent was removed. Usually there is no reason to change
+  it. It has no effect for a personal agent.
 
   Example of a project file:
 

@@ -39,6 +39,7 @@ func keygen(t *testing.T, file string) ed25519.PublicKey {
 // The hub refuses to start without -signing-key, with a missing file and with a broken file. It
 // says how to create a key and creates no key file itself.
 func TestSigningKeyRequired(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	missing := filepath.Join(dir, "missing.key")
 	broken := filepath.Join(dir, "broken.key")
@@ -86,6 +87,7 @@ func TestSigningKeyRequired(t *testing.T) {
 
 // keygen refuses to overwrite an existing file and needs exactly one file name.
 func TestSigningKeygenRefusesOverwrite(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "signing.key")
 	keygen(t, file)
 	before, err := os.ReadFile(file)
@@ -114,6 +116,7 @@ func TestSigningKeygenRefusesOverwrite(t *testing.T) {
 // The key from the file is the one that signs: GetHubKey returns its public key, and tree heads
 // carry it and verify with it. A restart with the same file keeps old heads valid.
 func TestSigningKeyFromFile(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "hub-signing.key")
 	pub := keygen(t, file)
 

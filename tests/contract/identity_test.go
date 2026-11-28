@@ -85,6 +85,7 @@ func join(t *testing.T, c contracttest.Clients, sid string) *sessioncommandsv1.J
 
 // A valid signature of a fresh challenge gives a token bound to the key. Everything else fails.
 func TestIdentityChallengeAndResponse(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	anon := srv.Anonymous(t).Identity
 	ctx := ctx10(t)
@@ -166,6 +167,7 @@ func TestIdentityChallengeAndResponse(t *testing.T) {
 
 // The session rejects every command and the stream without a valid token.
 func TestSessionRejectsCallsWithoutValidToken(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	join(t, ada.Clients, "s")
@@ -269,6 +271,7 @@ func endAndRead(t *testing.T, a *contracttest.Actor, sid string) []*sessionstrea
 
 // Only a system admin creates users. A user adds and revokes its own keys; a system admin any key.
 func TestUserAPIKeys(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t).User
 	ctx := ctx10(t)
@@ -350,6 +353,7 @@ func TestUserAPIKeys(t *testing.T) {
 
 // A removed key and its tokens stop working at once. Other keys of the participant still work.
 func TestIdentityRevokedKey(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t).User
 	laptop := srv.Participant(t, "ada", "Ada", human)
@@ -392,6 +396,7 @@ func TestIdentityRevokedKey(t *testing.T) {
 // Tokens expire after -token-ttl, also for open streams. TokenSource gets a new token by itself.
 // Stage links expire after -stage-link-ttl.
 func TestIdentityTokenExpires(t *testing.T) {
+	t.Parallel()
 	const ttl = time.Second
 	srv := contracttest.StartHub(t, nil, "-token-ttl", ttl.String(), "-stage-link-ttl", ttl.String())
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -448,6 +453,7 @@ func stageToken(t *testing.T, link string) string {
 
 // A stage link is read-only and for one session: it can read the session stream and nothing else.
 func TestStageLinkIsReadOnly(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	ctx := ctx10(t)
@@ -515,6 +521,7 @@ func TestStageLinkIsReadOnly(t *testing.T) {
 
 // The server speaks only TLS, and clients must trust its certificate.
 func TestServerSpeaksOnlyTLS(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	plain := "http://" + strings.TrimPrefix(srv.URL, "https://")
 	res, err := http.Post(plain+"/office.identity.v1.IdentityService/GetChallenge", "application/json", strings.NewReader("{}"))
@@ -534,6 +541,7 @@ func TestServerSpeaksOnlyTLS(t *testing.T) {
 // Registered keys, revocations and the certificate survive a restart of the server.
 // Tokens do not: clients authenticate again.
 func TestIdentitySurvivesRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	gone := srv.Participant(t, "bot", "Bot", agent)
@@ -564,6 +572,7 @@ func TestIdentitySurvivesRestart(t *testing.T) {
 // link works once and gives an access token with the rights of the key that created the link.
 // WhoAmI tells the user who it is, whether it is a system admin, and its memberships.
 func TestPortalLink(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	admin := srv.Admin(t)
 	ada := srv.Participant(t, "ada", "Ada", human)

@@ -183,6 +183,7 @@ func (m *meeting) start(env []string, args ...string) {
 // The staging area of a session opens with the session, and every participant who joins becomes
 // a reader. Before the end the session is open and takes no release or objection.
 func TestReleaseAreaOpensWithTheSession(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	bot := m.join("Bot", kAgent)
@@ -209,6 +210,7 @@ func TestReleaseAreaOpensWithTheSession(t *testing.T) {
 // word for word, the release is refused without an event: the answer names the places, never the
 // sentence, and a token. The same token releases, and the hub changes no content.
 func TestReleaseByAHuman(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	bot := m.join("Bot", kAgent)
@@ -317,6 +319,7 @@ func TestReleaseByAHuman(t *testing.T) {
 // An objection holds the session past its deadline, until a human releases it. A human who left
 // before the end may still object and release.
 func TestReleaseObjectionHolds(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1s")
 	ada := m.join("Ada", kHuman)
 	ben := m.join("Ben", kHuman)
@@ -352,6 +355,7 @@ func TestReleaseObjectionHolds(t *testing.T) {
 
 // When the grace period ends, the hub releases the session with itself as the author.
 func TestReleaseAfterTheGracePeriod(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "2s")
 	ada := m.join("Ada", kHuman)
 	m.stageDocument(ada, "documents/later.md", "# Later\n")
@@ -372,6 +376,7 @@ func TestReleaseAfterTheGracePeriod(t *testing.T) {
 // A session without humans is released at its end: a meeting of agents, and an import that only
 // agents worked on, even if the imported speakers were humans.
 func TestReleaseWithoutHumans(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	bot := m.join("Bot", kAgent)
 	m.stageDocument(bot, "documents/bots.md", "# Bots\n")
@@ -415,6 +420,7 @@ func TestReleaseWithoutHumans(t *testing.T) {
 // released at its deadline, and a session whose deadline passed while the hub was down is
 // released at start.
 func TestReleaseDeadlinesSurviveARestart(t *testing.T) {
+	t.Parallel()
 	args := []string{"-release-grace-period", "3s"}
 	m := newMeetingArgs(t, args...)
 	ada := m.join("Ada", kHuman)
@@ -452,6 +458,7 @@ func TestReleaseDeadlinesSurviveARestart(t *testing.T) {
 // the log before the hub answers, and the hub completes it at start, once, with the human who
 // released as the author.
 func TestReleaseCutOffByARestartCompletes(t *testing.T) {
+	t.Parallel()
 	gate := contracttest.NewArtifactGate(t, contracttest.DefaultTenant)
 	args := []string{"-release-grace-period", "1h"}
 	m := &meeting{t: t, srv: contracttest.StartHub(t, gate.Env, args...), sid: "s-" + coreapi.NewCommandID(), actors: map[string]*contracttest.Actor{}}
@@ -491,6 +498,7 @@ func TestReleaseCutOffByARestartCompletes(t *testing.T) {
 // answers, so a crash right after loses nothing. The stream of the session still ends with
 // session.ended.
 func TestReleaseEventsAfterTheEnd(t *testing.T) {
+	t.Parallel()
 	args := []string{"-release-grace-period", "1h", "-archive-interval", "1h"}
 	m := newMeetingArgs(t, args...)
 	ada := m.join("Ada", kHuman)
@@ -557,6 +565,7 @@ func TestReleaseEventsAfterTheEnd(t *testing.T) {
 // A quote token holds only for the quotes it was made for: after a staged file changed, the old
 // token is refused with the new places and a new token, which then releases.
 func TestReleaseQuoteTokenGoesStale(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	secret := m.say(ada, "The merger with Acme is planned for May.")
@@ -599,6 +608,7 @@ func TestReleaseQuoteTokenGoesStale(t *testing.T) {
 // the session instead of releasing it: release.objected without an actor. A human then releases
 // it with the token. A session without humans is released at its end, quotes or not.
 func TestReleaseHeldByQuotesAtTheDeadline(t *testing.T) {
+	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1s")
 	ada := m.join("Ada", kHuman)
 	secret := m.say(ada, "Ben will leave the company in March.")
@@ -653,6 +663,7 @@ func TestReleaseHeldByQuotesAtTheDeadline(t *testing.T) {
 // The importer of a session takes part in it (if-session-notice, if-session-release): it writes a
 // document for the session without joining it, and the log notes the artifact for it.
 func TestImporterWritesWithoutJoining(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-release-grace-period", "1h")
 	im := newImporter(t, srv, "porter")
 	im.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(),

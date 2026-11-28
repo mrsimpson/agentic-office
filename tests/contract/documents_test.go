@@ -30,6 +30,7 @@ func readDoc(t *testing.T, a *contracttest.Actor, path string) *archivev1.File {
 // A document is a Markdown file with the participant as author of its commit. The version that
 // the call returns is the version that the archive gives.
 func TestDocumentCreateAndRead(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human)
 	ctx := ctx10(t)
@@ -67,6 +68,7 @@ func TestDocumentCreateAndRead(t *testing.T) {
 // Of two changes with the same base the first one wins. The second is refused with aborted and
 // the current version, and it writes nothing. Everyone may write.
 func TestDocumentChangeNeedsCurrentBase(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bot := srv.Participant(t, "bot", "Bot", identityv1.ActorKind_ACTOR_KIND_AGENT)
@@ -108,6 +110,7 @@ func TestDocumentChangeNeedsCurrentBase(t *testing.T) {
 
 // Paths, content and callers that are refused.
 func TestDocumentRefuses(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	ctx := ctx10(t)
@@ -135,6 +138,7 @@ func TestDocumentRefuses(t *testing.T) {
 // participant. A participant who has not joined gets an error. A repeated command does not add
 // another event.
 func TestDocumentEventsInSession(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	bob := m.register("Bob", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)

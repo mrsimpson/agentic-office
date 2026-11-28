@@ -30,6 +30,7 @@ import (
 // update of the status. Both changes stay: the part reads the pushed file again and applies the
 // update to it. The foreign commit is made with real Git at that step, so no timing is involved.
 func TestUpdateKeepsAPushedChangeOfAnotherField(t *testing.T) {
+	t.Parallel()
 	race := contracttest.NewGitRace(t, contracttest.DefaultTenant)
 	srv := contracttest.StartHub(t, race.Env)
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -67,6 +68,7 @@ func TestUpdateKeepsAPushedChangeOfAnotherField(t *testing.T) {
 // A push removes the file with the highest number of a decision, a task and a deck, and the hub
 // restarts. The next number is higher than the removed one, and the other entries stay.
 func TestRemovedHighestNumberDoesNotReturnAfterRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	recordDecision(t, ada, "First decision.", "")

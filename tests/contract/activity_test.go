@@ -75,6 +75,7 @@ func (w *activityWatch) wait(what string, ok func([]*sessionactivityv1.Activity)
 // leaves, all activities end when the session ends, and the watch then closes. The activity
 // never reaches the log.
 func TestSessionActivity(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	bot := m.join("Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT)
@@ -160,6 +161,7 @@ func TestSessionActivity(t *testing.T) {
 // TestSessionActivityRules: only the participant itself reports, only after it joined, never with
 // a stage link, and a tool is a short name, not text. A stage link may watch its own session only.
 func TestSessionActivityRules(t *testing.T) {
+	t.Parallel()
 	m := newMeeting(t)
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	bot := m.join("Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT)

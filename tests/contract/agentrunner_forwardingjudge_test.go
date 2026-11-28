@@ -60,6 +60,7 @@ func texts(us any) []string {
 // the last delivery. The requests follow the contract and never carry the agent's own utterances as
 // new.
 func TestAgentRunnerForwardingJudgePerUtterance(t *testing.T) {
+	t.Parallel()
 	d := newDecider(t)
 	mt := newMeetingWithRunner(t, nil, "--wake", "llm", "--decide-cmd", d.cmd)
 	mt.waitStderr("wake strategy llm: command")
@@ -148,6 +149,7 @@ func TestAgentRunnerForwardingJudgePerUtterance(t *testing.T) {
 // and logs it once. It does not ask the judge again before the next change of speaker; after it,
 // the first utterance asks the judge again, and the runner switches back when it answers.
 func TestAgentRunnerForwardingJudgeFallback(t *testing.T) {
+	t.Parallel()
 	d := newDecider(t)
 	mt := newMeetingWithRunner(t, nil, "--wake", "llm", "--decide-cmd", d.cmd, "--decide-timeout", "2s")
 
@@ -203,6 +205,7 @@ func TestAgentRunnerForwardingJudgeFallback(t *testing.T) {
 // TestAgentRunnerForwardingJudgeBusy: while the agent works, the runner goes on checking.
 // Utterances that come meanwhile wait, and all of them go out in one prompt when the agent is free.
 func TestAgentRunnerForwardingJudgeBusy(t *testing.T) {
+	t.Parallel()
 	d := newDecider(t)
 	mt := newMeetingWithRunner(t, nil, "--wake", "llm", "--decide-cmd", d.cmd)
 
@@ -235,6 +238,7 @@ func TestAgentRunnerForwardingJudgeBusy(t *testing.T) {
 // TestAgentRunnerForwardingJudgeWhileAsking: utterances that come while the forwarding judge is
 // asked are not lost. At most one check runs; the next check judges all utterances that wait.
 func TestAgentRunnerForwardingJudgeWhileAsking(t *testing.T) {
+	t.Parallel()
 	d := newDecider(t)
 	mt := newMeetingWithRunner(t, nil, "--wake", "llm", "--decide-cmd", d.cmd, "--decide-timeout", "60s")
 
@@ -269,6 +273,7 @@ func TestAgentRunnerForwardingJudgeWhileAsking(t *testing.T) {
 // JSON schema for structured output and the key from OFFICE_DECIDE_KEY; an error status is logged
 // and the utterance waits for the next change of speaker.
 func TestAgentRunnerForwardingJudgeEndpoint(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	type call struct {
 		path, auth string

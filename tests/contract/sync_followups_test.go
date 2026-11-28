@@ -24,6 +24,7 @@ func rewriteHub(t *testing.T, srv *contracttest.Hub) string {
 // When the hub rewrote the history of main, nothing of the participant is on main: main moves to
 // the new state, files of the old history disappear and an uncommitted unrelated file stays.
 func TestSyncUpdateFollowsRewrittenHistory(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	s := newSyncSet(t, srv)
 	writeDoc(t, s.ada, "documents/plan/b.md", "# B\n")
@@ -57,6 +58,7 @@ func TestSyncUpdateFollowsRewrittenHistory(t *testing.T) {
 // A rewrite of the history that would overwrite an uncommitted file is refused and changes
 // nothing, also when the command runs again.
 func TestSyncUpdateRefusesRewriteOverUncommittedFile(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	s := newSyncSet(t, srv)
 	changeDoc(t, s.ada, "documents/plan/a.md", "# A, second version\n")
@@ -91,6 +93,7 @@ func TestSyncUpdateRefusesRewriteOverUncommittedFile(t *testing.T) {
 // Own commits are no rewrite of the hub: the update reports them with the single cause, also when
 // the hub rewrote the history as well, and changes nothing.
 func TestSyncUpdateReportsOwnCommitsBesideRewrite(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	s := newSyncSet(t, srv)
 	writeDoc(t, s.ada, "documents/plan/b.md", "# B\n")
@@ -117,6 +120,7 @@ func TestSyncUpdateReportsOwnCommitsBesideRewrite(t *testing.T) {
 
 // A directory that has the name of a command is not guessed: the commands ask for ./name.
 func TestSyncCommandNamedDirectoryIsNotGuessed(t *testing.T) {
+	t.Parallel()
 	s := newSyncSet(t, startSyncHub(t))
 	for _, name := range []string{"init", "follow", "credential"} {
 		if err := os.MkdirAll(filepath.Join(s.u.work, name), 0o755); err != nil {
@@ -151,6 +155,7 @@ func TestSyncCommandNamedDirectoryIsNotGuessed(t *testing.T) {
 // A GIT_SSL_CAINFO in the environment beats the certificate in the clone for plain Git. "office
 // sync init" and "office sync" warn when it names another file, and keep working themselves.
 func TestSyncWarnsAboutGitSSLCAInfo(t *testing.T) {
+	t.Parallel()
 	srv := startSyncHub(t)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human)
 	writeDoc(t, ada, "documents/plan/budget.md", "# Budget\n")

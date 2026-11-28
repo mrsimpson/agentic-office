@@ -111,6 +111,7 @@ func noteTexts(t *testing.T, a *contracttest.Actor) map[uint32]string {
 // A pushed decision, minutes file, note, task and deck is visible through the interface of its
 // part without a restart. A changed file shows its new content, and a removed file is gone.
 func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	p := newPusher(t, srv, ada, "Ada", contracttest.DefaultTenant)
@@ -194,6 +195,7 @@ func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
 // different IDs and loses none. The foreign commit is made with real Git at the exact step where
 // the hub moves main, so no timing is involved.
 func TestHubCreateTakesNextIDWhenAPushCameFirst(t *testing.T) {
+	t.Parallel()
 	race := contracttest.NewGitRace(t, contracttest.DefaultTenant)
 	srv := contracttest.StartHub(t, race.Env)
 	ada := srv.Participant(t, "ada", "Ada", human)
@@ -222,6 +224,7 @@ func TestHubCreateTakesNextIDWhenAPushCameFirst(t *testing.T) {
 // The same with a push that the hub has not seen yet: a participant pushes the next note while the hub
 // adds notes. Every number is used once, and nothing is lost. The test checks the final state.
 func TestPushedAndCreatedNotesKeepBoth(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	p := newPusher(t, srv, ada, "Ada", contracttest.DefaultTenant)
@@ -301,6 +304,7 @@ func TestPushedAndCreatedNotesKeepBoth(t *testing.T) {
 // number, and everything else works. The hook refuses such a file in a push (see gitpush_test.go),
 // so this is the only way to reach the defence from outside.
 func TestPushedInvalidFileIsIgnored(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	addNote(t, ada, "First", "")

@@ -60,6 +60,7 @@ func waitUtterance(t *testing.T, path, pid, text string) []logLine {
 // ACP session with the office MCP server, sends the role in a first prompt, answers permission
 // requests by the default rule, and stops the harness when it ends.
 func TestAgentRunnerHarness(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -160,6 +161,7 @@ func TestAgentRunnerHarness(t *testing.T) {
 
 // TestAgentRunnerAllow: --allow replaces the default rule; "*" allows every tool.
 func TestAgentRunnerAllow(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -180,6 +182,7 @@ func TestAgentRunnerAllow(t *testing.T) {
 
 // TestAgentRunnerRoleFile: the role can come from a file.
 func TestAgentRunnerRoleFile(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	f := filepath.Join(t.TempDir(), "role.md")
@@ -195,6 +198,7 @@ func TestAgentRunnerRoleFile(t *testing.T) {
 
 // TestAgentRunnerErrors: usage errors, and a harness that stops.
 func TestAgentRunnerErrors(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	for _, args := range [][]string{
@@ -204,6 +208,7 @@ func TestAgentRunnerErrors(t *testing.T) {
 		{"agent", "run", "--session", "s1", "--wake", "always", "--", "true"},                                                                                         // unknown strategy
 		{"agent", "run", "--session", "s1", "--decide-cmd", "x", "--", "true"},                                                                                        // a model with turn-end
 		{"agent", "run", "--session", "s1", "--decide-timeout", "5s", "--", "true"},                                                                                   // a model flag with turn-end
+		{"agent", "run", "--session", "s1", "--token-check", "0s", "--", "true"},                                                                                      // no interval
 		{"agent", "run", "--session", "s1", "--wake", "llm", "--", "true"},                                                                                            // llm without a judge
 		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-cmd", "x", "--decide-url", "http://x", "--decide-model", "m", "--", "true"},                    // both kinds
 		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-url", "http://x", "--", "true"},                                                                // no model name
@@ -232,6 +237,7 @@ func TestAgentRunnerErrors(t *testing.T) {
 // TestAgentRunnerSessionEnds: after session.ended, the runner sends a last prompt with what is
 // left and stops by itself.
 func TestAgentRunnerSessionEnds(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -265,6 +271,7 @@ func TestAgentRunnerSessionEnds(t *testing.T) {
 // service failed) does not end the run. The runner starts a new harness, tells the agent what
 // happened, and delivers again what the failed prompt carried. Nothing is lost.
 func TestAgentRunnerRestartsHarness(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -314,6 +321,7 @@ func TestAgentRunnerRestartsHarness(t *testing.T) {
 // TestAgentRunnerNoRestartAtSetup: a harness that fails before any turn of the agent has ended
 // is a setup error (no login, no model). The runner does not start it again; it ends at once.
 func TestAgentRunnerNoRestartAtSetup(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	p, rec := bot.agentRun(t, newSession(), "--role", "please crash")

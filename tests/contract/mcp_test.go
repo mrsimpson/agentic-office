@@ -166,6 +166,7 @@ var mcpTools = []string{"meeting_join", "meeting_log", "meeting_leave", "meeting
 // TestMCPToolsDescribeTheLog: the server offers every tool, and tells an agent how to follow
 // the log file and which event types to filter for.
 func TestMCPToolsDescribeTheLog(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	s := startMCP(t, bot)
@@ -208,6 +209,7 @@ func TestMCPToolsDescribeTheLog(t *testing.T) {
 // a participant who uses the CLI. Every session tool returns its event in the form of its line
 // in the log, and the event appears there exactly once.
 func TestMCPJoinAndCommands(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -392,6 +394,7 @@ func TestMCPJoinAndCommands(t *testing.T) {
 // the client closes the connection or the process is killed, no writer is left and the file
 // stops growing. A new join resumes the file without gaps.
 func TestMCPReplicatorStopsWithTheProcess(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -450,6 +453,7 @@ func TestMCPReplicatorStopsWithTheProcess(t *testing.T) {
 // for services that the server does not implement yet. Errors have the form of the CLI's
 // --json errors and set isError.
 func TestMCPErrors(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -530,6 +534,7 @@ func TestMCPErrors(t *testing.T) {
 // minutes_list against the real hub, with the minutes that meeting_end stores. The tool
 // descriptions remind the agent of sentences that are off the record.
 func TestMCPRecords(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -630,6 +635,7 @@ func TestMCPRecords(t *testing.T) {
 // TestMCPSlides: slides_render and slides_get against the real slides part of the hub. The three
 // forms of a deck give the same content.
 func TestMCPSlides(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -680,6 +686,7 @@ func TestMCPSlides(t *testing.T) {
 // TestMCPWithCLIReplicator: if "office meeting join" already runs a replicator for the same
 // participant, meeting_join reuses it and reports its PID; the file keeps one writer.
 func TestMCPWithCLIReplicator(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -707,6 +714,7 @@ func TestMCPWithCLIReplicator(t *testing.T) {
 // TestMCPTasks: task_create, task_get, task_list and task_update against the real hub. The tool
 // descriptions say that tasks are local drafts for now.
 func TestMCPTasks(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	ada := m.user("ada", "Ada", "human")
@@ -788,6 +796,7 @@ func TestMCPTasks(t *testing.T) {
 // TestMCPDocuments: document_create, document_change, document_get and document_list against the
 // real hub. A stale base version fails with aborted and says the current version.
 func TestMCPDocuments(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	s := startMCP(t, bot)
