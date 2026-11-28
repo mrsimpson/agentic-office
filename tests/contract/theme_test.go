@@ -26,6 +26,7 @@ var repoRoot = filepath.Join("..", "..")
 // the style sheets that the stage and the portal embed have no @font-face. The DB theme and its
 // fonts are DB design assets that must never be committed (scripts/ui-css, section "DB theme").
 func TestNoDesignAssetsInTheRepository(t *testing.T) {
+	t.Parallel()
 	var files []string
 	cmd := exec.Command("git", "ls-files", "-z")
 	cmd.Dir = repoRoot
@@ -118,6 +119,7 @@ var baseLink = regexp.MustCompile(`<link rel="stylesheet" href="([^"]*/base-[0-9
 // TestPreviewWithoutThemeLinksNoFont: without -theme the preview is as it was: the base has no
 // font, no font file is served and the pages send no policy at all (the real policy is the hub's).
 func TestPreviewWithoutThemeLinksNoFont(t *testing.T) {
+	t.Parallel()
 	base := startPreview(t)
 	for _, page := range []string{"/stage/weekly-planning", "/portal/t/acme/"} {
 		res, html := previewGet(t, base+page)
@@ -143,6 +145,7 @@ func TestPreviewWithoutThemeLinksNoFont(t *testing.T) {
 // built-in one, serves its fonts below both asset folders, and its pages get the real policy of
 // the page with font-src 'self' added and nothing else opened.
 func TestPreviewServesTheTheme(t *testing.T) {
+	t.Parallel()
 	dir, css := fakeTheme(t)
 	base := startPreview(t, "-theme", dir)
 	for _, c := range []struct{ page, fonts, style string }{
@@ -195,6 +198,7 @@ func TestPreviewServesTheTheme(t *testing.T) {
 // TestPreviewWritesTheTheme: "preview -out" with -theme writes the base and the fonts next to the
 // pages, and the pages link them by their relative path.
 func TestPreviewWritesTheTheme(t *testing.T) {
+	t.Parallel()
 	dir, css := fakeTheme(t)
 	out := filepath.Join(t.TempDir(), "ui-preview-db")
 	stdout, stderr, code := contracttest.Run(t, "office-hub", previewEnv, "preview", "-src", repoRoot, "-theme", dir, "-out", out)
@@ -218,6 +222,7 @@ func TestPreviewWritesTheTheme(t *testing.T) {
 
 // TestPreviewRefusesAThemeWithoutBase: a folder that holds no base.css is no theme.
 func TestPreviewRefusesAThemeWithoutBase(t *testing.T) {
+	t.Parallel()
 	_, stderr, code := contracttest.Run(t, "office-hub", previewEnv, "preview", "-src", repoRoot, "-theme", t.TempDir(), "-out", filepath.Join(t.TempDir(), "x"))
 	if code == 0 || !strings.Contains(stderr, "base.css") {
 		t.Errorf("preview -theme with an empty folder: exit %d, stderr %q; want an error that names base.css", code, stderr)
