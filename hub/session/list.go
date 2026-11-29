@@ -61,6 +61,7 @@ func summarize(sid string, evs []*sessionstreamv1.Event) *summary {
 	sum := &summary{s: &sessionlistv1.Session{SessionId: sid, StartedAt: evs[0].GetTime()}}
 	seen := map[string]bool{}
 	var endedID uint32
+	var messages []*sessionstreamv1.Event // the utterance.final events, in log order
 	for _, ev := range evs {
 		switch {
 		case ev.GetSessionImported() != nil:
@@ -77,6 +78,8 @@ func summarize(sid string, evs []*sessionstreamv1.Event) *summary {
 			}
 			sum.s.Participants = append(sum.s.Participants, &sessionlistv1.Participant{ParticipantId: j.GetParticipantId(),
 				DisplayName: name, Kind: j.GetKind(), Imported: j.GetImported()})
+		case ev.GetUtteranceFinal() != nil:
+			messages = append(messages, ev)
 		case ev.GetSessionEnded() != nil:
 			sum.s.EndedAt, sum.finished = ev.GetTime(), true
 			endedID = ev.GetId()
@@ -89,6 +92,13 @@ func summarize(sid string, evs []*sessionstreamv1.Event) *summary {
 			sum.s.Deleted = true
 		case ev.GetSessionRestored() != nil:
 			sum.s.Deleted = false
+		}
+	}
+	// The last message that counts: none after the trim point.
+	for i := len(messages) - 1; i >= 0; i-- {
+		if cut := sum.s.TrimmedAfterEventId; cut == 0 || messages[i].GetId() <= cut {
+			sum.s.LastMessageAt = messages[i].GetTime()
+			break
 		}
 	}
 	return sum

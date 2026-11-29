@@ -780,8 +780,12 @@ changes nothing makes no new revision. --json prints {"task": ..., "duplicate": 
 		Usage: "session list",
 		Details: `Lists the sessions of the tenant in which you took part or that you imported, the newest
 first; a tenant admin sees every session of the tenant. Each line: the session (marked when it was
-imported), the start, the end or "running" (UTC), and the participants. --json prints
-{"sessions": [{"sessionId", "startedAt", "endedAt", "imported", "participants": [...]}]}.`,
+imported), the start, the end or "running", the time of the last message or "-", and the
+participants (all times UTC). The last message is the last utterance, as the hub recorded it; for
+an imported session this is the time of the import, not the original time. A client that keeps the
+value it saw learns from one call which sessions have new messages. --json prints
+{"sessions": [{"sessionId", "startedAt", "endedAt", "lastMessageAt", "imported", "participants": [...]}]}.
+"lastMessageAt" is left out for a session without a message.`,
 		Examples: []string{"office session list", "office session list --json"}},
 
 	{Name: "session release", Group: groupRecords, Summary: "release what an ended session created",

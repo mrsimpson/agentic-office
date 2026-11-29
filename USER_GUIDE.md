@@ -1002,7 +1002,10 @@ office meeting end
   `office minutes list`.
 - After `office meeting end`, what the session created waits for its release; see the next section.
 - `office session list` lists the sessions in which you took part or that you imported, the newest
-  first, with start, end and participants; a tenant admin sees every session of the tenant. The
+  first, with start, end, the time of the last message and participants; a tenant admin sees every
+  session of the tenant. The last message is the last utterance, as the hub recorded it (for an
+  imported session the time of the import, not the original time); `-` and no `lastMessageAt` in
+  `--json` mean a session without a message. The
   portal shows the same list under **Sessions** in the navigation (`office portal link`). Open a session there
   to read it: its minutes, decisions, tasks, notes and transcript, and its release with the staged
   artifacts. Sentences off the record do not appear.
