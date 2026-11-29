@@ -1554,8 +1554,7 @@ admin changes the look without a new build, and the operator needs no build of t
 customer. The hub holds fonts that a licence may restrict to the people of one organisation, so an
 operator who hosts such a tenant answers for its use. The stage and the portal read the tenant
 configuration, which is a new dependency. A theme with a weak contrast is rejected at upload, so a
-tenant cannot make the release buttons unreadable. The build of the base style sheet stays as in
-`dec-ui-base`; only the build of the theme of one customer goes away. **Rejected:** a style sheet that the tenant supplies (it could hide the notice
+tenant cannot make the release buttons unreadable. **Rejected:** a style sheet that the tenant supplies (it could hide the notice
 about sentences off the record or imitate the buttons of a release, and the hub would serve it
 from its own origin); a bundle of all themes in the hub (grows with every customer, and a licensed font
 cannot be in it); a theme file in the tenant repository (every member changes it and clones its fonts);
@@ -1565,7 +1564,7 @@ a theme chosen by the operator for the whole hub only (it does not tell tenants 
 :::decision
 id: dec-tenant-theme
 title: A tenant chooses its look, with a checked theme bundle
-status: proposed
+status: accepted
 date: 2026-11-29
 addresses: qg-usability, qg-confidentiality
 :::
