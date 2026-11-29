@@ -2,7 +2,7 @@
   "name": "ui-css-db",
   "version": "0.0.0",
   "private": true,
-  "description": "The DB theme for local use (make ui-db-theme). Its design assets are under the DB Designs License: never commit or publish what this installs or builds.",
+  "description": "The DB theme for local use (make ui-theme-db). Its design assets are under the DB Designs License: never commit or publish what this installs or builds.",
   "dependencies": {
     "@db-ux/db-theme": "7.3.1"
   }
