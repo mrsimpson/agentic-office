@@ -35,8 +35,6 @@ const WireLimit = MaxBundleBytes + 4096
 type themes struct {
 	mu       sync.RWMutex
 	byTenant map[string]*bundle.Bundle
-	// def is the default theme that the operator named at start; nil if there is none.
-	def *bundle.Bundle
 }
 
 func themeDir(tenantID string) string { return themesDir + "/" + tenantID }
@@ -68,26 +66,6 @@ func (s *Service) loadThemes(ctx context.Context) error {
 		}
 		s.themes.byTenant[tenantID] = b
 	}
-	return nil
-}
-
-// CheckTheme checks a theme archive with the checks of SetTenantTheme. The hub uses it to refuse
-// a default theme that fails a check before it starts.
-func CheckTheme(zip []byte) error {
-	_, err := bundle.FromZip(zip)
-	return err
-}
-
-// SetDefaultTheme sets the default theme from a theme archive. The hub calls it once at start,
-// before it serves; the theme is held in memory only, because the operator names it at every start.
-func (s *Service) SetDefaultTheme(zip []byte) error {
-	b, err := bundle.FromZip(zip)
-	if err != nil {
-		return err
-	}
-	s.themes.mu.Lock()
-	s.themes.def = b
-	s.themes.mu.Unlock()
 	return nil
 }
 
@@ -233,17 +211,6 @@ func (s *Service) ForTenant(tenantID string) (theme.Theme, bool) {
 	return theme.Theme{}, false
 }
 
-// Default implements theme.Reader.
-func (s *Service) Default() (theme.Theme, bool) {
-	s.themes.mu.RLock()
-	b := s.themes.def
-	s.themes.mu.RUnlock()
-	if b == nil {
-		return theme.Theme{}, false
-	}
-	return theme.New("", "", b), true
-}
-
 // TenantName implements theme.Reader.
 func (s *Service) TenantName(tenantID string) (string, bool) {
 	ts, err := s.roster.Tenants(context.Background())
@@ -258,15 +225,10 @@ func (s *Service) TenantName(tenantID string) (string, bool) {
 	return "", false
 }
 
-// ByHash implements theme.Reader. It serves only the default theme and a theme that an active
-// tenant holds, so a tenant that ended does not leave its fonts at an address.
+// ByHash implements theme.Reader. It serves only a theme that an active tenant holds, so a
+// tenant that ended does not leave its fonts at an address.
 func (s *Service) ByHash(hash string) (theme.Theme, bool) {
 	s.themes.mu.RLock()
-	if s.themes.def != nil && s.themes.def.Hash() == hash {
-		b := s.themes.def
-		s.themes.mu.RUnlock()
-		return theme.New("", "", b), true
-	}
 	var found []string
 	var b *bundle.Bundle
 	for id, tb := range s.themes.byTenant {

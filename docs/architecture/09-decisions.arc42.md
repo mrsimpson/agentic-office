@@ -1546,8 +1546,7 @@ colour and the text on it. It rejects a theme that fails a check, and it makes t
 from the values it accepted. The stage and the portal serve that sheet and the fonts at a static
 address that holds a hash of the content and no token and no tenant ID, so the address does not
 tell that a tenant exists. A page without a tenant, such as the login, an error or the administration,
-uses the default theme. The default theme has the same form: the operator names it when the hub
-starts, so an image for one customer can carry its theme without a build step. The pages allow
+and a tenant without a theme use the built-in neutral look. The pages allow
 fonts from their own origin and nothing else. A script on the computer of the person who sets the
 theme turns the packages of a design system into such an archive; the hub knows nothing of those
 packages. The stage and the portal show the display name of the tenant. **Consequences:** A tenant

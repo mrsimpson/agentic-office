@@ -102,14 +102,13 @@
 //     theme and the display name only after the membership check of the page: for a tenant of
 //     which the user is no member, the page is the not-found page, with no theme and no name. A
 //     tenant without a theme, and every page without a tenant (the result of a portal link, the
-//     list of tenants, the administration, the error pages), has the default theme if the operator
-//     named one (-default-theme), else only the base. The navigation titles the open tenant with
+//     list of tenants, the administration, the error pages), has only the base. The navigation titles the open tenant with
 //     its display name (data-tenant-name), or with its ID when the name is empty; the links keep
 //     the ID.
 //   - Theme files: GET /portal/assets/theme/<hash>/theme.css is the style sheet, made by Tenants
 //     with the fonts at /portal/assets/theme/<hash>/fonts/<file>.woff2. They need no login. The
 //     address holds a hash of the content and no tenant ID, so it does not tell that a tenant
-//     exists; it works only while an active tenant or the default theme holds the hash. The answer
+//     exists; it works only while an active tenant holds the hash. The answer
 //     is 200 with "Cache-Control: public, max-age=31536000, immutable", "X-Content-Type-Options:
 //     nosniff" and "Content-Security-Policy: default-src 'none'", as "text/css; charset=utf-8" or
 //     "font/woff2". An unknown hash, an unknown file and a name of a wrong form answer 404 without

@@ -53,7 +53,7 @@ func Preview(t *web.Templates) ([]PreviewPage, error) {
 	}
 	for _, f := range previewErrors() {
 		var b bytes.Buffer
-		if err := t.ErrorPage.Execute(&b, map[string]any{"Title": f.heading, "Message": f.message, "Status": f.status, "Theme": ""}); err != nil {
+		if err := t.ErrorPage.Execute(&b, map[string]any{"Title": f.heading, "Message": f.message, "Status": f.status}); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", f.name, err))
 			continue
 		}
