@@ -8,6 +8,12 @@
 // tenant through the archive (if-archive-storage). So creating a tenant with its first
 // tenant admin, and ending a tenant with all its memberships, are one commit in the hub
 // repository.
+//
+// Tenants also keeps the theme of each tenant (dec-tenant-theme). A tenant admin sets, and every
+// member reads, the theme through if-tenant-api. Package bundle defines the format and the checks
+// and writes the style sheet. The checked bundle lies in the hub repository (directory
+// system/themes/<tenant>), and the hub reads it again at start. The stage and the portal read the
+// themes in-process through if-tenant-theme (package theme); the Service implements it.
 package tenant
 
 import (
@@ -32,6 +38,8 @@ type Service struct {
 
 	mu       sync.Mutex
 	commands map[string]command
+
+	themes themes
 }
 
 type command struct {
@@ -42,9 +50,14 @@ type command struct {
 var _ tenantv1connect.TenantServiceHandler = (*Service)(nil)
 
 // New returns a Service that works through the tenant roster and creates the repositories of the
-// tenants.
-func New(r roster.Roster, repos storage.Archives) *Service {
-	return &Service{roster: r, repos: repos, commands: map[string]command{}}
+// tenants. It reads the stored themes from the hub repository; it fails when one breaks a check.
+// The Service is also the reader of the themes (theme.Reader, if-tenant-theme).
+func New(ctx context.Context, r roster.Roster, repos storage.Archives) (*Service, error) {
+	s := &Service{roster: r, repos: repos, commands: map[string]command{}}
+	if err := s.loadThemes(ctx); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // systemAdmin lets only a system admin pass.
@@ -139,7 +152,7 @@ func member(ctx context.Context, tenantID string, admin bool) error {
 		return connect.NewError(connect.CodeNotFound, "no such tenant")
 	}
 	if admin && role != tokencheck.RoleTenantAdmin {
-		return connect.NewError(connect.CodePermissionDenied, "only a tenant admin may manage the team agents")
+		return connect.NewError(connect.CodePermissionDenied, "only a tenant admin may do this")
 	}
 	return nil
 }
