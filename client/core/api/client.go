@@ -164,6 +164,15 @@ type Client interface {
 	CreateTeamAgent(ctx context.Context, agentID, displayName string) error
 	RemoveTeamAgent(ctx context.Context, agentID string) error
 	ListTeamAgents(ctx context.Context) ([]*tenantv1.TeamAgent, error)
+	// SetTenantTheme sends the theme archive (a zip) of the tenant of the client; the hub checks it
+	// and the check errors reach the caller unchanged. Only a tenant admin may.
+	SetTenantTheme(ctx context.Context, zip []byte) (*tenantv1.SetTenantThemeResponse, error)
+	// GetTenantTheme returns the theme of the tenant of the client; HasTheme is false without one.
+	// Every member may.
+	GetTenantTheme(ctx context.Context) (*tenantv1.GetTenantThemeResponse, error)
+	// RemoveTenantTheme removes the theme of the tenant of the client; a tenant without a theme is
+	// not an error. Only a tenant admin may.
+	RemoveTenantTheme(ctx context.Context) error
 	// AgentDefinition reads and checks the definition of a team agent of the tenant, the file
 	// agents/<agent ID>.yaml. A file that breaks the schema is an error with the reasons.
 	AgentDefinition(ctx context.Context, agentID string) (*AgentDefinition, error)

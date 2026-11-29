@@ -1512,7 +1512,8 @@ requires: if-session-commands, if-session-stream, if-session-import, if-session-
 #### Client core API
 
 The in-process interface of the client core for the adapters: configuration, an authenticated
-client of the office hub with the commands of a participant, command IDs, and the shapes of input
+client of the office hub with the commands of a participant (among them the calls of a tenant admin
+for the theme of the tenant), command IDs, and the shapes of input
 and output that the CLI and the MCP server share. The wiring of the participant client hands the
 client core to the adapters, so they know only this contract.
 
@@ -1530,7 +1531,10 @@ path: client/core/api
 
 The main access for humans and for agents with a shell. It joins a meeting and starts the
 replication (and the follow of the local clone, when it was started in a set-up directory), runs the agent runner, imports conversations, and covers slides, the stage,
-decisions, minutes, notes and tasks. It sets up, updates and follows the local clone of a tenant
+decisions, minutes, notes and tasks. A tenant admin also sets, shows and removes the theme of the
+tenant (`dec-tenant-theme`): the CLI sends a zip archive as it is, or zips a folder that holds
+only a theme description and font files, and shows the refusals of the hub unchanged. The hub makes
+all checks. It sets up, updates and follows the local clone of a tenant
 (`dec-artifact-sync`) but runs no other Git command: commits and pushes are plain Git. With a microphone, the terminal shows the user's own
 utterances with their status and lets the user pause and mark a sentence off the record.
 

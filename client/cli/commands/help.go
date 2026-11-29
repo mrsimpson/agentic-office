@@ -865,6 +865,27 @@ tenant, agents/<agent>.yaml, that members change with Git (see "office help agen
 		Details: `Only a tenant admin of the tenant may call it. The tokens of the agent stop working at once.
 The record stays and the agent ID is never used again.`,
 		Examples: []string{"office team-agent remove minutes --tenant acme"}},
+	{Name: "tenant-theme set", Group: groupAdmin, Summary: "set the look of the tenant from a zip archive or a folder",
+		Usage: "tenant-theme set <zip file or folder>",
+		Details: `Only a tenant admin of the tenant may call it. The theme sets the look and the display name of
+the tenant on the stage and in the portal, and it replaces an earlier theme. The archive holds
+theme.json and, optionally, the font files in fonts/ (see the user guide, "Give a tenant its own
+look"). A folder is zipped for you: it may hold only theme.json and fonts/*.woff2, and a symbolic
+link or any other file is refused. A zip file is sent as it is. The hub checks the archive and
+refuses it with the reason; the command shows that reason and fails. On success it prints the
+name and the hash of the theme. Open pages show it after a reload.`,
+		Examples: []string{"office tenant-theme set ./acme-theme --tenant acme", "office tenant-theme set acme-theme.zip --tenant acme"}},
+	{Name: "tenant-theme show", Group: groupAdmin, Summary: "show the theme of the tenant",
+		Usage: "tenant-theme show",
+		Details: `Every member of the tenant may call it. It prints the name and the hash of the theme, the
+number of its tokens and its font files. A tenant without a theme says so and succeeds; with --json
+the output is {"hasTheme": false}.`,
+		Examples: []string{"office tenant-theme show --tenant acme"}},
+	{Name: "tenant-theme remove", Group: groupAdmin, Summary: "remove the theme of the tenant",
+		Usage: "tenant-theme remove",
+		Details: `Only a tenant admin of the tenant may call it. The pages show the base look after a reload. A
+tenant without a theme is not an error.`,
+		Examples: []string{"office tenant-theme remove --tenant acme"}},
 	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed",
 		Usage: "agent run --session S [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [wake flags] [--token-check D] -- <harness command>",
 		Details: `Claude Code, opencode and Kiro work in turns: they finish a turn and wait. The runner starts the
