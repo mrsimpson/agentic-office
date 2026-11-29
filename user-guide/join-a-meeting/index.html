@@ -469,7 +469,10 @@ update as the minutes of the session. Read them later with <code dir="auto">offi
 <code dir="auto">office minutes list</code>.</li>
 <li>After <code dir="auto">office meeting end</code>, what the session created waits for its release; see the next section.</li>
 <li><code dir="auto">office session list</code> lists the sessions in which you took part or that you imported, the newest
-first, with start, end and participants; a tenant admin sees every session of the tenant. The
+first, with start, end, the time of the last message and participants; a tenant admin sees every
+session of the tenant. The last message is the last utterance, as the hub recorded it (for an
+imported session the time of the import, not the original time); <code dir="auto">-</code> and no <code dir="auto">lastMessageAt</code> in
+<code dir="auto">--json</code> mean a session without a message. The
 portal shows the same list under <strong>Sessions</strong> in the navigation (<code dir="auto">office portal link</code>). Open a session there
 to read it: its minutes, decisions, tasks, notes and transcript, and its release with the staged
 artifacts. Sentences off the record do not appear.</li>
