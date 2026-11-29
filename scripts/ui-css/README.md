@@ -61,8 +61,9 @@ encrypted file is committed, or when a committed `base.css` has an `@font-face`.
 
 **Get the decrypted fonts.** The fonts are in the package `db-theme-fonts`. In the public npm
 registry the files are encrypted (`*.enc`) and need a password from the DB marketing portal. In the
-DB inner-source registry they are decrypted (`*.woff2`). These steps are *not verified against the
-registry*: the author could not reach it. Please correct this section after your first run.
+DB inner-source registry they are decrypted (`*.woff2`). The steps were run once from inside the DB
+network (npm 11, `db-theme-fonts` 2.2.0): the install took a few seconds, the package holds 21
+`*.woff2` files and no `*.enc` file, and `make ui-db-theme` built from it.
 
 1. Find the registry of the scope `@db-ux-inner-source` in the `.npmrc` of a DB project that uses
    the DB theme. It is one line: `@db-ux-inner-source:registry=<your DB inner-source registry>`.
@@ -86,8 +87,9 @@ neutral theme (`make ui-dev`) needs none of this.
 **Size of the first run.** `make ui-dev THEME=db` installs the tool twice: `scripts/ui-css` and
 `scripts/ui-css/db`. The second folder holds the theme package and its icon package, about 69 MB
 (measured with `npm ci --ignore-scripts`). The build does not use the icons. The output in
-`bin/ui-db-theme/` is the base style sheet and four font files of about 142 KB together (size of the
-files in the DB project that the author used).
+`bin/ui-db-theme/` is the base style sheet (about 638 KB, 51 KB gzip) and four font files of about
+142 KB together. The fonts of `db-theme-fonts` 2.2.0 and those of version 2.0.5 in another DB
+project are byte for byte the same.
 
 The theme style sheet comes from the public package `@db-ux/db-theme`, pinned in `db/package.json`
 and `db/package-lock.json` (version 7.3.1, the generation of the base 6.5.0). Its style sheets are
