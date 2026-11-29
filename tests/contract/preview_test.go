@@ -43,7 +43,7 @@ var previewAnchors = map[string][]string{
 	"portal-session-held.html":        {`data-release="held"`},
 	"portal-session-released.html":    {`data-release="released"`, "data-commit=", "data-released-by"},
 	"portal-session-limited.html":     {"data-limited", `data-release="released"`},
-	"portal-session-full.html":        {"data-minutes", "data-decision=", "data-task=", "data-note=", "data-utterance=", `data-form="trim"`, "data-not-released", "data-notice"},
+	"portal-session-full.html":        {"data-minutes", "data-decision=", "data-task=", "data-note=", "data-utterance=", `data-form="trim"`, "data-not-released", "data-trimmed"},
 	"portal-session-running.html":     {"data-running-minutes", "data-running"},
 	"portal-session-imported.html":    {"data-origin"},
 	"portal-session-deleted.html":     {`data-form="restore"`},

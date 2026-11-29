@@ -1,6 +1,6 @@
 /* The portal pages: layout and what the DB UX base (base.css) does not give. Colours, type and
    sizes come from the tokens of base.css. The pages have no inline styles (style-src 'self'). */
-:root { --muted: var(--db-adaptive-on-bg-basic-emphasis-70-default); --line: var(--db-adaptive-on-bg-basic-emphasis-60-default);
+:root { --muted: var(--db-adaptive-on-bg-basic-emphasis-80-default); --line: var(--db-adaptive-on-bg-basic-emphasis-60-default);
   --soft: var(--db-adaptive-bg-basic-level-2-default); --box: var(--db-adaptive-bg-basic-level-1-default); --ink: var(--db-adaptive-on-bg-basic-emphasis-100-default);
   --crit: var(--db-critical-origin-default); --warn: var(--db-warning-on-bg-basic-emphasis-80-default); }
 * { box-sizing: border-box; }
@@ -59,6 +59,8 @@ summary { cursor: pointer; }
 .subnav a { flex: none; padding: 0.5rem 0.9rem; margin-block-end: -1px; border-block-end: 3px solid transparent; text-decoration: none; white-space: nowrap; color: var(--muted); }
 .subnav a:hover { color: var(--ink); background-color: var(--soft); }
 .subnav a[aria-current="page"] { color: var(--ink); font-weight: 700; border-block-end-color: var(--ink); }
+/* The strip scrolls, so it clips an outline that lies outside the link: the focus ring is drawn inside. */
+.subnav a:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .subnav small { color: var(--muted); font-weight: 400; margin-inline-start: 0.15em; }
 .wikibar form { flex: 1 1 16rem; max-inline-size: 26rem; flex-direction: row; inline-size: auto; align-items: center; }
 .wikibar .db-input { flex: 1; min-inline-size: 0; }
@@ -114,10 +116,12 @@ pre.artifact { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:
 .db-input input:not(:disabled):not(:read-only):hover, .db-select select:not(:disabled):hover, .db-textarea textarea:not(:disabled):hover { background-color: var(--soft); }
 .db-input input:focus-visible, .db-select select:focus-visible, .db-textarea textarea:focus-visible { outline: 2px solid var(--db-brand-origin-default); outline-offset: 2px; }
 .db-textarea textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; min-block-size: 4.5rem; }
-/* A danger action is the brand button in the critical colour. */
-.db-button.danger { --db-brand-origin-default: var(--db-critical-origin-default); --db-brand-origin-hovered: var(--db-critical-origin-hovered);
-  --db-brand-origin-pressed: var(--db-critical-origin-pressed); --db-brand-on-origin-default: var(--db-critical-on-origin-default);
-  --db-brand-on-bg-basic-emphasis-70-default: var(--db-critical-origin-default); }
+/* A danger action is the brand button in the critical colour, with a light label. The base critical origin
+   (#fe011b) is too bright for a light label, so the fill is a step darker of the same scale; hover and
+   pressed get darker still. The same fill and label work in light and dark mode. */
+.db-button.danger { --db-brand-origin-default: var(--db-critical-6); --db-brand-origin-hovered: var(--db-critical-5);
+  --db-brand-origin-pressed: var(--db-critical-4); --db-brand-on-origin-default: var(--db-critical-14);
+  --db-brand-on-bg-basic-emphasis-70-default: var(--db-critical-6); }
 
 body.error { display: block; }
 body.error main { padding: 4rem 3rem; }
@@ -166,7 +170,6 @@ pre code, pre code:not([class]) { background-color: transparent; padding: 0; }
 .session:has(#decisions:target) .view[data-view="decisions"], .session:has(#notes:target) .view[data-view="notes"],
 .session:has(#transcript:target) .view[data-view="transcript"], .session:has(#release:target) .view[data-view="release"] { display: block; }
 .views-nav { margin-block-end: 1.5rem; }
-.views-nav a:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .session .views > .view > h2:first-of-type { margin-block-start: 0; }
 
 .strip { display: flex; flex-wrap: wrap; gap: 0.6rem 2.5rem; margin: 0 0 1.25rem; }
