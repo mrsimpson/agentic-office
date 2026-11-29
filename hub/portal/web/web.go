@@ -27,11 +27,17 @@
 //	GET  /portal/admin/tenants            the tenants of the hub
 //	GET  /portal/admin/admins             the system admins
 //	GET  /portal/assets/<name>            a style sheet of the pages (Asset); no login
+//	GET  /portal/assets/theme/<hash>/theme.css           the style sheet of a theme; no login
+//	GET  /portal/assets/theme/<hash>/fonts/<file>.woff2  a font file of a theme; no login
 //
 // The navigation shows only what the key may see. The pages have no scripts. They link two style
-// sheets of their own origin (the base of the design system and the page) and no other asset. The
-// session is a cookie (CookieName) that scripts cannot read. The Content-Security-Policy (CSP)
-// allows only style sheets of the same origin.
+// sheets of their own origin (the base of the design system and the page), between them the style
+// sheet of the theme (dec-tenant-theme) of the tenant of the page, or the default theme, if there
+// is one, and no other asset. A page of a tenant shows the display name of the tenant in the
+// navigation. The address of a theme holds a hash of its content and neither a login nor a tenant
+// ID, so it does not tell that a tenant exists. The session is a cookie (CookieName) that scripts
+// cannot read. The Content-Security-Policy (CSP) allows only style sheets and fonts of the same
+// origin.
 package web
 
 import (
@@ -87,6 +93,46 @@ type Asset struct {
 
 // Path returns the address of the asset.
 func (a Asset) Path() string { return AssetPrefix + a.Name }
+
+// ThemePrefix is where the themes are served: <ThemePrefix><hash>/theme.css and
+// <ThemePrefix><hash>/fonts/<file>.woff2.
+const ThemePrefix = AssetPrefix + "theme/"
+
+// ThemePath returns the address of the style sheet of the theme with this hash.
+func ThemePath(hash string) string { return ThemePrefix + hash + "/theme.css" }
+
+// ThemeFontPrefix returns the address that a font file of the theme with this hash is served
+// below; the style sheet of the theme names its fonts there.
+func ThemeFontPrefix(hash string) string { return ThemePrefix + hash + "/fonts/" }
+
+// ThemeHashOK reports whether s has the form of the hash of a theme: 32 lowercase hex digits.
+func ThemeHashOK(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	for _, c := range s {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// ThemeFontOK reports whether s is the name of a font file of a theme: "<name>.woff2" with a name
+// of 1 to 64 letters, digits, "_" or "-" that starts with a letter or a digit.
+func ThemeFontOK(s string) bool {
+	name, ok := strings.CutSuffix(s, ".woff2")
+	if !ok || name == "" || len(name) > 64 {
+		return false
+	}
+	for i, c := range name {
+		alnum := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+		if !alnum && (i == 0 || (c != '_' && c != '-')) {
+			return false
+		}
+	}
+	return true
+}
 
 // TenantPath is the start page of a tenant. It is the home of the wiki of the tenant.
 func TenantPath(tenant string) string { return TenantPrefix + url.PathEscape(tenant) + "/" }
@@ -150,8 +196,9 @@ func WikiBrokenPath(tenant string) string { return WikiPrefix(tenant) + "/broken
 // WikiQueuePath lists the sources that no document cites yet (the ingest queue).
 func WikiQueuePath(tenant string) string { return WikiPrefix(tenant) + "/queue" }
 
-// CSP is the Content-Security-Policy of every page. The pages cannot be framed.
-const CSP = "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+// CSP is the Content-Security-Policy of every page. Style sheets and fonts come from the same
+// origin (the fonts of a theme). The pages cannot be framed.
+const CSP = "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 //go:embed embed/*
 var files embed.FS
@@ -162,11 +209,11 @@ const SourceDir = "hub/portal/web/embed"
 
 // Templates are the page templates of the portal, parsed from a set of files.
 type Templates struct {
-	// Page is a page of the portal. Fields: Title, Section, Me, Nav, Mode and the fields of the
-	// mode. The parts of the page (release, wiki and the lists of the wiki) are templates of it.
+	// Page is a page of the portal. Fields: Title, Section, Me, Nav, Theme (the address of the
+	// style sheet of a theme, optional), Mode and the fields of the mode. The parts of the page (release, wiki and the lists of the wiki) are templates of it.
 	Page *template.Template
 	// ErrorPage is the page for a missing, used or expired session or link. It shows no data.
-	// Fields: Title, Message.
+	// Fields: Title, Message and Theme (optional).
 	ErrorPage *template.Template
 	// Assets are the static files of the pages, served at AssetPrefix.
 	Assets []Asset
@@ -279,15 +326,16 @@ var embedded = func() *Templates {
 	return t
 }()
 
-// Page is a page of the portal. Fields: Title, Section, Me, Nav, Mode and the fields of the
-// mode. The parts of the page (release, wiki and the lists of the wiki) are templates of it.
+// Page is a page of the portal. Fields: Title, Section, Me, Nav, Theme (the address of the style
+// sheet of a theme, optional), Mode and the fields of the mode. The parts of the page (release,
+// wiki and the lists of the wiki) are templates of it.
 var Page = embedded.Page
 
 // Assets are the static files of the pages that are compiled into the program.
 var Assets = embedded.Assets
 
 // ErrorPage is the page for a missing, used or expired session or link. It shows no data. Fields:
-// Title, Message.
+// Title, Message and Theme (optional).
 var ErrorPage = embedded.ErrorPage
 
 func splitWords(s string) []string {

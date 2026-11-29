@@ -422,14 +422,16 @@ the link. The user opens it in a browser. The portal swaps the code for an acces
 key, keeps the token and shows the start page of the tenant that the link names, which is the
 home of its wiki. Every page then asks the interfaces of the hub with this token: for example the
 wiki for the pages, the ingest queue and the broken links, or the meeting session for the
-sessions that the user may see. A used, expired or unknown code gives an error page.
+sessions that the user may see. For a page of a tenant, the portal also asks Tenants for the theme
+and the display name of the tenant, after it knows that the user is a member, and the page links
+the theme. A used, expired or unknown code gives an error page.
 
 ```arc42
 :::runtime-scenario
 id: rs-user-opens-portal
 title: A user opens the portal
 trigger: A user asks for a portal link
-involves: bb-cli, bb-client-core, bb-identity, bb-portal, bb-wiki, bb-participant-client, bb-office-hub
+involves: bb-cli, bb-client-core, bb-identity, bb-portal, bb-wiki, bb-tenants, bb-participant-client, bb-office-hub
 :::
 ```
 
@@ -438,7 +440,7 @@ involves: bb-cli, bb-client-core, bb-identity, bb-portal, bb-wiki, bb-participan
 id: seq-user-opens-portal
 notation: mermaid-sequence
 scenario: rs-user-opens-portal
-aliases: actor_human=actor-human, bb_cli=bb-cli, bb_identity=bb-identity, bb_portal=bb-portal, bb_wiki=bb-wiki
+aliases: actor_human=actor-human, bb_cli=bb-cli, bb_identity=bb-identity, bb_portal=bb-portal, bb_wiki=bb-wiki, bb_tenants=bb-tenants
 :::
 ```
 
@@ -449,6 +451,7 @@ sequenceDiagram
     participant bb_identity as Identity
     participant bb_portal as Portal
     participant bb_wiki as Wiki
+    participant bb_tenants as Tenants
     actor_human->>bb_cli: ask for a portal link
     bb_cli->>bb_identity: create portal link
     bb_identity-->>bb_cli: link with a code that works once
@@ -457,7 +460,9 @@ sequenceDiagram
     bb_identity-->>bb_portal: access token of the key
     bb_portal->>bb_wiki: pages, ingest queue and broken links of the tenant, with the token
     bb_wiki-->>bb_portal: artifacts, sources that no document cites, links that lead nowhere
-    bb_portal-->>actor_human: start page of the tenant: the wiki home
+    bb_portal->>bb_tenants: theme and display name of the tenant
+    bb_tenants-->>bb_portal: theme, or none for the default theme, and the name
+    bb_portal-->>actor_human: start page of the tenant: the wiki home, in the look of the tenant
 ```
 
 ## A user reads a session in the portal

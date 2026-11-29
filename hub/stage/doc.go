@@ -71,7 +71,23 @@
 //     hold no session data. The name of a style sheet holds a hash of its content, so the answer is
 //     cached for a year and a changed file has a new address. An unknown name answers 404. The
 //     notice of the third-party licences is served there too.
+//   - The look of the tenant (dec-tenant-theme): the stage link names its tenant. The page links the
+//     style sheet of the theme of that tenant between the base and its own style sheet, so the
+//     tokens of the theme win over those of the base and the layout of the page still applies. A
+//     tenant without a theme, and every page without a tenant (the error pages), has the default
+//     theme if the operator named one (-default-theme), else only the base. The stage reads the
+//     theme and the display name through if-tenant-theme. The header shows the display name of the
+//     tenant next to the brand (data-tenant-name).
+//   - Theme files: GET /stage/assets/theme/<hash>/theme.css is the style sheet, made by Tenants
+//     with the fonts at /stage/assets/theme/<hash>/fonts/<file>.woff2. The address holds a hash of
+//     the content and no token and no tenant ID, so it does not tell that a tenant exists; it works
+//     only while an active tenant or the default theme holds the hash. The answer is 200 with
+//     "Cache-Control: public, max-age=31536000, immutable", "X-Content-Type-Options: nosniff"
+//     and "Content-Security-Policy: default-src 'none'", as "text/css; charset=utf-8" or
+//     "font/woff2". An unknown hash, an unknown file and a name of a wrong form answer 404 without
+//     data; another method than GET and HEAD answers 405.
 //   - No external assets, no frontend build. A Content-Security-Policy allows style sheets of the
-//     same origin, inline styles (artifacts in a frame bring their own), the one inline script (by
-//     hash) and the event stream of the same origin.
+//     same origin, inline styles (artifacts in a frame bring their own), fonts of the same origin
+//     (the fonts of a theme), the one inline script (by hash) and the event stream of the same
+//     origin.
 package stage

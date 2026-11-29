@@ -138,7 +138,7 @@ func TestStageServesItsStyleSheets(t *testing.T) {
 
 	pageCSP := cspDirectives(res.Header.Get("Content-Security-Policy"))
 	if pageCSP["default-src"] != "'none'" || pageCSP["style-src"] != "'self' 'unsafe-inline'" ||
-		!strings.HasPrefix(pageCSP["script-src"], "'sha256-") || pageCSP["connect-src"] != "'self'" {
+		!strings.HasPrefix(pageCSP["script-src"], "'sha256-") || pageCSP["connect-src"] != "'self'" || pageCSP["font-src"] != "'self'" {
 		t.Errorf("page CSP %v", pageCSP)
 	}
 
@@ -149,7 +149,7 @@ func TestStageServesItsStyleSheets(t *testing.T) {
 	}
 	checkStyleSheets(t, m.srv, parseDoc(t, body), "/stage/assets/", "stage", m.sid)
 	errCSP := cspDirectives(res.Header.Get("Content-Security-Policy"))
-	if errCSP["default-src"] != "'none'" || errCSP["style-src"] != "'self' 'unsafe-inline'" {
+	if errCSP["default-src"] != "'none'" || errCSP["style-src"] != "'self' 'unsafe-inline'" || errCSP["font-src"] != "'self'" {
 		t.Errorf("error page CSP %v", errCSP)
 	}
 }
@@ -207,7 +207,7 @@ func TestPortalServesItsStyleSheets(t *testing.T) {
 		}
 		raw := res.Header.Get("Content-Security-Policy")
 		c := cspDirectives(raw)
-		if c["default-src"] != "'none'" || c["style-src"] != "'self'" || c["frame-ancestors"] != "'none'" ||
+		if c["default-src"] != "'none'" || c["style-src"] != "'self'" || c["font-src"] != "'self'" || c["frame-ancestors"] != "'none'" ||
 			strings.Contains(raw, "unsafe-inline") || c["script-src"] != "" {
 			t.Errorf("%s: CSP %q", name, raw)
 		}

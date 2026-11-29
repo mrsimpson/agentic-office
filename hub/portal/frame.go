@@ -60,7 +60,10 @@ type navLink struct {
 }
 
 type navGroup struct {
+	// Group is the title of the group. For the open tenant it is the display name of the tenant.
 	Group string
+	// Tenant is true for the group of the open tenant.
+	Tenant bool
 	// Role is the role of the user in the tenant that the group names; empty for other groups.
 	Role  string
 	Links []navLink
@@ -69,13 +72,17 @@ type navGroup struct {
 // nav returns the navigation for the user: the pages of the open tenant (the wiki, the sessions and,
 // for a tenant admin, the members), the other tenants to switch to, and the administration for a
 // system admin. It shows only what the key may see (dec-web-portal). The open tenant is not a link
-// of the switch: its wiki is the first link of its group.
-func (u *user) nav(active, tenant string) []navGroup {
+// of the switch: its wiki is the first link of its group. tenantName is the display name of the open
+// tenant; the group is titled with it, or with the ID of the tenant if the name is empty.
+func (u *user) nav(active, tenant, tenantName string) []navGroup {
 	link := func(href, label string) navLink { return navLink{Href: href, Label: label, On: href == active} }
 	var out []navGroup
 	m, open := u.membership(tenant)
 	if open {
-		g := navGroup{Group: tenant, Role: roleName(m), Links: []navLink{link(web.TenantPath(tenant), "Wiki"), link(web.SessionsPath(tenant), "Sessions")}}
+		if tenantName == "" {
+			tenantName = tenant
+		}
+		g := navGroup{Group: tenantName, Tenant: true, Role: roleName(m), Links: []navLink{link(web.TenantPath(tenant), "Wiki"), link(web.SessionsPath(tenant), "Sessions")}}
 		if m.GetTenantAdmin() {
 			g.Links = append(g.Links, link(web.MembersPath(tenant), "Members"))
 		}

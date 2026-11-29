@@ -15,8 +15,11 @@ import (
 // the navigation is marked.
 type previewPage struct {
 	name, title, active, tenant string
-	me                          *user
-	data                        map[string]any
+	// tenantName is the display name of the tenant, and theme the address of the style sheet of a
+	// theme; the fixtures leave both empty unless a fixture shows them.
+	tenantName, theme string
+	me                *user
+	data              map[string]any
 }
 
 type previewError struct{ name, title, heading, message string }

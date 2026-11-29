@@ -33,7 +33,8 @@ nav.side .db-navigation-item a[aria-current="page"] { background-color: transpar
     padding: 0.6rem 1rem; border-inline-end: 0; border-block-end: 1px solid var(--line); }
   .me { margin: 0; }
   nav.side .group { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
-  nav.side .group .eyebrow { margin: 0; white-space: nowrap; }
+  nav.side .group { min-inline-size: 0; max-inline-size: 100%; }
+  nav.side .group .eyebrow { margin: 0; white-space: normal; overflow-wrap: anywhere; }
   nav.side .db-navigation > menu { flex-direction: row; flex-wrap: wrap; }
   nav.side .db-navigation-item { inline-size: auto; }
   }

@@ -561,6 +561,9 @@ Renders the portal on the server. It has no logic and no state of its own: every
 interfaces of the hub with the access token of the user and shows what it gets, so the portal has
 exactly the rights of the key (`dec-web-portal`). The wiki interface decides what is in the wiki and
 where a link leads; the portal only turns links between artifacts into links between its pages.
+The pages have the look of the tenant of the page, and the navigation names the tenant by its
+display name (`dec-tenant-theme`). The portal reads both through `if-tenant-theme`, and only after
+it knows that the user is a member of the tenant. A page without a tenant has the default theme.
 
 ```arc42
 :::building-block
@@ -568,7 +571,7 @@ id: bb-portal
 title: Portal
 technology: Go, rendered by the hub
 parent: bb-office-hub
-requires: if-auth-api, if-user-api, if-tenant-api, if-session-list, if-session-stream, if-session-commands, if-minutes-api, if-decision-api, if-note-api, if-task-api, if-slides-api, if-document-api, if-archive-read, if-wiki-api
+requires: if-auth-api, if-user-api, if-tenant-api, if-tenant-theme, if-session-list, if-session-stream, if-session-commands, if-minutes-api, if-decision-api, if-note-api, if-task-api, if-slides-api, if-document-api, if-archive-read, if-wiki-api
 implements: concept-session-release
 path: hub/portal
 :::
@@ -583,7 +586,11 @@ replies that an agent gave only in its own chat) and takes no space when nothing
 what the bots say and do. The transcript is a closed drawer with the last sentence, there to check
 the transcription. The page is read-only: it has no message box and no button that changes the
 session. It can also read one artifact of the session at a time, for the own focus of the
-browser; that read changes nothing in the session.
+browser; that read changes nothing in the session. The page has the look of the tenant of its
+stage link and shows the display name of that tenant; the stage reads both through
+`if-tenant-theme`. The style sheet and the fonts of a theme come at addresses that need no token
+and name no tenant (`dec-tenant-theme`). A page without a tenant, such as an error page, has the
+default theme.
 
 ```arc42
 :::interface
@@ -1147,7 +1154,7 @@ id: bb-stage
 title: Stage
 technology: Go, rendered by the hub / server-sent events
 parent: bb-office-hub
-requires: if-session-stream, if-session-activity, if-slides-api, if-auth-api, if-archive-read, if-archive-watch
+requires: if-session-stream, if-session-activity, if-slides-api, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme
 implements: concept-transparency, concept-session-release
 path: hub/stage
 :::
@@ -1231,8 +1238,10 @@ Tenants also owns the theme of a tenant (`dec-tenant-theme`). It checks the them
 upload, stores the accepted theme in the hub repository (`if-archive-storage`), not in the
 repository of the tenant, and loads the stored themes when the hub starts. It writes the style
 sheet from the accepted values itself; no text of the archive reaches a style sheet unchecked.
-The stage and the portal read the themes through `if-tenant-theme`. Tenants gets the display name
-of the tenant from Identity through the tenant roster; it keeps no copy.
+The stage and the portal read the themes through `if-tenant-theme`. Tenants also holds the default
+theme, which the operator names when the hub starts; it checks it like the theme of a tenant and
+keeps it in memory only. Tenants gets the display name of the tenant from Identity through the
+tenant roster; it keeps no copy.
 
 ```arc42
 :::building-block
@@ -1251,10 +1260,12 @@ path: hub/tenant
 The in-process interface through which the stage and the portal read the theme of a tenant. A
 reader asks for the theme of a tenant, to render a page of that tenant, and for a theme by the
 hash of its content, to serve the style sheet and the fonts at an address that holds the hash and
-no tenant. A theme gives its name, its hash, the display name of the tenant, the style sheet and
-the font files. The style sheet is written from the accepted values, so a reader serves it as it
-is. A tenant without a theme, an ended tenant and an unknown hash answer "none", and the reader
-uses the default theme.
+no tenant. A reader also asks for the display name of an active tenant, which it shows whether or
+not the tenant has a theme, and for the default theme that the operator names when the hub starts.
+A theme gives its name, its hash, the display name of the tenant, the style sheet and the font
+files. The style sheet is written from the accepted values, so a reader serves it as it is. A
+tenant without a theme, an ended tenant and an unknown hash answer "none", and the reader uses the
+default theme. A hash finds the theme of an active tenant or the default theme.
 
 ```arc42
 :::interface
