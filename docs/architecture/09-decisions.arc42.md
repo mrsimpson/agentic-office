@@ -1527,3 +1527,45 @@ date: 2026-11-28
 addresses: qg-usability
 :::
 ```
+
+## A tenant chooses its look, with a checked theme bundle
+
+**Context:** People who work in several tenants, or in a hub that serves several organisations, need
+to see at a glance in which context a meeting happens. The stage and the portal look the same for
+every tenant (`dec-ui-base`). Customers want their own colours and, later, their own fonts, so a
+bundle of all themes does not work. A theme with fonts is under the licence of its owner, so a
+public image cannot carry it. A page must also stay closed to foreign content (`dec-web-portal`).
+**Decision:** A tenant has a configuration that Tenants owns. It holds the display name of the
+tenant and its theme; the hub keeps only the ID. A tenant admin sets the theme through the Tenant
+API, with a command of the client. The call takes one archive with a fixed structure: a description
+with typed values for the colours, the corner radius and the font names, and the font files. The tenant
+never supplies a style sheet. The hub checks the archive at every upload: the paths, the sizes, the
+names and the types of the values, the format of the font files and the contrast between a brand
+colour and the text on it. It rejects a theme that fails a check, and it makes the style sheet itself
+from the values it accepted. The stage and the portal serve that sheet and the fonts at a static
+address that holds a hash of the content and no token and no tenant ID, so the address does not
+tell that a tenant exists. A page without a tenant, such as the login, an error or the administration,
+uses the default theme. The default theme has the same form: the operator names it when the hub
+starts, so an image for one customer can carry its theme without a build step. The pages allow
+fonts from their own origin and nothing else. A script on the computer of the person who sets the
+theme turns the packages of a design system into such an archive; the hub knows nothing of those
+packages. The stage and the portal show the display name of the tenant. **Consequences:** A tenant
+admin changes the look without a new build, and the operator needs no build of the hub for a
+customer. The hub holds fonts that a licence may restrict to the people of one organisation, so an
+operator who hosts such a tenant answers for its use. The stage and the portal read the tenant
+configuration, which is a new dependency. A theme with a weak contrast is rejected at upload, so a
+tenant cannot make the release buttons unreadable. **Rejected:** a style sheet that the tenant supplies (it could hide the notice
+about sentences off the record or imitate the buttons of a release, and the hub would serve it
+from its own origin); a bundle of all themes in the hub (grows with every customer, and a licensed font
+cannot be in it); a theme file in the tenant repository (every member changes it and clones its fonts);
+a theme chosen by the operator for the whole hub only (it does not tell tenants apart).
+
+```arc42
+:::decision
+id: dec-tenant-theme
+title: A tenant chooses its look, with a checked theme bundle
+status: accepted
+date: 2026-11-29
+addresses: qg-usability, qg-confidentiality
+:::
+```
