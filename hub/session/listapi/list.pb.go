@@ -139,8 +139,13 @@ type Session struct {
 	// trimmed_after_event_id is the last event that counts, or 0 if the session is not trimmed
 	// (dec-session-trim-delete).
 	TrimmedAfterEventId uint32 `protobuf:"varint,7,opt,name=trimmed_after_event_id,json=trimmedAfterEventId,proto3" json:"trimmed_after_event_id,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// last_message_at is the time, as the hub recorded it, of the last utterance.final event that
+	// counts: an utterance after the trim point does not. An utterance off the record counts, an
+	// original_time of an imported utterance does not. Empty for a session without a message. The
+	// time grows with the log, so a client sees at once whether a message was added.
+	LastMessageAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_message_at,json=lastMessageAt,proto3" json:"last_message_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
@@ -222,6 +227,13 @@ func (x *Session) GetTrimmedAfterEventId() uint32 {
 	return 0
 }
 
+func (x *Session) GetLastMessageAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastMessageAt
+	}
+	return nil
+}
+
 type Participant struct {
 	state         protoimpl.MessageState    `protogen:"open.v1"`
 	ParticipantId string                    `protobuf:"bytes,1,opt,name=participant_id,json=participantId,proto3" json:"participant_id,omitempty"`
@@ -299,7 +311,7 @@ const file_office_sessionlist_v1_list_proto_rawDesc = "" +
 	"\x13ListSessionsRequest\x12'\n" +
 	"\x0finclude_deleted\x18\x01 \x01(\bR\x0eincludeDeleted\"R\n" +
 	"\x14ListSessionsResponse\x12:\n" +
-	"\bsessions\x18\x01 \x03(\v2\x1e.office.sessionlist.v1.SessionR\bsessions\"\xcd\x02\n" +
+	"\bsessions\x18\x01 \x03(\v2\x1e.office.sessionlist.v1.SessionR\bsessions\"\x91\x03\n" +
 	"\aSession\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x129\n" +
@@ -309,7 +321,8 @@ const file_office_sessionlist_v1_list_proto_rawDesc = "" +
 	"\bimported\x18\x04 \x01(\bR\bimported\x12F\n" +
 	"\fparticipants\x18\x05 \x03(\v2\".office.sessionlist.v1.ParticipantR\fparticipants\x12\x18\n" +
 	"\adeleted\x18\x06 \x01(\bR\adeleted\x123\n" +
-	"\x16trimmed_after_event_id\x18\a \x01(\rR\x13trimmedAfterEventId\"\xb1\x01\n" +
+	"\x16trimmed_after_event_id\x18\a \x01(\rR\x13trimmedAfterEventId\x12B\n" +
+	"\x0flast_message_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\rlastMessageAt\"\xb1\x01\n" +
 	"\vParticipant\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
@@ -344,14 +357,15 @@ var file_office_sessionlist_v1_list_proto_depIdxs = []int32{
 	4, // 1: office.sessionlist.v1.Session.started_at:type_name -> google.protobuf.Timestamp
 	4, // 2: office.sessionlist.v1.Session.ended_at:type_name -> google.protobuf.Timestamp
 	3, // 3: office.sessionlist.v1.Session.participants:type_name -> office.sessionlist.v1.Participant
-	5, // 4: office.sessionlist.v1.Participant.kind:type_name -> office.sessionstream.v1.ParticipantKind
-	0, // 5: office.sessionlist.v1.SessionListService.ListSessions:input_type -> office.sessionlist.v1.ListSessionsRequest
-	1, // 6: office.sessionlist.v1.SessionListService.ListSessions:output_type -> office.sessionlist.v1.ListSessionsResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	4, // 4: office.sessionlist.v1.Session.last_message_at:type_name -> google.protobuf.Timestamp
+	5, // 5: office.sessionlist.v1.Participant.kind:type_name -> office.sessionstream.v1.ParticipantKind
+	0, // 6: office.sessionlist.v1.SessionListService.ListSessions:input_type -> office.sessionlist.v1.ListSessionsRequest
+	1, // 7: office.sessionlist.v1.SessionListService.ListSessions:output_type -> office.sessionlist.v1.ListSessionsResponse
+	7, // [7:8] is the sub-list for method output_type
+	6, // [6:7] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_office_sessionlist_v1_list_proto_init() }

@@ -46,6 +46,11 @@ message Session {
   // trimmed_after_event_id is the last event that counts, or 0 if the session is not trimmed
   // (dec-session-trim-delete).
   uint32 trimmed_after_event_id = 7;
+  // last_message_at is the time, as the hub recorded it, of the last utterance.final event that
+  // counts: an utterance after the trim point does not. An utterance off the record counts, an
+  // original_time of an imported utterance does not. Empty for a session without a message. The
+  // time grows with the log, so a client sees at once whether a message was added.
+  google.protobuf.Timestamp last_message_at = 8;
 }
 
 message Participant {

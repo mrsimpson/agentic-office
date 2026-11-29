@@ -796,6 +796,10 @@ func cmdSessionList(e *env, fs *flag.FlagSet) func([]string) error {
 			if s.GetEndedAt() != nil {
 				end = s.GetEndedAt().AsTime().UTC().Format(time.RFC3339)
 			}
+			last := "-"
+			if s.GetLastMessageAt() != nil {
+				last = s.GetLastMessageAt().AsTime().UTC().Format(time.RFC3339)
+			}
 			var who []string
 			for _, p := range s.GetParticipants() {
 				who = append(who, p.GetParticipantId())
@@ -804,8 +808,8 @@ func cmdSessionList(e *env, fs *flag.FlagSet) func([]string) error {
 			if s.GetImported() {
 				mark = " (imported)"
 			}
-			fmt.Fprintf(e.stdout, "%s%s\t%s\t%s\t%s\n", s.GetSessionId(), mark, s.GetStartedAt().AsTime().UTC().Format(time.RFC3339), end,
-				strings.Join(who, ", "))
+			fmt.Fprintf(e.stdout, "%s%s\t%s\t%s\t%s\t%s\n", s.GetSessionId(), mark, s.GetStartedAt().AsTime().UTC().Format(time.RFC3339), end,
+				last, strings.Join(who, ", "))
 		}
 		return nil
 	}
