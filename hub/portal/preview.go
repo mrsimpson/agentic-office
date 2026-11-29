@@ -30,7 +30,7 @@ func Preview(t *web.Templates) ([]PreviewPage, error) {
 	var errs []error
 	for _, f := range previewPages() {
 		var b bytes.Buffer
-		if err := t.Page.Execute(&b, withFrame(f.me, f.active, f.tenant, f.data)); err != nil {
+		if err := t.Page.Execute(&b, withFrame(f.me, f.active, f.tenant, f.tenantName, f.theme, f.data)); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", f.name, err))
 			continue
 		}
@@ -38,7 +38,7 @@ func Preview(t *web.Templates) ([]PreviewPage, error) {
 	}
 	for _, f := range previewErrors() {
 		var b bytes.Buffer
-		if err := t.ErrorPage.Execute(&b, map[string]any{"Title": f.heading, "Message": f.message}); err != nil {
+		if err := t.ErrorPage.Execute(&b, map[string]any{"Title": f.heading, "Message": f.message, "Theme": ""}); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", f.name, err))
 			continue
 		}

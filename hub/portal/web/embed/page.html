@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="same-origin">
-<title>{{.Title}} · Agentic office</title><link rel="stylesheet" href="{{asset "base.css"}}"><link rel="stylesheet" href="{{asset "portal.css"}}"></head>
+<title>{{.Title}} · Agentic office</title><link rel="stylesheet" href="{{asset "base.css"}}">{{with .Theme}}<link rel="stylesheet" href="{{.}}">{{end}}<link rel="stylesheet" href="{{asset "portal.css"}}"></head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <nav class="side" aria-label="Portal">
 <a class="brand" href="/portal/"><span class="logo" aria-hidden="true"></span>Agentic office</a>
 {{with .Me}}<p class="me" data-me="{{.ParticipantID}}">{{.Name}}</p>{{end}}
-{{range .Nav}}<div class="db-navigation group"><p class="eyebrow">{{.Group}}{{with .Role}} · <span data-role>{{.}}</span>{{end}}</p>
+{{range .Nav}}<div class="db-navigation group"><p class="eyebrow">{{if .Tenant}}<span class="tenant" data-tenant-name="{{.Group}}">{{.Group}}</span>{{else}}{{.Group}}{{end}}{{with .Role}} · <span data-role>{{.}}</span>{{end}}</p>
 <menu aria-label="{{.Group}}">{{range .Links}}<li class="db-navigation-item"><a href="{{.Href}}"{{if .On}} aria-current="page"{{end}} data-nav="{{.Href}}">{{.Label}}</a></li>{{end}}</menu></div>
 {{end}}
 </nav>

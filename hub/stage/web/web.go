@@ -9,14 +9,20 @@
 //	                                                   the artifact region for one artifact of the
 //	                                                   session, for the own focus of a browser
 //	GET /stage/assets/<name>                           a style sheet of the page (Assets); no token
+//	GET /stage/assets/theme/<hash>/theme.css           the style sheet of a theme (ThemePath); no token
+//	GET /stage/assets/theme/<hash>/fonts/<file>.woff2  a font file of a theme; no token
 //
 // The page has regions (Regions). Every event of the stream is named after a region and carries
 // the inner HTML of that region; the one inline script (Script) only replaces the region. An
 // event "end" ends the stream. The page links two style sheets of its own origin (Assets): the
-// base of the design system and the page. Its Content-Security-Policy (PageCSP) allows style sheets
-// of the same origin and inline styles (artifacts in a frame bring their own), the inline script by
-// its hash and the event stream of the same origin. An error page (ErrorPage, ErrorCSP) shows no
-// session data.
+// base of the design system and the page. Between them it links the style sheet of the theme
+// (dec-tenant-theme) of the tenant of the stage link, or the default theme, if there is one, and it
+// shows the display name of the tenant. The address of a theme holds a hash of its content and
+// neither a token nor a tenant ID, so it does not tell that a tenant exists. Its
+// Content-Security-Policy (PageCSP) allows style sheets of the same origin and inline styles
+// (artifacts in a frame bring their own), fonts of the same origin, the inline script by its hash
+// and the event stream of the same origin. An error page (ErrorPage, ErrorCSP) shows no session
+// data.
 package web
 
 import (
@@ -54,6 +60,46 @@ type Asset struct {
 // Path returns the address of the asset.
 func (a Asset) Path() string { return AssetPrefix + a.Name }
 
+// ThemePrefix is where the themes are served: <ThemePrefix><hash>/theme.css and
+// <ThemePrefix><hash>/fonts/<file>.woff2.
+const ThemePrefix = AssetPrefix + "theme/"
+
+// ThemePath returns the address of the style sheet of the theme with this hash.
+func ThemePath(hash string) string { return ThemePrefix + hash + "/theme.css" }
+
+// ThemeFontPrefix returns the address that a font file of the theme with this hash is served
+// below; the style sheet of the theme names its fonts there.
+func ThemeFontPrefix(hash string) string { return ThemePrefix + hash + "/fonts/" }
+
+// ThemeHashOK reports whether s has the form of the hash of a theme: 32 lowercase hex digits.
+func ThemeHashOK(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	for _, c := range s {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// ThemeFontOK reports whether s is the name of a font file of a theme: "<name>.woff2" with a name
+// of 1 to 64 letters, digits, "_" or "-" that starts with a letter or a digit.
+func ThemeFontOK(s string) bool {
+	name, ok := strings.CutSuffix(s, ".woff2")
+	if !ok || name == "" || len(name) > 64 {
+		return false
+	}
+	for i, c := range name {
+		alnum := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+		if !alnum && (i == 0 || (c != '_' && c != '-')) {
+			return false
+		}
+	}
+	return true
+}
+
 // Regions are the regions of the page. Each region is an element with this ID. Every event of the
 // event stream is named after one and carries its inner HTML; the stream sends a region again only
 // when its HTML changed.
@@ -69,11 +115,11 @@ const SourceDir = "hub/stage/web/embed"
 // Templates are the templates and the script of the page, parsed from a set of files.
 type Templates struct {
 	// Page is the page of a session with every region. Fields: Session, Events (the address of
-	// the event stream), Artifact, Portal, Regions (the inner HTML of every region, by name) and
-	// Script.
+	// the event stream), Artifact, Portal, Regions (the inner HTML of every region, by name),
+	// Script, and optional Theme (the address of the style sheet of a theme) and TenantName.
 	Page *template.Template
 	// ErrorPage is the page for a missing, unknown, expired or wrong token. Fields: Title,
-	// Message, Status.
+	// Message, Status and optional Theme.
 	ErrorPage *template.Template
 	// Regions renders the inner HTML of each region (one template per name in Regions).
 	Regions *template.Template
@@ -169,7 +215,7 @@ var embedded = func() *Templates {
 }()
 
 // ErrorPage is the page for a missing, unknown, expired or wrong token. It shows no session
-// data. Fields: Title, Message, Status.
+// data. Fields: Title, Message, Status and optional Theme.
 var ErrorPage = embedded.ErrorPage
 
 // Script opens the event stream and replaces each region with the HTML the server rendered. The
@@ -188,17 +234,18 @@ var scriptHash = func() string {
 }()
 
 // Page is the page of a session with every region. Fields: Session, Events (the address of the
-// event stream), Regions (the inner HTML of every region, by name) and Script.
+// event stream), Regions (the inner HTML of every region, by name), Script, and optional Theme
+// and TenantName.
 var Page = embedded.Page
 
-// PageCSP is the Content-Security-Policy of the page. Style sheets come from the same origin; the
-// inline styles stay because the artifacts that the page shows in a frame bring their own style
-// blocks (a frame with srcdoc takes the policy of the page).
-var PageCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src " + scriptHash +
+// PageCSP is the Content-Security-Policy of the page. Style sheets and fonts come from the same
+// origin (the fonts of a theme); the inline styles stay because the artifacts that the page shows
+// in a frame bring their own style blocks (a frame with srcdoc takes the policy of the page).
+var PageCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src " + scriptHash +
 	"; connect-src 'self'; base-uri 'none'; form-action 'none'"
 
 // ErrorCSP is the Content-Security-Policy of the error page.
-const ErrorCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+const ErrorCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'"
 
 // Assets are the static files of the page that are compiled into the program.
 var Assets = embedded.Assets

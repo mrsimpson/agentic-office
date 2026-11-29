@@ -23,6 +23,7 @@ import (
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
 	"github.com/mrsimpson/agentic-office/hub/session/streamapi/sessionstreamv1connect"
 	slidesv1 "github.com/mrsimpson/agentic-office/hub/slides/api"
+	"github.com/mrsimpson/agentic-office/hub/tenant/theme"
 )
 
 // Slides loads decks in-process (if-slides-api), as the stage of a session sees them: a staged
@@ -36,6 +37,8 @@ type Slides interface {
 type StageLink struct {
 	// SessionID is the session of the link.
 	SessionID string
+	// TenantID is the tenant of the link. The page shows its theme and its display name.
+	TenantID string
 	// Slides loads the shown decks of the tenant of the link (artifact IDs "slides/<n>"). Nil
 	// means the stage shows a note instead.
 	Slides Slides
@@ -61,6 +64,9 @@ type Options struct {
 	StageSession func(token string) (StageLink, error)
 	// KeepAlive is the interval of comments on an idle event stream. Default 15 seconds.
 	KeepAlive time.Duration
+	// Themes reads the theme and the display name of a tenant (if-tenant-theme). Nil means the
+	// pages have the built-in look only and show no tenant name.
+	Themes theme.Reader
 }
 
 // Handler serves the stage (if-stage-web).
@@ -77,6 +83,7 @@ func New(opts Options) *Handler {
 }
 
 // ServeHTTP serves GET <web.AssetPrefix><name> (a style sheet, no token),
+// GET <web.ThemePrefix><hash>/theme.css and …/fonts/<file>.woff2 (a theme, no token),
 // GET <web.PathPrefix><session>?token=… (the page),
 // GET <web.PathPrefix><session>/events?token=… (the event stream) and
 // GET <web.PathPrefix><session>/artifact?token=…&path=… (one artifact of the session, for the own
@@ -97,6 +104,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// The static files of the page need no token. A session that is called "assets" keeps its
 	// event stream and its artifact: those two names are never assets.
 	if escaped == "assets" && sub != "" && sub != "events" && sub != "artifact" {
+		if themePath, ok := strings.CutPrefix(sub, "theme/"); ok {
+			h.theme(w, r, themePath)
+			return
+		}
 		h.asset(w, r, sub)
 		return
 	}
@@ -124,7 +135,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.artifact(w, r, sid, token, link)
 		return
 	}
-	h.page(w, r, sid, token)
+	h.page(w, r, sid, token, link)
 }
 
 // asset answers GET <web.AssetPrefix><name>: a style sheet of the page, or the notice of the
@@ -156,6 +167,72 @@ func (h *Handler) asset(w http.ResponseWriter, r *http.Request, name string) {
 	}
 }
 
+// theme answers GET <web.ThemePrefix><rest>: the style sheet of a theme ("<hash>/theme.css") or one
+// of its fonts ("<hash>/fonts/<file>.woff2"). It needs no token and names no tenant: the address
+// holds a hash of the content. An unknown hash, an unknown file and a name of a wrong form answer
+// 404 without data.
+func (h *Handler) theme(w http.ResponseWriter, r *http.Request, rest string) {
+	hash, file, _ := strings.Cut(rest, "/")
+	var t theme.Theme
+	ok := h.opts.Themes != nil && web.ThemeHashOK(hash)
+	if ok {
+		t, ok = h.opts.Themes.ByHash(hash)
+	}
+	var body []byte
+	var typ string
+	switch font, isFont := strings.CutPrefix(file, "fonts/"); {
+	case !ok:
+	case file == "theme.css":
+		b, err := t.CSS(web.ThemeFontPrefix(hash))
+		if ok = err == nil; ok {
+			body, typ = b, "text/css; charset=utf-8"
+		}
+	case isFont && web.ThemeFontOK(font):
+		body, ok = t.FontFile(font)
+		typ = "font/woff2"
+	default:
+		ok = false
+	}
+	hdr := w.Header()
+	hdr.Set("Cache-Control", "no-store")
+	if !ok {
+		http.Error(w, "Not found", http.StatusNotFound)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		hdr.Set("Allow", "GET, HEAD")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	hdr.Set("Content-Type", typ)
+	hdr.Set("Content-Security-Policy", "default-src 'none'")
+	// The address holds a hash of the content, so a changed theme has a new address.
+	hdr.Set("Cache-Control", "public, max-age=31536000, immutable")
+	hdr.Set("Content-Length", strconv.Itoa(len(body)))
+	if r.Method == http.MethodGet {
+		_, _ = w.Write(body)
+	}
+}
+
+// look is what a page shows of the theme: the address of the style sheet of the theme of the
+// tenant, or of the default theme (empty if there is none), and the display name of the tenant.
+// An empty tenant is a page without a tenant.
+func (h *Handler) look(tenantID string) (themeHref, tenantName string) {
+	if h.opts.Themes == nil {
+		return "", ""
+	}
+	if tenantID != "" {
+		tenantName, _ = h.opts.Themes.TenantName(tenantID)
+		if t, ok := h.opts.Themes.ForTenant(tenantID); ok {
+			return web.ThemePath(t.Hash), tenantName
+		}
+	}
+	if t, ok := h.opts.Themes.Default(); ok {
+		return web.ThemePath(t.Hash), tenantName
+	}
+	return "", tenantName
+}
+
 // check returns http.StatusOK if token is a valid stage link for the session.
 func (h *Handler) check(token, sid string) (StageLink, int, string, string) {
 	if token == "" {
@@ -180,27 +257,32 @@ func (h *Handler) check(token, sid string) (StageLink, int, string, string) {
 	return link, http.StatusOK, "", ""
 }
 
+// fail answers with an error page. It shows no session data and no tenant, so it has the default
+// theme.
 func (h *Handler) fail(w http.ResponseWriter, status int, title, msg string) {
+	href, _ := h.look("")
 	w.Header().Set("Content-Security-Policy", web.ErrorCSP)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	_ = web.ErrorPage.Execute(w, map[string]any{"Title": title, "Message": msg, "Status": status})
+	_ = web.ErrorPage.Execute(w, map[string]any{"Title": title, "Message": msg, "Status": status, "Theme": href})
 }
 
 // page renders the page with an empty view. The event stream fills it.
-func (h *Handler) page(w http.ResponseWriter, r *http.Request, sid, token string) {
+func (h *Handler) page(w http.ResponseWriter, r *http.Request, sid, token string, link StageLink) {
+	themeHref, name := h.look(link.TenantID)
 	w.Header().Set("Content-Security-Policy", web.PageCSP)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = executePage(w, web.Page, sid, token, portalLink(r.URL.Query().Get("portal")), newView().renderAll(), template.JS(web.Script))
+	_ = executePage(w, web.Page, sid, token, portalLink(r.URL.Query().Get("portal")), themeHref, name, newView().renderAll(), template.JS(web.Script))
 }
 
-// executePage writes the page of a session with the HTML of its regions.
-func executePage(w io.Writer, page *template.Template, sid, token, portal string, regions map[string]template.HTML, script template.JS) error {
+// executePage writes the page of a session with the HTML of its regions. themeHref is the address
+// of the style sheet of a theme and tenantName the display name of the tenant; both may be empty.
+func executePage(w io.Writer, page *template.Template, sid, token, portal, themeHref, tenantName string, regions map[string]template.HTML, script template.JS) error {
 	q := "?" + url.Values{"token": {token}}.Encode()
 	events := web.PathPrefix + url.PathEscape(sid) + "/events" + q
 	artifact := web.PathPrefix + url.PathEscape(sid) + "/artifact" + q
 	return page.Execute(w, map[string]any{"Session": sid, "Events": events, "Artifact": artifact,
-		"Portal": portal, "Regions": regions, "Script": script})
+		"Portal": portal, "Theme": themeHref, "TenantName": tenantName, "Regions": regions, "Script": script})
 }
 
 // coalesce is how long the stream waits for more events before it sends the changed regions.

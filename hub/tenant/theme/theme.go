@@ -7,6 +7,10 @@
 // and the fonts at the static address that holds the hash. The address holds no tenant ID, so it
 // does not tell that a tenant exists; ByHash therefore names no tenant.
 //
+// The default theme is the theme that the operator names at start. A page uses the theme of its
+// tenant, and the default theme when the tenant has none or the page has no tenant. A page shows
+// the display name of its tenant also when the tenant has no theme (TenantName).
+//
 // Errors: a tenant without a theme, an ended tenant and an unknown hash are not errors; the
 // readers get false and use the default theme.
 package theme
@@ -20,8 +24,14 @@ type Reader interface {
 	// ForTenant returns the theme of an active tenant. It returns false for a tenant that has no
 	// theme, that has ended or that does not exist.
 	ForTenant(tenantID string) (Theme, bool)
-	// ByHash returns a theme by the hash of its content (Theme.Hash). Tenants with the same
-	// content share the hash. The result has no TenantID and no DisplayName.
+	// Default returns the default theme. It returns false when the operator named none.
+	Default() (Theme, bool)
+	// TenantName returns the display name of an active tenant, which may be empty. It returns
+	// false for a tenant that has ended or that does not exist. It does not depend on a theme.
+	TenantName(tenantID string) (string, bool)
+	// ByHash returns a theme by the hash of its content (Theme.Hash): the theme of an active
+	// tenant or the default theme. Tenants with the same content share the hash. The result has
+	// no TenantID and no DisplayName.
 	ByHash(hash string) (Theme, bool)
 }
 

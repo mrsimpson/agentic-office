@@ -45,7 +45,7 @@ func Preview(t *web.Templates) ([]PreviewPage, error) {
 		}
 		// The page has no script: it needs the event stream, which the preview does not have.
 		var b bytes.Buffer
-		if err := executePage(&b, t.Page, f.session, "preview", f.portal, regions, ""); err != nil {
+		if err := executePage(&b, t.Page, f.session, "preview", f.portal, "", "", regions, ""); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", f.name, err))
 			continue
 		}
@@ -53,7 +53,7 @@ func Preview(t *web.Templates) ([]PreviewPage, error) {
 	}
 	for _, f := range previewErrors() {
 		var b bytes.Buffer
-		if err := t.ErrorPage.Execute(&b, map[string]any{"Title": f.heading, "Message": f.message, "Status": f.status}); err != nil {
+		if err := t.ErrorPage.Execute(&b, map[string]any{"Title": f.heading, "Message": f.message, "Status": f.status, "Theme": ""}); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", f.name, err))
 			continue
 		}

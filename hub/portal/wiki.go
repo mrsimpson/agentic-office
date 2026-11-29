@@ -258,7 +258,7 @@ func (h *Handler) wikiPage(w http.ResponseWriter, status int, c *backend, tenant
 	if v.Page == "index" {
 		section = tenant
 	}
-	render(w, status, c.me, web.TenantPath(tenant), tenant, map[string]any{"Title": title, "Section": section,
+	h.render(w, status, c.me, web.TenantPath(tenant), tenant, map[string]any{"Title": title, "Section": section,
 		"Mode": "wiki", "Wiki": v, "Error": errMsg})
 }
 

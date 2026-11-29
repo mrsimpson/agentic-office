@@ -94,6 +94,24 @@
 //     cookie, because they hold no data of a user. The name of a style sheet holds a hash of its
 //     content, so the answer is cached for a year and a changed file has a new address. An unknown
 //     name answers 404. The notice of the third-party licences is served there too. The pages
-//     have no inline style: the Content-Security-Policy allows style sheets of the same origin
-//     only.
+//     have no inline style: the Content-Security-Policy allows style sheets and fonts of the same
+//     origin only.
+//   - The look of the tenant (dec-tenant-theme): a page of a tenant links the style sheet of the
+//     theme of that tenant between the base and its own style sheet, so the tokens of the theme win
+//     over those of the base and the layout of the page still applies. The portal asks for the
+//     theme and the display name only after the membership check of the page: for a tenant of
+//     which the user is no member, the page is the not-found page, with no theme and no name. A
+//     tenant without a theme, and every page without a tenant (the result of a portal link, the
+//     list of tenants, the administration, the error pages), has the default theme if the operator
+//     named one (-default-theme), else only the base. The navigation titles the open tenant with
+//     its display name (data-tenant-name), or with its ID when the name is empty; the links keep
+//     the ID.
+//   - Theme files: GET /portal/assets/theme/<hash>/theme.css is the style sheet, made by Tenants
+//     with the fonts at /portal/assets/theme/<hash>/fonts/<file>.woff2. They need no login. The
+//     address holds a hash of the content and no tenant ID, so it does not tell that a tenant
+//     exists; it works only while an active tenant or the default theme holds the hash. The answer
+//     is 200 with "Cache-Control: public, max-age=31536000, immutable", "X-Content-Type-Options:
+//     nosniff" and "Content-Security-Policy: default-src 'none'", as "text/css; charset=utf-8" or
+//     "font/woff2". An unknown hash, an unknown file and a name of a wrong form answer 404 without
+//     data; another method than GET and HEAD answers 405.
 package portal

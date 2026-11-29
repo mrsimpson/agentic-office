@@ -24,6 +24,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/portal/web"
 	tenantv1 "github.com/mrsimpson/agentic-office/hub/tenant/api"
 	"github.com/mrsimpson/agentic-office/hub/tenant/api/tenantv1connect"
+	"github.com/mrsimpson/agentic-office/hub/tenant/theme"
 )
 
 // Options configure a Handler.
@@ -32,6 +33,9 @@ type Options struct {
 	// connectinprocess.New on the server of office-hub. The portal calls it with the token of the
 	// user, so it has exactly the rights of the key of the user.
 	Hub connect.Transport
+	// Themes reads the theme and the display name of a tenant (if-tenant-theme). Nil means the
+	// pages have the built-in look only and the navigation names a tenant by its ID.
+	Themes theme.Reader
 }
 
 // Handler serves the portal (if-portal-web).
@@ -83,6 +87,10 @@ func keyRows(users []*userv1.User) []keyView {
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// The static files need no login and no cookie.
 	if name, ok := strings.CutPrefix(r.URL.Path, web.AssetPrefix); ok {
+		if themePath, ok := strings.CutPrefix(name, "theme/"); ok {
+			h.theme(w, r, themePath)
+			return
+		}
 		serveAsset(w, r, name)
 		return
 	}
@@ -187,10 +195,79 @@ func serveAsset(w http.ResponseWriter, r *http.Request, name string) {
 	}
 }
 
+// theme answers GET <web.ThemePrefix><rest>: the style sheet of a theme ("<hash>/theme.css") or one
+// of its fonts ("<hash>/fonts/<file>.woff2"). It needs no login and names no tenant: the address
+// holds a hash of the content. An unknown hash, an unknown file and a name of a wrong form answer
+// 404 without data.
+func (h *Handler) theme(w http.ResponseWriter, r *http.Request, rest string) {
+	hash, file, _ := strings.Cut(rest, "/")
+	var t theme.Theme
+	ok := h.opts.Themes != nil && web.ThemeHashOK(hash)
+	if ok {
+		t, ok = h.opts.Themes.ByHash(hash)
+	}
+	var body []byte
+	var typ string
+	switch font, isFont := strings.CutPrefix(file, "fonts/"); {
+	case !ok:
+	case file == "theme.css":
+		b, err := t.CSS(web.ThemeFontPrefix(hash))
+		if ok = err == nil; ok {
+			body, typ = b, "text/css; charset=utf-8"
+		}
+	case isFont && web.ThemeFontOK(font):
+		body, ok = t.FontFile(font)
+		typ = "font/woff2"
+	default:
+		ok = false
+	}
+	hdr := w.Header()
+	hdr.Set("X-Content-Type-Options", "nosniff")
+	if !ok {
+		http.Error(w, "Not found", http.StatusNotFound)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		hdr.Set("Allow", "GET, HEAD")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	hdr.Set("Content-Type", typ)
+	hdr.Set("Content-Security-Policy", "default-src 'none'")
+	// The address holds a hash of the content, so a changed theme has a new address.
+	hdr.Set("Cache-Control", "public, max-age=31536000, immutable")
+	hdr.Set("Content-Length", strconv.Itoa(len(body)))
+	if r.Method == http.MethodGet {
+		_, _ = w.Write(body)
+	}
+}
+
+// look returns what a page shows of the theme: the address of the style sheet of the theme of the
+// tenant, or of the default theme (empty if there is none), and the display name of the tenant. A
+// page without a tenant has an empty tenant ID. The caller has checked that the user is a member
+// of the tenant.
+func (h *Handler) look(tenantID string) (themeHref, tenantName string) {
+	if h.opts.Themes == nil {
+		return "", ""
+	}
+	if tenantID != "" {
+		tenantName, _ = h.opts.Themes.TenantName(tenantID)
+		if t, ok := h.opts.Themes.ForTenant(tenantID); ok {
+			return web.ThemePath(t.Hash), tenantName
+		}
+	}
+	if t, ok := h.opts.Themes.Default(); ok {
+		return web.ThemePath(t.Hash), tenantName
+	}
+	return "", tenantName
+}
+
+// fail answers with an error page. It shows no data of a tenant, so it has the default theme.
 func (h *Handler) fail(w http.ResponseWriter, status int, title, msg string) {
+	href, _ := h.look("")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	_ = web.ErrorPage.Execute(w, map[string]any{"Title": title, "Message": msg})
+	_ = web.ErrorPage.Execute(w, map[string]any{"Title": title, "Message": msg, "Theme": href})
 }
 
 const askForLink = "Ask for a new link with: office portal link"
@@ -348,19 +425,28 @@ func (h *Handler) admins(w http.ResponseWriter, r *http.Request) {
 
 // page renders a page with the frame: the user and the navigation by what the key may see.
 func (h *Handler) page(w http.ResponseWriter, u *user, active, tenant string, data map[string]any) {
-	render(w, http.StatusOK, u, active, tenant, data)
+	h.render(w, http.StatusOK, u, active, tenant, data)
 }
 
-func render(w http.ResponseWriter, status int, u *user, active, tenant string, data map[string]any) {
+// render writes a page with the frame. The theme and the display name are those of the tenant, if
+// the user is a member of it (the page of any other tenant does not exist for the user); a page
+// without a tenant has the default theme.
+func (h *Handler) render(w http.ResponseWriter, status int, u *user, active, tenant string, data map[string]any) {
+	if _, member := u.membership(tenant); !member {
+		tenant = ""
+	}
+	href, name := h.look(tenant)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	_ = web.Page.Execute(w, withFrame(u, active, tenant, data))
+	_ = web.Page.Execute(w, withFrame(u, active, tenant, name, href, data))
 }
 
-// withFrame adds the user and the navigation to the data of a page.
-func withFrame(u *user, active, tenant string, data map[string]any) map[string]any {
+// withFrame adds the user, the navigation and the address of the style sheet of the theme (may be
+// empty) to the data of a page. tenantName is the display name of the open tenant.
+func withFrame(u *user, active, tenant, tenantName, themeHref string, data map[string]any) map[string]any {
 	data["Me"] = u
-	data["Nav"] = u.nav(active, tenant)
+	data["Nav"] = u.nav(active, tenant, tenantName)
+	data["Theme"] = themeHref
 	return data
 }
 
@@ -383,7 +469,7 @@ type formValues struct {
 }
 
 func (h *Handler) registerPage(w http.ResponseWriter, me *user, status int, token string, form formValues, errMsg string) {
-	render(w, status, me, web.KeysPath, "", map[string]any{"Title": "Register a key", "Section": "Administration", "Mode": "register",
+	h.render(w, status, me, web.KeysPath, "", map[string]any{"Title": "Register a key", "Section": "Administration", "Mode": "register",
 		"CSRF": csrf(token), "Form": form, "Error": errMsg})
 }
 
