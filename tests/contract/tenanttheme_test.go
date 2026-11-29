@@ -105,17 +105,17 @@ func regularFont(file string) map[string]any {
 
 func setTheme(t *testing.T, a *contracttest.Actor, tenant string, bundle []byte) (*tenantv1.SetTenantThemeResponse, error) {
 	t.Helper()
-	return a.Tenant.SetTenantTheme(ctx10(t), &tenantv1.SetTenantThemeRequest{CommandId: coreapi.NewCommandID(), TenantId: tenant, Bundle: bundle})
+	return a.Tenant.SetTenantTheme(testCtx(t), &tenantv1.SetTenantThemeRequest{CommandId: coreapi.NewCommandID(), TenantId: tenant, Bundle: bundle})
 }
 
 func getTheme(t *testing.T, a *contracttest.Actor, tenant string) (*tenantv1.GetTenantThemeResponse, error) {
 	t.Helper()
-	return a.Tenant.GetTenantTheme(ctx10(t), &tenantv1.GetTenantThemeRequest{TenantId: tenant})
+	return a.Tenant.GetTenantTheme(testCtx(t), &tenantv1.GetTenantThemeRequest{TenantId: tenant})
 }
 
 func removeTheme(t *testing.T, a *contracttest.Actor, tenant string) error {
 	t.Helper()
-	_, err := a.Tenant.RemoveTenantTheme(ctx10(t), &tenantv1.RemoveTenantThemeRequest{CommandId: coreapi.NewCommandID(), TenantId: tenant})
+	_, err := a.Tenant.RemoveTenantTheme(testCtx(t), &tenantv1.RemoveTenantThemeRequest{CommandId: coreapi.NewCommandID(), TenantId: tenant})
 	return err
 }
 
@@ -144,22 +144,22 @@ func TestTenantThemeSetGetRemove(t *testing.T) {
 	wantCode(t, "set as a member", func() error { _, err := setTheme(t, bob, "acme", bundle); return err }(), connect.CodePermissionDenied)
 	wantCode(t, "set as a user outside the tenant", func() error { _, err := setTheme(t, eve, "acme", bundle); return err }(), connect.CodeNotFound)
 	wantCode(t, "set in a tenant that does not exist", func() error { _, err := setTheme(t, ada, "nowhere", bundle); return err }(), connect.CodeNotFound)
-	_, err = ada.Tenant.SetTenantTheme(ctx10(t), &tenantv1.SetTenantThemeRequest{TenantId: "acme", Bundle: bundle})
+	_, err = ada.Tenant.SetTenantTheme(testCtx(t), &tenantv1.SetTenantThemeRequest{TenantId: "acme", Bundle: bundle})
 	wantCode(t, "set without command_id", err, connect.CodeInvalidArgument)
 	if res, err := getTheme(t, bob, "acme"); err != nil || res.GetHasTheme() {
 		t.Fatalf("a refused set changed the theme: %v, %v", res, err)
 	}
 
 	req := &tenantv1.SetTenantThemeRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", Bundle: bundle}
-	first, err := ada.Tenant.SetTenantTheme(ctx10(t), req)
+	first, err := ada.Tenant.SetTenantTheme(testCtx(t), req)
 	if err != nil || first.GetName() != "Acme" || len(first.GetHash()) != 32 {
 		t.Fatalf("set: %v, %v", first, err)
 	}
-	if again, err := ada.Tenant.SetTenantTheme(ctx10(t), req); err != nil || again.GetHash() != first.GetHash() {
+	if again, err := ada.Tenant.SetTenantTheme(testCtx(t), req); err != nil || again.GetHash() != first.GetHash() {
 		t.Fatalf("repeated command: %v, %v", again, err)
 	}
 	other := &tenantv1.SetTenantThemeRequest{CommandId: req.GetCommandId(), TenantId: "acme", Bundle: zipOf(t, zipEntry{name: "theme.json", data: themeJSON(t, "Other", goodTokens())})}
-	_, err = ada.Tenant.SetTenantTheme(ctx10(t), other)
+	_, err = ada.Tenant.SetTenantTheme(testCtx(t), other)
 	wantCode(t, "command_id reused for another bundle", err, connect.CodeAlreadyExists)
 
 	got, err := getTheme(t, bob, "acme")
@@ -177,7 +177,7 @@ func TestTenantThemeSetGetRemove(t *testing.T) {
 	_, err = getTheme(t, ada, "nowhere")
 	wantCode(t, "show in a tenant that does not exist", err, connect.CodeNotFound)
 	agent, _ := teamAgentOf(t, srv, ada, "minutes", "v1")
-	_, err = agent.Tenant.GetTenantTheme(ctx10(t), &tenantv1.GetTenantThemeRequest{TenantId: "acme"})
+	_, err = agent.Tenant.GetTenantTheme(testCtx(t), &tenantv1.GetTenantThemeRequest{TenantId: "acme"})
 	wantCode(t, "show as a team agent", err, connect.CodeNotFound)
 
 	// The same content packed another way (other order, no directory entry, other command) has the same hash.
@@ -206,7 +206,7 @@ func TestTenantThemeSetGetRemove(t *testing.T) {
 	_, err = getTheme(t, gus, "acme")
 	wantCode(t, "show the theme of another tenant", err, connect.CodeNotFound)
 
-	_, err = bob.Tenant.RemoveTenantTheme(ctx10(t), &tenantv1.RemoveTenantThemeRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme"})
+	_, err = bob.Tenant.RemoveTenantTheme(testCtx(t), &tenantv1.RemoveTenantThemeRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme"})
 	wantCode(t, "remove as a member", err, connect.CodePermissionDenied)
 	if err := removeTheme(t, eve, "acme"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("remove as a user outside the tenant: %v", err)
@@ -253,7 +253,7 @@ func TestTenantThemeRejectsBadBundles(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	good, err := setTheme(t, ada, "acme", zipOf(t, zipEntry{name: "theme.json", data: themeJSON(t, "Good", goodTokens())}))
 	if err != nil {
 		t.Fatal(err)
