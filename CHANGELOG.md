@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.4.6](https://github.com/mrsimpson/agentic-office/compare/v0.4.5...v0.4.6) (2026-11-29)
+
+
+### Features
+
+* **cli:** set, show and remove the theme of a tenant ([#336](https://github.com/mrsimpson/agentic-office/issues/336)) ([06c17d2](https://github.com/mrsimpson/agentic-office/commit/06c17d274052490c3d72e6de2346d28e044617b0))
+* **portal:** open on the wiki of the tenant and add a navigation shell ([#312](https://github.com/mrsimpson/agentic-office/issues/312)) ([037bdbf](https://github.com/mrsimpson/agentic-office/commit/037bdbf592d04ecfb560ebbc726a82c2e7fb5517))
+* **portal:** show one view of a session at a time and the minutes as a page ([#313](https://github.com/mrsimpson/agentic-office/issues/313)) ([9897768](https://github.com/mrsimpson/agentic-office/commit/9897768a56f15b2cff22a6891fa6c7af3e4fea64))
+* **stage:** show the minutes first, then bots and what needs a human ([#311](https://github.com/mrsimpson/agentic-office/issues/311)) ([affa727](https://github.com/mrsimpson/agentic-office/commit/affa7276c3c566439a70ff2eb262ff502f4c3e34))
+* **tenant:** accept, check and store a theme bundle for a tenant ([#334](https://github.com/mrsimpson/agentic-office/issues/334)) ([23db15a](https://github.com/mrsimpson/agentic-office/commit/23db15a4b39d5e438006f5dd551a0d369f78cd81))
+* **ui:** add a fixture preview of the stage and portal pages ([#309](https://github.com/mrsimpson/agentic-office/issues/309)) ([21323af](https://github.com/mrsimpson/agentic-office/commit/21323af97e5775efcf80f14ba9a1856a5b7e2ced))
+* **ui:** apply the theme of the tenant on the stage and the portal ([af4e644](https://github.com/mrsimpson/agentic-office/commit/af4e644eeb015aa8bd68fa0f5695f6d85e5420f0))
+* **ui:** build the DB theme as a bundle for a tenant, and remove the build-time theme ([#337](https://github.com/mrsimpson/agentic-office/issues/337)) ([769d918](https://github.com/mrsimpson/agentic-office/commit/769d918297823357f352c955beb6016b66719b03))
+* **ui:** preview the pages in the DB theme, as an opt-in local build ([#317](https://github.com/mrsimpson/agentic-office/issues/317)) ([e36db5b](https://github.com/mrsimpson/agentic-office/commit/e36db5b2492b7fb3639b0ba3fd690ed768e1f7bc))
+* **ui:** serve the DB UX base style sheet and a neutral theme ([#310](https://github.com/mrsimpson/agentic-office/issues/310)) ([23e7254](https://github.com/mrsimpson/agentic-office/commit/23e725430be154af906a89fcc21afdc0f676b00d))
+
+
+### Bug fixes
+
+* **ui:** remove the doubled trim notice and raise contrast of muted text and danger buttons ([#324](https://github.com/mrsimpson/agentic-office/issues/324)) ([91a3a09](https://github.com/mrsimpson/agentic-office/commit/91a3a097fecbda0322659b7d4866a9cce9c64ad7))
+* **ui:** use one surface style for boxes, white with a border ([#320](https://github.com/mrsimpson/agentic-office/issues/320)) ([11c23ed](https://github.com/mrsimpson/agentic-office/commit/11c23edf087cab45c442dba5cb76562dd24bfbcc))
+
+
+### Documentation
+
+* **arch:** propose dec-tenant-theme, a checked theme bundle for each tenant ([#327](https://github.com/mrsimpson/agentic-office/issues/327)) ([23eddd1](https://github.com/mrsimpson/agentic-office/commit/23eddd15425fb9a65b009fc205e06bd45cbbf395))
+* **arch:** propose dec-ui-base, the DB UX style sheets for stage and portal ([#304](https://github.com/mrsimpson/agentic-office/issues/304)) ([e120e12](https://github.com/mrsimpson/agentic-office/commit/e120e1277b1634dce54661b5976551bbddb2ba98)), closes [#294](https://github.com/mrsimpson/agentic-office/issues/294)
+* **arch:** remove the evidence row about the default theme ([7df6133](https://github.com/mrsimpson/agentic-office/commit/7df6133c18ff89ed12408c7946fa495e3cf6f69b))
+* describe the new stage, ui-dev and the style sheet build ([#314](https://github.com/mrsimpson/agentic-office/issues/314)) ([c960534](https://github.com/mrsimpson/agentic-office/commit/c9605341c741d62930986afcfa122a0352fcc186))
+* **ui:** describe how to get the decrypted DB fonts for THEME=db ([#322](https://github.com/mrsimpson/agentic-office/issues/322)) ([96f3494](https://github.com/mrsimpson/agentic-office/commit/96f34941b3a984ea4ba0c50a8e6714cf0cac33b4))
+
+
+### Refactoring
+
+* **ui:** drop the default theme ([5598a33](https://github.com/mrsimpson/agentic-office/commit/5598a33ff3b23e2f54b7a9ba86490003fdadf0f6))
+* **ui:** embed templates and style sheets of stage and portal as files ([#306](https://github.com/mrsimpson/agentic-office/issues/306)) ([e933396](https://github.com/mrsimpson/agentic-office/commit/e9333962cc5441f8d2c8a6a8f26fdd3fd5305334)), closes [#295](https://github.com/mrsimpson/agentic-office/issues/295)
+
 ## [0.4.5](https://github.com/mrsimpson/agentic-office/compare/v0.4.4...v0.4.5) (2026-11-27)
 
 
