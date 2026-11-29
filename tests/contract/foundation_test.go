@@ -137,7 +137,7 @@ func TestPlainHTTPWithJSON(t *testing.T) {
 func TestServerStopsCleanly(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
-	code, err := srv.Stop(5 * time.Second)
+	code, err := srv.Stop(30 * time.Second)
 	if err != nil || code != 0 {
 		t.Fatalf("exit code %d, err %v", code, err)
 	}

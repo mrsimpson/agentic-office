@@ -58,7 +58,7 @@ func startMCP(t *testing.T, u *officeUser, args ...string) *mcpServer {
 	s := &mcpServer{t: t, cmd: cmd, stderr: &syncBuffer{}}
 	cmd.Stderr = s.stderr
 	client := mcp.NewClient(&mcp.Implementation{Name: "contract-test", Version: "1"}, nil)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	cs, err := client.Connect(ctx, &mcp.CommandTransport{Command: cmd, TerminateDuration: 10 * time.Second}, nil)
 	if err != nil {
@@ -81,7 +81,7 @@ func startMCP(t *testing.T, u *officeUser, args ...string) *mcpServer {
 // text content and the structured content must be the same object.
 func (s *mcpServer) call(name string, args map[string]any) (map[string]any, bool) {
 	s.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	if args == nil {
 		args = map[string]any{}
@@ -170,7 +170,7 @@ func TestMCPToolsDescribeTheLog(t *testing.T) {
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	s := startMCP(t, bot)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	var names []string
 	var join *mcp.Tool
@@ -218,7 +218,7 @@ func TestMCPJoinAndCommands(t *testing.T) {
 
 	start := time.Now()
 	logPath, pid, repPID := mcpJoined(t, s.ok("meeting_join", map[string]any{"session": sid}))
-	if d := time.Since(start); d > 10*time.Second {
+	if d := time.Since(start); d > patience {
 		t.Fatalf("meeting_join took %v", d)
 	}
 	if pid != "bot" || !filepath.IsAbs(logPath) || !strings.HasPrefix(logPath, m.runtime+string(filepath.Separator)) {
@@ -376,7 +376,7 @@ func TestMCPJoinAndCommands(t *testing.T) {
 	if lines[len(lines)-1].ev.GetType() != events.SessionEnded {
 		t.Fatalf("last line: %s", lines[len(lines)-1].raw)
 	}
-	waitUntil(t, 5*time.Second, "replicator stops after session.ended", func() bool {
+	waitUntil(t, patience, "replicator stops after session.ended", func() bool {
 		v := s.ok("meeting_log", map[string]any{"session": sid})
 		return v["replicatorRunning"] == false
 	})
@@ -514,7 +514,7 @@ func TestMCPErrors(t *testing.T) {
 	s.fails("failed_precondition", "utterance_say", map[string]any{"text": "too late", "session": sid})
 
 	// An unknown tool is a protocol error.
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	if _, err := s.cs.CallTool(ctx, &mcp.CallToolParams{Name: "meeting.join", Arguments: map[string]any{}}); err == nil {
 		t.Fatal("an unknown tool must fail")
@@ -543,7 +543,7 @@ func TestMCPRecords(t *testing.T) {
 	bot.join(s1)
 	ada.join(s1)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	for tool, err := range s.cs.Tools(ctx, nil) {
 		if err != nil {
@@ -720,7 +720,7 @@ func TestMCPTasks(t *testing.T) {
 	ada := m.user("ada", "Ada", "human")
 	s := startMCP(t, bot)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	for tool, err := range s.cs.Tools(ctx, nil) {
 		if err != nil {

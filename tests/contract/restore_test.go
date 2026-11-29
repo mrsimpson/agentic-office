@@ -34,7 +34,7 @@ type peerCopy struct {
 // follow subscribes after cursor 0 and reads n events. The head is the one on the last event.
 func follow(t *testing.T, a *contracttest.Actor, sid string, n int) peerCopy {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	st, err := a.Stream.Subscribe(ctx, &sessionstreamv1.SubscribeRequest{SessionId: sid})
 	if err != nil {
@@ -88,7 +88,7 @@ func loseTail(t *testing.T, restoreWait string) *lost {
 	}
 	m.say("ada", "Archived one.")
 	last := m.say("ada", "Archived two.")
-	contracttest.WaitArchived(t, srv.SessionLogsDir(), m.sid, 10*time.Second, func(a *contracttest.ArchivedSession) bool {
+	contracttest.WaitArchived(t, srv.SessionLogsDir(), m.sid, patience, func(a *contracttest.ArchivedSession) bool {
 		return len(a.Events) == int(last.GetId())
 	})
 	l := &lost{t: t, sid: m.sid, key: hubKey(t, ada.Commands), archived: int(last.GetId())}
@@ -128,13 +128,13 @@ func loseTail(t *testing.T, restoreWait string) *lost {
 }
 
 func (l *lost) offer(c peerCopy, after int) (*sessioncommandsv1.OfferLogResponse, error) {
-	return l.ada.Commands.OfferLog(ctx10(l.t), &sessioncommandsv1.OfferLogRequest{SessionId: l.sid,
+	return l.ada.Commands.OfferLog(testCtx(l.t), &sessioncommandsv1.OfferLogRequest{SessionId: l.sid,
 		AfterEventId: uint32(after), Events: c.events[after:c.head.GetTreeSize()], TreeHead: c.head})
 }
 
 func (l *lost) events() []*sessionstreamv1.Event {
 	l.t.Helper()
-	res, err := l.ada.Stream.GetEvents(ctx10(l.t), &sessionstreamv1.GetEventsRequest{SessionId: l.sid, Limit: 1000})
+	res, err := l.ada.Stream.GetEvents(testCtx(l.t), &sessionstreamv1.GetEventsRequest{SessionId: l.sid, Limit: 1000})
 	if err != nil {
 		l.t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func (l *lost) events() []*sessionstreamv1.Event {
 }
 
 func (l *lost) say(text string) (*sessionstreamv1.Event, error) {
-	res, err := l.ada.Commands.SubmitUtterance(ctx10(l.t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: l.sid,
+	res, err := l.ada.Commands.SubmitUtterance(testCtx(l.t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: l.sid,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada", Text: text, Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 	return res.GetResult().GetEvent(), err
 }
@@ -166,7 +166,7 @@ func TestRestoreFromArchiveThenPeer(t *testing.T) {
 		}
 	}
 	// A peer with a longer copy is beyond the end; commands wait for the peers.
-	st, err := l.ada.Stream.Subscribe(ctx10(t), &sessionstreamv1.SubscribeRequest{SessionId: l.sid, AfterEventId: uint32(n)})
+	st, err := l.ada.Stream.Subscribe(testCtx(t), &sessionstreamv1.SubscribeRequest{SessionId: l.sid, AfterEventId: uint32(n)})
 	if err == nil {
 		_, err = st.Receive()
 		st.Close()
@@ -193,7 +193,7 @@ func TestRestoreFromArchiveThenPeer(t *testing.T) {
 	badSig.Signature[0] ^= 1
 	_, err = l.offer(peerCopy{events: l.live.events, head: badSig}, l.archived)
 	wantCode(t, "copy with a forged signature", err, connect.CodeInvalidArgument)
-	_, err = l.ada.Commands.OfferLog(ctx10(t), &sessioncommandsv1.OfferLogRequest{SessionId: l.sid, AfterEventId: uint32(l.archived),
+	_, err = l.ada.Commands.OfferLog(testCtx(t), &sessioncommandsv1.OfferLogRequest{SessionId: l.sid, AfterEventId: uint32(l.archived),
 		Events: l.live.events[l.archived : n-1], TreeHead: l.live.head})
 	wantCode(t, "copy with fewer events than its head", err, connect.CodeInvalidArgument)
 	if got := l.events(); len(got) != l.archived {
@@ -254,7 +254,7 @@ func TestRestoreFromArchiveThenPeer(t *testing.T) {
 	if next.GetId() != uint32(n+1) {
 		t.Fatalf("next event has ID %d, want %d", next.GetId(), n+1)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	st, err = l.ada.Stream.Subscribe(ctx, &sessionstreamv1.SubscribeRequest{SessionId: l.sid, AfterEventId: uint32(n)})
 	if err != nil {
@@ -267,11 +267,11 @@ func TestRestoreFromArchiveThenPeer(t *testing.T) {
 	}
 
 	// The archive gets the whole log, which verifies.
-	if _, err := l.ada.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: l.sid,
+	if _, err := l.ada.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: l.sid,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada"}); err != nil {
 		t.Fatal(err)
 	}
-	a := contracttest.WaitArchived(t, l.srv.SessionLogsDir(), l.sid, 10*time.Second, (*contracttest.ArchivedSession).Ended)
+	a := contracttest.WaitArchived(t, l.srv.SessionLogsDir(), l.sid, patience, (*contracttest.ArchivedSession).Ended)
 	a.Verify(t, l.sid, l.key)
 	if len(a.Events) != n+2 {
 		t.Fatalf("archive has %d events, want %d", len(a.Events), n+2)
@@ -284,7 +284,7 @@ func TestRestoreForkedCopyFails(t *testing.T) {
 	t.Parallel()
 	l := loseTail(t, "500ms")
 	var next *sessionstreamv1.Event
-	waitUntil(t, 10*time.Second, "the hub takes commands after the restore wait", func() bool {
+	waitUntil(t, patience, "the hub takes commands after the restore wait", func() bool {
 		ev, err := l.say("Another sentence.")
 		if connect.CodeOf(err) == connect.CodeUnavailable {
 			return false
@@ -316,10 +316,10 @@ func TestRestoreAfterCleanStop(t *testing.T) {
 	running, ended := "s-"+coreapi.NewCommandID(), "s-"+coreapi.NewCommandID()
 	var last uint32
 	for _, sid := range []string{running, ended} {
-		if _, err := ada.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+		if _, err := ada.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
 			t.Fatal(err)
 		}
-		res, err := ada.Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
+		res, err := ada.Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
 			CommandId: coreapi.NewCommandID(), ParticipantId: "ada", Text: "Before the stop.", Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 		if err != nil {
 			t.Fatal(err)
@@ -328,11 +328,11 @@ func TestRestoreAfterCleanStop(t *testing.T) {
 	}
 	repeat := &sessioncommandsv1.SubmitUtteranceRequest{SessionId: running, CommandId: coreapi.NewCommandID(), ParticipantId: "ada",
 		Text: "Repeated after the restart.", Modality: sessionstreamv1.Modality_MODALITY_TEXT}
-	first, err := ada.Commands.SubmitUtterance(ctx10(t), repeat)
+	first, err := ada.Commands.SubmitUtterance(testCtx(t), repeat)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ada.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: ended,
+	if _, err := ada.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: ended,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada"}); err != nil {
 		t.Fatal(err)
 	}
@@ -343,11 +343,11 @@ func TestRestoreAfterCleanStop(t *testing.T) {
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil, "-archive-interval", "1h", "-restore-wait", "1h")
 	ada = srv.WithKey(t, ada.Key)
 	// Idempotency covers the events from before the restart.
-	again, err := ada.Commands.SubmitUtterance(ctx10(t), repeat)
+	again, err := ada.Commands.SubmitUtterance(testCtx(t), repeat)
 	if err != nil || !again.GetResult().GetDuplicate() || !proto.Equal(again.GetResult().GetEvent(), first.GetResult().GetEvent()) {
 		t.Fatalf("repeated command after the restart: %v, %v", again, err)
 	}
-	res, err := ada.Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: running,
+	res, err := ada.Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: running,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada", Text: "After the restart.", Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 	if err != nil {
 		t.Fatalf("command after a clean restart: %v", err)
@@ -355,23 +355,23 @@ func TestRestoreAfterCleanStop(t *testing.T) {
 	if res.GetResult().GetEvent().GetId() != first.GetResult().GetEvent().GetId()+1 {
 		t.Fatalf("ID after the restart %d, want %d", res.GetResult().GetEvent().GetId(), first.GetResult().GetEvent().GetId()+1)
 	}
-	_, err = ada.Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: ended,
+	_, err = ada.Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: ended,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada", Text: "Too late.", Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 	wantCode(t, "command in an ended session after the restart", err, connect.CodeFailedPrecondition)
-	evs, err := ada.Stream.GetEvents(ctx10(t), &sessionstreamv1.GetEventsRequest{SessionId: ended})
+	evs, err := ada.Stream.GetEvents(testCtx(t), &sessionstreamv1.GetEventsRequest{SessionId: ended})
 	if err != nil || len(evs.GetEvents()) != int(last)+1 || evs.GetEvents()[last].GetSessionEnded() == nil {
 		t.Fatalf("ended session after the restart: %v, %v", evs, err)
 	}
 
-	link, err := ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: running, CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: running, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	head, err := ada.Commands.GetTreeHead(ctx10(t), &sessioncommandsv1.GetTreeHeadRequest{SessionId: running})
+	head, err := ada.Commands.GetTreeHead(testCtx(t), &sessioncommandsv1.GetTreeHeadRequest{SessionId: running})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = srv.WithToken(t, stageToken(t, link.GetUrl())).Commands.OfferLog(ctx10(t), &sessioncommandsv1.OfferLogRequest{SessionId: running,
+	_, err = srv.WithToken(t, stageToken(t, link.GetUrl())).Commands.OfferLog(testCtx(t), &sessioncommandsv1.OfferLogRequest{SessionId: running,
 		AfterEventId: head.GetTreeHead().GetTreeSize(), TreeHead: head.GetTreeHead()})
 	if code := connect.CodeOf(err); code != connect.CodePermissionDenied && code != connect.CodeUnauthenticated {
 		t.Errorf("offer with a stage link: %v", err)

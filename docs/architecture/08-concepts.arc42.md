@@ -249,6 +249,18 @@ WAV file through the ears in real time. This covers the whole pipeline after aud
 activity detection, Whisper, submitting the utterance, the session log and the local copy. The
 tests also cover resume after the replicator is killed.
 
+**Most end-to-end tests use a stand-in for Whisper.** Whisper is by far the slowest part and the
+tests only need sentences that arrive in the right order and time. These tests feed the WAV
+through the real voice activity detection and the real pipeline, but the stand-in returns the
+known text of the WAV. A handful of tests keep the real Whisper: one for the whole pipeline, and
+those for the voice print and the vocabulary, whose result depends on what Whisper hears. The
+performance tests always use the real Whisper. The normal client has no stand-in and no way to
+switch one on.
+
+**No test downloads a model from the internet.** The tests that need a model read it from the
+model directory of the host, which a developer or the CI fills ahead of time, and skip without it.
+The download of a missing model is tested against a local copy of the source.
+
 **End-to-end tests never check performance.** They check behaviour only: no audio leaves the
 device, no event is lost or duplicated, the status of a sentence becomes visible. They pass on any
 host that runs the system. **Performance tests** are separate. They check the timing criteria of

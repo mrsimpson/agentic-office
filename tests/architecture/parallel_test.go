@@ -9,11 +9,20 @@ import (
 	"testing"
 )
 
-// TestContractTestsRunInParallel checks that every Test function of tests/contract calls
-// t.Parallel() as its first statement, so that the suite stays fast. A test that cannot run in
-// parallel says why in a comment right above the function: "// not parallel: <reason>".
+// TestContractTestsRunInParallel checks that every Test function of tests/contract and
+// tests/e2e calls t.Parallel() as its first statement, so that the suites stay fast. A test that
+// cannot run in parallel says why in a comment right above the function:
+// "// not parallel: <reason>".
 func TestContractTestsRunInParallel(t *testing.T) {
-	dir := filepath.Join(repoRoot(t), "tests", "contract")
+	for _, suite := range []string{"contract", "e2e"} {
+		t.Run(suite, func(t *testing.T) { checkParallel(t, suite) })
+	}
+}
+
+// checkParallel applies the rule to the test files of tests/<suite>. The files of the end-to-end
+// tests carry a build tag; the parser does not care.
+func checkParallel(t *testing.T, suite string) {
+	dir := filepath.Join(repoRoot(t), "tests", suite)
 	files, err := filepath.Glob(filepath.Join(dir, "*_test.go"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no test files in %s: %v", dir, err)
@@ -44,7 +53,7 @@ func TestContractTestsRunInParallel(t *testing.T) {
 		}
 	}
 	if tests == 0 {
-		t.Fatal("found no test functions in tests/contract")
+		t.Fatalf("found no test functions in tests/%s", suite)
 	}
 }
 

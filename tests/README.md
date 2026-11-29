@@ -11,9 +11,30 @@ through its interfaces:
   restarts it with the same file. `Hub.Participant` registers a key for a test
   participant and returns authenticated clients. It never imports the package that
   implements the block.
-- Every contract test calls `t.Parallel()` as its first statement, so that the suite runs in a few
-  minutes. A test that cannot run in parallel says why in a comment right above the function,
+- Every contract test and every end-to-end test calls `t.Parallel()` as its first statement, so
+  that the suites run in a few minutes. A test that cannot run in parallel says why in a comment right above the function,
   `// not parallel: <reason>`; `tests/architecture` fails and names every test that does neither.
+  The end-to-end tests are independent of the host: the helpers that start the ears pass
+  `--no-voice-print` (a test that wants a voice print names its own file) and cap the Whisper
+  threads, so that many tests wait side by side. A test that runs Whisper or the speaker model takes
+  one of a few slots (`earsModels`: the number of CPUs divided by the threads of one test;
+  `E2E_EARS_SLOTS` sets it, for example to 2 to imitate a small machine), so that they do not starve
+  each other. The tests wait for events with a generous bound (`patience`), never for a fixed
+  time. `make performance` runs with `-parallel 1`, because parallel tests would disturb the
+  timing criteria.
+- Most end-to-end tests that play a WAV start `office-fakewhisper` (`make build-fake`, a build of
+  the client with the tag `fakewhisper`, which `make e2e` and `make e2e-all` build): the voice
+  activity detection and the whole pipeline are the real ones, but Whisper is replaced by the
+  lines of a text file (`OFFICE_FAKE_TRANSCRIPT`, one sentence per line, the n-th call of the
+  transcriber gets the n-th line; the text files lie next to the WAVs). `fakeSpeech` in
+  `ears_test.go` makes the environment; under the tag `performance` it gives the real models
+  instead. These tests keep the real Whisper: `TestEarsGermanWAV` (the whole pipeline once, and the
+  link to whisper.cpp), `TestEarsVocabulary` (the prompt changes the real output) and the voice
+  print tests with the gate (`TestVoicePrintLoudspeakers`, `TestVoicePrintOverlapHint`). The normal
+  `office` has no stand-in and ignores the variable (`TestOfficeIgnoresTheFakeTranscript`). The
+  tests read the models from the model directory (`make models` fills it, also with the speaker
+  model of the voice print) and skip without them; no test downloads a model from the internet,
+  except `models_test.go`, which downloads from a local mirror.
 - `tests/contract/stub_example_test.go` shows a test against a stub service.
 - `tests/contract/mcp_test.go` starts `office mcp` and talks to it over stdio with the MCP Go SDK
   client: every tool and its result, the log path that receives the events of all participants,
@@ -130,11 +151,11 @@ through its interfaces:
   session. Only `make performance` fails on the latency of commands and the stream (maximum
   < 200 ms). `QS_ARCHIVE_DURATION` sets how long Ada speaks (default `12s`).
   `TestArchiveRecordsDoNotWaitForSessionWrites` uses the same wrapper with
-  commits of 2 s, an interval of 100 ms and Ada speaking every 50 ms. In three rounds it records
-  a decision while a session write runs and a note while the decision is committed. It checks
-  from the commit log of the wrapper that no record waits for a session write that started after
-  the call (the decision waits at most for the one in progress, the note for none), that session
-  writes still run between the rounds, and that the last commit has the whole session. Only
+  record commits of 2 s, an interval of 100 ms and Ada speaking every 50 ms. The wrapper holds
+  every session write until the test lets it go. In each of three rounds the test records a decision
+  and a note while a session write is held, and checks that both calls are done while that write is
+  still held: no record waits for a session write. Then it lets the write go, so the next round has
+  a write of its own, and at the end it checks that the last commit has the whole session. Only
   `make performance` fails on the time of a record call (< 4.5 s: one other commit and its own).
 - `tests/e2e/sync_test.go` tests the whole artifact sync path (`dec-artifact-sync`) with the real
   `office-hub`, the real `office` and the plain `git` tool, with several participants and two

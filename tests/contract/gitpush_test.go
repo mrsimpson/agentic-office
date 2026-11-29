@@ -435,7 +435,7 @@ func TestGitPushWhileHubCommits(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := range n {
-			if _, err := ada.Document.CreateDocument(ctx10(t), &documentv1.CreateDocumentRequest{Path: fmt.Sprintf("documents/hub%02d.md", i), Content: "hub\n", CommandId: coreapi.NewCommandID()}); err != nil {
+			if _, err := ada.Document.CreateDocument(testCtx(t), &documentv1.CreateDocumentRequest{Path: fmt.Sprintf("documents/hub%02d.md", i), Content: "hub\n", CommandId: coreapi.NewCommandID()}); err != nil {
 				t.Errorf("create: %v", err)
 				return
 			}

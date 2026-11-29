@@ -14,7 +14,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
@@ -83,7 +82,7 @@ func startPreview(t *testing.T, args ...string) string {
 	t.Helper()
 	args = append([]string{"preview", "-addr", "127.0.0.1:0", "-src", repoRoot}, args...)
 	p := contracttest.Start(t, "office-hub", previewEnv, args...)
-	return p.WaitStderr(t, previewListening, 20*time.Second)
+	return p.WaitStderr(t, previewListening, patience)
 }
 
 func previewGet(t *testing.T, url string) (*http.Response, string) {

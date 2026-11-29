@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
@@ -40,6 +39,41 @@ func has(text string, words []string) bool {
 	return true
 }
 
+// voicePrintModels returns the environment of a test that enrols a voice print: the VAD model, and
+// the speaker model, which is in the model directory ("make models"); the tests never download
+// it. Without it the test is skipped. The voice print runs the speaker model on the CPU, so the
+// test takes a slot.
+func voicePrintModels(t *testing.T) []string {
+	t.Helper()
+	vad := vadModelFile(t)
+	speakerModelFile(t)
+	earsSlot(t)
+	return []string{vad}
+}
+
+// meetingSentences are the sentences of meeting.wav, one for each line of meeting.txt, without
+// the name of the voice at the start of the line.
+func meetingSentences(t *testing.T) []string {
+	t.Helper()
+	b, err := os.ReadFile("testdata/voiceprint/meeting.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			if _, text, ok := strings.Cut(l, "): "); ok {
+				l = text
+			}
+			out = append(out, l)
+		}
+	}
+	if len(out) != 5 {
+		t.Fatalf("meeting.txt has %d sentences, want 5", len(out))
+	}
+	return out
+}
+
 // voiceEnv returns the environment with the models and a voice print file of this test.
 func voiceEnv(t *testing.T, env []string) ([]string, string) {
 	t.Helper()
@@ -50,7 +84,8 @@ func voiceEnv(t *testing.T, env []string) ([]string, string) {
 // TestVoicePrintEnrolShowDelete: the voice print is made from speech, kept readable for the user
 // only, described without its numbers, and deleted on request.
 func TestVoicePrintEnrolShowDelete(t *testing.T) {
-	models := earsModels(t)
+	t.Parallel()
+	models := voicePrintModels(t)
 	m := newMeeting(t)
 	env, file := voiceEnv(t, append(m.user("ada", "human", m.srv.URL), models...))
 
@@ -97,7 +132,8 @@ func TestVoicePrintEnrolShowDelete(t *testing.T) {
 
 // TestVoicePrintRefusesTooLittleSpeech: a short recording makes no voice print.
 func TestVoicePrintRefusesTooLittleSpeech(t *testing.T) {
-	models := earsModels(t)
+	t.Parallel()
+	models := voicePrintModels(t)
 	m := newMeeting(t)
 	env, file := voiceEnv(t, append(m.user("ada", "human", m.srv.URL), models...))
 	_, errOut, code := contracttest.Run(t, "office", env, "voice", "enrol", "--wav", testWAV)
@@ -112,8 +148,9 @@ func TestVoicePrintRefusesTooLittleSpeech(t *testing.T) {
 // TestVoicePrintLoudspeakers: with a voice print, a second voice from the loudspeakers does not
 // reach the session. Without it, it does (the headset constraint).
 func TestVoicePrintLoudspeakers(t *testing.T) {
+	t.Parallel()
 	slow(t)
-	models := earsModels(t)
+	models := append(earsModels(t), voicePrintModels(t)...)
 	m := newMeeting(t)
 	env, _ := voiceEnv(t, append(m.user("ada", "human", m.srv.URL), models...))
 	bot := m.joinBot()
@@ -122,11 +159,11 @@ func TestVoicePrintLoudspeakers(t *testing.T) {
 	}
 
 	e := m.startEars(env, "--wav", meetingWAV)
-	e.wait("done", 1, 90*time.Second)
+	e.wait("done", 1, patience)
 	if n := len(e.ofType("gate")); n != 0 {
 		t.Fatalf("without --debug the ears must not report the gate, got %d reports", n)
 	}
-	got, _ := bot.waitUtterances(t, "ada", 3, 10*time.Second)
+	got, _ := bot.waitUtterances(t, "ada", 3, patience)
 	e.quit()
 
 	if len(got) != 3 {
@@ -154,8 +191,13 @@ func TestVoicePrintLoudspeakers(t *testing.T) {
 // TestNoVoicePrintHearsEverything: --no-voice-print is the headset setup. With loudspeakers, the
 // voice of the other person is transcribed too, and the ears say nothing about other voices.
 func TestNoVoicePrintHearsEverything(t *testing.T) {
+	t.Parallel()
 	slow(t)
-	models := earsModels(t)
+	// Whatever the gate does, the transcriber is called once for each of the five sentences, so
+	// the stand-in for Whisper gives the text of the meeting. The voice print of the test exists
+	// and is real; the test checks that the option ignores it.
+	sentences := meetingSentences(t)
+	models := append(fakeSpeech(t, sentences...), voicePrintModels(t)...)
 	m := newMeeting(t)
 	env, _ := voiceEnv(t, append(m.user("ada", "human", m.srv.URL), models...))
 	bot := m.joinBot()
@@ -163,8 +205,8 @@ func TestNoVoicePrintHearsEverything(t *testing.T) {
 		t.Fatalf("voice enrol: %d %q", code, errOut)
 	}
 	e := m.startEars(env, "--wav", meetingWAV, "--no-voice-print")
-	e.wait("done", 1, 90*time.Second)
-	got, _ := bot.waitUtterances(t, "ada", 5, 10*time.Second)
+	e.wait("done", 1, patience)
+	got, _ := bot.waitUtterances(t, "ada", 5, patience)
 	e.quit()
 	remote := 0
 	for _, ev := range got {
@@ -187,8 +229,9 @@ func TestNoVoicePrintHearsEverything(t *testing.T) {
 // hint must be in the log of an agent. The sentence of the loudspeaker voice may be partly
 // there: that is exactly what the hint is for.
 func TestVoicePrintOverlapHint(t *testing.T) {
+	t.Parallel()
 	slow(t)
-	models := earsModels(t)
+	models := append(earsModels(t), voicePrintModels(t)...)
 	m := newMeeting(t)
 	env, _ := voiceEnv(t, append(m.user("ada", "human", m.srv.URL), models...))
 	bot := m.joinBot()
@@ -196,14 +239,14 @@ func TestVoicePrintOverlapHint(t *testing.T) {
 		t.Fatalf("voice enrol: %d %q", code, errOut)
 	}
 	e := m.startEars(env, "--wav", "testdata/voiceprint/overlap.wav", "--debug")
-	e.wait("done", 1, 90*time.Second)
+	e.wait("done", 1, patience)
 	// --debug reports the measurements of the voice print for each sentence.
 	gates := e.ofType("gate")
 	if len(gates) == 0 || len(gates[0].Windows) == 0 || len(gates[0].KeptMs) == 0 || gates[0].Threshold == 0 {
 		t.Fatalf("--debug must report the windows, the kept stretches and the limits: %+v", gates)
 	}
 	t.Logf("gate: best %.2f, windows %v, kept %v ms, overlap %v", gates[0].Score, gates[0].Windows, gates[0].KeptMs, gates[0].Overlap)
-	got, _ := bot.waitUtterances(t, "ada", 1, 10*time.Second)
+	got, _ := bot.waitUtterances(t, "ada", 1, patience)
 	e.quit()
 
 	if !has(got[0].GetUtteranceFinal().GetText(), []string{"aufgabe"}) {

@@ -11,3 +11,8 @@ How it was made:
 
 Synthetic speech is cleaner than a headset in a meeting. Use real recordings before you judge
 Whisper accuracy.
+
+The text file of a WAV is also the text that the stand-in for Whisper returns in most end-to-end
+tests (`OFFICE_FAKE_TRANSCRIPT`, one sentence per line, one line for each sentence of the WAV, in
+order): keep the lines in step with the WAV. The tests that keep the real Whisper check what it
+recognizes.

@@ -23,6 +23,7 @@ import (
 // and the project file choose the hub; each hub keeps only its own records. A meeting joined
 // through a profile also reaches its hub from the replicator process that the join starts.
 func TestTwoHubsWithProfiles(t *testing.T) {
+	t.Parallel()
 	hubs := map[string]*contracttest.Hub{"one": contracttest.StartHub(t, nil), "two": contracttest.StartHub(t, nil)}
 
 	// The participant has one key, registered at both hubs, and an empty configuration folder.
@@ -106,7 +107,7 @@ func TestTwoHubsWithProfiles(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = syscall.Kill(joined.ReplicatorPID, syscall.SIGKILL) })
 	ok(nil, "say", "Hello from hub two.")
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(patience)
 	for {
 		b, _ := os.ReadFile(joined.LogPath)
 		if strings.Contains(string(b), "Hello from hub two.") {

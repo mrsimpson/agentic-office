@@ -56,7 +56,7 @@ func (im *importer) page(req *sessionimportv1.ImportConversationRequest) (*sessi
 	if req.ParticipantId == "" {
 		req.ParticipantId = im.a.ParticipantID
 	}
-	return im.a.Import.ImportConversation(ctx10(im.t), req)
+	return im.a.Import.ImportConversation(testCtx(im.t), req)
 }
 
 func (im *importer) ok(req *sessionimportv1.ImportConversationRequest) *sessionimportv1.ImportConversationResponse {
@@ -77,7 +77,7 @@ func (im *importer) fails(code connect.Code, req *sessionimportv1.ImportConversa
 
 func (im *importer) events() []*sessionstreamv1.Event {
 	im.t.Helper()
-	res, err := im.a.Stream.GetEvents(ctx10(im.t), &sessionstreamv1.GetEventsRequest{SessionId: im.sid, Limit: 1000})
+	res, err := im.a.Stream.GetEvents(testCtx(im.t), &sessionstreamv1.GetEventsRequest{SessionId: im.sid, Limit: 1000})
 	if err != nil {
 		im.t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestImportInPages(t *testing.T) {
 		t.Fatalf("stream: %v (head %v)", err, c.head)
 	}
 	// The end of the import starts a write to the archive, long before the interval.
-	a := contracttest.WaitArchived(t, srv.SessionLogsDir(), im.sid, 10*time.Second, func(a *contracttest.ArchivedSession) bool {
+	a := contracttest.WaitArchived(t, srv.SessionLogsDir(), im.sid, patience, func(a *contracttest.ArchivedSession) bool {
 		return len(a.Events) == len(evs)
 	})
 	a.Verify(t, im.sid, key)
@@ -203,7 +203,7 @@ func TestImportThenDeriveRecords(t *testing.T) {
 	im.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(),
 		Utterances: []*sessionimportv1.ImportedUtterance{utt("ada", "We ship on Friday."), utt("claude", "I will write the notes.")},
 		Complete:   true})
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	s := im.a.Commands
 	if _, err := s.Join(ctx, &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatalf("join an imported session: %v", err)
@@ -261,7 +261,7 @@ func TestImportRules(t *testing.T) {
 			t.Errorf("%s: want invalid_argument, got %v", name, err)
 		}
 	}
-	if _, err := im.a.Import.ImportConversation(ctx10(t), &sessionimportv1.ImportConversationRequest{CommandId: coreapi.NewCommandID(),
+	if _, err := im.a.Import.ImportConversation(testCtx(t), &sessionimportv1.ImportConversationRequest{CommandId: coreapi.NewCommandID(),
 		ParticipantId: "importer", Conversation: conversation()}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("no session: want invalid_argument, got %v", err)
 	}
@@ -276,7 +276,7 @@ func TestImportRules(t *testing.T) {
 	start := first()
 	start.CommandId = coreapi.NewCommandID()
 	im.ok(start)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	// While the import runs, the session takes no session commands, and no pages of others.
 	if _, err := other.Commands.Join(ctx, &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID()}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("join during the import: want failed_precondition, got %v", err)
@@ -349,7 +349,7 @@ func TestImportSurvivesRestart(t *testing.T) {
 	}
 	srv2 := contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil, "-archive-interval", "1h")
 	im.a = srv2.WithKey(t, im.a.Key)
-	if _, err := im.a.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID()}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := im.a.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID()}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("join a restored import that is not complete: want failed_precondition, got %v", err)
 	}
 	res := im.ok(&sessionimportv1.ImportConversationRequest{Utterances: []*sessionimportv1.ImportedUtterance{utt("claude", "After it.")},
@@ -405,7 +405,7 @@ func TestStageShowsImportedSession(t *testing.T) {
 		t.Errorf("origin of a complete import: %q", text(o))
 	}
 	// A participant who joins live is not marked imported; their contributions have no original time.
-	if _, err := im.a.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID(), Kind: pAgent}); err != nil {
+	if _, err := im.a.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID(), Kind: pAgent}); err != nil {
 		t.Fatal(err)
 	}
 	p = st.wait("participants", "ada joined", func(n *html.Node) bool { return participantEl(n, "ada") != nil })
@@ -448,7 +448,7 @@ func TestImportExtend(t *testing.T) {
 	srv := contracttest.StartHub(t, nil)
 	im := newImporter(t, srv, "importer")
 	other := srv.Participant(t, "other", "Other", human)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	hello, reply := utt("ada", "Hello."), utt("claude", "Hi, Ada.")
 	hello.Time = timestamppb.New(time.Date(2026, 11, 20, 16, 0, 0, 0, time.UTC))
 	im.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(),

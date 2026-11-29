@@ -209,9 +209,14 @@ func Catalogue(name, language string, fast bool) ([]ModelInfo, Choice, error) {
 // DownloadModels downloads the speech model that Choose picks for name, language and fast, and
 // the VAD model, into ModelDir if they are not there yet, and checks their SHA-256.
 // OFFICE_MODEL_URL replaces the default sources with one base URL (a mirror): the files are then
-// read from <base>/<file name>. A VAD model chosen with OFFICE_VAD_MODEL is not downloaded.
+// read from <base>/<file name>. A VAD model chosen with OFFICE_VAD_MODEL is not downloaded. The
+// name of the speaker model of the voice print downloads that model and nothing else.
 // progress receives one line per step; it may be nil.
 func DownloadModels(ctx context.Context, name, language string, fast bool, progress func(string)) error {
+	if name == speakerModel.name {
+		// The model of the voice print, named as "office models list" names it: only this one.
+		return ensureModel(ctx, speakerModel, filepath.Join(ModelDir(), speakerModel.file), progress)
+	}
 	c, err := Choose(name, language, fast)
 	if err != nil {
 		return err
@@ -246,13 +251,19 @@ func ensureModel(ctx context.Context, m model, path string, progress func(string
 		return err
 	}
 	say("downloading the %s (%d MB, once) from %s to %s", m.what, (m.size+500_000)/1_000_000, url, path)
-	tmp := path + ".part"
-	defer os.Remove(tmp)
-	f, err := os.Create(tmp)
+	// Every download has its own temporary file: two processes that start for the first time
+	// together must not write into one file or remove the file of the other. The file that wins the
+	// rename is complete and has the right checksum, so it does not matter which one it is.
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.part")
 	if err != nil {
 		return err
 	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
 	defer f.Close()
+	if err := f.Chmod(0o644); err != nil {
+		return err
+	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

@@ -77,7 +77,7 @@ func tryFollow(t *testing.T, c contracttest.Clients, prefixes ...string) (*chang
 	}()
 	select {
 	case <-first:
-	case <-time.After(20 * time.Second):
+	case <-time.After(patience):
 		t.Fatal("the follower got no first message")
 	}
 	select {
@@ -96,7 +96,7 @@ func (f *changeFollower) next(t *testing.T) *changesv1.FollowResponse {
 		return ev
 	case err := <-f.errs:
 		t.Fatalf("the stream ended: %v", err)
-	case <-time.After(20 * time.Second):
+	case <-time.After(patience):
 		t.Fatal("no event")
 	}
 	return nil
@@ -113,7 +113,7 @@ func described(ev *changesv1.FollowResponse) []string {
 
 func newDoc(t *testing.T, a *contracttest.Actor, path, content string) string {
 	t.Helper()
-	res, err := a.Document.CreateDocument(ctx10(t), &documentv1.CreateDocumentRequest{Path: path, Content: content, CommandId: coreapi.NewCommandID()})
+	res, err := a.Document.CreateDocument(testCtx(t), &documentv1.CreateDocumentRequest{Path: path, Content: content, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatalf("create %s: %v", path, err)
 	}
@@ -141,7 +141,7 @@ func TestArtifactChangesOfArchiveCommits(t *testing.T) {
 		t.Errorf("version of the event %q, of the read interface %q", v1, read)
 	}
 
-	res, err := ada.Document.ChangeDocument(ctx10(t), &documentv1.ChangeDocumentRequest{Path: "documents/plan.md", Content: "# Plan 2\n",
+	res, err := ada.Document.ChangeDocument(testCtx(t), &documentv1.ChangeDocumentRequest{Path: "documents/plan.md", Content: "# Plan 2\n",
 		BaseVersion: v1, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
@@ -192,10 +192,10 @@ func TestArtifactChangesNameOnlyArtifacts(t *testing.T) {
 	// artifact repository that the followers watch.
 	sid := "team/1"
 	join(t, ada.Clients, sid)
-	if _, err := ada.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(), ParticipantId: ada.ParticipantID}); err != nil {
+	if _, err := ada.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(), ParticipantId: ada.ParticipantID}); err != nil {
 		t.Fatal(err)
 	}
-	contracttest.WaitArchived(t, srv.SessionLogsDir(), sid, 20*time.Second, (*contracttest.ArchivedSession).Ended)
+	contracttest.WaitArchived(t, srv.SessionLogsDir(), sid, patience, (*contracttest.ArchivedSession).Ended)
 	// A document that is not Markdown or YAML is refused by the documents interface, so the
 	// last event proves what came before: only the document, never the session log.
 	v := newDoc(t, ada, "documents/last.md", "last")
@@ -230,7 +230,7 @@ func TestArtifactChangesAreForMembers(t *testing.T) {
 
 	sid := "team/1"
 	join2(t, tt.ada, sid)
-	link, err := tt.ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	link, err := tt.ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

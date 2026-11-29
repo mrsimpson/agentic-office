@@ -25,7 +25,7 @@ import (
 // serverLog reads the whole session log from the server, up to session.ended.
 func serverLog(t *testing.T, a *contracttest.Actor, sid string) []string {
 	t.Helper()
-	st, err := a.Stream.Subscribe(ctx10(t), &sessionstreamv1.SubscribeRequest{SessionId: sid})
+	st, err := a.Stream.Subscribe(testCtx(t), &sessionstreamv1.SubscribeRequest{SessionId: sid})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestReplicatorResumesAfterKill(t *testing.T) {
 	bot := m.user("bot", "Bot", "agent")
 	writer := m.srv.Participant(t, "writer", "Writer", agent)
 	sid := newSession()
-	if _, err := writer.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+	if _, err := writer.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatal(err)
 	}
 	j := bot.join(sid)
@@ -83,7 +83,7 @@ func TestReplicatorResumesAfterKill(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		for i := range total {
-			_, err := writer.Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
+			_, err := writer.Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
 				CommandId: coreapi.NewCommandID(), ParticipantId: "writer", Text: "sentence " + string(rune('a'+i%26)),
 				Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 			if err != nil {
@@ -98,11 +98,11 @@ func TestReplicatorResumesAfterKill(t *testing.T) {
 	// Kill the replicator three times while events arrive. Each time, leave a torn line, as if
 	// it died in the middle of a write. A new join of the same client resumes.
 	for round := 1; round <= 3; round++ {
-		waitUntil(t, 10*time.Second, "more lines", func() bool { return len(readLog(t, j.LogPath)) >= round*40 })
+		waitUntil(t, patience, "more lines", func() bool { return len(readLog(t, j.LogPath)) >= round*40 })
 		if err := syscall.Kill(j.ReplicatorPID, syscall.SIGKILL); err != nil {
 			t.Fatal(err)
 		}
-		waitUntil(t, 5*time.Second, "replicator dies", func() bool { return !alive(j.ReplicatorPID) })
+		waitUntil(t, patience, "replicator dies", func() bool { return !alive(j.ReplicatorPID) })
 		f, err := os.OpenFile(j.LogPath, os.O_WRONLY|os.O_APPEND, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -124,12 +124,12 @@ func TestReplicatorResumesAfterKill(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := writer.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+	if _, err := writer.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "writer"}); err != nil {
 		t.Fatal(err)
 	}
 	// The replicator writes session.ended and stops.
-	waitUntil(t, 10*time.Second, "replicator stops after session.ended", func() bool { return !alive(j.ReplicatorPID) })
+	waitUntil(t, patience, "replicator stops after session.ended", func() bool { return !alive(j.ReplicatorPID) })
 	server := serverLog(t, writer, sid)
 	if len(server) < total+3 {
 		t.Fatalf("server has only %d events", len(server))
@@ -142,7 +142,7 @@ func TestReplicatorResumesAfterKill(t *testing.T) {
 		var again joined
 		_ = json.Unmarshal([]byte(out), &again)
 		killAtEnd(t, again.ReplicatorPID)
-		waitUntil(t, 5*time.Second, "replicator of an ended session stops", func() bool { return !alive(again.ReplicatorPID) })
+		waitUntil(t, patience, "replicator of an ended session stops", func() bool { return !alive(again.ReplicatorPID) })
 	}
 	sameAsServer(t, j.LogPath, server)
 }
@@ -166,7 +166,7 @@ func TestReplicatorTwoParticipantsOnOneMachine(t *testing.T) {
 	}
 	ada.ok("meeting", "end")
 	for _, j := range []joined{ja, jb} {
-		waitUntil(t, 10*time.Second, "replicator stops", func() bool { return !alive(j.ReplicatorPID) })
+		waitUntil(t, patience, "replicator stops", func() bool { return !alive(j.ReplicatorPID) })
 	}
 	// Ada took part: she may read the session from the hub.
 	adaKey, err := auth.ReadKey(ada.key)
@@ -185,7 +185,7 @@ func TestReplicatorStopsOnSessionEnded(t *testing.T) {
 	sid := newSession()
 	j := bot.join(sid)
 	_, end := eventOf(t, bot.ok("meeting", "end"))
-	waitUntil(t, 5*time.Second, "replicator stops", func() bool { return !alive(j.ReplicatorPID) })
+	waitUntil(t, patience, "replicator stops", func() bool { return !alive(j.ReplicatorPID) })
 	lines := readLog(t, j.LogPath)
 	if last := lines[len(lines)-1]; last.ev.GetType() != events.SessionEnded || last.ev.GetId() != end.GetId() {
 		t.Fatalf("last line: %s", last.raw)
@@ -214,7 +214,7 @@ func TestReplicatorStopsWhenParentDies(t *testing.T) {
 		if r.err != nil || json.Unmarshal([]byte(r.line), &j) != nil || j.ReplicatorPID == 0 {
 			t.Fatalf("foreground join: %q, %v\n%s", r.line, r.err, fg.Stderr())
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(patience):
 		t.Fatalf("foreground join printed nothing\n%s", fg.Stderr())
 	}
 	killAtEnd(t, j.ReplicatorPID)
@@ -224,7 +224,7 @@ func TestReplicatorStopsWhenParentDies(t *testing.T) {
 		t.Fatal("replicator is not running")
 	}
 	fg.Kill() // SIGKILL: the parent gets no chance to stop its child
-	waitUntil(t, 5*time.Second, "replicator stops after its parent died", func() bool { return !alive(j.ReplicatorPID) })
+	waitUntil(t, patience, "replicator stops after its parent died", func() bool { return !alive(j.ReplicatorPID) })
 	// Nothing is lost: a new join resumes after the last line.
 	j2 := bot.join(sid)
 	_, ev = eventOf(t, bot.ok("say", "after the parent died"))
@@ -247,7 +247,7 @@ func TestReplicatorStopsWhenParentDies(t *testing.T) {
 		if c := fg2.Cmd.ProcessState.ExitCode(); c != 0 {
 			t.Fatalf("foreground join exit %d", c)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(patience):
 		t.Fatal("foreground join did not end with the session")
 	}
 }
@@ -265,13 +265,13 @@ func TestReplicatorCatchesUpAfterNetworkDrop(t *testing.T) {
 	viaProxy.env = append(append([]string{}, bot.env...), "OFFICE_HUB="+proxy.URL)
 	writer := m.srv.Participant(t, "writer", "Writer", agent)
 	sid := newSession()
-	if _, err := writer.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+	if _, err := writer.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatal(err)
 	}
 	j := viaProxy.join(sid)
 	say := func(text string) uint32 {
 		t.Helper()
-		res, err := writer.Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
+		res, err := writer.Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
 			CommandId: coreapi.NewCommandID(), ParticipantId: "writer", Text: text, Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 		if err != nil {
 			t.Fatal(err)
@@ -293,21 +293,21 @@ func TestReplicatorCatchesUpAfterNetworkDrop(t *testing.T) {
 	}
 	proxy.Restore()
 	restoredAt := time.Now()
-	waitUntil(t, 10*time.Second, "local log catches up", func() bool {
+	waitUntil(t, patience, "local log catches up", func() bool {
 		lines := readLog(t, j.LogPath)
 		return len(lines) > 0 && lines[len(lines)-1].ev.GetId() >= last
 	})
 	catchUp := time.Since(restoredAt)
 	t.Logf("network cut for %v (%d connections refused); local log complete %v after restore",
 		drop, proxy.Refused(), catchUp.Round(time.Millisecond))
-	if catchUp > 2*time.Second {
-		t.Fatalf("local log complete only %v after the network is back, want at most 2 s", catchUp)
-	}
+	// The time that the log needs after the network is back is a timing criterion: the end-to-end
+	// test TestQualityResumeAfterDrop checks it (qs-resume-after-drop, make performance). Here the
+	// log must only become complete.
 
-	if _, err := writer.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+	if _, err := writer.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "writer"}); err != nil {
 		t.Fatal(err)
 	}
-	waitUntil(t, 10*time.Second, "replicator stops after session.ended", func() bool { return !alive(j.ReplicatorPID) })
+	waitUntil(t, patience, "replicator stops after session.ended", func() bool { return !alive(j.ReplicatorPID) })
 	sameAsServer(t, j.LogPath, serverLog(t, writer, sid))
 }

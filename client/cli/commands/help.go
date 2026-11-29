@@ -441,7 +441,8 @@ detects the language). The default is OFFICE_WHISPER_LANGUAGE, else de. Models a
 		Details: `The first "meeting join --mic" or "--wav" downloads a missing model of the catalogue and the
 Silero VAD model into the model directory and checks their SHA-256. This command does the same
 ahead of time, for example before the first meeting. Without a name it takes the model that
-join would use. OFFICE_MODEL_URL sets a mirror: the files are then read from <mirror>/<file>,
+join would use. The name speaker-wespeaker-resnet34 (see "office models list") downloads the
+model of the voice print and nothing else. OFFICE_MODEL_URL sets a mirror: the files are then read from <mirror>/<file>,
 for example <mirror>/ggml-large-v3-turbo-german.bin and <mirror>/ggml-silero-v6.2.0.bin. A model
 file that you choose with a flag or a variable is never downloaded.`,
 		Examples: []string{"office models download --language german", "office models download large-v3-turbo"}},

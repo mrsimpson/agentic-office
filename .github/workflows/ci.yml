@@ -186,7 +186,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.local/share/agentic-office/models
-          key: models-ggml-small-silero-v6.2.0
+          key: models-ggml-small-silero-v6.2.0-wespeaker
       - name: Download the models
         if: steps.models.outputs.cache-hit != 'true'
         run: make models

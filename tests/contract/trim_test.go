@@ -34,7 +34,7 @@ func (m *meeting) restoreBy(pid string) (*sessioncommandsv1.RestoreSessionRespon
 // listed returns the summary of the session in the list of a participant, or nil.
 func (m *meeting) listed(a *contracttest.Actor, includeDeleted bool) *sessionlistv1.Session {
 	m.t.Helper()
-	res, err := a.Sessions.ListSessions(ctx10(m.t), &sessionlistv1.ListSessionsRequest{IncludeDeleted: includeDeleted})
+	res, err := a.Sessions.ListSessions(testCtx(m.t), &sessionlistv1.ListSessionsRequest{IncludeDeleted: includeDeleted})
 	if err != nil {
 		m.t.Fatalf("ListSessions: %v", err)
 	}

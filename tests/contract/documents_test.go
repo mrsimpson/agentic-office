@@ -20,7 +20,7 @@ import (
 
 func readDoc(t *testing.T, a *contracttest.Actor, path string) *archivev1.File {
 	t.Helper()
-	res, err := a.Archive.ReadFile(ctx10(t), &archivev1.ReadFileRequest{Path: path})
+	res, err := a.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: path})
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}
@@ -33,7 +33,7 @@ func TestDocumentCreateAndRead(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada Lovelace", human)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	cmd := coreapi.NewCommandID()
 	req := &documentv1.CreateDocumentRequest{Path: "documents/plan/budget.md", Content: "# Budget\n", CommandId: cmd}
 	res, err := ada.Document.CreateDocument(ctx, req)
@@ -72,7 +72,7 @@ func TestDocumentChangeNeedsCurrentBase(t *testing.T) {
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	bot := srv.Participant(t, "bot", "Bot", identityv1.ActorKind_ACTOR_KIND_AGENT)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	created, err := ada.Document.CreateDocument(ctx, &documentv1.CreateDocumentRequest{Path: "documents/a.md", Content: "one", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestDocumentRefuses(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	create := func(c contracttest.Clients, path, content string) error {
 		_, err := c.Document.CreateDocument(ctx, &documentv1.CreateDocumentRequest{Path: path, Content: content, CommandId: coreapi.NewCommandID()})
 		return err

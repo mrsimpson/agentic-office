@@ -26,14 +26,14 @@ const goodDefinition = "schema: office.agent.v1\nrole: You keep the minutes.\nal
 
 func createTeamAgent(t *testing.T, a *contracttest.Actor, tenant, id, name string) error {
 	t.Helper()
-	_, err := a.Tenant.CreateTeamAgent(ctx10(t), &tenantv1.CreateTeamAgentRequest{CommandId: coreapi.NewCommandID(),
+	_, err := a.Tenant.CreateTeamAgent(testCtx(t), &tenantv1.CreateTeamAgentRequest{CommandId: coreapi.NewCommandID(),
 		TenantId: tenant, AgentId: id, DisplayName: name})
 	return err
 }
 
 func issueAgentToken(t *testing.T, a *contracttest.Actor, tenant, id, version string) (*identityv1.IssueAgentTokenResponse, error) {
 	t.Helper()
-	return a.Identity.IssueAgentToken(ctx10(t), &identityv1.IssueAgentTokenRequest{TenantId: tenant, AgentId: id, DefinitionVersion: version})
+	return a.Identity.IssueAgentToken(testCtx(t), &identityv1.IssueAgentTokenRequest{TenantId: tenant, AgentId: id, DefinitionVersion: version})
 }
 
 // teamAgentOf returns clients that work as the team agent, started by a.
@@ -62,17 +62,17 @@ func TestTeamAgentsCreateListRemove(t *testing.T) {
 	wantCode(t, "no display name", createTeamAgent(t, ada, "acme", "minutes", ""), connect.CodeInvalidArgument)
 
 	req := &tenantv1.CreateTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "minutes", DisplayName: "Minutes"}
-	if _, err := ada.Tenant.CreateTeamAgent(ctx10(t), req); err != nil {
+	if _, err := ada.Tenant.CreateTeamAgent(testCtx(t), req); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ada.Tenant.CreateTeamAgent(ctx10(t), req); err != nil {
+	if _, err := ada.Tenant.CreateTeamAgent(testCtx(t), req); err != nil {
 		t.Fatalf("repeated create with the same command_id: %v", err)
 	}
 	wantCode(t, "an ID that is taken by a team agent", createTeamAgent(t, ada, "acme", "minutes", "Other"), connect.CodeAlreadyExists)
 	wantCode(t, "an ID that is taken by a user", createTeamAgent(t, ada, "acme", "bob", "Bob"), connect.CodeAlreadyExists)
 
 	list := func(a *contracttest.Actor) ([]*tenantv1.TeamAgent, error) {
-		res, err := a.Tenant.ListTeamAgents(ctx10(t), &tenantv1.ListTeamAgentsRequest{TenantId: "acme"})
+		res, err := a.Tenant.ListTeamAgents(testCtx(t), &tenantv1.ListTeamAgentsRequest{TenantId: "acme"})
 		return res.GetAgents(), err
 	}
 	as, err := list(bob)
@@ -82,9 +82,9 @@ func TestTeamAgentsCreateListRemove(t *testing.T) {
 	_, err = list(eve)
 	wantCode(t, "list as a user outside the tenant", err, connect.CodeNotFound)
 
-	_, err = bob.Tenant.RemoveTeamAgent(ctx10(t), &tenantv1.RemoveTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "minutes"})
+	_, err = bob.Tenant.RemoveTeamAgent(testCtx(t), &tenantv1.RemoveTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "minutes"})
 	wantCode(t, "remove as a member", err, connect.CodePermissionDenied)
-	if _, err := ada.Tenant.RemoveTeamAgent(ctx10(t), &tenantv1.RemoveTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "minutes"}); err != nil {
+	if _, err := ada.Tenant.RemoveTeamAgent(testCtx(t), &tenantv1.RemoveTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "minutes"}); err != nil {
 		t.Fatal(err)
 	}
 	as, err = list(ada)
@@ -126,18 +126,18 @@ func TestTeamAgentToken(t *testing.T) {
 		!strings.Contains(res.GetDisplayName(), "0123456789ab") || strings.Contains(res.GetDisplayName(), "0123456789abc") {
 		t.Fatalf("token as the team agent: %v", res)
 	}
-	who, err := agent.Identity.WhoAmI(ctx10(t), &identityv1.WhoAmIRequest{})
+	who, err := agent.Identity.WhoAmI(testCtx(t), &identityv1.WhoAmIRequest{})
 	if err != nil || who.GetParticipantId() != "minutes" || who.GetKind() != identityv1.ActorKind_ACTOR_KIND_AGENT ||
 		who.GetSystemAdmin() || len(who.GetMemberships()) != 1 || who.GetMemberships()[0].GetTenantId() != "acme" || who.GetMemberships()[0].GetTenantAdmin() {
 		t.Fatalf("whoami as the team agent: %v, %v", who, err)
 	}
 
 	// An agent starts no other team agent, manages no team agent and opens no portal.
-	_, err = agent.Identity.IssueAgentToken(ctx10(t), &identityv1.IssueAgentTokenRequest{TenantId: "acme", AgentId: "minutes"})
+	_, err = agent.Identity.IssueAgentToken(testCtx(t), &identityv1.IssueAgentTokenRequest{TenantId: "acme", AgentId: "minutes"})
 	wantCode(t, "a team agent starts a team agent", err, connect.CodePermissionDenied)
-	_, err = agent.Tenant.CreateTeamAgent(ctx10(t), &tenantv1.CreateTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "other", DisplayName: "Other"})
+	_, err = agent.Tenant.CreateTeamAgent(testCtx(t), &tenantv1.CreateTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "other", DisplayName: "Other"})
 	wantCode(t, "a team agent creates a team agent", err, connect.CodeNotFound)
-	_, err = agent.Identity.CreatePortalLink(ctx10(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID()})
+	_, err = agent.Identity.CreatePortalLink(testCtx(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID()})
 	wantCode(t, "a team agent opens a portal link", err, connect.CodePermissionDenied)
 }
 
@@ -152,7 +152,7 @@ func TestTeamAgentJoinsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	join := func(c contracttest.Clients, sid string) (*sessioncommandsv1.JoinResponse, error) {
-		return c.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+		return c.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
 	}
 
 	byBob, _ := teamAgentOf(t, srv, bob, "minutes", "v-bob")
@@ -182,7 +182,7 @@ func TestTeamAgentJoinsOnce(t *testing.T) {
 		t.Fatalf("the same agent in another session: %v", err)
 	}
 	// After it left, another agent launcher may start it.
-	if _, err := byBob.Commands.Leave(ctx10(t), &sessioncommandsv1.LeaveRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID(), ParticipantId: "minutes"}); err != nil {
+	if _, err := byBob.Commands.Leave(testCtx(t), &sessioncommandsv1.LeaveRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID(), ParticipantId: "minutes"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := join(byAda, "weekly"); err != nil {
@@ -202,7 +202,7 @@ func TestTeamAgentTokenEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	alive := func(c contracttest.Clients) error {
-		_, err := c.Identity.WhoAmI(ctx10(t), &identityv1.WhoAmIRequest{})
+		_, err := c.Identity.WhoAmI(testCtx(t), &identityv1.WhoAmIRequest{})
 		return err
 	}
 
@@ -210,7 +210,7 @@ func TestTeamAgentTokenEnds(t *testing.T) {
 	if err := alive(c1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ada.Tenant.RemoveTeamAgent(ctx10(t), &tenantv1.RemoveTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "minutes"}); err != nil {
+	if _, err := ada.Tenant.RemoveTeamAgent(testCtx(t), &tenantv1.RemoveTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "minutes"}); err != nil {
 		t.Fatal(err)
 	}
 	wantCode(t, "after the team agent was removed", alive(c1), connect.CodeUnauthenticated)
@@ -224,7 +224,7 @@ func TestTeamAgentTokenEnds(t *testing.T) {
 	if err := alive(cb); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := admin.User.RemoveMembership(ctx10(t), &userv1.RemoveMembershipRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", UserId: "bob"}); err != nil {
+	if _, err := admin.User.RemoveMembership(testCtx(t), &userv1.RemoveMembershipRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", UserId: "bob"}); err != nil {
 		t.Fatal(err)
 	}
 	wantCode(t, "after the agent launcher left the tenant", alive(cb), connect.CodeUnauthenticated)
@@ -272,7 +272,7 @@ func TestTeamAgentDefinitionFile(t *testing.T) {
 	pb := newPusher(t, srv, bob, "Bob", contracttest.DefaultTenant)
 	pb.commitFile("agents/minutes.yaml", strings.Replace(goodDefinition, "[fetch]", "[fetch, search]", 1))
 	pb.mustPush()
-	file, err := bob.Archive.ReadFile(ctx10(t), &archivev1.ReadFileRequest{Path: "agents/minutes.yaml"})
+	file, err := bob.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/minutes.yaml"})
 	if err != nil || file.GetFile().GetVersion() == "" || !strings.Contains(string(file.GetFile().GetContent()), "search") {
 		t.Fatalf("read the definition: %v, %v", file, err)
 	}
@@ -313,12 +313,12 @@ func TestTeamAgentWithKey(t *testing.T) {
 	admin := srv.Admin(t)
 	ada := srv.Participant(t, "ada", "Ada", human) // tenant admin of acme
 	bob := srv.Participant(t, "bob", "Bob", human) // member
-	if _, err := admin.Tenant.CreateTenant(ctx10(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(), TenantId: "other",
+	if _, err := admin.Tenant.CreateTenant(testCtx(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(), TenantId: "other",
 		DisplayName: "Other", FirstAdminUserId: "zed"}); err == nil {
 		t.Fatal("create a tenant for a user that does not exist")
 	}
 	zed := srv.User(t, "zed", "Zed", human)
-	if _, err := admin.Tenant.CreateTenant(ctx10(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(), TenantId: "other",
+	if _, err := admin.Tenant.CreateTenant(testCtx(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(), TenantId: "other",
 		DisplayName: "Other", FirstAdminUserId: "zed"}); err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestTeamAgentWithKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	addKey := func(a *contracttest.Actor, user string, key ed25519.PrivateKey) error {
-		_, err := a.User.AddKey(ctx10(t), &userv1.AddKeyRequest{CommandId: coreapi.NewCommandID(), UserId: user, PublicKey: auth.PublicKey(key)})
+		_, err := a.User.AddKey(testCtx(t), &userv1.AddKeyRequest{CommandId: coreapi.NewCommandID(), UserId: user, PublicKey: auth.PublicKey(key)})
 		return err
 	}
 	wantCode(t, "a member adds a key to a team agent", addKey(bob, "minutes", key), connect.CodePermissionDenied)
@@ -343,24 +343,24 @@ func TestTeamAgentWithKey(t *testing.T) {
 	}
 
 	agent := srv.WithKey(t, key)
-	who, err := agent.Identity.WhoAmI(ctx10(t), &identityv1.WhoAmIRequest{})
+	who, err := agent.Identity.WhoAmI(testCtx(t), &identityv1.WhoAmIRequest{})
 	if err != nil || who.GetParticipantId() != "minutes" || who.GetKind() != identityv1.ActorKind_ACTOR_KIND_AGENT || who.GetSystemAdmin() ||
 		len(who.GetMemberships()) != 1 || who.GetMemberships()[0].GetTenantId() != "acme" || who.GetMemberships()[0].GetTenantAdmin() {
 		t.Fatalf("whoami of the team agent with a key: %v, %v", who, err)
 	}
 	// It does what an agent does in its tenant, and nothing that manages agents or keys.
-	_, err = agent.Identity.IssueAgentToken(ctx10(t), &identityv1.IssueAgentTokenRequest{TenantId: "acme", AgentId: "minutes"})
+	_, err = agent.Identity.IssueAgentToken(testCtx(t), &identityv1.IssueAgentTokenRequest{TenantId: "acme", AgentId: "minutes"})
 	wantCode(t, "a team agent with a key starts a team agent", err, connect.CodePermissionDenied)
 	wantCode(t, "a team agent with a key creates a team agent", createTeamAgent(t, agent, "acme", "other-agent", "Other"), connect.CodeNotFound)
 	wantCode(t, "a team agent adds a key to itself", addKey(agent, "minutes", mustNewKey(t)), connect.CodePermissionDenied)
 
 	// Its join names no agent launcher, and another agent launcher is told "already joined".
-	join, err := agent.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()})
+	join, err := agent.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()})
 	if err != nil || join.GetResult().GetEvent().GetParticipantJoined().GetAgentLauncher() != "" {
 		t.Fatalf("join of the team agent with a key: %v, %v", join, err)
 	}
 	byBob, _ := teamAgentOf(t, srv, bob, "minutes", "v1")
-	_, err = byBob.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()})
+	_, err = byBob.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()})
 	wantCode(t, "an agent launcher joins the agent that runs with its own key", err, connect.CodeFailedPrecondition)
 	if err == nil || !strings.Contains(err.Error(), "already joined") {
 		t.Fatalf("the answer does not say \"already joined\": %v", err)
@@ -378,16 +378,16 @@ func TestTeamAgentWithKey(t *testing.T) {
 	refused(t, srv, "acme", before, out, code, "no agent may change this file")
 
 	// Revoking the key ends the agent at once.
-	if _, err := ada.User.RevokeKey(ctx10(t), &userv1.RevokeKeyRequest{CommandId: coreapi.NewCommandID(), KeyId: auth.KeyID(auth.PublicKey(key))}); err != nil {
+	if _, err := ada.User.RevokeKey(testCtx(t), &userv1.RevokeKeyRequest{CommandId: coreapi.NewCommandID(), KeyId: auth.KeyID(auth.PublicKey(key))}); err != nil {
 		t.Fatalf("a tenant admin revokes the key of a team agent: %v", err)
 	}
-	_, err = agent.Identity.WhoAmI(ctx10(t), &identityv1.WhoAmIRequest{})
+	_, err = agent.Identity.WhoAmI(testCtx(t), &identityv1.WhoAmIRequest{})
 	wantCode(t, "after the key was revoked", err, connect.CodeUnauthenticated)
 	key2 := mustNewKey(t)
 	if err := addKey(ada, "minutes", key2); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := bob.User.RevokeKey(ctx10(t), &userv1.RevokeKeyRequest{CommandId: coreapi.NewCommandID(), KeyId: auth.KeyID(auth.PublicKey(key2))}); err == nil {
+	if _, err := bob.User.RevokeKey(testCtx(t), &userv1.RevokeKeyRequest{CommandId: coreapi.NewCommandID(), KeyId: auth.KeyID(auth.PublicKey(key2))}); err == nil {
 		t.Fatal("a member revokes the key of a team agent")
 	}
 }

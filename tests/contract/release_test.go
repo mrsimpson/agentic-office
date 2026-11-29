@@ -127,7 +127,7 @@ func (m *meeting) stageDocument(pid, path, content string) {
 // stageDocumentAs creates a document of a session as a.
 func stageDocumentAs(t *testing.T, a *contracttest.Actor, sid, path, content string) {
 	t.Helper()
-	res, err := a.Document.CreateDocument(ctx10(t), &documentv1.CreateDocumentRequest{Path: path, Content: content,
+	res, err := a.Document.CreateDocument(testCtx(t), &documentv1.CreateDocumentRequest{Path: path, Content: content,
 		CommandId: coreapi.NewCommandID(), SessionId: sid})
 	if err != nil || !res.GetDocument().GetStaged() {
 		t.Fatalf("stage %s in session %s: %v, %v", path, sid, res, err)
@@ -317,20 +317,22 @@ func TestReleaseByAHuman(t *testing.T) {
 }
 
 // An objection holds the session past its deadline, until a human releases it. A human who left
-// before the end may still object and release.
+// before the end may still object and release. The grace period is long against the two calls
+// that have to fit into it, also on a busy machine; the test waits for the deadline that the hub
+// reports, not for a fixed time.
 func TestReleaseObjectionHolds(t *testing.T) {
 	t.Parallel()
-	m := newMeetingArgs(t, "-release-grace-period", "1s")
+	m := newMeetingArgs(t, "-release-grace-period", "10s")
 	ada := m.join("Ada", kHuman)
 	ben := m.join("Ben", kHuman)
 	m.stageDocument(ada, "documents/draft.md", "# Draft\n")
 	if _, err := m.s(ben).Leave(m.ctx(), &sessioncommandsv1.LeaveRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID(), ParticipantId: ben}); err != nil {
 		t.Fatal(err)
 	}
-	m.end(ada)
+	deadline := m.endWithStatus(ada).GetRelease().GetDeadline().AsTime()
 	obj, err := m.objectBy(ben)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("objection (the deadline was %v, it is %v): %v", deadline, time.Now(), err)
 	}
 	if ev := obj.GetResult().GetEvent(); ev.GetType() != events.ReleaseObjected || ev.GetActorParticipantId() != ben {
 		t.Fatalf("objection event %v", ev)
@@ -340,8 +342,9 @@ func TestReleaseObjectionHolds(t *testing.T) {
 	}
 	_, err = m.objectBy(ada)
 	wantCode(t, "second objection", err, connect.CodeFailedPrecondition)
-	// The deadline passes; the session stays held.
-	time.Sleep(2500 * time.Millisecond)
+	// The deadline passes (the time that the hub reported, and a margin for its timer); the session
+	// stays held.
+	time.Sleep(time.Until(deadline.Add(2 * time.Second)))
 	if m.released(ada) != nil || m.releasedDoc("documents/draft.md") {
 		t.Fatal("a held session was released at its deadline")
 	}
@@ -356,14 +359,17 @@ func TestReleaseObjectionHolds(t *testing.T) {
 // When the grace period ends, the hub releases the session with itself as the author.
 func TestReleaseAfterTheGracePeriod(t *testing.T) {
 	t.Parallel()
-	m := newMeetingArgs(t, "-release-grace-period", "2s")
+	m := newMeetingArgs(t, "-release-grace-period", "3s")
 	ada := m.join("Ada", kHuman)
 	m.stageDocument(ada, "documents/later.md", "# Later\n")
-	m.end(ada)
-	if m.released(ada) != nil {
+	deadline := m.endWithStatus(ada).GetRelease().GetDeadline().AsTime()
+	// On a busy machine, the deadline may have passed before this look; only a release that exists
+	// before the deadline is wrong.
+	looked := time.Now()
+	if m.released(ada) != nil && looked.Before(deadline) {
 		t.Fatal("released before the deadline")
 	}
-	waitUntil(t, 15*time.Second, "the release at the deadline", func() bool { return m.releasedDoc("documents/later.md") })
+	waitUntil(t, patience, "the release at the deadline", func() bool { return m.releasedDoc("documents/later.md") })
 	ev := m.released(ada)
 	if ev == nil || ev.GetActorParticipantId() != "" {
 		t.Fatalf("release event %v, want one by the hub", ev)
@@ -400,10 +406,10 @@ func TestReleaseWithoutHumans(t *testing.T) {
 	}
 	// The importer writes for the session without joining it; it joins to end the session.
 	stageDocumentAs(t, im.a, im.sid, "documents/imported.md", "# Imported\n")
-	if _, err := im.a.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID()}); err != nil {
+	if _, err := im.a.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := im.a.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: im.sid,
+	res, err := im.a.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: im.sid,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "porter"})
 	if err != nil {
 		t.Fatal(err)
@@ -421,16 +427,18 @@ func TestReleaseWithoutHumans(t *testing.T) {
 // released at start.
 func TestReleaseDeadlinesSurviveARestart(t *testing.T) {
 	t.Parallel()
-	args := []string{"-release-grace-period", "3s"}
+	args := []string{"-release-grace-period", "5s"}
 	m := newMeetingArgs(t, args...)
 	ada := m.join("Ada", kHuman)
 	m.stageDocument(ada, "documents/during.md", "# During\n")
-	m.end(ada)
+	deadline := m.endWithStatus(ada).GetRelease().GetDeadline().AsTime()
 	m.restart(false, nil, args...)
-	if m.releasedDoc("documents/during.md") {
+	// A slow restart may take longer than the grace period; only a release before the deadline is wrong.
+	looked := time.Now()
+	if m.releasedDoc("documents/during.md") && looked.Before(deadline) {
 		t.Fatal("released before the deadline")
 	}
-	waitUntil(t, 15*time.Second, "the release after the restart", func() bool { return m.releasedDoc("documents/during.md") })
+	waitUntil(t, patience, "the release after the restart", func() bool { return m.releasedDoc("documents/during.md") })
 	if ev := m.released(ada); ev == nil || ev.GetActorParticipantId() != "" {
 		t.Fatalf("release event %v, want one by the hub", ev)
 	}
@@ -442,13 +450,13 @@ func TestReleaseDeadlinesSurviveARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.stageDocument(ada, "documents/down.md", "# Down\n")
-	m.end(ada)
+	downDeadline := m.endWithStatus(ada).GetRelease().GetDeadline().AsTime()
 	if _, err := m.srv.Stop(10 * time.Second); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(4 * time.Second)
+	time.Sleep(time.Until(downDeadline.Add(time.Second)))
 	m.start(nil, args...)
-	waitUntil(t, 5*time.Second, "the release at start", func() bool { return m.releasedDoc("documents/down.md") })
+	waitUntil(t, patience, "the release at start", func() bool { return m.releasedDoc("documents/down.md") })
 	if got := contracttest.ReleaseCommits(t, m.srv.ArchiveDir(), first); len(got) != 1 {
 		t.Errorf("the first session has %d release commits, want 1", len(got))
 	}
@@ -483,11 +491,11 @@ func TestReleaseCutOffByARestartCompletes(t *testing.T) {
 	gate.Open(t)
 	// The worker tries again a few seconds after a failure; the restart started one at once, so
 	// wait for either.
-	waitUntil(t, 15*time.Second, "the release after the restart", func() bool { return m.releasedDoc("documents/cut.md") })
+	waitUntil(t, patience, "the release after the restart", func() bool { return m.releasedDoc("documents/cut.md") })
 	if got := contracttest.ReleaseCommits(t, m.srv.ArchiveDir(), m.sid); len(got) != 1 || got[0] != "Ada <"+ada+"@office.invalid>" {
 		t.Errorf("release commits %v, want one by Ada", got)
 	}
-	waitUntil(t, 5*time.Second, "the clean-up of the staging area", func() bool { return contracttest.AreaState(t, m.staging(), m.sid) == nil })
+	waitUntil(t, patience, "the clean-up of the staging area", func() bool { return contracttest.AreaState(t, m.staging(), m.sid) == nil })
 	if ev := m.released(ada); ev == nil || ev.GetActorParticipantId() != ada {
 		t.Errorf("release event %v, want one by Ada", ev)
 	}
@@ -553,7 +561,7 @@ func TestReleaseEventsAfterTheEnd(t *testing.T) {
 	}
 	err = m.markOff(ada, said.GetId())
 	wantCode(t, "mark off the record after the release", err, connect.CodeFailedPrecondition)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	_, err = m.actors[ada].Document.CreateDocument(ctx, &documentv1.CreateDocumentRequest{Path: "documents/released.md",
 		Content: "# Released\n", CommandId: coreapi.NewCommandID(), SessionId: m.sid})
@@ -625,7 +633,7 @@ func TestReleaseHeldByQuotesAtTheDeadline(t *testing.T) {
 		}
 		return nil
 	}
-	waitUntil(t, 15*time.Second, "the hub holds the session", func() bool { return held() != nil })
+	waitUntil(t, patience, "the hub holds the session", func() bool { return held() != nil })
 	if ev := held(); ev.GetActorParticipantId() != "" {
 		t.Fatalf("hold %v, want one by the hub", ev)
 	}
@@ -633,7 +641,7 @@ func TestReleaseHeldByQuotesAtTheDeadline(t *testing.T) {
 	if err != nil || st.GetStatus().GetState() != sessioncommandsv1.ReleaseState_RELEASE_STATE_HELD || !st.GetMayRelease() {
 		t.Fatalf("release of the held session: %v, %v", st, err)
 	}
-	waitUntil(t, 5*time.Second, "the staging area records the hold", func() bool {
+	waitUntil(t, patience, "the staging area records the hold", func() bool {
 		area := contracttest.AreaState(t, m.staging(), m.sid)
 		return area != nil && area["held"] == true
 	})
@@ -669,7 +677,7 @@ func TestImporterWritesWithoutJoining(t *testing.T) {
 	im.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(),
 		Utterances: []*sessionimportv1.ImportedUtterance{utt("ada", "Hello.")}, Complete: true})
 	stageDocumentAs(t, im.a, im.sid, "documents/summary.md", "# Summary\n")
-	res, err := im.a.Stream.GetEvents(ctx10(t), &sessionstreamv1.GetEventsRequest{SessionId: im.sid, Limit: 1000})
+	res, err := im.a.Stream.GetEvents(testCtx(t), &sessionstreamv1.GetEventsRequest{SessionId: im.sid, Limit: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,6 +32,7 @@ var regexpFilledIn = regexp.MustCompile(`restore: session "restart": \w+ filled 
 // replicator fills in the rest from its local copy, and everyone continues: both local logs, the
 // hub and the archive have every event exactly once, with IDs without gaps.
 func TestHubRestartRestoresFromArchiveAndPeers(t *testing.T) {
+	t.Parallel()
 	gate := contracttest.NewGitGate(t)
 	hubArgs := []string{"-archive-interval", "300ms", "-restore-wait", "1m"}
 	srv := contracttest.StartHub(t, gate.Env, hubArgs...)
@@ -81,7 +82,7 @@ func TestHubRestartRestoresFromArchiveAndPeers(t *testing.T) {
 	}
 	waitLines := func(n int) {
 		t.Helper()
-		deadline := time.Now().Add(20 * time.Second)
+		deadline := time.Now().Add(patience)
 		for len(read(adaLog)) < n || len(read(botLog)) < n {
 			if time.Now().After(deadline) {
 				t.Fatalf("timeout: want %d lines, ada has %d, bot %d", n, len(read(adaLog)), len(read(botLog)))
@@ -93,7 +94,7 @@ func TestHubRestartRestoresFromArchiveAndPeers(t *testing.T) {
 	office(ada, "say", "One.")
 	office(bot, "say", "Two.")
 	waitLines(4)
-	contracttest.WaitArchived(t, srv.SessionLogsDir(), sid, 10*time.Second, func(a *contracttest.ArchivedSession) bool {
+	contracttest.WaitArchived(t, srv.SessionLogsDir(), sid, patience, func(a *contracttest.ArchivedSession) bool {
 		return len(a.Events) == 4
 	})
 	// The archive stops here. These events exist only on the hub and in the local logs.
@@ -104,7 +105,7 @@ func TestHubRestartRestoresFromArchiveAndPeers(t *testing.T) {
 	waitLines(7)
 	for _, l := range []string{adaLog, botLog} {
 		head := strings.TrimSuffix(l, ".jsonl") + ".tree-head.yaml"
-		deadline := time.Now().Add(10 * time.Second)
+		deadline := time.Now().Add(patience)
 		for {
 			b, _ := os.ReadFile(head)
 			if h, err := logfile.UnmarshalTreeHead(b); err == nil && h.GetTreeSize() == 7 {
@@ -140,7 +141,7 @@ func TestHubRestartRestoresFromArchiveAndPeers(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The hub restored 4 events from the archive; a replicator fills in 5 to 7.
-	srv.WaitStderr(t, regexpFilledIn, 20*time.Second)
+	srv.WaitStderr(t, regexpFilledIn, patience)
 	head, err := reader.Commands.GetTreeHead(ctx, &sessioncommandsv1.GetTreeHeadRequest{SessionId: sid})
 	if err != nil || head.GetTreeHead().GetTreeSize() != 7 {
 		t.Fatalf("hub after the fill-in: %v, %v", head, err)
@@ -151,7 +152,7 @@ func TestHubRestartRestoresFromArchiveAndPeers(t *testing.T) {
 	office(bot, "say", "Seven.")
 	office(ada, "meeting", "end")
 	for _, pid := range []int{adaRep, botRep} {
-		deadline := time.Now().Add(20 * time.Second)
+		deadline := time.Now().Add(patience)
 		for syscall.Kill(pid, 0) == nil && !zombie(pid) {
 			if time.Now().After(deadline) {
 				t.Fatalf("replicator %d did not stop after session.ended", pid)
@@ -198,7 +199,7 @@ func TestHubRestartRestoresFromArchiveAndPeers(t *testing.T) {
 	if err := merkle.VerifyEvents(local[:len(local)-1], local[len(local)-1].GetSessionEnded().GetTreeHead(), key.GetPublicKey()); err != nil {
 		t.Fatalf("the local log does not verify against session.ended: %v", err)
 	}
-	a := contracttest.WaitArchived(t, srv.SessionLogsDir(), sid, 10*time.Second, (*contracttest.ArchivedSession).Ended)
+	a := contracttest.WaitArchived(t, srv.SessionLogsDir(), sid, patience, (*contracttest.ArchivedSession).Ended)
 	a.Verify(t, sid, key.GetPublicKey())
 	if len(a.Events) != len(local) {
 		t.Fatalf("archive has %d events, the local log %d", len(a.Events), len(local))

@@ -409,7 +409,7 @@ func TestArtifactCheckIsTheCheckOfTheOwner(t *testing.T) {
 // it. A file that the check rejects is then in the archive.
 func stopAndCorrupt(t *testing.T, srv *contracttest.Hub, rel, content string) {
 	t.Helper()
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	contracttest.Edit(t, srv.ArchiveDir(), "break "+rel, func(work string) {
@@ -428,7 +428,7 @@ func wantNoStart(t *testing.T, srv *contracttest.Hub, rel string, reasons []stri
 		"-signing-key", srv.SigningKeyFile)
 	select {
 	case <-p.Done():
-	case <-time.After(10 * time.Second):
+	case <-time.After(patience):
 		p.Kill()
 		t.Fatalf("the hub started with the file %s that its check rejects", rel)
 	}

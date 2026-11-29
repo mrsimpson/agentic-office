@@ -9,7 +9,6 @@ package contract
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect/v2"
 	"golang.org/x/net/html"
@@ -28,7 +27,7 @@ import (
 // createDocIn creates a document as a, naming session (empty: none).
 func createDocIn(t *testing.T, a *contracttest.Actor, session, path, content string) (*documentv1.DocumentVersion, error) {
 	t.Helper()
-	res, err := a.Document.CreateDocument(ctx10(t), &documentv1.CreateDocumentRequest{Path: path, Content: content,
+	res, err := a.Document.CreateDocument(testCtx(t), &documentv1.CreateDocumentRequest{Path: path, Content: content,
 		CommandId: coreapi.NewCommandID(), SessionId: session})
 	return res.GetDocument(), err
 }
@@ -36,7 +35,7 @@ func createDocIn(t *testing.T, a *contracttest.Actor, session, path, content str
 // changeDocIn changes a document as a, naming session (empty: none).
 func changeDocIn(t *testing.T, a *contracttest.Actor, session, path, content, base string) (*documentv1.DocumentVersion, error) {
 	t.Helper()
-	res, err := a.Document.ChangeDocument(ctx10(t), &documentv1.ChangeDocumentRequest{Path: path, Content: content,
+	res, err := a.Document.ChangeDocument(testCtx(t), &documentv1.ChangeDocumentRequest{Path: path, Content: content,
 		CommandId: coreapi.NewCommandID(), SessionId: session, BaseVersion: base})
 	return res.GetDocument(), err
 }
@@ -44,14 +43,14 @@ func changeDocIn(t *testing.T, a *contracttest.Actor, session, path, content, ba
 // readFile reads a file of the archive as a.
 func readFile(t *testing.T, a *contracttest.Actor, path string) (*archivev1.File, error) {
 	t.Helper()
-	res, err := a.Archive.ReadFile(ctx10(t), &archivev1.ReadFileRequest{Path: path})
+	res, err := a.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: path})
 	return res.GetFile(), err
 }
 
 // listed returns the files of a directory as a sees them, by path.
 func listed(t *testing.T, a *contracttest.Actor, dir string) map[string]*archivev1.FileInfo {
 	t.Helper()
-	res, err := a.Archive.ListFiles(ctx10(t), &archivev1.ListFilesRequest{Dir: dir})
+	res, err := a.Archive.ListFiles(testCtx(t), &archivev1.ListFilesRequest{Dir: dir})
 	if err != nil {
 		t.Fatalf("list %s as %s: %v", dir, a.ParticipantID, err)
 	}
@@ -67,14 +66,14 @@ func renderIn(t *testing.T, a *contracttest.Actor, session string, deck *slidesv
 	t.Helper()
 	req := proto.Clone(deck).(*slidesv1.RenderDeckRequest)
 	req.CommandId, req.AuthorParticipantId, req.SessionId = coreapi.NewCommandID(), a.ParticipantID, session
-	res, err := a.Slides.RenderDeck(ctx10(t), req)
+	res, err := a.Slides.RenderDeck(testCtx(t), req)
 	return res.GetDeck(), err
 }
 
 // deckOf returns a deck as a sees it.
 func deckOf(t *testing.T, a *contracttest.Actor, id string) (*slidesv1.Deck, error) {
 	t.Helper()
-	res, err := a.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: id})
+	res, err := a.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: id})
 	return res.GetDeck(), err
 }
 
@@ -177,7 +176,7 @@ func TestStagedDocuments(t *testing.T) {
 		t.Helper()
 		_, err := changeDocIn(t, m.a(pid), session, "documents/plan.md", "x", base)
 		wantCode(t, "change "+what, err, code)
-		_, err = m.a(pid).Document.RemoveDocument(ctx10(t), &documentv1.RemoveDocumentRequest{Path: "documents/plan.md",
+		_, err = m.a(pid).Document.RemoveDocument(testCtx(t), &documentv1.RemoveDocumentRequest{Path: "documents/plan.md",
 			CommandId: coreapi.NewCommandID(), SessionId: session, BaseVersion: base})
 		wantCode(t, "remove "+what, err, code)
 	}
@@ -190,10 +189,10 @@ func TestStagedDocuments(t *testing.T) {
 	// Ada removes the draft of Bot. Readers no longer find it; others still read the stub.
 	rm := &documentv1.RemoveDocumentRequest{Path: "documents/draft.md", CommandId: coreapi.NewCommandID(), SessionId: m.sid,
 		BaseVersion: draft.GetVersion()}
-	if r, err := m.a(ada).Document.RemoveDocument(ctx10(t), rm); err != nil || r.GetDuplicate() {
+	if r, err := m.a(ada).Document.RemoveDocument(testCtx(t), rm); err != nil || r.GetDuplicate() {
 		t.Fatalf("remove the staged draft: %v, %v", r, err)
 	}
-	if r, err := m.a(ada).Document.RemoveDocument(ctx10(t), rm); err != nil || !r.GetDuplicate() {
+	if r, err := m.a(ada).Document.RemoveDocument(testCtx(t), rm); err != nil || !r.GetDuplicate() {
 		t.Errorf("repeated removal: %v, %v", r, err)
 	}
 	_, err = readFile(t, m.a(bot), "documents/draft.md")
@@ -225,7 +224,7 @@ func TestStagedDocuments(t *testing.T) {
 	}
 	_, err = changeDocIn(t, m.a(carl), m.sid, "documents/free.md", "x", freeChanged.GetVersion())
 	wantCode(t, "a change that names a session the member did not join", err, connect.CodePermissionDenied)
-	_, err = m.a(ada).Document.RemoveDocument(ctx10(t), &documentv1.RemoveDocumentRequest{Path: "documents/free.md",
+	_, err = m.a(ada).Document.RemoveDocument(testCtx(t), &documentv1.RemoveDocumentRequest{Path: "documents/free.md",
 		CommandId: coreapi.NewCommandID(), SessionId: m.sid, BaseVersion: freeChanged.GetVersion()})
 	wantCode(t, "remove a released document", err, connect.CodeFailedPrecondition)
 
@@ -265,7 +264,7 @@ func TestStagedDocumentAgainAfterRemoval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.a(ada).Document.RemoveDocument(ctx10(t), &documentv1.RemoveDocumentRequest{Path: "documents/again.md",
+	if _, err := m.a(ada).Document.RemoveDocument(testCtx(t), &documentv1.RemoveDocumentRequest{Path: "documents/again.md",
 		CommandId: coreapi.NewCommandID(), SessionId: m.sid, BaseVersion: first.GetVersion()}); err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +356,7 @@ func TestStagedDecks(t *testing.T) {
 	// Bot changes the deck of Ada: Bot becomes the author; the stub stays.
 	change := &slidesv1.ChangeDeckRequest{CommandId: coreapi.NewCommandID(), Id: "slides/1", SessionId: m.sid, Title: "Budget 2028",
 		Slides: []*slidesv1.Slide{{Title: "Plan", Bullets: []string{"Hire three people"}}}, AuthorParticipantId: bot}
-	res, err := m.a(bot).Slides.ChangeDeck(ctx10(t), change)
+	res, err := m.a(bot).Slides.ChangeDeck(testCtx(t), change)
 	if err != nil || res.GetDuplicate() || res.GetDeck().GetTitle() != "Budget 2028" || res.GetDeck().GetAuthorParticipantId() != bot ||
 		res.GetDeck().GetAuthorKind() != slidesv1.AuthorKind_AUTHOR_KIND_AGENT || !res.GetDeck().GetStaged() ||
 		res.GetDeck().GetCommandId() != d1.GetCommandId() || !strings.Contains(string(res.GetDeck().GetContent()), "Hire three people") {
@@ -369,15 +368,15 @@ func TestStagedDecks(t *testing.T) {
 	if c := commitsAt(t, m.srv, "slides/000001.yaml"); len(c) != 1 {
 		t.Errorf("a change of a staged deck touched its stub: %v", c)
 	}
-	if again, err := m.a(bot).Slides.ChangeDeck(ctx10(t), change); err != nil || !again.GetDuplicate() {
+	if again, err := m.a(bot).Slides.ChangeDeck(testCtx(t), change); err != nil || !again.GetDuplicate() {
 		t.Errorf("repeated change: %v, %v", again, err)
 	}
 	refused := func(what, pid, id, session string, code connect.Code) {
 		t.Helper()
-		_, err := m.a(pid).Slides.ChangeDeck(ctx10(t), &slidesv1.ChangeDeckRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: session,
+		_, err := m.a(pid).Slides.ChangeDeck(testCtx(t), &slidesv1.ChangeDeckRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: session,
 			Slides: []*slidesv1.Slide{{Title: "x"}}, AuthorParticipantId: pid})
 		wantCode(t, "change "+what, err, code)
-		_, err = m.a(pid).Slides.RemoveDeck(ctx10(t), &slidesv1.RemoveDeckRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: session,
+		_, err = m.a(pid).Slides.RemoveDeck(testCtx(t), &slidesv1.RemoveDeckRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: session,
 			AuthorParticipantId: pid})
 		wantCode(t, "remove "+what, err, code)
 	}
@@ -389,10 +388,10 @@ func TestStagedDecks(t *testing.T) {
 
 	// Ada removes the deck of Bot. Readers no longer find it; others still get the stub.
 	rm := &slidesv1.RemoveDeckRequest{CommandId: coreapi.NewCommandID(), Id: "slides/2", SessionId: m.sid, AuthorParticipantId: ada}
-	if r, err := m.a(ada).Slides.RemoveDeck(ctx10(t), rm); err != nil || r.GetDuplicate() {
+	if r, err := m.a(ada).Slides.RemoveDeck(testCtx(t), rm); err != nil || r.GetDuplicate() {
 		t.Fatalf("remove the deck: %v, %v", r, err)
 	}
-	if r, err := m.a(ada).Slides.RemoveDeck(ctx10(t), rm); err != nil || !r.GetDuplicate() {
+	if r, err := m.a(ada).Slides.RemoveDeck(testCtx(t), rm); err != nil || !r.GetDuplicate() {
 		t.Errorf("repeated removal: %v, %v", r, err)
 	}
 	_, err = deckOf(t, m.a(bot), "slides/2")
@@ -415,14 +414,14 @@ func TestStagedDecks(t *testing.T) {
 	if _, err := m.releaseBy(ada); err != nil {
 		t.Fatal(err)
 	}
-	waitUntil(t, 15*time.Second, "the released deck for every member", func() bool {
+	waitUntil(t, patience, "the released deck for every member", func() bool {
 		d, err := deckOf(t, m.a(carl), "slides/1")
 		return err == nil && !d.GetStaged() && !d.GetStub() && d.GetTitle() == "Budget 2028" && d.GetSessionId() == m.sid
 	})
 	if got := m.artifact("slides/000002.yaml"); got != "" {
 		t.Errorf("the stub of the removed deck is still there:\n%s", got)
 	}
-	waitUntil(t, 15*time.Second, "the removed deck gone", func() bool {
+	waitUntil(t, patience, "the removed deck gone", func() bool {
 		_, err := deckOf(t, m.a(carl), "slides/2")
 		return connect.CodeOf(err) == connect.CodeNotFound
 	})

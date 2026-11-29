@@ -100,7 +100,7 @@ func TestAgentRunnerOverlapHint(t *testing.T) {
 	ada := mt.ada.actorOf(t)
 	voice := func(text string, overlap bool) uint32 {
 		t.Helper()
-		res, err := ada.Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: mt.sid,
+		res, err := ada.Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: mt.sid,
 			CommandId: coreapi.NewCommandID(), ParticipantId: "ada", Text: text,
 			Modality: sessionstreamv1.Modality_MODALITY_VOICE, Overlap: overlap})
 		if err != nil {

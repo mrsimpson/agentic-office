@@ -44,7 +44,7 @@ func utterancesOf(lines []logLine, pid string) []string {
 func waitUtterance(t *testing.T, path, pid, text string) []logLine {
 	t.Helper()
 	var lines []logLine
-	waitUntil(t, 20*time.Second, pid+" says "+text, func() bool {
+	waitUntil(t, patience, pid+" says "+text, func() bool {
 		lines = readLog(t, path)
 		for _, s := range utterancesOf(lines, pid) {
 			if s == text {
@@ -81,7 +81,7 @@ func TestAgentRunnerHarness(t *testing.T) {
 		t.Fatal("the runner did not join the session as the agent")
 	}
 
-	_, recs := contracttest.WaitACPRecord(t, rec, 10*time.Second, func(r contracttest.ACPRecord) bool {
+	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool {
 		return r.Kind() == "permission" && strings.HasPrefix(r["title"].(string), "Run ")
 	})
 	var kinds []string
@@ -248,7 +248,7 @@ func TestAgentRunnerSessionEnds(t *testing.T) {
 	ada.ok("meeting", "end", "--session", sid)
 	select {
 	case <-p.Done():
-	case <-time.After(20 * time.Second):
+	case <-time.After(patience):
 		t.Fatalf("the runner did not stop after session.ended:\n%s", p.Stderr())
 	}
 	if code := p.Cmd.ProcessState.ExitCode(); code != 0 {
@@ -327,7 +327,7 @@ func TestAgentRunnerNoRestartAtSetup(t *testing.T) {
 	p, rec := bot.agentRun(t, newSession(), "--role", "please crash")
 	select {
 	case <-p.Done():
-	case <-time.After(20 * time.Second):
+	case <-time.After(patience):
 		t.Fatalf("the runner did not stop:\n%s", p.Stderr())
 	}
 	if code := p.Cmd.ProcessState.ExitCode(); code != 1 {

@@ -28,6 +28,7 @@ import (
 // human reads the minutes, the decision and the task back with the CLI. The archive holds the
 // session, marked as imported, with a tree head that covers it.
 func TestImportedConversationToRecords(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "1h")
 	runtime := filepath.Join(t.TempDir(), "run")
 	envFor := func(key string) []string {
@@ -81,7 +82,7 @@ func TestImportedConversationToRecords(t *testing.T) {
 	// The agent joins the imported session through MCP and reads it from its local log.
 	cmd := exec.Command(contracttest.Binary(t, "office"), "mcp")
 	cmd.Env = append(contracttest.Environ(), bot...)
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "agent", Version: "1"}, nil).Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
 	if err != nil {
@@ -102,7 +103,7 @@ func TestImportedConversationToRecords(t *testing.T) {
 	}
 	logPath, _ := call("meeting_join", map[string]any{"session": "planning"})["logPath"].(string)
 	var lastText string
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(patience)
 	for {
 		data, _ := os.ReadFile(logPath)
 		evs, _ := logfile.UnmarshalLines(data)
@@ -141,7 +142,7 @@ func TestImportedConversationToRecords(t *testing.T) {
 	}
 
 	// The archive holds the ended session, marked as imported and covered by its tree head.
-	a := contracttest.WaitArchived(t, srv.SessionLogsDir(), "planning", 20*time.Second, (*contracttest.ArchivedSession).Ended)
+	a := contracttest.WaitArchived(t, srv.SessionLogsDir(), "planning", patience, (*contracttest.ArchivedSession).Ended)
 	keyRes, err := srv.Participant(t, "viewer", "Viewer", 1).Commands.GetHubKey(ctx, &sessioncommandsv1.GetHubKeyRequest{})
 	if err != nil {
 		t.Fatal(err)

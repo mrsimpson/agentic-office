@@ -25,7 +25,7 @@ import (
 // listSessions returns the IDs of the sessions that a sees, in the order of the list, and the list.
 func listSessions(t *testing.T, a *contracttest.Actor) ([]string, map[string]*sessionlistv1.Session) {
 	t.Helper()
-	res, err := a.Sessions.ListSessions(ctx10(t), &sessionlistv1.ListSessionsRequest{})
+	res, err := a.Sessions.ListSessions(testCtx(t), &sessionlistv1.ListSessionsRequest{})
 	if err != nil {
 		t.Fatalf("ListSessions as %s: %v", a.ParticipantID, err)
 	}
@@ -40,7 +40,7 @@ func listSessions(t *testing.T, a *contracttest.Actor) ([]string, map[string]*se
 
 func joinAs(t *testing.T, a *contracttest.Actor, sid string) {
 	t.Helper()
-	if _, err := a.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+	if _, err := a.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatalf("join %s as %s: %v", sid, a.ParticipantID, err)
 	}
 }
@@ -59,12 +59,12 @@ func TestSessionList(t *testing.T) {
 
 	joinAs(t, bob, weekly)
 	joinAs(t, carl, weekly)
-	if _, err := bob.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: weekly, CommandId: coreapi.NewCommandID(),
+	if _, err := bob.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: weekly, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "bob"}); err != nil {
 		t.Fatal(err)
 	}
 	joinAs(t, carl, review)
-	if _, err := bob.Import.ImportConversation(ctx10(t), &sessionimportv1.ImportConversationRequest{SessionId: imported,
+	if _, err := bob.Import.ImportConversation(testCtx(t), &sessionimportv1.ImportConversationRequest{SessionId: imported,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "bob", Conversation: conversation(), Participants: people(),
 		Utterances: []*sessionimportv1.ImportedUtterance{utt("ada", "Hello.")}, Complete: true}); err != nil {
 		t.Fatal(err)
@@ -95,12 +95,12 @@ func TestSessionList(t *testing.T) {
 	check("live")
 
 	// A stage link sees no list.
-	link, err := ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: weekly, CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: weekly, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	u, _ := url.Parse(link.GetUrl())
-	_, err = srv.WithToken(t, u.Query().Get("token")).Sessions.ListSessions(ctx10(t), &sessionlistv1.ListSessionsRequest{})
+	_, err = srv.WithToken(t, u.Query().Get("token")).Sessions.ListSessions(testCtx(t), &sessionlistv1.ListSessionsRequest{})
 	wantCode(t, "ListSessions with a stage link", err, connect.CodePermissionDenied)
 
 	// After a restart the ended session lies in the archive only; it stays in the list.
@@ -127,16 +127,16 @@ func TestSessionStreamRights(t *testing.T) {
 	sid, imported := "weekly-"+coreapi.NewCommandID(), "imp-"+coreapi.NewCommandID()
 	joinAs(t, bob, sid)
 	joinAs(t, carl, sid)
-	if _, err := carl.Commands.Leave(ctx10(t), &sessioncommandsv1.LeaveRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+	if _, err := carl.Commands.Leave(testCtx(t), &sessioncommandsv1.LeaveRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "carl"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dora.Import.ImportConversation(ctx10(t), &sessionimportv1.ImportConversationRequest{SessionId: imported,
+	if _, err := dora.Import.ImportConversation(testCtx(t), &sessionimportv1.ImportConversationRequest{SessionId: imported,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "dora", Conversation: conversation(), Participants: people(),
 		Utterances: []*sessionimportv1.ImportedUtterance{utt("ada", "Hello.")}, Complete: true}); err != nil {
 		t.Fatal(err)
 	}
-	link, err := ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,11 +145,11 @@ func TestSessionStreamRights(t *testing.T) {
 
 	reads := func(a *contracttest.Actor, s string) error {
 		t.Helper()
-		_, err := a.Stream.GetEvents(ctx10(t), &sessionstreamv1.GetEventsRequest{SessionId: s})
-		if _, err2 := a.Commands.GetTreeHead(ctx10(t), &sessioncommandsv1.GetTreeHeadRequest{SessionId: s}); connect.CodeOf(err2) != connect.CodeOf(err) {
+		_, err := a.Stream.GetEvents(testCtx(t), &sessionstreamv1.GetEventsRequest{SessionId: s})
+		if _, err2 := a.Commands.GetTreeHead(testCtx(t), &sessioncommandsv1.GetTreeHeadRequest{SessionId: s}); connect.CodeOf(err2) != connect.CodeOf(err) {
 			t.Errorf("%s on %s: GetEvents %v, GetTreeHead %v", a.ParticipantID, s, err, err2)
 		}
-		st, err3 := a.Stream.Subscribe(ctx10(t), &sessionstreamv1.SubscribeRequest{SessionId: s})
+		st, err3 := a.Stream.Subscribe(testCtx(t), &sessionstreamv1.SubscribeRequest{SessionId: s})
 		if err3 == nil {
 			_, err3 = st.Receive()
 			st.Close()
@@ -173,7 +173,7 @@ func TestSessionStreamRights(t *testing.T) {
 				t.Errorf("%s: %s reads %s: %v, want %v", phase, c.who.ParticipantID, c.s, got, c.want)
 			}
 		}
-		st0, err := srv.WithToken(t, stageToken).Stream.Subscribe(ctx10(t), &sessionstreamv1.SubscribeRequest{SessionId: sid})
+		st0, err := srv.WithToken(t, stageToken).Stream.Subscribe(testCtx(t), &sessionstreamv1.SubscribeRequest{SessionId: sid})
 		if err == nil {
 			_, err = st0.Receive()
 			st0.Close()
@@ -181,7 +181,7 @@ func TestSessionStreamRights(t *testing.T) {
 		if err != nil {
 			t.Errorf("%s: the stage link reads its session: %v", phase, err)
 		}
-		st, err := dora.Activity.WatchActivity(ctx10(t), &sessionactivityv1.WatchActivityRequest{SessionId: sid})
+		st, err := dora.Activity.WatchActivity(testCtx(t), &sessionactivityv1.WatchActivityRequest{SessionId: sid})
 		if err == nil {
 			_, err = st.Receive()
 			st.Close()
@@ -191,7 +191,7 @@ func TestSessionStreamRights(t *testing.T) {
 	check("running")
 
 	// Ended, and after a restart only in the archive.
-	if _, err := bob.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+	if _, err := bob.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "bob"}); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestSessionStreamRights(t *testing.T) {
 	}
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)
 	ada, bob, carl, dora = srv.WithKey(t, ada.Key), srv.WithKey(t, bob.Key), srv.WithKey(t, carl.Key), srv.WithKey(t, dora.Key)
-	link, err = ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	link, err = ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -56,7 +56,7 @@ const syncDeadline = 120 * time.Second
 
 func syncCtx(t *testing.T) context.Context {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	t.Cleanup(cancel)
 	return ctx
 }
@@ -395,6 +395,7 @@ func noteMarkdown(n int, author, kind string) string {
 // main directory. Changes by interface, by a push from a worktree and by an agent with many
 // files all end in both clones and at the hub.
 func TestSyncTwoParticipantsWholePath(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	ada, robo := w.person("ada", "acme"), w.person("robo", "acme")
 	adaDir, roboDir := ada.clone("artifacts"), robo.clone("artifacts")
@@ -443,7 +444,10 @@ func TestSyncTwoParticipantsWholePath(t *testing.T) {
 		waitContent(t, filepath.Join(c.dir, "documents/plan/by-interface.md"), "# By interface\n")
 	}
 
-	// A push from a worktree of Ada reaches the hub and Robo's clone.
+	// A push from a worktree of Ada reaches the hub and Robo's clone. The worktree starts from the
+	// commit of the clone, so the clone must be at main of the hub first: the follower writes the
+	// files before it moves the head, and a worktree from the old head makes a push that is refused.
+	waitSameAsHub(t, w, ada, "acme", adaDir)
 	adaWt := ada.worktree(adaDir, "ada-change")
 	put(t, adaWt, "documents/plan/by-worktree.md", "# By worktree\n")
 	ada.commitAll(adaWt, "add a document from a worktree")
@@ -514,6 +518,7 @@ func keys(m map[string]string) []string {
 // rebase ends in a normal Git conflict that stays in the worktree. The main directory is not
 // touched by it. The agent solves it with plain Git and pushes; everyone ends with the result.
 func TestSyncTwoWritersConflictStaysInTheWorktree(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	ada, robo := w.person("ada", "acme"), w.person("robo", "acme")
 	adaDir, roboDir := ada.clone("artifacts"), robo.clone("artifacts")
@@ -523,7 +528,10 @@ func TestSyncTwoWritersConflictStaysInTheWorktree(t *testing.T) {
 	createDoc(t, w.actor("ada", "acme"), shared, "line one\nline two\nline three\n")
 	waitContent(t, filepath.Join(roboDir, shared), "line one\nline two\nline three\n")
 
-	// Robo starts from this state and commits a change that stays on its computer.
+	// Robo starts from this state (the clone is at main of the hub, not only the file there: the
+	// follower writes the files before it moves the head) and commits a change that stays on its
+	// computer.
+	waitSameAsHub(t, w, robo, "acme", roboDir)
 	wt := robo.worktree(roboDir, "robo-edit")
 	put(t, wt, shared, "line one\nline two by robo\nline three\n")
 	robo.commitAll(wt, "robo changes line two")
@@ -555,6 +563,7 @@ func TestSyncTwoWritersConflictStaysInTheWorktree(t *testing.T) {
 		t.Errorf("conflict markers in the worktree:\n%s", got)
 	}
 	// The main directory of the agent stays clean and has the hub's version; so has the hub.
+	waitSameAsHub(t, w, robo, "acme", roboDir)
 	if status := robo.mustGit(roboDir, "status", "--porcelain"); status != "" {
 		t.Errorf("the main directory of the agent is not clean:\n%s", status)
 	}
@@ -617,6 +626,7 @@ func mustNotContain(t *testing.T, what, text string, words ...string) {
 // Nothing of one tenant (file, path, record, commit, event or error text) shows up in a clone,
 // a follower or an error of the other.
 func TestSyncTwoTenantsNeverLeak(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	type clone struct {
 		p   *person
@@ -730,6 +740,7 @@ func TestSyncTwoTenantsNeverLeak(t *testing.T) {
 // minutes in the artifact repository). A new clone made after all this has no sentence either. The
 // session of acme ends; the session of globex runs over the restart and ends after it.
 func TestSyncSessionsNeverReachTheClones(t *testing.T) {
+	t.Parallel()
 	slow(t) // the followers wait for the restarted hub in real time
 	hubArgs := []string{"-archive-interval", "100ms"}
 	w := newWorld(t, hubArgs...)
@@ -778,7 +789,7 @@ func TestSyncSessionsNeverReachTheClones(t *testing.T) {
 	// Acme ends its session before the restart; globex ends it after.
 	end(w.actor("ada", "acme"))
 	for _, r := range runs {
-		contracttest.WaitArchived(t, w.srv.TenantSessionLogsDir(r.name), "weekly", 30*time.Second, func(a *contracttest.ArchivedSession) bool {
+		contracttest.WaitArchived(t, w.srv.TenantSessionLogsDir(r.name), "weekly", patience, func(a *contracttest.ArchivedSession) bool {
 			return len(a.Events) >= 4
 		})
 		waitContent(t, filepath.Join(r.dir, "documents/before-restart.md"), "# Before the restart of "+r.name+"\n")

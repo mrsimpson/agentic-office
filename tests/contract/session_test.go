@@ -84,7 +84,7 @@ func (m *meeting) stream(pid string) sessionstreamv1connect.SessionStreamService
 }
 
 func (m *meeting) ctx() context.Context {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	m.t.Cleanup(cancel)
 	return ctx
 }
@@ -137,7 +137,7 @@ func (m *meeting) readAll(cursor uint32) []*sessionstreamv1.Event {
 // read subscribes after cursor and reads exactly n events, then closes the stream.
 func (m *meeting) read(cursor uint32, n int) []*sessionstreamv1.Event {
 	m.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	st, err := m.reader.Stream.Subscribe(ctx, &sessionstreamv1.SubscribeRequest{SessionId: m.sid, AfterEventId: cursor})
 	if err != nil {
@@ -536,7 +536,7 @@ func TestSessionResumeFromCursor(t *testing.T) {
 	var cursor uint32
 	chunks := []int{1, 7, 50, 3, 120, 2}
 	for i := 0; ; i++ {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 		st, err := m.reader.Stream.Subscribe(ctx, &sessionstreamv1.SubscribeRequest{SessionId: m.sid, AfterEventId: cursor})
 		if err != nil {
 			t.Fatal(err)
@@ -651,7 +651,7 @@ func TestSessionConcurrentSubscribers(t *testing.T) {
 	var rwg sync.WaitGroup
 	for r := range readers {
 		rwg.Go(func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 			defer cancel()
 			st, err := m.reader.Stream.Subscribe(ctx, &sessionstreamv1.SubscribeRequest{SessionId: m.sid})
 			if err != nil {

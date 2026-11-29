@@ -21,13 +21,13 @@ import (
 
 func removeTenant(t *testing.T, a *contracttest.Actor, id string) error {
 	t.Helper()
-	_, err := a.Tenant.RemoveTenant(ctx10(t), &tenantv1.RemoveTenantRequest{CommandId: coreapi.NewCommandID(), TenantId: id})
+	_, err := a.Tenant.RemoveTenant(testCtx(t), &tenantv1.RemoveTenantRequest{CommandId: coreapi.NewCommandID(), TenantId: id})
 	return err
 }
 
 func tenantList(t *testing.T, a *contracttest.Actor) (map[string]*tenantv1.Tenant, error) {
 	t.Helper()
-	res, err := a.Tenant.ListTenants(ctx10(t), &tenantv1.ListTenantsRequest{})
+	res, err := a.Tenant.ListTenants(testCtx(t), &tenantv1.ListTenantsRequest{})
 	out := map[string]*tenantv1.Tenant{}
 	for _, tn := range res.GetTenants() {
 		out[tn.GetTenantId()] = tn
@@ -46,31 +46,31 @@ func TestTenantsCreateListRemove(t *testing.T) {
 
 	wantCode(t, "create as a user", createTenant(t, ada, "acme", "ada"), connect.CodePermissionDenied)
 	wantCode(t, "create without a token", func() error {
-		_, err := srv.Anonymous(t).Tenant.CreateTenant(ctx10(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(),
+		_, err := srv.Anonymous(t).Tenant.CreateTenant(testCtx(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(),
 			TenantId: "acme", DisplayName: "Acme", FirstAdminUserId: "ada"})
 		return err
 	}(), connect.CodeUnauthenticated)
-	_, err := ada.Tenant.ListTenants(ctx10(t), &tenantv1.ListTenantsRequest{})
+	_, err := ada.Tenant.ListTenants(testCtx(t), &tenantv1.ListTenantsRequest{})
 	wantCode(t, "list as a user", err, connect.CodePermissionDenied)
 	wantCode(t, "remove as a user", removeTenant(t, ada, "acme"), connect.CodePermissionDenied)
 
 	wantCode(t, "bad tenant ID", createTenant(t, admin, "a b", "ada"), connect.CodeInvalidArgument)
 	wantCode(t, "no tenant ID", createTenant(t, admin, "", "ada"), connect.CodeInvalidArgument)
-	_, err = admin.Tenant.CreateTenant(ctx10(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(),
+	_, err = admin.Tenant.CreateTenant(testCtx(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(),
 		TenantId: "acme", FirstAdminUserId: "ada"})
 	wantCode(t, "no display name", err, connect.CodeInvalidArgument)
 	wantCode(t, "first admin who is unknown", createTenant(t, admin, "acme", "nobody"), connect.CodeNotFound)
 	wantCode(t, "first admin who is a system admin", createTenant(t, admin, "acme", contracttest.AdminID), connect.CodeFailedPrecondition)
 
 	req := &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", DisplayName: "Acme", FirstAdminUserId: "ada"}
-	if _, err := admin.Tenant.CreateTenant(ctx10(t), req); err != nil {
+	if _, err := admin.Tenant.CreateTenant(testCtx(t), req); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := admin.Tenant.CreateTenant(ctx10(t), req); err != nil {
+	if _, err := admin.Tenant.CreateTenant(testCtx(t), req); err != nil {
 		t.Fatalf("repeated create with the same command_id: %v", err)
 	}
 	changed := &tenantv1.CreateTenantRequest{CommandId: req.GetCommandId(), TenantId: "acme", DisplayName: "Other", FirstAdminUserId: "ada"}
-	_, err = admin.Tenant.CreateTenant(ctx10(t), changed)
+	_, err = admin.Tenant.CreateTenant(testCtx(t), changed)
 	wantCode(t, "command_id reused for another request", err, connect.CodeAlreadyExists)
 	wantCode(t, "create a tenant that exists", createTenant(t, admin, "acme", "bob"), connect.CodeAlreadyExists)
 
@@ -127,7 +127,7 @@ func TestTenantsSurviveRestart(t *testing.T) {
 	if err := removeTenant(t, admin, "globex"); err != nil {
 		t.Fatal(err)
 	}
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)
@@ -146,7 +146,7 @@ func TestHubRepositoryWithBrokenTenantsStopsTheHub(t *testing.T) {
 	if err := createTenant(t, srv.Admin(t), "acme", "ada"); err != nil {
 		t.Fatal(err)
 	}
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	repo := srv.HubRepoDir()

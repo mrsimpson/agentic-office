@@ -23,6 +23,7 @@ import (
 // CLI. The agent reacts to what it reads in its local log, only with CLI commands. Both local
 // logs end with session.ended and are equal.
 func TestTwoCLIParticipants(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	runtime := filepath.Join(t.TempDir(), "run")
 	envFor := func(key string) []string {
@@ -74,7 +75,7 @@ func TestTwoCLIParticipants(t *testing.T) {
 	}
 	waitFor := func(path, what string, match func(*sessionstreamv1.Event) bool) *sessionstreamv1.Event {
 		t.Helper()
-		deadline := time.Now().Add(10 * time.Second)
+		deadline := time.Now().Add(patience)
 		for time.Now().Before(deadline) {
 			for _, ev := range read(path) {
 				if match(ev) {
@@ -134,7 +135,7 @@ func TestTwoCLIParticipants(t *testing.T) {
 	stage.waitFor(t, "the end on the stage", `data-status="ended"`, "event: end")
 
 	for _, pid := range []int{adaRep, botRep} {
-		deadline := time.Now().Add(10 * time.Second)
+		deadline := time.Now().Add(patience)
 		for syscall.Kill(pid, 0) == nil && !zombie(pid) {
 			if time.Now().After(deadline) {
 				t.Fatalf("replicator %d did not stop after session.ended", pid)

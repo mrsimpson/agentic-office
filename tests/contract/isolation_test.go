@@ -64,14 +64,14 @@ func setUpTwoTenants(t *testing.T, srv *contracttest.Hub) *twoTenants {
 
 func join2(t *testing.T, a *contracttest.Actor, sid string) {
 	t.Helper()
-	if _, err := a.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+	if _, err := a.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatalf("join %s in %s as %s: %v", sid, a.TenantID, a.ParticipantID, err)
 	}
 }
 
 func eventsOf(t *testing.T, a *contracttest.Actor, sid string) []*sessionstreamv1.Event {
 	t.Helper()
-	res, err := a.Stream.GetEvents(ctx10(t), &sessionstreamv1.GetEventsRequest{SessionId: sid, Limit: 1000})
+	res, err := a.Stream.GetEvents(testCtx(t), &sessionstreamv1.GetEventsRequest{SessionId: sid, Limit: 1000})
 	if err != nil {
 		t.Fatalf("events of %s in %s: %v", sid, a.TenantID, err)
 	}
@@ -86,7 +86,7 @@ func TestTenantsAreSeparated(t *testing.T) {
 
 	join2(t, m.ada, "weekly")
 	join2(t, m.bob, "weekly")
-	if _, err := m.cyGlobex.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()}); err != nil {
+	if _, err := m.cyGlobex.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatal(err)
 	}
 	// Acme has Ada's join only; Globex has Bob's and Cy's. Cy is not in the session of Acme.
@@ -98,7 +98,7 @@ func TestTenantsAreSeparated(t *testing.T) {
 	}
 	// Cy is a member of Acme but took part only in the session of Globex: the session of Acme
 	// does not exist for Cy (the rule of the session stream).
-	_, err := m.cyAcme.Stream.GetEvents(ctx10(t), &sessionstreamv1.GetEventsRequest{SessionId: "weekly"})
+	_, err := m.cyAcme.Stream.GetEvents(testCtx(t), &sessionstreamv1.GetEventsRequest{SessionId: "weekly"})
 	wantCode(t, "session of acme, read by Cy", err, connect.CodeNotFound)
 
 	recordDecision(t, m.ada, "Acme ships.", "weekly")
@@ -108,10 +108,10 @@ func TestTenantsAreSeparated(t *testing.T) {
 	if got := listDecisions(t, m.bob, &decisionv1.ListDecisionsRequest{}); len(got) != 0 {
 		t.Fatalf("decisions of globex: %v", got)
 	}
-	if res, err := m.cyGlobex.Note.ListNotes(ctx10(t), &notev1.ListNotesRequest{}); err != nil || len(res.GetNotes()) != 0 {
+	if res, err := m.cyGlobex.Note.ListNotes(testCtx(t), &notev1.ListNotesRequest{}); err != nil || len(res.GetNotes()) != 0 {
 		t.Fatalf("notes of globex read by Cy: %v, %v", res, err)
 	}
-	if res, err := m.bob.Task.ListTasks(ctx10(t), &taskv1.ListTasksRequest{}); err != nil || len(res.GetTasks()) != 0 {
+	if res, err := m.bob.Task.ListTasks(testCtx(t), &taskv1.ListTasksRequest{}); err != nil || len(res.GetTasks()) != 0 {
 		t.Fatalf("tasks of globex: %v, %v", res, err)
 	}
 	// The deck IDs count in each tenant: slides/1 is another deck in Globex.
@@ -119,10 +119,10 @@ func TestTenantsAreSeparated(t *testing.T) {
 	if acmeDeck.GetId() != "slides/1" || globexDeck.GetId() != "slides/1" {
 		t.Fatalf("deck IDs: %s and %s, want slides/1 in both", acmeDeck.GetId(), globexDeck.GetId())
 	}
-	if res, err := m.cyAcme.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "slides/1"}); err != nil || res.GetDeck().GetTitle() != "Acme deck" {
+	if res, err := m.cyAcme.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/1"}); err != nil || res.GetDeck().GetTitle() != "Acme deck" {
 		t.Fatalf("slides/1 of acme: %v, %v", res, err)
 	}
-	if res, err := m.cyGlobex.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "slides/1"}); err != nil || res.GetDeck().GetTitle() != "Globex deck" {
+	if res, err := m.cyGlobex.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/1"}); err != nil || res.GetDeck().GetTitle() != "Globex deck" {
 		t.Fatalf("slides/1 of globex: %v, %v", res, err)
 	}
 	// Cy sees each tenant's own records.
@@ -137,7 +137,7 @@ func TestTenantAccess(t *testing.T) {
 	t.Parallel()
 	m := newTwoTenants(t)
 	join := func(a *contracttest.Actor) error {
-		_, err := a.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
+		_, err := a.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
 		return err
 	}
 	as := func(u *contracttest.Actor, tenant string) *contracttest.Actor {
@@ -149,21 +149,21 @@ func TestTenantAccess(t *testing.T) {
 	wantCode(t, "a tenant nobody has", join(as(m.bobKey, "nowhere")), connect.CodeNotFound)
 	wantCode(t, "no tenant named", join(m.bobKey), connect.CodeInvalidArgument)
 	wantCode(t, "bob reads decisions of acme", func() error {
-		_, err := as(m.bobKey, "acme").Decision.ListDecisions(ctx10(t), &decisionv1.ListDecisionsRequest{})
+		_, err := as(m.bobKey, "acme").Decision.ListDecisions(testCtx(t), &decisionv1.ListDecisionsRequest{})
 		return err
 	}(), connect.CodeNotFound)
 	wantCode(t, "bob creates a stage link for acme", func() error {
-		_, err := as(m.bobKey, "acme").Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
+		_, err := as(m.bobKey, "acme").Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
 		return err
 	}(), connect.CodeNotFound)
 	// The answers for a tenant that exists and one that does not are the same.
-	_, errExists := as(m.bobKey, "acme").Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: "x"})
-	_, errMissing := as(m.bobKey, "nowhere").Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: "x"})
+	_, errExists := as(m.bobKey, "acme").Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: "x"})
+	_, errMissing := as(m.bobKey, "nowhere").Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: "x"})
 	if connect.CodeOf(errExists) != connect.CodeOf(errMissing) || errExists.Error() != errMissing.Error() {
 		t.Fatalf("answers differ: %v and %v", errExists, errMissing)
 	}
 	// The user API and the tenant API need no tenant.
-	if _, err := m.bobKey.User.ListMemberships(ctx10(t), &userv1.ListMembershipsRequest{TenantId: "globex"}); err != nil {
+	if _, err := m.bobKey.User.ListMemberships(testCtx(t), &userv1.ListMembershipsRequest{TenantId: "globex"}); err != nil {
 		t.Fatalf("user API without a tenant: %v", err)
 	}
 
@@ -185,12 +185,12 @@ func TestStageLinkBelongsToTheTenant(t *testing.T) {
 	join2(t, m.ada, "weekly")
 	join2(t, m.bob, "weekly")
 	m.srv.Participant(t, "viewer", "Viewer", human)
-	link, err := m.ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()})
+	link, err := m.ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	stage := m.srv.WithToken(t, stageToken(t, link.GetUrl()))
-	st, err := stage.Stream.Subscribe(ctx10(t), &sessionstreamv1.SubscribeRequest{SessionId: "weekly"})
+	st, err := stage.Stream.Subscribe(testCtx(t), &sessionstreamv1.SubscribeRequest{SessionId: "weekly"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestStageLinkBelongsToTheTenant(t *testing.T) {
 	if err := removeTenant(t, m.srv.Admin(t), "acme"); err != nil {
 		t.Fatal(err)
 	}
-	_, err = stage.Stream.GetEvents(ctx10(t), &sessionstreamv1.GetEventsRequest{SessionId: "weekly"})
+	_, err = stage.Stream.GetEvents(testCtx(t), &sessionstreamv1.GetEventsRequest{SessionId: "weekly"})
 	wantCode(t, "stage link of a removed tenant", err, connect.CodeUnauthenticated)
 }
 
@@ -227,8 +227,8 @@ func TestTenantContentLivesInTheTenantRepository(t *testing.T) {
 	recordDecision(t, m.bob, "Globex waits.", "")
 	createTask(t, m.bob, &taskv1.CreateTaskRequest{Title: "Globex task"})
 	render(t, m.ada, &slidesv1.RenderDeckRequest{Title: "Acme deck", Slides: []*slidesv1.Slide{{Title: "Acme"}}})
-	contracttest.WaitArchived(t, m.srv.TenantSessionLogsDir("acme"), "weekly", 20*time.Second, func(a *contracttest.ArchivedSession) bool { return len(a.Events) == 1 })
-	contracttest.WaitArchived(t, m.srv.TenantSessionLogsDir("globex"), "weekly", 20*time.Second, func(a *contracttest.ArchivedSession) bool { return len(a.Events) == 1 })
+	contracttest.WaitArchived(t, m.srv.TenantSessionLogsDir("acme"), "weekly", patience, func(a *contracttest.ArchivedSession) bool { return len(a.Events) == 1 })
+	contracttest.WaitArchived(t, m.srv.TenantSessionLogsDir("globex"), "weekly", patience, func(a *contracttest.ArchivedSession) bool { return len(a.Events) == 1 })
 
 	read := func(tenant string) string {
 		return contracttest.AllText(t, m.srv.TenantRepoDir(tenant))

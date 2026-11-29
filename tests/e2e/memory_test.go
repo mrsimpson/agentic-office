@@ -52,6 +52,7 @@ func ctx60(t *testing.T) context.Context {
 }
 
 func TestQualitySessionMemory(t *testing.T) {
+	t.Parallel()
 	const sessions, utterances, textBytes = 60, 200, 4096
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "100ms")
 	ada := srv.Participant(t, "ada", "Ada", identityv1.ActorKind_ACTOR_KIND_HUMAN)
@@ -74,7 +75,7 @@ func TestQualitySessionMemory(t *testing.T) {
 			t.Fatalf("import %d: %v", i, err)
 		}
 	}
-	deadline := time.Now().Add(60 * time.Second)
+	deadline := time.Now().Add(patience)
 	for strings.Count(srv.Stderr(), "left memory") < sessions {
 		if time.Now().After(deadline) {
 			t.Fatalf("%d of %d sessions left memory", strings.Count(srv.Stderr(), "left memory"), sessions)

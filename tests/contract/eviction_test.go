@@ -30,7 +30,7 @@ func leftMemory(srv *contracttest.Hub, sid string) int {
 // waitLeftMemory waits until the hub has taken the session out of memory n times.
 func waitLeftMemory(t *testing.T, srv *contracttest.Hub, sid string, n int) {
 	t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(patience)
 	for leftMemory(srv, sid) < n {
 		if time.Now().After(deadline) {
 			t.Fatalf("session %q did not leave memory %d times:\n%s", sid, n, srv.Stderr())
@@ -152,7 +152,7 @@ func TestRestartLeavesEndedSessionsInTheArchive(t *testing.T) {
 	open := &meeting{t: t, srv: m.srv, sid: "open-" + coreapi.NewCommandID(), actors: m.actors, reader: m.reader}
 	open.join("Bea", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	open.say("bea", "Still talking.")
-	contracttest.WaitArchived(t, m.srv.SessionLogsDir(), open.sid, 20*time.Second, func(a *contracttest.ArchivedSession) bool { return len(a.Events) == 2 })
+	contracttest.WaitArchived(t, m.srv.SessionLogsDir(), open.sid, patience, func(a *contracttest.ArchivedSession) bool { return len(a.Events) == 2 })
 
 	if code, err := m.srv.Stop(10 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)

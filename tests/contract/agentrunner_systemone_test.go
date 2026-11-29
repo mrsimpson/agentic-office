@@ -15,7 +15,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
@@ -212,7 +211,7 @@ func TestAgentRunnerDecisionModelFallback(t *testing.T) {
 	mt := newMeetingWithRunner(t, nil, "--wake", "decision-model", "--decide-url", s1.srv.URL, "--decide-model", "jev-latest")
 	failures := func(n int) {
 		t.Helper()
-		waitUntil(t, 20*time.Second, fmt.Sprintf("%d failures logged", n), func() bool {
+		waitUntil(t, patience, fmt.Sprintf("%d failures logged", n), func() bool {
 			return strings.Count(mt.runner.Stderr(), "the decision model failed (") == n
 		})
 	}

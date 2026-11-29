@@ -473,8 +473,8 @@ detect the language.
 The models are stored in `~/.local/share/agentic-office/models/` (or
 `$XDG_DATA_HOME/agentic-office/models/`). The client checks the SHA-256 of each download. If your
 network blocks the download, fetch the files elsewhere and set `OFFICE_MODEL_URL` to a mirror that
-holds them; `office help models download` names the files. `make models` fetches `small` and the
-VAD model for developers.
+holds them; `office help models download` names the files. `make models` fetches `small`, the
+VAD model and the speaker model of the voice print for developers.
 
 ### Teach the client your words
 

@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +23,7 @@ import (
 // no internet. A file with another checksum is thrown away. A model that the user chose and that
 // is missing is an error, not a download.
 func TestEarsDownloadMissingModels(t *testing.T) {
+	t.Parallel()
 	var whisperFile, vadFile string
 	for _, kv := range earsModels(t) {
 		k, v, _ := strings.Cut(kv, "=")
@@ -51,7 +54,7 @@ func TestEarsDownloadMissingModels(t *testing.T) {
 		env := append(m.user("ada", "human", m.srv.URL), noModels...)
 		env = append(env, "XDG_DATA_HOME="+data, "OFFICE_MODEL_URL="+mirror.URL+"/good")
 		e := m.startEars(env, "--wav", testWAV)
-		e.wait("listening", 1, 120*time.Second)
+		e.wait("listening", 1, patience)
 		e.quit()
 		dir := filepath.Join(data, "agentic-office", "models")
 		for _, f := range []struct{ name, src string }{{"ggml-small.bin", whisperFile}, {"ggml-silero-v6.2.0.bin", vadFile}} {
@@ -92,7 +95,7 @@ func TestEarsDownloadMissingModels(t *testing.T) {
 		env := append(m.user("ada", "human", m.srv.URL), noModels...)
 		env = append(env, "XDG_DATA_HOME="+data, "OFFICE_MODEL_URL="+mirror.URL+"/good",
 			"OFFICE_VAD_MODEL="+filepath.Join(data, "missing.bin"))
-		_, errOut, code := contracttest.Run(t, "office", env, "meeting", "join", m.sid, "--wav", testWAV)
+		_, errOut, code := contracttest.Run(t, "office", env, noHostVoicePrint(env, []string{"meeting", "join", m.sid, "--wav", testWAV})...)
 		if code == 0 || !strings.Contains(errOut, "missing.bin not found") {
 			t.Fatalf("join with a missing chosen model: exit %d, %q", code, errOut)
 		}
@@ -102,10 +105,77 @@ func TestEarsDownloadMissingModels(t *testing.T) {
 	})
 }
 
+// Several office processes that start for the first time together and need the same missing model
+// all succeed: each download has its own temporary file, so none removes or overwrites the file of
+// another. The mirror holds every response until all processes have asked, so the downloads
+// overlap for certain. Only the small VAD model is downloaded; a Whisper model that exists is chosen.
+func TestEarsConcurrentDownloadsOfOneModel(t *testing.T) {
+	t.Parallel()
+	var whisperFile, vadFile string
+	for _, kv := range earsModelFiles(t) {
+		k, v, _ := strings.Cut(kv, "=")
+		switch k {
+		case "OFFICE_WHISPER_MODEL":
+			whisperFile = v
+		case "OFFICE_VAD_MODEL":
+			vadFile = v
+		}
+	}
+	const processes = 5
+	var mu sync.Mutex
+	asked := 0
+	all := make(chan struct{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ggml-silero-v6.2.0.bin", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked++
+		if asked == processes {
+			close(all)
+		}
+		mu.Unlock()
+		select {
+		case <-all:
+		case <-r.Context().Done():
+			return
+		}
+		http.ServeFile(w, r, vadFile)
+	})
+	mirror := httptest.NewServer(mux)
+	t.Cleanup(mirror.Close)
+
+	data := t.TempDir()
+	env := []string{"OFFICE_WHISPER_MODEL=" + whisperFile, "OFFICE_VAD_MODEL=", "OFFICE_WHISPER_GPU=0", "OFFICE_WHISPER_LANGUAGE=",
+		"XDG_DATA_HOME=" + data, "OFFICE_MODEL_URL=" + mirror.URL, "NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1"}
+	var ps []*contracttest.Process
+	for range processes {
+		ps = append(ps, contracttest.Start(t, "office", env, "models", "download"))
+	}
+	for i, p := range ps {
+		select {
+		case <-p.Done():
+		case <-time.After(patience):
+			t.Fatalf("process %d did not end (%d of %d asked the mirror)\n%s", i, asked, processes, p.Stderr())
+		}
+		if code := p.Cmd.ProcessState.ExitCode(); code != 0 {
+			t.Errorf("process %d: exit %d\n%s", i, code, p.Stderr())
+		}
+	}
+	dir := filepath.Join(data, "agentic-office", "models")
+	got, err1 := os.ReadFile(filepath.Join(dir, "ggml-silero-v6.2.0.bin"))
+	want, err2 := os.ReadFile(vadFile)
+	if err1 != nil || err2 != nil || !bytes.Equal(got, want) {
+		t.Errorf("the model in the model directory: %v, %v, %d bytes, want %d", err1, err2, len(got), len(want))
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*.part")); len(left) != 0 {
+		t.Errorf("temporary files left: %v", left)
+	}
+}
+
 // office models list shows which speech model join would use. The best model for the language,
 // unless --fast, or there is no GPU (then the fast model, with a note), or a model is chosen by
 // name or as a file. No model is downloaded and no hub is needed.
 func TestModelSelection(t *testing.T) {
+	t.Parallel()
 	base := []string{"OFFICE_WHISPER_MODEL=", "OFFICE_WHISPER_LANGUAGE=", "XDG_DATA_HOME=" + t.TempDir()}
 	for _, c := range []struct {
 		name     string
@@ -170,8 +240,9 @@ func TestModelSelection(t *testing.T) {
 // its SHA-256. A mirror with wrong files shows which file was asked for, without a download of
 // a large model.
 func TestModelDownloadChoice(t *testing.T) {
+	t.Parallel()
 	var whisperFile, vadFile string
-	for _, kv := range earsModels(t) {
+	for _, kv := range earsModelFiles(t) {
 		k, v, _ := strings.Cut(kv, "=")
 		switch k {
 		case "OFFICE_WHISPER_MODEL":
@@ -233,28 +304,19 @@ func TestModelDownloadChoice(t *testing.T) {
 }
 
 // join uses the model that the options choose: the best one for the language with a GPU, the
-// fast one with --fast or without a GPU (and says so). A file in the model directory stands in
-// for the large model, so nothing large is downloaded.
+// fast one with --fast or without a GPU (and says so). Files in the model directory stand in for
+// the models, so nothing is downloaded. The test checks the choice, not the speech: the ears have
+// the stand-in for Whisper, which needs no model file.
 func TestEarsChooseModel(t *testing.T) {
-	var whisperFile, vadFile string
-	for _, kv := range earsModels(t) {
-		k, v, _ := strings.Cut(kv, "=")
-		switch k {
-		case "OFFICE_WHISPER_MODEL":
-			whisperFile = v
-		case "OFFICE_VAD_MODEL":
-			vadFile = v
-		}
-	}
+	t.Parallel()
+	fake := fakeEnv(t, testSentences(t)...)
 	data := t.TempDir()
 	dir := filepath.Join(data, "agentic-office", "models")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{"ggml-small.bin", "ggml-large-v3-turbo-german.bin"} {
-		if err := os.Symlink(whisperFile, filepath.Join(dir, f)); err != nil {
-			t.Fatal(err)
-		}
+		writeFile(t, filepath.Join(dir, f), "a stand-in for the model file\n")
 	}
 	for _, c := range []struct {
 		name, gpu string
@@ -268,10 +330,10 @@ func TestEarsChooseModel(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m := newMeeting(t)
-			env := append(m.user("ada", "human", m.srv.URL), "XDG_DATA_HOME="+data, "OFFICE_WHISPER_MODEL=",
-				"OFFICE_WHISPER_LANGUAGE=", "OFFICE_VAD_MODEL="+vadFile, "OFFICE_WHISPER_GPU="+c.gpu)
+			env := append(append(m.user("ada", "human", m.srv.URL), fake...), "XDG_DATA_HOME="+data, "OFFICE_WHISPER_MODEL=",
+				"OFFICE_WHISPER_LANGUAGE=", "OFFICE_WHISPER_GPU="+c.gpu)
 			e := m.startEars(env, append([]string{"--wav", testWAV}, c.args...)...)
-			l := e.wait("listening", 1, 120*time.Second)[0]
+			l := e.wait("listening", 1, patience)[0]
 			e.quit()
 			if filepath.Base(l.Model) != c.model || l.Language != "de" {
 				t.Errorf("listening with %s, language %q; want %s, de", l.Model, l.Language, c.model)

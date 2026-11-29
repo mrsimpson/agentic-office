@@ -180,7 +180,7 @@ func TestArtifactChangesGoneFollowerDoesNotDisturb(t *testing.T) {
 	p.commitFile("docs/a.md", "a")
 	p.mustPush()
 	wantEvent(t, "push", other.next(t), change(changesv1.ChangeKind_CHANGE_KIND_CREATED, "docs/a.md", versionIn(t, p, "docs/a.md")))
-	res, err := ada.Document.CreateDocument(ctx10(t), &documentv1.CreateDocumentRequest{Path: "documents/b.md", Content: "b", CommandId: coreapi.NewCommandID()})
+	res, err := ada.Document.CreateDocument(testCtx(t), &documentv1.CreateDocumentRequest{Path: "documents/b.md", Content: "b", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

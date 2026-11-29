@@ -13,7 +13,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
@@ -217,7 +216,7 @@ var previewListening = regexp.MustCompile(`preview listening on (http://\S+)`)
 func TestPreviewServesStageAndPortal(t *testing.T) {
 	t.Parallel()
 	p := contracttest.Start(t, "office-hub", previewEnv, "preview", "-addr", "127.0.0.1:0", "-src", filepath.Join("..", ".."))
-	base := p.WaitStderr(t, previewListening, 20*time.Second)
+	base := p.WaitStderr(t, previewListening, patience)
 	get := func(path string) (*http.Response, string) {
 		t.Helper()
 		res, err := http.Get(base + path)
