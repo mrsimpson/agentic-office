@@ -56,7 +56,7 @@ const syncDeadline = 120 * time.Second
 
 func syncCtx(t *testing.T) context.Context {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	t.Cleanup(cancel)
 	return ctx
 }
@@ -789,7 +789,7 @@ func TestSyncSessionsNeverReachTheClones(t *testing.T) {
 	// Acme ends its session before the restart; globex ends it after.
 	end(w.actor("ada", "acme"))
 	for _, r := range runs {
-		contracttest.WaitArchived(t, w.srv.TenantSessionLogsDir(r.name), "weekly", 30*time.Second, func(a *contracttest.ArchivedSession) bool {
+		contracttest.WaitArchived(t, w.srv.TenantSessionLogsDir(r.name), "weekly", patience, func(a *contracttest.ArchivedSession) bool {
 			return len(a.Events) >= 4
 		})
 		waitContent(t, filepath.Join(r.dir, "documents/before-restart.md"), "# Before the restart of "+r.name+"\n")

@@ -60,7 +60,7 @@ func TestAgentThroughMCP(t *testing.T) {
 	// The agent's MCP client starts "office mcp".
 	cmd := exec.Command(contracttest.Binary(t, "office"), "mcp")
 	cmd.Env = append(contracttest.Environ(), bot...)
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "agent", Version: "1"}, nil).Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
 	if err != nil {
@@ -114,7 +114,7 @@ func TestAgentThroughMCP(t *testing.T) {
 		if err != nil || ev.GetType() != events.TurnEnd || ev.GetTurnEnd().GetParticipantId() != "ada" {
 			t.Fatalf("the filter woke the agent with %q (%v)", line, err)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(patience):
 		t.Fatal("the agent's filter did not see turn.end")
 	}
 	// The agent reads the context before the turn.end from the file, then answers.
@@ -129,7 +129,7 @@ func TestAgentThroughMCP(t *testing.T) {
 
 	// Ada reads the answer in her own log.
 	wantID := uint32(answer["event"].(map[string]any)["id"].(float64))
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(patience)
 	for {
 		found := false
 		ab, _ := os.ReadFile(adaLog)
@@ -152,7 +152,7 @@ func TestAgentThroughMCP(t *testing.T) {
 
 	office(ada, "meeting", "end")
 	// Both logs end with session.ended and are equal.
-	deadline = time.Now().Add(10 * time.Second)
+	deadline = time.Now().Add(patience)
 	for {
 		a, _ := os.ReadFile(adaLog)
 		bb, _ := os.ReadFile(botLog)

@@ -75,7 +75,7 @@ func TestQualitySessionMemory(t *testing.T) {
 			t.Fatalf("import %d: %v", i, err)
 		}
 	}
-	deadline := time.Now().Add(60 * time.Second)
+	deadline := time.Now().Add(patience)
 	for strings.Count(srv.Stderr(), "left memory") < sessions {
 		if time.Now().After(deadline) {
 			t.Fatalf("%d of %d sessions left memory", strings.Count(srv.Stderr(), "left memory"), sessions)

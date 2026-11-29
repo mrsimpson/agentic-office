@@ -14,16 +14,22 @@ WHISPER_BUILD := $(WHISPER_DIR)/build_go
 export CGO_CFLAGS := -O2 -g -I$(WHISPER_DIR)/include -I$(WHISPER_DIR)/ggml/include
 export CGO_LDFLAGS := -O2 -g -L$(WHISPER_BUILD)/src -L$(WHISPER_BUILD)/ggml/src -L$(WHISPER_BUILD)/ggml/src/ggml-metal -L$(WHISPER_BUILD)/ggml/src/ggml-blas
 
-# Models of the ears: a multilingual Whisper model and the Silero VAD model.
+# Models of the ears: a multilingual Whisper model, the Silero VAD model and the speaker model.
 MODEL_DIR ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/agentic-office/models
 
-.PHONY: all build arch test contract e2e e2e-all e2e-vet performance ui-dev ui-preview ui-dev-db ui-preview-db ui-db-theme ui-css docs docs-serve lint generate check-generated whisper models clean
+.PHONY: all build build-fake arch test contract e2e e2e-all e2e-vet performance ui-dev ui-preview ui-dev-db ui-preview-db ui-db-theme ui-css docs docs-serve lint generate check-generated whisper models clean
 all: build
 
 build:
 	$(GO) build ./...
 	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN)/office-hub ./hub
 	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN)/office ./client
+
+# office-fakewhisper is "office" with a stand-in for Whisper, for the end-to-end tests only (build
+# tag fakewhisper): it returns the sentences of the text file in OFFICE_FAKE_TRANSCRIPT. The binary
+# office has no such hook.
+build-fake:
+	$(GO) build -tags fakewhisper -ldflags "$(LDFLAGS)" -o $(BIN)/office-fakewhisper ./client
 
 # Architecture test: the code follows the building blocks and interfaces of docs/architecture/
 # (concept-module-boundaries). Needs Node.js for the arc42 CLI.
@@ -45,15 +51,16 @@ contract: build
 # runs every end-to-end test; the CI uses it. RUN selects tests by name, slow ones included, for
 # example make e2e RUN=TestEarsPause.
 E2E_FLAGS = -tags e2e -count=1 -v
-e2e: build e2e-vet
+e2e: build build-fake e2e-vet
 	OFFICE_BIN_DIR=$(BIN) $(GO) test $(E2E_FLAGS) $(if $(RUN),-run '$(RUN)',-short) ./tests/e2e/...
 
-e2e-all: build e2e-vet
+e2e-all: build build-fake e2e-vet
 	OFFICE_BIN_DIR=$(BIN) $(GO) test $(E2E_FLAGS) $(if $(RUN),-run '$(RUN)') ./tests/e2e/...
 
 e2e-vet:
 	$(GO) vet -tags e2e ./tests/e2e/...
 	$(GO) vet -tags e2e,performance ./tests/e2e/...
+	$(GO) vet -tags fakewhisper ./client/ears/...
 
 # Performance tests: the quality scenarios with their timing criteria and their full lengths (30
 # minutes of speech, a network drop of 60 s). Build tags e2e and performance. Run them on the
@@ -191,11 +198,15 @@ whisper: third_party/whisper.cpp
 	touch $(WHISPER_BUILD)/.native-$(WHISPER_NATIVE)
 	cmake --build $(WHISPER_BUILD) -j --target whisper
 
-# Downloads the models into MODEL_DIR (from Hugging Face), if they are not there yet.
-models: third_party/whisper.cpp
+# Downloads the models into MODEL_DIR (from Hugging Face), if they are not there yet: Whisper small
+# and the VAD model with the scripts of whisper.cpp, the speaker model of the voice print with
+# the office itself (it knows the source and the checksum; the end-to-end tests never download).
+# MODEL_DIR must be <data dir>/agentic-office/models. Needs whisper.cpp built (make whisper).
+models: third_party/whisper.cpp build
 	mkdir -p $(MODEL_DIR)
 	test -f $(MODEL_DIR)/ggml-small.bin || sh $(WHISPER_DIR)/models/download-ggml-model.sh small $(MODEL_DIR)
 	test -f $(MODEL_DIR)/ggml-silero-v6.2.0.bin || sh $(WHISPER_DIR)/models/download-vad-model.sh silero-v6.2.0 $(MODEL_DIR)
+	XDG_DATA_HOME=$(abspath $(MODEL_DIR)/../..) $(BIN)/office models download speaker-wespeaker-resnet34
 
 clean:
 	rm -rf $(BIN)

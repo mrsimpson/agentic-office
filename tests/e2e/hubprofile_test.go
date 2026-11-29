@@ -107,7 +107,7 @@ func TestTwoHubsWithProfiles(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = syscall.Kill(joined.ReplicatorPID, syscall.SIGKILL) })
 	ok(nil, "say", "Hello from hub two.")
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(patience)
 	for {
 		b, _ := os.ReadFile(joined.LogPath)
 		if strings.Contains(string(b), "Hello from hub two.") {

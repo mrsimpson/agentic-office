@@ -88,8 +88,9 @@ func (l latencies) summary() string {
 }
 
 // speechWAV writes a WAV file with the three test sentences in a loop, 1.2 s apart, until it is
-// at least d long. It returns the path and the expected test sentence of each utterance.
-func speechWAV(t *testing.T, d time.Duration) (string, []int, time.Duration) {
+// at least d long. It returns the path, the expected test sentence of each utterance, the length
+// of the audio and the text of each utterance in order (for the stand-in for Whisper).
+func speechWAV(t *testing.T, d time.Duration) (string, []int, time.Duration, []string) {
 	t.Helper()
 	s := readPCM(t, testWAV).sentences()
 	if len(s) != 3 {
@@ -105,7 +106,7 @@ func speechWAV(t *testing.T, d time.Duration) (string, []int, time.Duration) {
 	}
 	path := filepath.Join(t.TempDir(), "speech.wav")
 	join(s[0].rate, gap, parts...).writeWAV(t, path)
-	return path, want, total
+	return path, want, total, pick(testSentences(t), want...)
 }
 
 // checkSent checks the utterances of Ada in a log against the final reports of the ears: the
@@ -241,7 +242,7 @@ func (s *stageEvents) waitCapture(t *testing.T, participant, status string, from
 	t.Helper()
 	re := regexp.MustCompile(`<li [^>]*data-participant="` + regexp.QuoteMeta(participant) + `"[^>]*data-capture="` +
 		regexp.QuoteMeta(status) + `"`)
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(patience)
 	for {
 		s.mu.Lock()
 		evs := slices.Clone(s.evs)
@@ -265,8 +266,9 @@ func (s *stageEvents) waitCapture(t *testing.T, participant, status string, from
 func TestQualitySpeech(t *testing.T) {
 	t.Parallel()
 	slow(t)
-	models := earsModels(t)
 	speech := qsDuration(t, "QS_SPEECH_DURATION", 60*time.Second)
+	wav, want, audioLen, lines := speechWAV(t, speech)
+	models := fakeSpeech(t, lines...)
 	m := newMeeting(t)
 	proxy := contracttest.StartDecryptingProxy(t, m.srv.URL, m.srv.CertFile, filepath.Join(m.srv.DataDir, "tls.key"))
 	ada := append(m.user("ada", "human", proxy.URL), models...)
@@ -277,7 +279,6 @@ func TestQualitySpeech(t *testing.T) {
 	bot := watchLog(t, v["logPath"].(string))
 	stage := openStageEvents(t, m.srv, m.office(append(botEnv, "OFFICE_SESSION="+m.sid), "stage", "link")["url"].(string))
 
-	wav, want, audioLen := speechWAV(t, speech)
 	t.Logf("Ada speaks %d sentences, %v of audio", len(want), audioLen.Round(time.Second))
 
 	// Stage: Ada joins with ears and is shown as captured.
@@ -291,7 +292,7 @@ func TestQualitySpeech(t *testing.T) {
 		shown.Sub(joinResp).Round(time.Millisecond), shown.Sub(joinStart).Round(time.Millisecond))
 
 	e.wait("done", 1, audioLen+2*time.Minute)
-	got, at := bot.waitUtterances(t, "ada", len(want), 10*time.Second)
+	got, at := bot.waitUtterances(t, "ada", len(want), patience)
 	finals, sent := e.ofType("final"), e.ofType("sent")
 	misses := checkSent(t, got, finals, want)
 	logAt := map[string]time.Time{}
@@ -311,7 +312,7 @@ func TestQualitySpeech(t *testing.T) {
 		seen := e.waitViewAfter("sent "+cmd, 0, func(v map[string]any) bool {
 			c, st := utteranceStatus(v)
 			return c == cmd && st == "sent"
-		}, 5*time.Second)
+		}, patience)
 		sentLat = append(sentLat, seen.Sub(*s.SubmittedAt))
 	}
 
@@ -324,7 +325,7 @@ func TestQualitySpeech(t *testing.T) {
 		seen := e.waitViewAfter("off_the_record", i, func(v map[string]any) bool {
 			_, st := utteranceStatus(v)
 			return st == "off_the_record"
-		}, 5*time.Second)
+		}, patience)
 		otrLat = append(otrLat, seen.Sub(pressed))
 	}
 
@@ -338,7 +339,7 @@ func TestQualitySpeech(t *testing.T) {
 			e.key("p")
 			shown := stage.waitCapture(t, "ada", status, pressed)
 			stageLat, stageLatStart = append(stageLat, shown.Sub(pressed)), append(stageLatStart, shown.Sub(pressed))
-			inView := e.waitViewAfter(status, i, func(v map[string]any) bool { return v["paused"] == (status == "paused") }, 5*time.Second)
+			inView := e.waitViewAfter(status, i, func(v map[string]any) bool { return v["paused"] == (status == "paused") }, patience)
 			pauseViewLat = append(pauseViewLat, inView.Sub(pressed))
 		}
 	}
@@ -442,8 +443,9 @@ func (e *ears) viewSnapshot() []map[string]any {
 func TestQualityResumeAfterDrop(t *testing.T) {
 	t.Parallel()
 	slow(t)
-	models := earsModels(t)
 	drop := qsDuration(t, "QS_DROP_DURATION", 10*time.Second)
+	wav, want, audioLen, lines := speechWAV(t, drop+15*time.Second)
+	models := fakeSpeech(t, lines...)
 	m := newMeeting(t)
 	proxy := contracttest.StartProxy(t, m.srv.URL)
 	ada := append(m.user("ada", "human", proxy.URL), models...)
@@ -453,10 +455,9 @@ func TestQualityResumeAfterDrop(t *testing.T) {
 	bot := watchLog(t, v["logPath"].(string))
 
 	// Speech for the first sentence, the drop, and a few sentences after it.
-	wav, want, audioLen := speechWAV(t, drop+15*time.Second)
 	e := m.startEars(ada, "--wav", wav)
 	adaLog := watchLog(t, filepath.Join(m.runtime, m.sid, "ada.jsonl"))
-	e.wait("sent", 1, 30*time.Second)
+	e.wait("sent", 1, patience)
 	proxy.Cut()
 	cutAt := time.Now()
 
@@ -485,7 +486,7 @@ func TestQualityResumeAfterDrop(t *testing.T) {
 		}
 		return n
 	}
-	for deadline := time.Now().Add(5 * time.Second); botUtts() < says; {
+	for deadline := time.Now().Add(patience); botUtts() < says; {
 		if time.Now().After(deadline) {
 			t.Fatalf("the bot's log has %d of its %d utterances", botUtts(), says)
 		}
@@ -501,10 +502,10 @@ func TestQualityResumeAfterDrop(t *testing.T) {
 		queued, missed)
 
 	// Catch-up: Ada's log has every event up to the restore and her queued utterances.
-	sent := e.wait("sent", finalsAtRestore, 30*time.Second)
+	sent := e.wait("sent", finalsAtRestore, patience)
 	lastQueued := sent[finalsAtRestore-1].EventID
 	var missedAt, queuedAt time.Time
-	for deadline := time.Now().Add(30 * time.Second); missedAt.IsZero() || queuedAt.IsZero(); {
+	for deadline := time.Now().Add(patience); missedAt.IsZero() || queuedAt.IsZero(); {
 		a, aAt := adaLog.events()
 		for i, ev := range a {
 			if missedAt.IsZero() && ev.GetId() >= missedUpTo {
@@ -526,7 +527,7 @@ func TestQualityResumeAfterDrop(t *testing.T) {
 
 	// The rest of the speech; then both logs must be equal.
 	e.wait("done", 1, audioLen+2*time.Minute)
-	got, _ := bot.waitUtterances(t, "ada", len(want), 10*time.Second)
+	got, _ := bot.waitUtterances(t, "ada", len(want), patience)
 	finals := e.ofType("final")
 	misses := checkSent(t, got, finals, want)
 	dupResends := 0
@@ -537,7 +538,7 @@ func TestQualityResumeAfterDrop(t *testing.T) {
 	}
 	evs, _ = bot.events()
 	last := evs[len(evs)-1].GetId()
-	for deadline := time.Now().Add(10 * time.Second); ; {
+	for deadline := time.Now().Add(patience); ; {
 		a, _ := adaLog.events()
 		if len(a) > 0 && a[len(a)-1].GetId() >= last {
 			break

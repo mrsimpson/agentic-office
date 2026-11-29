@@ -24,7 +24,7 @@ func TestSmoke(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", identityv1.ActorKind_ACTOR_KIND_HUMAN)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 	if res, err := ada.Commands.Join(ctx, &sessioncommandsv1.JoinRequest{SessionId: "smoke", CommandId: coreapi.NewCommandID()}); err != nil ||
 		res.GetParticipantId() != "ada" {

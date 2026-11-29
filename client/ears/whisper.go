@@ -1,10 +1,12 @@
+//go:build !fakewhisper
+
 package ears
 
 import (
+	"context"
 	"errors"
 	"io"
 	"strings"
-	"unicode"
 
 	"github.com/ggerganov/whisper.cpp/bindings/go/pkg/whisper"
 )
@@ -15,7 +17,9 @@ type transcriber struct {
 	ctx   whisper.Context
 }
 
-func newTranscriber(modelPath, lang string, threads int) (*transcriber, error) {
+// newTranscriber loads the Whisper model. (The build tag fakewhisper replaces this file by
+// whisper_fake.go.)
+func newTranscriber(modelPath, lang string, threads int) (speechToText, error) {
 	quiet()
 	m, err := whisper.New(modelPath)
 	if err != nil {
@@ -34,6 +38,12 @@ func newTranscriber(modelPath, lang string, threads int) (*transcriber, error) {
 	// The VAD of the ears already cut the sentence. Whisper's own VAD stays off.
 	c.SetVAD(false)
 	return &transcriber{model: m, ctx: c}, nil
+}
+
+// prepareTranscriber makes sure that the speech model of c is there: a model of the catalogue is
+// downloaded once.
+func prepareTranscriber(ctx context.Context, c Choice, progress func(string)) error {
+	return c.ensure(ctx, progress)
 }
 
 // transcribe returns the text of one sentence.
@@ -59,34 +69,3 @@ func (t *transcriber) transcribe(samples []float32) (string, error) {
 func (t *transcriber) setPrompt(p string) { t.ctx.SetInitialPrompt(p) }
 
 func (t *transcriber) close() { t.model.Close() }
-
-// clean removes what Whisper writes for non-speech: annotations in brackets such as "[Musik]"
-// or "(Lachen)", and text without any letter or digit. It returns "" if nothing is left.
-func clean(s string) string {
-	var b strings.Builder
-	depth := 0
-	for _, r := range s {
-		switch r {
-		case '[', '(', '*':
-			if r == '*' && depth > 0 {
-				depth--
-				continue
-			}
-			depth++
-			continue
-		case ']', ')':
-			if depth > 0 {
-				depth--
-			}
-			continue
-		}
-		if depth == 0 {
-			b.WriteRune(r)
-		}
-	}
-	out := strings.Join(strings.Fields(b.String()), " ")
-	if strings.IndexFunc(out, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) < 0 {
-		return ""
-	}
-	return out
-}

@@ -64,13 +64,13 @@ func TestAgentThroughRunner(t *testing.T) {
 	runner := contracttest.Start(t, "office", append(bot, "ACP_DOUBLE_RECORD="+rec), "agent", "run", "--session", sid, "--cwd", t.TempDir(),
 		"--role", "You keep the minutes and answer questions.", "--wake", "llm", "--decide-cmd", contracttest.ForwardingJudgeDouble(t),
 		"--", contracttest.ACPDouble(t))
-	contracttest.WaitACPRecord(t, rec, 20*time.Second, func(r contracttest.ACPRecord) bool { return r.Kind() == "prompt_end" })
+	contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "prompt_end" })
 
 	office(ada, "say", "We start with the release.", "--session", sid)
 	office(ada, "say", `Bot, what did we decide? Could you please say "We ship on Friday."`, "--session", sid)
 	waitFor := func(what string, cond func(string) bool) {
 		t.Helper()
-		deadline := time.Now().Add(20 * time.Second)
+		deadline := time.Now().Add(patience)
 		for {
 			b, _ := os.ReadFile(adaLog)
 			for _, l := range strings.SplitAfter(string(b), "\n") {
@@ -92,7 +92,7 @@ func TestAgentThroughRunner(t *testing.T) {
 	office(ada, "meeting", "end", "--session", sid)
 	select {
 	case <-runner.Done():
-	case <-time.After(20 * time.Second):
+	case <-time.After(patience):
 		t.Fatalf("the runner did not stop after the end of the meeting:\n%s", runner.Stderr())
 	}
 	if code := runner.Cmd.ProcessState.ExitCode(); code != 0 {

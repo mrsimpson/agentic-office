@@ -36,7 +36,7 @@ func TestEarsVocabulary(t *testing.T) {
 		ada := append(m.user("ada", "human", m.srv.URL), models...)
 		e := m.startEarsIn(dir, ada, "--wav", wav)
 		e.wait("done", 1, 10*time.Minute)
-		bot.waitUtterances(t, "ada", 3, 10*time.Second)
+		bot.waitUtterances(t, "ada", 3, patience)
 		e.quit()
 
 		vs := e.ofType("vocabulary")
@@ -70,7 +70,7 @@ func TestEarsVocabulary(t *testing.T) {
 		writeFile(t, file, b.String())
 		ada := append(m.user("ada", "human", m.srv.URL), models...)
 		e := m.startEars(ada, "--wav", wav, "--vocabulary", file)
-		v := e.wait("vocabulary", 1, 2*time.Minute)[0]
+		v := e.wait("vocabulary", 1, patience)[0]
 		e.quit()
 		if v.Terms == 0 || v.Terms >= 300 || v.Cut < 300-v.Terms ||
 			!strings.HasPrefix(v.Prompt, "Fachbegriff000, Fachbegriff001,") || v.VocabularyFile != file {

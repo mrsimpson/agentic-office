@@ -35,7 +35,10 @@ func slowGit(t *testing.T, d time.Duration) (string, string) {
 	return slowGitKinds(t, d, d)
 }
 
-// slowGitKinds is slowGit with a commit time for session writes and another one for records.
+// slowGitKinds is slowGit with a commit time for session writes and another one for records. A
+// session time of 0 holds every session write until the test gives it a token (a file "go" next
+// to the log file, which the wrapper consumes): the write stays running for as long as the test
+// wants, whatever the speed of the machine.
 func slowGitKinds(t *testing.T, session, record time.Duration) (string, string) {
 	t.Helper()
 	real, err := exec.LookPath("git")
@@ -51,18 +54,24 @@ func slowGitKinds(t *testing.T, session, record time.Duration) (string, string) 
 # Only the commits of the tenant repositories count; the hub repository is not slowed.
 case "$PWD" in
   */repos/tenants/*) kind=record; pause=%[4]d;;
-  */repos/session-logs/*) kind=session; pause=%[3]d;;
+  */repos/session-logs/*) kind=session; pause=%[3]d; gated=%[5]t;;
   *) exec %[2]q "$@";;
 esac
 if [ "$1" = commit-tree ]; then
   echo "start $(date +%%s%%N) $kind" >> %[1]q
-  sleep $pause
+  if [ "$gated" = true ]; then
+    # Wait for a token, at most 3 minutes, so that no loop is left behind by a test that ended.
+    n=0
+    until mv %[6]q %[6]q.taken 2>/dev/null || [ $n -ge 3600 ]; do sleep 0.05; n=$((n+1)); done
+  else
+    sleep $pause
+  fi
   %[2]q "$@"; rc=$?
   echo "end $(date +%%s%%N) $kind" >> %[1]q
   exit $rc
 fi
 exec %[2]q "$@"
-`, logFile, real, int(session.Seconds()), int(record.Seconds()))
+`, logFile, real, int(session.Seconds()), int(record.Seconds()), session == 0, filepath.Join(dir, "go"))
 	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -247,44 +256,38 @@ func TestQualityArchiveNoBackpressure(t *testing.T) {
 	}
 }
 
-// recordCommit and sessionCommit are how long a record commit and a session write take in
-// TestArchiveRecordsDoNotWaitForSessionWrites. A session write is much longer than a record: the
-// hub does a number of Git calls before the commit of a record, and on a busy machine they take
-// seconds. The record commit must still start while the session write runs.
-const (
-	recordCommit  = 3 * time.Second
-	sessionCommit = 6 * time.Second
-)
+// recordCommit is how long a record commit takes in TestArchiveRecordsDoNotWaitForSessionWrites.
+const recordCommit = 2 * time.Second
 
-// waitFreshSessionWrite waits until a session write runs that started a moment ago, so that a
-// call made now has almost the whole time of the write to start its commit: on a busy machine the
-// hub needs time for its Git calls before the commit. A write that is already nearly over would
-// end before the commit of the record starts, and the test could not tell that from a record that
-// waits for the write. Session writes follow each other without a pause, so the next one comes.
-func waitFreshSessionWrite(t *testing.T, logFile string) {
+// sessionWriteToken lets one held session write of slowGitKinds (session time 0) go on.
+func sessionWriteToken(t *testing.T, logFile string) {
 	t.Helper()
-	deadline := time.Now().Add(10 * sessionCommit)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(logFile), "go"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// waitSessionWriteEnded waits until the session write that started at start has ended.
+func waitSessionWriteEnded(t *testing.T, logFile string, start time.Time) {
+	t.Helper()
+	deadline := time.Now().Add(patience)
 	for {
-		spans := commitSpans(t, logFile)
-		for i := len(spans) - 1; i >= 0; i-- {
-			if spans[i].session {
-				if spans[i].end.IsZero() && time.Since(spans[i].start) < sessionCommit/6 {
-					return
-				}
-				break
+		for _, sp := range commitSpans(t, logFile) {
+			if sp.session && sp.start.Equal(start) && !sp.end.IsZero() {
+				return
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("timeout waiting for a session write that has just started")
+			t.Fatalf("the session write that started %s did not end", start.Format("15:04:05.000"))
 		}
-		time.Sleep(5 * time.Millisecond)
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
 // waitCommitRunning waits until a commit of the given kind runs, and returns it.
 func waitCommitRunning(t *testing.T, logFile string, session bool) commitSpan {
 	t.Helper()
-	deadline := time.Now().Add(10 * sessionCommit)
+	deadline := time.Now().Add(patience)
 	for {
 		spans := commitSpans(t, logFile)
 		for i := len(spans) - 1; i >= 0; i-- {
@@ -300,16 +303,19 @@ func waitCommitRunning(t *testing.T, logFile string, session bool) commitSpan {
 }
 
 // A record is written synchronously and does not wait behind a session write, because the session
-// logs have their own repository and so their own commit queue. A record commit takes 3 s, a session write 6 s, the interval
-// is 100 ms and a participant speaks every 50 ms, so a session write is always running or
-// waiting. In each round a decision is recorded while a session write runs, and a note while the
-// decision is committed. The decision is committed while the session write goes on; the note
-// waits for the decision only. Session writes still happen between the rounds, and the last write
-// has the whole session. The latency is asserted only with the build tag performance.
+// logs have their own repository and so their own commit queue. A record commit takes 2 s, the
+// interval is 100 ms and a participant speaks every 50 ms, so there is always something to write.
+// The test holds every session write until it gives it a token. In each round it waits for a
+// held session write, records a decision and a note, and checks that both calls are done while the
+// session write is still held: no record waits for a session write. Then it lets that write go, so
+// the next round has a write of its own. The last write has the whole session. The latency of a
+// record is asserted only with the build tag performance.
 func TestArchiveRecordsDoNotWaitForSessionWrites(t *testing.T) {
 	t.Parallel()
 	slow(t)
-	gitDir, commitLog := slowGitKinds(t, sessionCommit, recordCommit)
+	gitDir, commitLog := slowGitKinds(t, 0, recordCommit)
+	// A held write must not outlive the test: one token lets it end.
+	t.Cleanup(func() { sessionWriteToken(t, commitLog) })
 	srv := contracttest.StartHub(t, []string{"PATH=" + gitDir + string(os.PathListSeparator) + os.Getenv("PATH")},
 		"-archive-interval", "100ms")
 	ada := srv.Participant(t, "ada", "Ada", identityv1.ActorKind_ACTOR_KIND_HUMAN)
@@ -355,7 +361,7 @@ func TestArchiveRecordsDoNotWaitForSessionWrites(t *testing.T) {
 		return done
 	}
 	for r := range rounds {
-		waitFreshSessionWrite(t, commitLog)
+		held := waitCommitRunning(t, commitLog, true) // a session write, held until the token
 		decided := record(fmt.Sprintf("decision %d", r+1), func() error {
 			_, err := ada.Decision.RecordDecision(ctx, &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(),
 				Text: fmt.Sprintf("Decision %d.", r+1), AuthorParticipantId: "ada", SessionId: sid})
@@ -368,11 +374,36 @@ func TestArchiveRecordsDoNotWaitForSessionWrites(t *testing.T) {
 			return err
 		})
 		for _, done := range []<-chan error{decided, noted} {
-			if err := <-done; err != nil {
-				t.Fatalf("round %d: %v", r+1, err)
+			select {
+			case err := <-done:
+				if err != nil {
+					t.Fatalf("round %d: %v", r+1, err)
+				}
+			case <-time.After(patience):
+				// The session write is held until the token, so a record that waits for it never ends.
+				t.Fatalf("round %d: a record did not end while a session write was held: it waits for the session write", r+1)
 			}
 		}
+		// Both records are done and the session write is still held: they did not wait for it.
+		for _, sp := range commitSpans(t, commitLog) {
+			if sp.session && sp.start.Equal(held.start) && !sp.end.IsZero() {
+				t.Fatalf("round %d: the session write ended before the records were done; it was held", r+1)
+			}
+		}
+		sessionWriteToken(t, commitLog)
+		waitSessionWriteEnded(t, commitLog, held.start)
 	}
+	// The writes after the rounds go on without a hold, until the end of the session is archived.
+	feed, stopFeed := context.WithCancel(ctx)
+	defer stopFeed()
+	go func() {
+		for feed.Err() == nil {
+			if _, err := os.Stat(filepath.Join(filepath.Dir(commitLog), "go")); err != nil {
+				_ = os.WriteFile(filepath.Join(filepath.Dir(commitLog), "go"), nil, 0o600)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}()
 	stopSpeaking()
 	if err := <-spoke; err != nil {
 		t.Fatal(err)
@@ -384,7 +415,7 @@ func TestArchiveRecordsDoNotWaitForSessionWrites(t *testing.T) {
 
 	// Session writes still happen: the last write has the whole session.
 	repo := srv.SessionLogsDir()
-	last := contracttest.WaitArchived(t, repo, sid, 10*sessionCommit, (*contracttest.ArchivedSession).Ended)
+	last := contracttest.WaitArchived(t, repo, sid, patience, (*contracttest.ArchivedSession).Ended)
 	evs, err := ada.Stream.GetEvents(ctx, &sessionstreamv1.GetEventsRequest{SessionId: sid, Limit: 1000})
 	if err != nil {
 		t.Fatal(err)
@@ -433,15 +464,11 @@ func TestArchiveRecordsDoNotWaitForSessionWrites(t *testing.T) {
 		}
 		took = append(took, c.took)
 	}
-	// Session writes ran between the rounds, not only at the end.
 	between := 0
 	for _, s := range sessions {
 		if s.start.After(records[0].start) && s.end.Before(records[len(records)-1].start) {
 			between++
 		}
-	}
-	if between < rounds-1 {
-		t.Errorf("%d session writes between the records of %d rounds, want at least %d", between, rounds, rounds-1)
 	}
 	t.Logf("commit=%s records %s, session writes %d (%d between the rounds)", recordCommit, took.summary(), len(sessions), between)
 	if assertTiming {
