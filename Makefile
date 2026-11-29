@@ -17,7 +17,7 @@ export CGO_LDFLAGS := -O2 -g -L$(WHISPER_BUILD)/src -L$(WHISPER_BUILD)/ggml/src 
 # Models of the ears: a multilingual Whisper model, the Silero VAD model and the speaker model.
 MODEL_DIR ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/agentic-office/models
 
-.PHONY: all build build-fake arch test contract e2e e2e-all e2e-vet performance ui-dev ui-preview ui-dev-db ui-preview-db ui-db-theme ui-css docs docs-serve lint generate check-generated whisper models clean
+.PHONY: all build build-fake arch test contract e2e e2e-all e2e-vet performance ui-dev ui-preview ui-theme-db ui-css docs docs-serve lint generate check-generated whisper models clean
 all: build
 
 build:
@@ -79,51 +79,26 @@ performance: build
 # hub and no login. make ui-dev serves it on http://127.0.0.1:8099/ and reads the templates and the
 # style sheets from this checkout, so a change shows after a reload. make ui-preview writes the same
 # pages as HTML files to $(BIN)/ui-preview and fails when a page does not render; the CI does this.
-#
-# THEME=db shows the pages with the theme and the fonts of the Deutsche Bahn instead of our neutral
-# theme: make ui-dev THEME=db, make ui-preview THEME=db (ui-dev-db and ui-preview-db are short names
-# for the same). It first builds the theme (ui-db-theme, needs DB_THEME_SRC) and passes it to the
-# preview with -theme. Any other value of THEME is an error. THEME=db writes to $(BIN)/ui-preview-db.
-# The theme and the fonts are DB design assets under the DB Designs License: for DB and contractors
-# only. $(BIN)/ui-db-theme and $(BIN)/ui-preview-db hold them. Never commit or publish them.
-THEME ?=
-ifneq ($(THEME),)
-ifneq ($(THEME),db)
-$(error THEME must be empty or "db", not "$(THEME)")
-endif
-endif
-UI_THEME_DIR := $(BIN)/ui-db-theme
-UI_THEME_DEP := $(if $(THEME),ui-db-theme)
-UI_THEME_FLAG := $(if $(THEME),-theme $(UI_THEME_DIR))
-UI_PREVIEW_DIR := $(BIN)/ui-preview$(if $(THEME),-db)
 
-ui-dev: $(UI_THEME_DEP)
-	$(GO) run -ldflags "$(LDFLAGS)" ./hub preview -src . $(UI_THEME_FLAG)
+ui-dev:
+	$(GO) run -ldflags "$(LDFLAGS)" ./hub preview -src .
 
-ui-preview: build $(UI_THEME_DEP)
-	rm -rf $(UI_PREVIEW_DIR)
-	$(BIN)/office-hub preview -src . $(UI_THEME_FLAG) -out $(UI_PREVIEW_DIR)
+ui-preview: build
+	rm -rf $(BIN)/ui-preview
+	$(BIN)/office-hub preview -src . -out $(BIN)/ui-preview
 
-ui-dev-db:
-	$(MAKE) ui-dev THEME=db
-
-ui-preview-db:
-	$(MAKE) ui-preview THEME=db
-
-# The base style sheet with the DB theme, for local use only (scripts/ui-css/build-db.js). Optional:
-# nothing else needs it. DB_THEME_SRC is a node_modules folder with the decrypted fonts of the DB
-# theme, for example one of your other DB projects; see scripts/ui-css/README.md. The output is
-# $(UI_THEME_DIR) (git ignores bin/): DB design assets, for DB use only, never to be committed or
-# published. The theme style sheet comes from the pinned @db-ux/db-theme in scripts/ui-css/db, which
-# is installed here without its install scripts.
-ui-db-theme:
+# The DB theme as a theme bundle folder for "office tenant-theme set" (scripts/ui-css/theme-bundle.js).
+# Optional, for local use. DB_THEME_SRC is a node_modules folder with the decrypted fonts of the DB
+# theme. The output $(BIN)/ui-theme-db holds DB design assets (the DB Designs License: for DB use
+# only): never commit or publish it. The tokens come from the pinned @db-ux/db-theme in
+# scripts/ui-css/db, which is installed here without its install scripts.
+ui-theme-db:
 	@test -n "$(DB_THEME_SRC)" || { \
 		echo "DB_THEME_SRC is not set. Set it to a node_modules folder with the decrypted DB fonts, for example:" >&2; \
-		echo "  make ui-db-theme DB_THEME_SRC=/path/to/a-db-project/node_modules" >&2; \
-		echo "See scripts/ui-css/README.md, section 'DB theme (local, optional)'." >&2; exit 2; }
-	cd scripts/ui-css && npm ci --no-audit --no-fund
+		echo "  make ui-theme-db DB_THEME_SRC=/path/to/a-db-project/node_modules" >&2; \
+		echo "See scripts/ui-css/README.md, section 'DB theme bundle'." >&2; exit 2; }
 	cd scripts/ui-css/db && npm ci --ignore-scripts --no-audit --no-fund
-	DB_THEME_SRC="$(DB_THEME_SRC)" node scripts/ui-css/build-db.js
+	DB_THEME_SRC="$(DB_THEME_SRC)" node scripts/ui-css/theme-bundle.js
 
 # The base style sheet of the stage and the portal (DB UX Design System version 3, dec-ui-base). The
 # tool in scripts/ui-css (Node.js, development time only) picks the components, drops the fonts,
