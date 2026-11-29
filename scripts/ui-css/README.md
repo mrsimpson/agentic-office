@@ -54,12 +54,25 @@ encrypted file is committed, or when a committed `base.css` has an `@font-face`.
 **What you need.**
 
 - Node.js.
-- The decrypted fonts of the DB theme. Install the packages as in your other DB projects (from the
-  DB inner-source registry, or from the DB marketing portal for the password of the encrypted
-  files). The fonts are in `@db-ux-inner-source/db-theme-fonts` (or `@db-ux/db-theme-fonts`, where
-  the files are decrypted). The files must be `*.woff2`, not `*.enc`.
-- `DB_THEME_SRC`: the `node_modules` folder of a project that has these packages installed. There is
-  no default, because a path on one computer does not belong in the repository.
+- `DB_THEME_SRC`: the `node_modules` folder with the decrypted DB fonts. There is no default,
+  because a path on one computer does not belong in the repository. Export it in your shell
+  profile, or pass it to `make`.
+
+**Get the decrypted fonts.** In an empty folder, with the same `.npmrc` as in your other DB
+projects (you need the DB network):
+
+```
+npm init -y
+npm install --ignore-scripts @db-ux-inner-source/db-theme-fonts
+```
+
+Then set `DB_THEME_SRC` to `<that folder>/node_modules`. A DB project that already has the package
+works as well. The fonts must be `*.woff2` files; the build stops if it finds only encrypted `*.enc`
+files. Tested with `db-theme-fonts` 2.2.0.
+
+**Size.** The first run installs the tool twice. The second install, in `scripts/ui-css/db`, is
+about 69 MB, mostly icons that the build does not use. `bin/ui-db-theme/` holds the base style sheet
+(about 640 KB, 51 KB gzip) and four font files (about 142 KB).
 
 The theme style sheet comes from the public package `@db-ux/db-theme`, pinned in `db/package.json`
 and `db/package-lock.json` (version 7.3.1, the generation of the base 6.5.0). Its style sheets are
