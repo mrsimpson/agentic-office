@@ -163,10 +163,10 @@ func (h *Handler) session(w http.ResponseWriter, r *http.Request, c *backend, te
 		h.fail(w, http.StatusNotFound, "Not found", "There is no such session for you.")
 		return
 	}
+	// A trim has no notice of its own: the page of a trimmed session always says so (data-trimmed).
 	notice := map[string]string{"released": "The session is released. Every member of the tenant sees its artifacts now.",
 		"held":      "The session is held. The hub does not release it; a human who took part releases it later.",
 		"discarded": "The artifact is discarded. Everyone reads the file that holds its path now.",
-		"trimmed":   "The session is trimmed. Events after the chosen sentence no longer count.",
 		"deleted":   "The session is deleted. It is not in the session list any more; restore it to show it again.",
 		"restored":  "The session is restored."}[r.URL.Query().Get("done")]
 	h.sessionPage(w, r, c, tenant, sid, pageExtra{notice: notice})

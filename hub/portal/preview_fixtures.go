@@ -176,8 +176,7 @@ func previewPages() []previewPage {
 		Links:     []linkView{{Path: "decisions/000001.yaml", Href: web.WikiArtifactPath(tenantID, "decisions/000001.yaml"), Title: "Ship the preview first"}, {Path: "documents/missing.md", Broken: true}},
 		Backlinks: []entryView{citeEntry("documents/roadmap.md", "Roadmap")}}
 
-	fp := sessionPage("portal-session-full.html", "Session page: minutes, decisions, tasks, notes, transcript, trim and delete", "weekly-planning-ended", full,
-		"The session is trimmed. Events after the chosen sentence no longer count.", "")
+	fp := sessionPage("portal-session-full.html", "Session page: minutes, decisions, tasks, notes, transcript, trim and delete", "weekly-planning-ended", full, "", "")
 	fp.active = web.SessionPath(tenantID, "weekly-planning-ended")
 	add(fp)
 

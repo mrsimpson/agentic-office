@@ -1,6 +1,6 @@
 /* The stage page: layout and what the DB UX base does not give (capture ring, activity dot, pulse).
    Colours and sizes come from the tokens of base.css. */
-:root { --muted: var(--db-adaptive-on-bg-basic-emphasis-70-default); --line: var(--db-adaptive-on-bg-basic-emphasis-60-default);
+:root { --muted: var(--db-adaptive-on-bg-basic-emphasis-80-default); --line: var(--db-adaptive-on-bg-basic-emphasis-60-default);
   --soft: var(--db-adaptive-bg-basic-level-2-default); --bg: var(--db-adaptive-bg-basic-level-1-default);
   --live: var(--db-successful-on-bg-basic-emphasis-80-default); --rec: var(--db-critical-origin-default);
   --warn: var(--db-warning-on-bg-basic-emphasis-80-default); --imp: var(--db-informational-on-bg-basic-emphasis-80-default); }

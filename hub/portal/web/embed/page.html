@@ -12,7 +12,8 @@
 {{end}}
 </nav>
 <main id="main">
-<header class="page-head"><div><p class="eyebrow">{{.Section}}</p><h1>{{.Title}}</h1></div>{{with .Action}}<div class="action-bar" data-action-bar><a class="db-button" data-variant="brand" data-wrap="false" href="{{.Href}}">{{.Label}}</a></div>{{end}}</header>
+{{if eq .Mode "session"}}<p class="back"><a class="db-link" href="{{.Back}}">All sessions</a></p>
+{{end}}<header class="page-head"><div><p class="eyebrow">{{.Section}}</p><h1>{{.Title}}</h1></div>{{with .Action}}<div class="action-bar" data-action-bar><a class="db-button" data-variant="brand" data-wrap="false" href="{{.Href}}">{{.Label}}</a></div>{{end}}</header>
 {{if .Notice}}<div class="db-notification" data-semantic="successful" data-show-icon="false" role="status" data-notice><div data-area="content">{{.Notice}}</div></div>{{end}}{{if .Error}}<div class="db-notification" data-semantic="critical" data-show-icon="false" role="alert" data-error><div data-area="content">{{.Error}}</div></div>{{end}}
 {{if eq .Mode "tenants"}}{{if .Tenants}}<div class="db-table" data-mobile-variant="list"><table>
 <thead class="db-table-head"><tr class="db-table-row"><th class="db-table-header-cell">Tenant</th><th class="db-table-header-cell">Name</th><th class="db-table-header-cell">Status</th></tr></thead>
@@ -32,8 +33,7 @@
 </tr>
 {{end}}</tbody></table></div>{{else}}<p class="empty" data-empty="sessions">You took part in no session of this tenant yet.</p>{{end}}
 <p class="back">{{if .ShowDeleted}}<a class="db-link" href="{{.SessionsHref}}">Hide deleted sessions</a>{{else}}<a class="db-link" href="{{.SessionsHref}}?deleted=1" data-show-deleted>Show deleted sessions</a>{{end}}</p>
-{{else if eq .Mode "session"}}{{with .Session}}<p class="back"><a class="db-link" href="{{$.Back}}">All sessions</a></p>
-{{if .Limited}}<p class="muted" data-limited>You did not take part in this session. You see what it released, as every member of the tenant does.</p>
+{{else if eq .Mode "session"}}{{with .Session}}{{if .Limited}}<p class="muted" data-limited>You did not take part in this session. You see what it released, as every member of the tenant does.</p>
 {{template "release" .Release}}{{else}}
 <div class="session">
 {{with .Release}}{{if .Quotes}}<div class="db-notification" data-semantic="critical" data-show-icon="false" role="alert" data-quotes><div data-area="content"><p>The hub did not release the session: staged files quote sentences that are off the record, word for word. The places:</p>
