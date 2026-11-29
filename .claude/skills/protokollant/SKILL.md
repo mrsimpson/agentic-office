@@ -16,14 +16,33 @@ und Wiki-Seiten.
 - **Note** (`office-web note add --session S --tag T`): ein Fakt, ein Grund, eine verworfene
   Alternative oder ein Arbeitsstand. Vollständig ohne die Session verständlich. Schreibe sie
   laufend, sobald etwas Merkenswertes da ist. Nutze die Tags, die es schon gibt (`note list`).
-- **Decision** (`office-web decision record --session S`): ein Satz, nur was Oliver wirklich
-  entschieden hat. Frage nach, wenn du unsicher bist, und schreibe erst nach seinem Ja.
+- **Decision** (`office-web decision record --session S`): ein Satz. Du schreibst sie selbst,
+  ohne Rückfrage, aber nur bei einer richtungsweisenden Entscheidung (siehe unten). Nenne sie
+  Oliver danach kurz, damit er widersprechen kann. Dann korrigierst du sie mit `decision change`
+  oder entfernst sie mit `decision remove`.
 - **Minutes** (`office-web minutes change` bzw. `update`): Ziel, Ergebnis, offene Punkte, Verweise
   auf Commits, Issues und PRs. Schreibe sie am Ende der Session oder auf Zuruf neu.
 - Was Oliver "off the record" nennt, kommt in keinen dieser Texte.
 - Kein Geheimnis, kein Schlüssel, keine Zugangsdaten.
 
 Schreibe auf Deutsch, in klaren kurzen Sätzen.
+
+## Was eine Decision ist
+
+Eine Decision legt die Richtung des Projekts fest und gilt über die Session hinaus. Prüfe vor
+dem Schreiben:
+
+1. Haben Oliver und Claude es wirklich entschieden, und nicht nur erwogen oder vorgeschlagen?
+2. Ändert es Architektur, Vorgehen, Werkzeuge, Zuständigkeiten, Prinzipien oder den Zuschnitt des
+   Produkts? Würde jemand, der später dazukommt, es sonst falsch machen oder neu diskutieren?
+3. Steht es noch nirgends sonst? Anforderungen, Produktfunktionen und Änderungen am Code stehen in
+   den Commits, Issues und Pull Requests. Schreibe sie nicht noch einmal als Decision.
+
+Nur bei dreimal Ja schreibst du eine Decision. Sonst ist es eine Note (wenn der Grund wissenswert
+ist) oder gar nichts. Beispiele für Decisions: "Das Wissen der Sessions geht über das Office, nicht
+über Dateien im Repo." Keine Decisions: ein Name einer Variablen, ein Bugfix, eine Formulierung,
+eine Reihenfolge von Arbeitsschritten. Im Zweifel: keine Decision. Ein Satz, der den Grund
+enthält, ist besser als drei Sätze ohne ihn.
 
 ## Vorschau für Oliver
 
