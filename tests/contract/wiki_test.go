@@ -26,7 +26,7 @@ import (
 // wikiIndex returns the paths of the index as a sees it, with tag as the filter.
 func wikiIndex(t *testing.T, a *contracttest.Actor, tag string) []string {
 	t.Helper()
-	res, err := a.Wiki.ListArtifacts(ctx10(t), &wikiv1.ListArtifactsRequest{Tag: tag})
+	res, err := a.Wiki.ListArtifacts(testCtx(t), &wikiv1.ListArtifactsRequest{Tag: tag})
 	if err != nil {
 		t.Fatalf("list the wiki as %s: %v", a.ParticipantID, err)
 	}
@@ -39,7 +39,7 @@ func wikiIndex(t *testing.T, a *contracttest.Actor, tag string) []string {
 
 func wikiArtifact(t *testing.T, a *contracttest.Actor, p string) *wikiv1.GetArtifactResponse {
 	t.Helper()
-	res, err := a.Wiki.GetArtifact(ctx10(t), &wikiv1.GetArtifactRequest{Path: p})
+	res, err := a.Wiki.GetArtifact(testCtx(t), &wikiv1.GetArtifactRequest{Path: p})
 	if err != nil {
 		t.Fatalf("get %s from the wiki: %v", p, err)
 	}
@@ -48,7 +48,7 @@ func wikiArtifact(t *testing.T, a *contracttest.Actor, p string) *wikiv1.GetArti
 
 func wikiQueue(t *testing.T, a *contracttest.Actor) []string {
 	t.Helper()
-	res, err := a.Wiki.ListIngestQueue(ctx10(t), &wikiv1.ListIngestQueueRequest{})
+	res, err := a.Wiki.ListIngestQueue(testCtx(t), &wikiv1.ListIngestQueueRequest{})
 	if err != nil {
 		t.Fatalf("the ingest queue: %v", err)
 	}
@@ -61,7 +61,7 @@ func wikiQueue(t *testing.T, a *contracttest.Actor) []string {
 
 func wikiSearch(t *testing.T, a *contracttest.Actor, q string) []string {
 	t.Helper()
-	res, err := a.Wiki.Search(ctx10(t), &wikiv1.SearchRequest{Query: q})
+	res, err := a.Wiki.Search(testCtx(t), &wikiv1.SearchRequest{Query: q})
 	if err != nil {
 		t.Fatalf("search %q: %v", q, err)
 	}
@@ -90,7 +90,7 @@ func wantHits(t *testing.T, a *contracttest.Actor, q, first string, others ...st
 
 func brokenLinks(t *testing.T, a *contracttest.Actor) []string {
 	t.Helper()
-	res, err := a.Wiki.ListBrokenLinks(ctx10(t), &wikiv1.ListBrokenLinksRequest{})
+	res, err := a.Wiki.ListBrokenLinks(testCtx(t), &wikiv1.ListBrokenLinksRequest{})
 	if err != nil {
 		t.Fatalf("broken links: %v", err)
 	}
@@ -137,7 +137,7 @@ func wantList(t *testing.T, what string, got, want []string) {
 
 func addTaggedNote(t *testing.T, a *contracttest.Actor, text, session string, tags ...string) *notev1.Note {
 	t.Helper()
-	res, err := a.Note.AddNote(ctx10(t), &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: text,
+	res, err := a.Note.AddNote(testCtx(t), &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: text,
 		AuthorParticipantId: a.ParticipantID, SessionId: session, Tags: tags})
 	if err != nil {
 		t.Fatalf("add the note %q: %v", text, err)
@@ -195,7 +195,7 @@ It starts in January.
 	waitFor(t, "the pushed artifacts in the wiki", func() bool { return slices.Equal(wikiIndex(t, ada, ""), all) })
 
 	// The index, its tags and the filter.
-	res, err := ada.Wiki.ListArtifacts(ctx10(t), &wikiv1.ListArtifactsRequest{})
+	res, err := ada.Wiki.ListArtifacts(testCtx(t), &wikiv1.ListArtifactsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,9 +243,9 @@ It starts in January.
 	note := wikiArtifact(t, ada, "notes/000001.md")
 	wantList(t, "the backlinks of the note", artifactPaths(note.GetBacklinks()), []string{"documents/pricing.md"})
 	wantList(t, "the documents that cite the note", artifactPaths(note.GetCitedBy()), []string{"documents/pricing.md"})
-	_, err = ada.Wiki.GetArtifact(ctx10(t), &wikiv1.GetArtifactRequest{Path: "documents/missing.md"})
+	_, err = ada.Wiki.GetArtifact(testCtx(t), &wikiv1.GetArtifactRequest{Path: "documents/missing.md"})
 	wantCode(t, "an artifact that does not exist", err, connect.CodeNotFound)
-	_, err = ada.Wiki.GetArtifact(ctx10(t), &wikiv1.GetArtifactRequest{})
+	_, err = ada.Wiki.GetArtifact(testCtx(t), &wikiv1.GetArtifactRequest{})
 	wantCode(t, "an artifact without a path", err, connect.CodeInvalidArgument)
 
 	wantList(t, "the broken links", brokenLinks(t, ada), []string{
@@ -261,9 +261,9 @@ It starts in January.
 	}
 	wantList(t, "search for a part of a word", wikiSearch(t, ada, "pric"), nil)
 	wantList(t, "search roadmap", wikiSearch(t, ada, "roadmap"), []string{"minutes/000001.yaml"})
-	_, err = ada.Wiki.Search(ctx10(t), &wikiv1.SearchRequest{Query: " ,; "})
+	_, err = ada.Wiki.Search(testCtx(t), &wikiv1.SearchRequest{Query: " ,; "})
 	wantCode(t, "a query without a word", err, connect.CodeInvalidArgument)
-	if res, err := ada.Wiki.Search(ctx10(t), &wikiv1.SearchRequest{Query: "acme", Limit: 2}); err != nil || len(res.GetHits()) != 2 {
+	if res, err := ada.Wiki.Search(testCtx(t), &wikiv1.SearchRequest{Query: "acme", Limit: 2}); err != nil || len(res.GetHits()) != 2 {
 		t.Errorf("search with limit 2: %v, %v", res, err)
 	}
 
@@ -336,7 +336,7 @@ func TestWikiLeavesStubsOut(t *testing.T) {
 	wantList(t, "the broken links", brokenLinks(t, ada), nil)
 	open := wikiArtifact(t, ada, "documents/open.md")
 	wantList(t, "the links to stubs", linkPaths(open.GetLinks()), []string{"documents/secret.md", "notes/000001.md"})
-	_, err := ada.Wiki.GetArtifact(ctx10(t), &wikiv1.GetArtifactRequest{Path: "documents/secret.md"})
+	_, err := ada.Wiki.GetArtifact(testCtx(t), &wikiv1.GetArtifactRequest{Path: "documents/secret.md"})
 	wantCode(t, "the stub of a document", err, connect.CodeNotFound)
 }
 
@@ -384,19 +384,19 @@ func TestWikiTenantsAndTokens(t *testing.T) {
 	wantList(t, "search acme in globex", wikiSearch(t, m.bob, "acme"), nil)
 
 	// Bob is no member of acme.
-	_, err := m.srv.WithTenant(t, m.bobKey.Key, "acme").Wiki.ListArtifacts(ctx10(t), &wikiv1.ListArtifactsRequest{})
+	_, err := m.srv.WithTenant(t, m.bobKey.Key, "acme").Wiki.ListArtifacts(testCtx(t), &wikiv1.ListArtifactsRequest{})
 	wantCode(t, "bob reads the wiki of acme", err, connect.CodeNotFound)
-	_, err = m.srv.Anonymous(t).Wiki.ListArtifacts(ctx10(t), &wikiv1.ListArtifactsRequest{})
+	_, err = m.srv.Anonymous(t).Wiki.ListArtifacts(testCtx(t), &wikiv1.ListArtifactsRequest{})
 	wantCode(t, "a call without a token", err, connect.CodeUnauthenticated)
 
 	sid := "s-" + coreapi.NewCommandID()
 	join2(t, m.ada, sid)
-	link, err := m.ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	link, err := m.ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	stage := m.srv.WithToken(t, stageToken(t, link.GetUrl()))
-	_, err = stage.Wiki.Search(ctx10(t), &wikiv1.SearchRequest{Query: "note"})
+	_, err = stage.Wiki.Search(testCtx(t), &wikiv1.SearchRequest{Query: "note"})
 	wantCode(t, "a stage link searches the wiki", err, connect.CodePermissionDenied)
 }
 

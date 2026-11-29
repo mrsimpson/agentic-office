@@ -70,6 +70,7 @@ func extractVocabulary(t *testing.T, dir string, env []string, args ...string) (
 // words, acronyms (also in compounds with a hyphen) and words of headings. It skips code blocks
 // and hidden directories, and writes .office/vocabulary.txt, which the ears read.
 func TestVocabularyExtractHeuristics(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	x, lines := extractVocabulary(t, dir, nil, "--no-model")
 	if x.Documents != 2 || x.Model != "" || x.File != filepath.Join(".office", "vocabulary.txt") {
@@ -118,6 +119,7 @@ func TestVocabularyExtractHeuristics(t *testing.T) {
 // English text. Skipped without the model files in the model directory (about 540 MB; the CI
 // does not download them).
 func TestVocabularyExtractNER(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	dir := filepath.Join(data, "agentic-office", "models")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -162,6 +164,7 @@ func TestVocabularyExtractNER(t *testing.T) {
 // The NER model is downloaded on first use from the source or a mirror, and checked against its
 // pinned SHA-256. A wrong file is not kept.
 func TestVocabularyExtractDownload(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var asked []string
 	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -39,7 +39,7 @@ func TestArchiveSessionAfterEnd(t *testing.T) {
 	}
 	m.end(ada)
 	repo := m.srv.SessionLogsDir()
-	a := contracttest.WaitArchived(t, repo, m.sid, 10*time.Second, (*contracttest.ArchivedSession).Ended)
+	a := contracttest.WaitArchived(t, repo, m.sid, patience, (*contracttest.ArchivedSession).Ended)
 	a.Verify(t, m.sid, hubKey(t, m.reader.Commands))
 
 	// One write: the interval is long, so only session.ended caused a commit.
@@ -77,16 +77,16 @@ func TestArchiveWritesAtInterval(t *testing.T) {
 	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
 	m.say(ada, "One.")
 	repo := m.srv.SessionLogsDir()
-	contracttest.WaitArchived(t, repo, m.sid, 10*time.Second, func(a *contracttest.ArchivedSession) bool {
+	contracttest.WaitArchived(t, repo, m.sid, patience, func(a *contracttest.ArchivedSession) bool {
 		return len(a.Events) >= 2
 	})
 	m.say(ada, "Two.")
 	m.say(ada, "Three.")
-	contracttest.WaitArchived(t, repo, m.sid, 10*time.Second, func(a *contracttest.ArchivedSession) bool {
+	contracttest.WaitArchived(t, repo, m.sid, patience, func(a *contracttest.ArchivedSession) bool {
 		return len(a.Events) >= 4 && !a.Ended()
 	})
 	m.end(ada)
-	contracttest.WaitArchived(t, repo, m.sid, 10*time.Second, (*contracttest.ArchivedSession).Ended)
+	contracttest.WaitArchived(t, repo, m.sid, patience, (*contracttest.ArchivedSession).Ended)
 
 	key := hubKey(t, m.reader.Commands)
 	commits := contracttest.SessionCommits(t, repo, m.sid)
@@ -154,7 +154,7 @@ func commitCount(t *testing.T, repo string) int {
 
 func createDoc(t *testing.T, a *contracttest.Actor, path, content string) (*documentv1.CreateDocumentResponse, error) {
 	t.Helper()
-	return a.Document.CreateDocument(ctx10(t), &documentv1.CreateDocumentRequest{Path: path, Content: content, CommandId: coreapi.NewCommandID()})
+	return a.Document.CreateDocument(testCtx(t), &documentv1.CreateDocumentRequest{Path: path, Content: content, CommandId: coreapi.NewCommandID()})
 }
 
 // The repositories of the archive are bare: there is no work tree. A change is exactly one
@@ -219,7 +219,7 @@ func TestArchiveFailedCommitLeavesNothingVisible(t *testing.T) {
 	if got := contracttest.Files(t, repo); strings.Join(got, ",") != strings.Join(files, ",") {
 		t.Fatalf("files %v after a failed commit, want %v", got, files)
 	}
-	_, err := ada.Archive.ReadFile(ctx10(t), &archivev1.ReadFileRequest{Path: "documents/lost.md"})
+	_, err := ada.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "documents/lost.md"})
 	wantCode(t, "read a file of a failed commit", err, connect.CodeNotFound)
 
 	// The failed change is not committed with a later one.
@@ -292,7 +292,7 @@ func TestArchiveConflictWhenAFileChangedMeanwhile(t *testing.T) {
 	head := strings.TrimSpace(contracttest.Git(t, repo, "rev-parse", "main"))
 
 	race.Arm(t, "documents/a.md", "foreign\n")
-	_, err = ada.Document.ChangeDocument(ctx10(t), &documentv1.ChangeDocumentRequest{Path: "documents/a.md", Content: "mine",
+	_, err = ada.Document.ChangeDocument(testCtx(t), &documentv1.ChangeDocumentRequest{Path: "documents/a.md", Content: "mine",
 		CommandId: coreapi.NewCommandID(), BaseVersion: created.GetDocument().GetVersion()})
 	wantCode(t, "change of a file that changed meanwhile", err, connect.CodeAborted)
 	if !race.Fired() {

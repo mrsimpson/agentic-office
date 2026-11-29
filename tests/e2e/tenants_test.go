@@ -17,6 +17,7 @@ import (
 // members. Each tenant sees only its own records, the user in both picks the tenant with --tenant,
 // and the system admin, who is no member, reads no content.
 func TestTwoTenantsWithTheCLI(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	runtime := filepath.Join(t.TempDir(), "run")
 	envFor := func(key, tenant string) []string {

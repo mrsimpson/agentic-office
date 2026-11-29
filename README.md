@@ -41,7 +41,7 @@ Go bindings of whisper.cpp there:
 ```sh
 make third_party/whisper.cpp   # clones whisper.cpp; or: ln -s /path/to/whisper.cpp third_party/whisper.cpp
 make whisper                   # builds the static libraries (libwhisper.a, libggml*.a)
-make models                    # downloads ggml-small.bin (about 490 MB) and the Silero VAD model
+make models                    # downloads ggml-small.bin (about 490 MB), the Silero VAD model and the speaker model
 ```
 
 - `make models` puts the models where the client looks for them (see `office help models list`).

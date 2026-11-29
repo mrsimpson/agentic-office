@@ -178,7 +178,7 @@ func TestSchemaStoredSessionOfAnotherSchema(t *testing.T) {
 		Text: "Before the restart.", Modality: sessionstreamv1.Modality_MODALITY_TEXT}
 	var first *sessioncommandsv1.SubmitUtteranceResponse
 	for _, sid := range []string{oldSID, newSID} {
-		if _, err := ada.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+		if _, err := ada.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
 			t.Fatal(err)
 		}
 		req := proto.Clone(repeat).(*sessioncommandsv1.SubmitUtteranceRequest)
@@ -186,7 +186,7 @@ func TestSchemaStoredSessionOfAnotherSchema(t *testing.T) {
 		if sid != oldSID {
 			req.CommandId = coreapi.NewCommandID()
 		}
-		res, err := ada.Commands.SubmitUtterance(ctx10(t), req)
+		res, err := ada.Commands.SubmitUtterance(testCtx(t), req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -225,17 +225,17 @@ func TestSchemaStoredSessionOfAnotherSchema(t *testing.T) {
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil, "-archive-interval", "1h", "-restore-wait", "1h")
 	ada = srv.WithKey(t, ada.Key)
 	key := hubKey(t, ada.Commands)
-	srv.WaitStderr(t, regexp.MustCompile(regexp.QuoteMeta(fmt.Sprintf("session %q: the session has schema %q", oldSID, otherSchema))), 10*time.Second)
+	srv.WaitStderr(t, regexp.MustCompile(regexp.QuoteMeta(fmt.Sprintf("session %q: the session has schema %q", oldSID, otherSchema))), patience)
 
 	// Readable: the events, the head with its own schema, the stream and proofs.
-	got, err := ada.Stream.GetEvents(ctx10(t), &sessionstreamv1.GetEventsRequest{SessionId: oldSID})
+	got, err := ada.Stream.GetEvents(testCtx(t), &sessionstreamv1.GetEventsRequest{SessionId: oldSID})
 	if err != nil {
 		t.Fatalf("read a session of another schema: %v", err)
 	}
 	if len(got.GetEvents()) != len(stored.Events) {
 		t.Fatalf("session of another schema: %d events, want %d", len(got.GetEvents()), len(stored.Events))
 	}
-	head, err := ada.Commands.GetTreeHead(ctx10(t), &sessioncommandsv1.GetTreeHeadRequest{SessionId: oldSID})
+	head, err := ada.Commands.GetTreeHead(testCtx(t), &sessioncommandsv1.GetTreeHeadRequest{SessionId: oldSID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestSchemaStoredSessionOfAnotherSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantSchemaError(t, "verify a session of another schema", merkle.VerifyEvents(got.GetEvents(), head.GetTreeHead(), key))
-	smaller, err := ada.Commands.GetTreeHead(ctx10(t), &sessioncommandsv1.GetTreeHeadRequest{SessionId: oldSID, TreeSize: 1})
+	smaller, err := ada.Commands.GetTreeHead(testCtx(t), &sessioncommandsv1.GetTreeHeadRequest{SessionId: oldSID, TreeSize: 1})
 	if err != nil || smaller.GetTreeHead().GetSchema() != otherSchema {
 		t.Fatalf("smaller tree head of a session of another schema: %v, %v", smaller, err)
 	}
@@ -255,13 +255,13 @@ func TestSchemaStoredSessionOfAnotherSchema(t *testing.T) {
 	}
 
 	// Not continued: a new command fails, a repeated command returns its stored event.
-	_, err = ada.Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: oldSID,
+	_, err = ada.Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: oldSID,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada", Text: "After the restart.", Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 	wantSchemaRefused(t, "command in a session of another schema", err, otherSchema)
-	_, err = ada.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: oldSID,
+	_, err = ada.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: oldSID,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada"})
 	wantSchemaRefused(t, "end a session of another schema", err, otherSchema)
-	again, err := ada.Commands.SubmitUtterance(ctx10(t), repeat)
+	again, err := ada.Commands.SubmitUtterance(testCtx(t), repeat)
 	if err != nil || !again.GetResult().GetDuplicate() || !proto.Equal(again.GetResult().GetEvent(), first.GetResult().GetEvent()) {
 		t.Fatalf("repeated command in a session of another schema: %v, %v", again, err)
 	}
@@ -278,14 +278,14 @@ func TestSchemaStoredSessionOfAnotherSchema(t *testing.T) {
 		leaves = append(leaves, h)
 	}
 	longerHead := merkle.SignTreeHead(signingKey(t, srv), otherSchema, oldSID, leaves)
-	_, err = ada.Commands.OfferLog(ctx10(t), &sessioncommandsv1.OfferLogRequest{SessionId: oldSID, Events: longer, TreeHead: longerHead})
+	_, err = ada.Commands.OfferLog(testCtx(t), &sessioncommandsv1.OfferLogRequest{SessionId: oldSID, Events: longer, TreeHead: longerHead})
 	wantSchemaRefused(t, "offer to a session of another schema", err, otherSchema)
-	if got, err := ada.Stream.GetEvents(ctx10(t), &sessionstreamv1.GetEventsRequest{SessionId: oldSID}); err != nil || len(got.GetEvents()) != len(stored.Events) {
+	if got, err := ada.Stream.GetEvents(testCtx(t), &sessionstreamv1.GetEventsRequest{SessionId: oldSID}); err != nil || len(got.GetEvents()) != len(stored.Events) {
 		t.Fatalf("the session of another schema changed: %v, %v", got, err)
 	}
 
 	// The session of the schema of the hub goes on.
-	res, err := ada.Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: newSID,
+	res, err := ada.Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: newSID,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada", Text: "After the restart.", Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 	if err != nil {
 		t.Fatalf("command in a session of the schema of the hub: %v", err)

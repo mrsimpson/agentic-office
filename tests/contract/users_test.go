@@ -29,28 +29,28 @@ const (
 
 func setMember(t *testing.T, a *contracttest.Actor, tenant, user string, role userv1.Role) error {
 	t.Helper()
-	_, err := a.User.SetMembership(ctx10(t), &userv1.SetMembershipRequest{CommandId: coreapi.NewCommandID(),
+	_, err := a.User.SetMembership(testCtx(t), &userv1.SetMembershipRequest{CommandId: coreapi.NewCommandID(),
 		TenantId: tenant, UserId: user, Role: role})
 	return err
 }
 
 func createTenant(t *testing.T, a *contracttest.Actor, id, firstAdmin string) error {
 	t.Helper()
-	_, err := a.Tenant.CreateTenant(ctx10(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(),
+	_, err := a.Tenant.CreateTenant(testCtx(t), &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(),
 		TenantId: id, DisplayName: strings.ToUpper(id), FirstAdminUserId: firstAdmin})
 	return err
 }
 
 func removeMember(t *testing.T, a *contracttest.Actor, tenant, user string) error {
 	t.Helper()
-	_, err := a.User.RemoveMembership(ctx10(t), &userv1.RemoveMembershipRequest{CommandId: coreapi.NewCommandID(),
+	_, err := a.User.RemoveMembership(testCtx(t), &userv1.RemoveMembershipRequest{CommandId: coreapi.NewCommandID(),
 		TenantId: tenant, UserId: user})
 	return err
 }
 
 func listMembers(t *testing.T, a *contracttest.Actor, tenant string) (map[string]*userv1.Membership, error) {
 	t.Helper()
-	res, err := a.User.ListMemberships(ctx10(t), &userv1.ListMembershipsRequest{TenantId: tenant})
+	res, err := a.User.ListMemberships(testCtx(t), &userv1.ListMembershipsRequest{TenantId: tenant})
 	out := map[string]*userv1.Membership{}
 	for _, m := range res.GetMemberships() {
 		out[m.GetUserId()] = m
@@ -143,7 +143,7 @@ func TestSystemAdminIsNeverMember(t *testing.T) {
 	bot := srv.User(t, "bot", "Bot", agent)
 	boss := srv.User(t, "boss", "Boss", human)
 	setAdmin := func(a *contracttest.Actor, user string, on bool) error {
-		_, err := a.User.SetSystemAdmin(ctx10(t), &userv1.SetSystemAdminRequest{CommandId: coreapi.NewCommandID(),
+		_, err := a.User.SetSystemAdmin(testCtx(t), &userv1.SetSystemAdminRequest{CommandId: coreapi.NewCommandID(),
 			UserId: user, SystemAdmin: on})
 		return err
 	}
@@ -163,14 +163,14 @@ func TestSystemAdminIsNeverMember(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantCode(t, "membership of the new system admin", setMember(t, ada, "acme", "boss", roleMember), connect.CodeFailedPrecondition)
-	if _, err := boss.User.ListUsers(ctx10(t), &userv1.ListUsersRequest{}); err != nil {
+	if _, err := boss.User.ListUsers(testCtx(t), &userv1.ListUsersRequest{}); err != nil {
 		t.Fatalf("list users as a new system admin: %v", err)
 	}
 	if err := setAdmin(boss, contracttest.AdminID, false); err != nil {
 		t.Fatalf("take the role from the first system admin: %v", err)
 	}
 	wantCode(t, "take the role from the last system admin", setAdmin(boss, "boss", false), connect.CodeFailedPrecondition)
-	if _, err := admin.User.ListUsers(ctx10(t), &userv1.ListUsersRequest{}); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := admin.User.ListUsers(testCtx(t), &userv1.ListUsersRequest{}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("first system admin after the role was taken away: %v", err)
 	}
 }
@@ -190,11 +190,11 @@ func TestRemoveUserKeepsTheRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	remove := func(user string) error {
-		_, err := admin.User.RemoveUser(ctx10(t), &userv1.RemoveUserRequest{CommandId: coreapi.NewCommandID(), UserId: user})
+		_, err := admin.User.RemoveUser(testCtx(t), &userv1.RemoveUserRequest{CommandId: coreapi.NewCommandID(), UserId: user})
 		return err
 	}
 	wantCode(t, "remove a user as a user", func() error {
-		_, err := bob.User.RemoveUser(ctx10(t), &userv1.RemoveUserRequest{CommandId: coreapi.NewCommandID(), UserId: "ada"})
+		_, err := bob.User.RemoveUser(testCtx(t), &userv1.RemoveUserRequest{CommandId: coreapi.NewCommandID(), UserId: "ada"})
 		return err
 	}(), connect.CodePermissionDenied)
 	wantCode(t, "remove an unknown user", remove("nobody"), connect.CodeNotFound)
@@ -204,7 +204,7 @@ func TestRemoveUserKeepsTheRecord(t *testing.T) {
 	if err := setMember(t, admin, "acme", "bob", roleAdmin); err != nil {
 		t.Fatal(err)
 	}
-	adaToken, err := ada.Tokens.Token(ctx10(t))
+	adaToken, err := ada.Tokens.Token(testCtx(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,14 +212,14 @@ func TestRemoveUserKeepsTheRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Her token and key stop working at once.
-	_, err = srv.WithToken(t, adaToken).Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
+	_, err = srv.WithToken(t, adaToken).Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
 	wantCode(t, "token of a removed user", err, connect.CodeUnauthenticated)
-	_, err = srv.Anonymous(t).Identity.GetChallenge(ctx10(t), &identityv1.GetChallengeRequest{PublicKey: auth.PublicKey(ada.Key)})
+	_, err = srv.Anonymous(t).Identity.GetChallenge(testCtx(t), &identityv1.GetChallengeRequest{PublicKey: auth.PublicKey(ada.Key)})
 	wantCode(t, "challenge for a removed user", err, connect.CodeUnauthenticated)
 	wantCode(t, "remove a user twice", remove("ada"), connect.CodeFailedPrecondition)
 
 	// The record stays: the ID is taken, the membership is ended, the user is listed.
-	_, err = admin.User.CreateUser(ctx10(t), &userv1.CreateUserRequest{CommandId: coreapi.NewCommandID(), UserId: "ada",
+	_, err = admin.User.CreateUser(testCtx(t), &userv1.CreateUserRequest{CommandId: coreapi.NewCommandID(), UserId: "ada",
 		DisplayName: "Ada II", Kind: human, PublicKey: auth.PublicKey(newKey(t))})
 	wantCode(t, "create a user with the ID of a removed user", err, connect.CodeAlreadyExists)
 	wantCode(t, "membership of a removed user", setMember(t, admin, "acme", "ada", roleMember), connect.CodeNotFound)
@@ -227,7 +227,7 @@ func TestRemoveUserKeepsTheRecord(t *testing.T) {
 	if err != nil || m["ada"] == nil || active(m["ada"]) {
 		t.Fatalf("membership of the removed user: %v, %v", m["ada"], err)
 	}
-	users, err := admin.User.ListUsers(ctx10(t), &userv1.ListUsersRequest{})
+	users, err := admin.User.ListUsers(testCtx(t), &userv1.ListUsersRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,25 +276,25 @@ func TestFirstSystemAdmin(t *testing.T) {
 
 	// First start with the flag, then a restart with another value: the first admin stays.
 	srv := contracttest.StartHub(t, nil)
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	other := newKey(t)
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil,
 		"-first-system-admin", "root="+auth.FormatPublicKey(auth.PublicKey(other)))
-	users, err := srv.Admin(t).User.ListUsers(ctx10(t), &userv1.ListUsersRequest{})
+	users, err := srv.Admin(t).User.ListUsers(testCtx(t), &userv1.ListUsersRequest{})
 	if err != nil || len(users.GetUsers()) != 1 || users.GetUsers()[0].GetUserId() != contracttest.AdminID {
 		t.Fatalf("users after a restart with another first system admin: %v, %v", users, err)
 	}
-	_, err = srv.Anonymous(t).Identity.GetChallenge(ctx10(t), &identityv1.GetChallengeRequest{PublicKey: auth.PublicKey(other)})
+	_, err = srv.Anonymous(t).Identity.GetChallenge(testCtx(t), &identityv1.GetChallengeRequest{PublicKey: auth.PublicKey(other)})
 	wantCode(t, "key of the ignored first system admin", err, connect.CodeUnauthenticated)
 
 	// A later start ignores the flag, also when it holds nothing usable.
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil, "-first-system-admin", "garbage")
-	if _, err := srv.Admin(t).User.ListUsers(ctx10(t), &userv1.ListUsersRequest{}); err != nil {
+	if _, err := srv.Admin(t).User.ListUsers(testCtx(t), &userv1.ListUsersRequest{}); err != nil {
 		t.Fatalf("hub after a restart with a flag that is not usable: %v", err)
 	}
 	_ = flag
@@ -310,7 +310,7 @@ func TestHubRepositoryBreakingARuleStopsTheHub(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = ada
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	repo := srv.HubRepoDir()
@@ -362,7 +362,7 @@ func TestUsersSurviveRestart(t *testing.T) {
 	if err := removeMember(t, ada, "acme", "bob"); err != nil {
 		t.Fatal(err)
 	}
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)

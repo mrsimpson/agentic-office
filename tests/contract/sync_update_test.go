@@ -58,7 +58,7 @@ func fileContent(path string) string {
 func changeDoc(t *testing.T, a *contracttest.Actor, path, content string) {
 	t.Helper()
 	f := readDoc(t, a, path)
-	if _, err := a.Document.ChangeDocument(ctx10(t), &documentv1.ChangeDocumentRequest{Path: path, Content: content,
+	if _, err := a.Document.ChangeDocument(testCtx(t), &documentv1.ChangeDocumentRequest{Path: path, Content: content,
 		BaseVersion: f.GetVersion(), CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatalf("change %s: %v", path, err)
 	}
@@ -464,7 +464,7 @@ func TestSyncFollowReconnectsAfterHubRestart(t *testing.T) {
 		"-signing-key", srv.SigningKeyFile, "-token-ttl", syncTokenTTL.String(),
 		"-first-system-admin", contracttest.AdminID+"="+auth.FormatPublicKey(auth.PublicKey(srv.AdminKey)))
 	t.Cleanup(func() { _, _ = p.Stop(10 * time.Second) })
-	p.WaitStderr(t, regexp.MustCompile(`listening on (https://\S+)`), 30*time.Second)
+	p.WaitStderr(t, regexp.MustCompile(`listening on (https://\S+)`), patience)
 
 	// The restarted hub has the same data and address. A change made after the restart arrives.
 	restarted := *srv
@@ -475,7 +475,7 @@ func TestSyncFollowReconnectsAfterHubRestart(t *testing.T) {
 	f.stop()
 }
 
-// The access token ends while the follower runs (the hub here gives tokens that last two seconds):
+// The access token ends while the follower runs (the hub here gives short-lived tokens, syncTokenTTL):
 // the follower gets a new token, connects again, and changes still arrive.
 func TestSyncFollowSurvivesExpiredTokens(t *testing.T) {
 	t.Parallel()

@@ -8,7 +8,6 @@ package contract
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect/v2"
 
@@ -326,7 +325,7 @@ func TestStagedRecordsChangeRemoveAndRelease(t *testing.T) {
 	if _, err := m.releaseBy(ada); err != nil {
 		t.Fatal(err)
 	}
-	waitUntil(t, 15*time.Second, "the released note for every member", func() bool {
+	waitUntil(t, patience, "the released note for every member", func() bool {
 		ns := notesOf(t, m.a(carl), m.sid)
 		return len(ns) == 2 && !ns[0].GetStaged() && ns[0].GetText() == "Call the bank on Monday."
 	})
@@ -339,7 +338,7 @@ func TestStagedRecordsChangeRemoveAndRelease(t *testing.T) {
 	if !strings.Contains(m.artifact("minutes/000001.yaml"), "Final") {
 		t.Errorf("the released minutes:\n%s", m.artifact("minutes/000001.yaml"))
 	}
-	waitUntil(t, 15*time.Second, "the released minutes for every member", func() bool {
+	waitUntil(t, patience, "the released minutes for every member", func() bool {
 		r, err := m.a(carl).Minutes.GetMinutes(m.ctx(), &minutesv1.GetMinutesRequest{SessionId: m.sid})
 		return err == nil && !r.GetMinutes().GetStaged() && r.GetMinutes().GetText() == "# Minutes\n\nFinal"
 	})

@@ -26,7 +26,7 @@ func createTask(t *testing.T, a *contracttest.Actor, req *taskv1.CreateTaskReque
 		req.CommandId = coreapi.NewCommandID()
 	}
 	req.AuthorParticipantId = a.ParticipantID
-	res, err := a.Task.CreateTask(ctx10(t), req)
+	res, err := a.Task.CreateTask(testCtx(t), req)
 	if err != nil {
 		t.Fatalf("create %q as %s: %v", req.GetTitle(), a.ParticipantID, err)
 	}
@@ -43,7 +43,7 @@ func updateTask(t *testing.T, a *contracttest.Actor, req *taskv1.UpdateTaskReque
 		req.CommandId = coreapi.NewCommandID()
 	}
 	req.ParticipantId = a.ParticipantID
-	res, err := a.Task.UpdateTask(ctx10(t), req)
+	res, err := a.Task.UpdateTask(testCtx(t), req)
 	if err != nil {
 		t.Fatalf("update %s as %s: %v", req.GetRef(), a.ParticipantID, err)
 	}
@@ -52,7 +52,7 @@ func updateTask(t *testing.T, a *contracttest.Actor, req *taskv1.UpdateTaskReque
 
 func getTask(t *testing.T, a *contracttest.Actor, ref string) *taskv1.Task {
 	t.Helper()
-	res, err := a.Task.GetTask(ctx10(t), &taskv1.GetTaskRequest{Ref: ref})
+	res, err := a.Task.GetTask(testCtx(t), &taskv1.GetTaskRequest{Ref: ref})
 	if err != nil {
 		t.Fatalf("get %s: %v", ref, err)
 	}
@@ -61,7 +61,7 @@ func getTask(t *testing.T, a *contracttest.Actor, ref string) *taskv1.Task {
 
 func listTasks(t *testing.T, a *contracttest.Actor, req *taskv1.ListTasksRequest) *taskv1.ListTasksResponse {
 	t.Helper()
-	res, err := a.Task.ListTasks(ctx10(t), req)
+	res, err := a.Task.ListTasks(testCtx(t), req)
 	if err != nil {
 		t.Fatalf("list tasks %v: %v", req, err)
 	}
@@ -288,12 +288,12 @@ func TestTasksIdempotent(t *testing.T) {
 
 	creq := &taskv1.CreateTaskRequest{CommandId: coreapi.NewCommandID(), Title: "Plan", Description: "d", AssigneeParticipantId: "bot",
 		SessionId: "s1", AuthorParticipantId: "ada"}
-	first, err := ada.Task.CreateTask(ctx10(t), creq)
+	first, err := ada.Task.CreateTask(testCtx(t), creq)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for range 3 {
-		again, err := ada.Task.CreateTask(ctx10(t), creq)
+		again, err := ada.Task.CreateTask(testCtx(t), creq)
 		if err != nil || !again.GetDuplicate() || !proto.Equal(again.GetTask(), first.GetTask()) {
 			t.Fatalf("repeated create: %v, %v", again, err)
 		}
@@ -301,7 +301,7 @@ func TestTasksIdempotent(t *testing.T) {
 	// The default status is the same as open.
 	withOpen := proto.Clone(creq).(*taskv1.CreateTaskRequest)
 	withOpen.Status = open
-	if again, err := ada.Task.CreateTask(ctx10(t), withOpen); err != nil || !again.GetDuplicate() {
+	if again, err := ada.Task.CreateTask(testCtx(t), withOpen); err != nil || !again.GetDuplicate() {
 		t.Fatalf("repeat with status open: %v, %v", again, err)
 	}
 	for name, change := range map[string]func(r *taskv1.CreateTaskRequest){
@@ -313,39 +313,39 @@ func TestTasksIdempotent(t *testing.T) {
 	} {
 		r := proto.Clone(creq).(*taskv1.CreateTaskRequest)
 		change(r)
-		_, err := ada.Task.CreateTask(ctx10(t), r)
+		_, err := ada.Task.CreateTask(testCtx(t), r)
 		wantCode(t, "create with "+name, err, connect.CodeAlreadyExists)
 	}
 	byBot := proto.Clone(creq).(*taskv1.CreateTaskRequest)
 	byBot.AuthorParticipantId = "bot"
-	_, err = bot.Task.CreateTask(ctx10(t), byBot)
+	_, err = bot.Task.CreateTask(testCtx(t), byBot)
 	wantCode(t, "create by another author", err, connect.CodeAlreadyExists)
 
 	ref := first.GetTask().GetRef()
 	ureq := &taskv1.UpdateTaskRequest{CommandId: coreapi.NewCommandID(), Ref: ref, ParticipantId: "bot", Status: ptr(done)}
-	u1, err := bot.Task.UpdateTask(ctx10(t), ureq)
+	u1, err := bot.Task.UpdateTask(testCtx(t), ureq)
 	if err != nil || u1.GetDuplicate() || u1.GetTask().GetRevision() != 2 {
 		t.Fatalf("update: %v, %v", u1, err)
 	}
 	// A later change does not undo the earlier one when the earlier one is repeated.
 	updateTask(t, ada, &taskv1.UpdateTaskRequest{Ref: ref, Status: ptr(cancelled)})
-	again, err := bot.Task.UpdateTask(ctx10(t), ureq)
+	again, err := bot.Task.UpdateTask(testCtx(t), ureq)
 	if err != nil || !again.GetDuplicate() || again.GetTask().GetRevision() != 3 || again.GetTask().GetStatus() != cancelled {
 		t.Fatalf("repeated update: %v, %v", again, err)
 	}
 	// After a change, a repeated create still returns the task.
-	if again, err := ada.Task.CreateTask(ctx10(t), creq); err != nil || !again.GetDuplicate() || again.GetTask().GetRevision() != 3 {
+	if again, err := ada.Task.CreateTask(testCtx(t), creq); err != nil || !again.GetDuplicate() || again.GetTask().GetRevision() != 3 {
 		t.Fatalf("repeated create after updates: %v, %v", again, err)
 	}
 
 	other := createTask(t, ada, &taskv1.CreateTaskRequest{Title: "Other"})
-	_, err = bot.Task.UpdateTask(ctx10(t), &taskv1.UpdateTaskRequest{CommandId: ureq.GetCommandId(), Ref: other.GetRef(),
+	_, err = bot.Task.UpdateTask(testCtx(t), &taskv1.UpdateTaskRequest{CommandId: ureq.GetCommandId(), Ref: other.GetRef(),
 		ParticipantId: "bot", Status: ptr(done)})
 	wantCode(t, "update of another task with a used command ID", err, connect.CodeAlreadyExists)
-	_, err = ada.Task.UpdateTask(ctx10(t), &taskv1.UpdateTaskRequest{CommandId: creq.GetCommandId(), Ref: ref,
+	_, err = ada.Task.UpdateTask(testCtx(t), &taskv1.UpdateTaskRequest{CommandId: creq.GetCommandId(), Ref: ref,
 		ParticipantId: "ada", Title: ptr("x")})
 	wantCode(t, "update with the command ID of a create", err, connect.CodeAlreadyExists)
-	_, err = ada.Task.CreateTask(ctx10(t), &taskv1.CreateTaskRequest{CommandId: ureq.GetCommandId(), Title: "Plan", AuthorParticipantId: "ada"})
+	_, err = ada.Task.CreateTask(testCtx(t), &taskv1.CreateTaskRequest{CommandId: ureq.GetCommandId(), Title: "Plan", AuthorParticipantId: "ada"})
 	wantCode(t, "create with the command ID of an update", err, connect.CodeAlreadyExists)
 
 	if got := refsOf(listTasks(t, ada, &taskv1.ListTasksRequest{}).GetTasks()); got != ref+","+other.GetRef() {
@@ -377,7 +377,7 @@ func TestTasksErrors(t *testing.T) {
 	} {
 		r := okC()
 		change(r)
-		_, err := ada.Task.CreateTask(ctx10(t), r)
+		_, err := ada.Task.CreateTask(testCtx(t), r)
 		wantCode(t, "create with "+name, err, connect.CodeInvalidArgument)
 	}
 	for name, change := range map[string]func(*taskv1.UpdateTaskRequest){
@@ -391,36 +391,36 @@ func TestTasksErrors(t *testing.T) {
 	} {
 		r := okU()
 		change(r)
-		_, err := ada.Task.UpdateTask(ctx10(t), r)
+		_, err := ada.Task.UpdateTask(testCtx(t), r)
 		wantCode(t, "update with "+name, err, connect.CodeInvalidArgument)
 	}
-	_, err := ada.Task.ListTasks(ctx10(t), &taskv1.ListTasksRequest{Statuses: []taskv1.TaskStatus{taskv1.TaskStatus_TASK_STATUS_UNSPECIFIED}})
+	_, err := ada.Task.ListTasks(testCtx(t), &taskv1.ListTasksRequest{Statuses: []taskv1.TaskStatus{taskv1.TaskStatus_TASK_STATUS_UNSPECIFIED}})
 	wantCode(t, "list with an unspecified status", err, connect.CodeInvalidArgument)
-	_, err = ada.Task.ListTasks(ctx10(t), &taskv1.ListTasksRequest{PageToken: "not a token"})
+	_, err = ada.Task.ListTasks(testCtx(t), &taskv1.ListTasksRequest{PageToken: "not a token"})
 	wantCode(t, "list with a bad page token", err, connect.CodeInvalidArgument)
-	_, err = ada.Task.GetTask(ctx10(t), &taskv1.GetTaskRequest{})
+	_, err = ada.Task.GetTask(testCtx(t), &taskv1.GetTaskRequest{})
 	wantCode(t, "get without a ref", err, connect.CodeInvalidArgument)
 
 	// Unknown tasks, also refs of other schemes, are not found.
 	for _, ref := range []string{"local:2", "local:0", "local:01", "local:x", "github:owner/repo#12", "nope"} {
-		_, err := ada.Task.GetTask(ctx10(t), &taskv1.GetTaskRequest{Ref: ref})
+		_, err := ada.Task.GetTask(testCtx(t), &taskv1.GetTaskRequest{Ref: ref})
 		wantCode(t, "get "+ref, err, connect.CodeNotFound)
 		u := okU()
 		u.Ref = ref
-		_, err = ada.Task.UpdateTask(ctx10(t), u)
+		_, err = ada.Task.UpdateTask(testCtx(t), u)
 		wantCode(t, "update "+ref, err, connect.CodeNotFound)
 	}
 
 	c := okC()
 	c.AuthorParticipantId = "bob"
-	_, err = ada.Task.CreateTask(ctx10(t), c)
+	_, err = ada.Task.CreateTask(testCtx(t), c)
 	wantCode(t, "create for another author", err, connect.CodePermissionDenied)
 	u := okU()
 	u.ParticipantId = "bob"
-	_, err = ada.Task.UpdateTask(ctx10(t), u)
+	_, err = ada.Task.UpdateTask(testCtx(t), u)
 	wantCode(t, "update as another participant", err, connect.CodePermissionDenied)
 
-	link, err := ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: "s1", CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "s1", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,13 +432,13 @@ func TestTasksErrors(t *testing.T) {
 		"with a bad token":  {srv.WithToken(t, "not-a-token"), connect.CodeUnauthenticated},
 		"with a stage link": {srv.WithToken(t, stageToken(t, link.GetUrl())), connect.CodePermissionDenied},
 	} {
-		_, err := c.cl.Task.CreateTask(ctx10(t), okC())
+		_, err := c.cl.Task.CreateTask(testCtx(t), okC())
 		wantCode(t, "create "+name, err, c.code)
-		_, err = c.cl.Task.GetTask(ctx10(t), &taskv1.GetTaskRequest{Ref: tk.GetRef()})
+		_, err = c.cl.Task.GetTask(testCtx(t), &taskv1.GetTaskRequest{Ref: tk.GetRef()})
 		wantCode(t, "get "+name, err, c.code)
-		_, err = c.cl.Task.ListTasks(ctx10(t), &taskv1.ListTasksRequest{})
+		_, err = c.cl.Task.ListTasks(testCtx(t), &taskv1.ListTasksRequest{})
 		wantCode(t, "list "+name, err, c.code)
-		_, err = c.cl.Task.UpdateTask(ctx10(t), okU())
+		_, err = c.cl.Task.UpdateTask(testCtx(t), okU())
 		wantCode(t, "update "+name, err, c.code)
 	}
 	if got := listTasks(t, ada, &taskv1.ListTasksRequest{}).GetTasks(); len(got) != 1 || !proto.Equal(got[0], tk) {
@@ -459,7 +459,7 @@ func TestTasksSurviveRestart(t *testing.T) {
 	ureq := &taskv1.UpdateTaskRequest{CommandId: coreapi.NewCommandID(), Ref: t1.GetRef(), Status: ptr(inProgress)}
 	u1 := updateTask(t, ada, ureq).GetTask()
 	t2 := createTask(t, ada, &taskv1.CreateTaskRequest{Title: "Second", AssigneeParticipantId: "ada", SessionId: "s1"})
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 
@@ -469,11 +469,11 @@ func TestTasksSurviveRestart(t *testing.T) {
 	if len(got) != 2 || !proto.Equal(got[0], u1) || !proto.Equal(got[1], t2) {
 		t.Fatalf("tasks after restart: %v, want %v and %v", got, u1, t2)
 	}
-	again, err := ada.Task.UpdateTask(ctx10(t), ureq)
+	again, err := ada.Task.UpdateTask(testCtx(t), ureq)
 	if err != nil || !again.GetDuplicate() || again.GetTask().GetRevision() != 2 {
 		t.Fatalf("repeated update after restart: %v, %v", again, err)
 	}
-	againC, err := ada.Task.CreateTask(ctx10(t), &taskv1.CreateTaskRequest{CommandId: t2.GetCommandId(), Title: "Second",
+	againC, err := ada.Task.CreateTask(testCtx(t), &taskv1.CreateTaskRequest{CommandId: t2.GetCommandId(), Title: "Second",
 		AssigneeParticipantId: "ada", SessionId: "s1", AuthorParticipantId: "ada"})
 	if err != nil || !againC.GetDuplicate() || againC.GetTask().GetRef() != t2.GetRef() {
 		t.Fatalf("repeated create after restart: %v, %v", againC, err)

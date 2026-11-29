@@ -337,7 +337,7 @@ func TestAgentRunnerActivity(t *testing.T) {
 	}()
 	waitBot := func(what string, ok func(botActivity) bool) {
 		t.Helper()
-		deadline := time.After(20 * time.Second)
+		deadline := time.After(patience)
 		for {
 			select {
 			case b, open := <-seen:

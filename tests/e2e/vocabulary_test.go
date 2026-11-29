@@ -21,6 +21,7 @@ import (
 // prompt "Businessplan" changes "Pusines Plan" into "BuSinisplan", not into "Businessplan"; other
 // forms of the prompt ("Glossar: …", one term per sentence, no commas) did no better.
 func TestEarsVocabulary(t *testing.T) {
+	t.Parallel()
 	models := earsModels(t)
 	wav, err := filepath.Abs(testWAV)
 	if err != nil {
@@ -35,7 +36,7 @@ func TestEarsVocabulary(t *testing.T) {
 		ada := append(m.user("ada", "human", m.srv.URL), models...)
 		e := m.startEarsIn(dir, ada, "--wav", wav)
 		e.wait("done", 1, 10*time.Minute)
-		bot.waitUtterances(t, "ada", 3, 10*time.Second)
+		bot.waitUtterances(t, "ada", 3, patience)
 		e.quit()
 
 		vs := e.ofType("vocabulary")
@@ -69,7 +70,7 @@ func TestEarsVocabulary(t *testing.T) {
 		writeFile(t, file, b.String())
 		ada := append(m.user("ada", "human", m.srv.URL), models...)
 		e := m.startEars(ada, "--wav", wav, "--vocabulary", file)
-		v := e.wait("vocabulary", 1, 2*time.Minute)[0]
+		v := e.wait("vocabulary", 1, patience)[0]
 		e.quit()
 		if v.Terms == 0 || v.Terms >= 300 || v.Cut < 300-v.Terms ||
 			!strings.HasPrefix(v.Prompt, "Fachbegriff000, Fachbegriff001,") || v.VocabularyFile != file {
@@ -81,7 +82,7 @@ func TestEarsVocabulary(t *testing.T) {
 		m := newMeeting(t)
 		env := append(m.user("ada", "human", m.srv.URL), models...)
 		missing := filepath.Join(t.TempDir(), "missing.txt")
-		_, errOut, code := contracttest.Run(t, "office", env, "meeting", "join", m.sid, "--wav", wav, "--vocabulary", missing)
+		_, errOut, code := contracttest.Run(t, "office", env, noHostVoicePrint(env, []string{"meeting", "join", m.sid, "--wav", wav, "--vocabulary", missing})...)
 		if code == 0 || !strings.Contains(errOut, "missing.txt") {
 			t.Fatalf("join with a missing vocabulary: exit %d, %q", code, errOut)
 		}

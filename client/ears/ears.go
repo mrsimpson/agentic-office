@@ -122,7 +122,7 @@ func (c *Config) Prepare(ctx context.Context, progress func(string)) error {
 	if choice.Note != "" && progress != nil {
 		progress(choice.Note)
 	}
-	if err := choice.ensure(ctx, progress); err != nil {
+	if err := prepareTranscriber(ctx, choice, progress); err != nil {
 		return err
 	}
 	c.Model, c.Language = choice.Path, choice.Language

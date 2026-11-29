@@ -16,7 +16,7 @@ import (
 // speak sends an utterance of a participant in a session and returns its event ID.
 func speak(t *testing.T, a *contracttest.Actor, sid, text string) uint32 {
 	t.Helper()
-	res, err := a.Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
+	res, err := a.Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
 		CommandId: coreapi.NewCommandID(), ParticipantId: a.ParticipantID, Text: text, Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 	if err != nil {
 		t.Fatalf("say %q: %v", text, err)
@@ -40,7 +40,7 @@ func TestSessionLogsLieInTheirOwnRepository(t *testing.T) {
 		join2(t, c.a, "weekly")
 		speak(t, c.a, "weekly", c.public)
 		id := speak(t, c.a, "weekly", c.secret)
-		if _, err := c.a.Commands.MarkOffTheRecord(ctx10(t), &sessioncommandsv1.MarkOffTheRecordRequest{SessionId: "weekly",
+		if _, err := c.a.Commands.MarkOffTheRecord(testCtx(t), &sessioncommandsv1.MarkOffTheRecordRequest{SessionId: "weekly",
 			CommandId: coreapi.NewCommandID(), ParticipantId: c.a.ParticipantID, UtteranceEventId: id}); err != nil {
 			t.Fatal(err)
 		}
@@ -48,12 +48,12 @@ func TestSessionLogsLieInTheirOwnRepository(t *testing.T) {
 		recordDecision(t, c.a, "Decision of "+c.a.TenantID+".", "")
 	}
 	// Acme ends its session; globex keeps it open over the restart.
-	if _, err := m.ada.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: "weekly",
+	if _, err := m.ada.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: "weekly",
 		CommandId: coreapi.NewCommandID(), ParticipantId: m.ada.ParticipantID}); err != nil {
 		t.Fatal(err)
 	}
 	waitLogs := func(tenant string, done func(*contracttest.ArchivedSession) bool) {
-		contracttest.WaitArchived(t, m.srv.TenantSessionLogsDir(tenant), "weekly", 20*time.Second, done)
+		contracttest.WaitArchived(t, m.srv.TenantSessionLogsDir(tenant), "weekly", patience, done)
 	}
 	waitLogs("acme", (*contracttest.ArchivedSession).Ended)
 	waitLogs("globex", func(a *contracttest.ArchivedSession) bool { return len(a.Events) >= 4 })

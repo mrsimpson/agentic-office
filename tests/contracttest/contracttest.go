@@ -281,7 +281,7 @@ func StartHubIn(t testing.TB, dir string, adminKey ed25519.PrivateKey, env []str
 	// Stop the hub gracefully first, so it ends its last write to the archive before the data
 	// directory is removed. Start's cleanup kills it if it does not stop in time.
 	t.Cleanup(func() { _, _ = p.Stop(10 * time.Second) })
-	return &Hub{Process: p, URL: p.WaitStderr(t, listening, 10*time.Second), DataDir: dir,
+	return &Hub{Process: p, URL: p.WaitStderr(t, listening, setupTimeout), DataDir: dir,
 		CertFile: filepath.Join(dir, "tls.crt"), AdminKey: adminKey, SigningKeyFile: SigningKeyFile(dir)}
 }
 
@@ -317,6 +317,12 @@ type Actor struct {
 	Tokens   *auth.TokenSource
 }
 
+// setupTimeout bounds one setup call of a test (authenticate, register a key, create a tenant). It
+// only matters when a call hangs. It is generous because the end-to-end tests run side by side:
+// creating a tenant starts Git for its repositories, and many hubs, Git processes and Whisper
+// threads share the CPUs.
+const setupTimeout = time.Minute
+
 // WithKey returns an actor that authenticates with key and works in DefaultTenant. The key must be
 // registered. The actor of a system admin has to use WithTenant with no tenant: a system admin is
 // no member of a tenant.
@@ -332,7 +338,7 @@ func (s *Hub) WithTenant(t testing.TB, key ed25519.PrivateKey, tenant string) *A
 	ts := auth.NewTokenSource(NewClients(s.URL, hc).Identity, key)
 	a := &Actor{Clients: NewClients(s.URL, hc, auth.Bearer(ts), auth.Tenant(tenant)), TenantID: tenant, Key: key,
 		KeyID: auth.KeyID(auth.PublicKey(key)), Tokens: ts}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
 	defer cancel()
 	pid, err := ts.ParticipantID(ctx)
 	if err != nil {
@@ -349,7 +355,7 @@ func (s *Hub) Admin(t testing.TB) *Actor { return s.WithTenant(t, s.AdminKey, ""
 // user is created; a known user gets the key as a further key.
 func (s *Hub) RegisterKey(t testing.TB, participantID, displayName string, kind identityv1.ActorKind, key ed25519.PrivateKey) string {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
 	defer cancel()
 	admin := s.Admin(t)
 	if displayName == "" {
@@ -406,7 +412,7 @@ func (s *Hub) Participant(t testing.TB, userID, displayName string, kind identit
 // user as its tenant admin, if it does not exist yet.
 func (s *Hub) EnsureMember(t testing.TB, userID string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
 	defer cancel()
 	admin := s.Admin(t)
 	_, err := admin.Tenant.CreateTenant(ctx, &tenantv1.CreateTenantRequest{CommandId: coreapi.NewCommandID(),

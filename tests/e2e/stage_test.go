@@ -66,7 +66,7 @@ func openStage(t *testing.T, srv *contracttest.Hub, link string) *stage {
 // waitFor waits until the stream contains every string of want.
 func (s *stage) waitFor(t *testing.T, what string, want ...string) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(patience)
 	for {
 		s.mu.Lock()
 		raw := s.raw.String()

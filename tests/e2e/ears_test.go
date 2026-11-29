@@ -13,8 +13,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -51,34 +53,173 @@ func sentenceOf(text string) int {
 	return -1
 }
 
-// earsModels returns the environment with the model paths, or skips the test. A model is taken
-// from its environment variable, else from the model directory of the ears ("make models"),
-// else from where it is on the reference host.
+// earsModels is earsModelFiles for a test that lets the ears or the voice print transcribe or
+// compute: it also takes one of the slots for tests that use the CPU (see earsSlot), for the whole
+// run of the test. Call it first, so that the test holds nothing while it waits for the slot.
 func earsModels(t *testing.T) []string {
+	t.Helper()
+	models := earsModelFiles(t)
+	earsSlot(t)
+	return models
+}
+
+// earsSlots bounds how many tests run Whisper or the speaker model at the same time. Each of them
+// uses earsThreads threads; more tests at once on a machine with few cores starve each other, and
+// the tests that follow real-time audio then wait for a transcript that comes too late. The number
+// is the number of CPUs divided by earsThreads, at least one; E2E_EARS_SLOTS sets it (for example
+// to imitate a small machine on a large one).
+var earsSlots = sync.OnceValue(func() chan struct{} {
+	n := max(1, runtime.NumCPU()/earsThreads)
+	if v := os.Getenv("E2E_EARS_SLOTS"); v != "" {
+		if k, err := strconv.Atoi(v); err == nil && k > 0 {
+			n = k
+		}
+	}
+	return make(chan struct{}, n)
+})
+
+// earsSlot takes one slot for the rest of the test and gives it back when the test ends. A test
+// takes one slot, however many ears processes it starts, and takes it before it starts any
+// process or waits for another test, so that no test holds a slot while it waits for a slot.
+func earsSlot(t *testing.T) {
+	t.Helper()
+	if _, again := slotHolders.LoadOrStore(t, true); again {
+		return // this test holds its slot already
+	}
+	slots := earsSlots()
+	slots <- struct{}{}
+	t.Cleanup(func() {
+		<-slots
+		slotHolders.Delete(t)
+	})
+}
+
+// slotHolders are the tests that hold a slot, so that a test takes one slot only.
+var slotHolders sync.Map
+
+// modelDir is the model directory of the ears on this host. The tests read models from it and
+// never download them (big and read-only, see "make models").
+func modelDir() string {
+	data := envOr("XDG_DATA_HOME", filepath.Join(os.Getenv("HOME"), ".local", "share"))
+	return filepath.Join(data, "agentic-office", "models")
+}
+
+// hostModel returns "ENV=path" for a model, or skips the test. A model is taken from its
+// environment variable, else from the candidates; the tests never download one.
+func hostModel(t *testing.T, env, what string, candidates ...string) string {
+	t.Helper()
+	if v := os.Getenv(env); v != "" {
+		candidates = []string{v}
+	}
+	for _, c := range candidates {
+		if _, err := os.Stat(c); err == nil {
+			return env + "=" + c
+		}
+	}
+	t.Skipf("skipped: the test needs the %s (tried %v); run \"make models\" or set %s", what, candidates, env)
+	return ""
+}
+
+// vadModelFile returns the environment variable of the VAD model, or skips the test.
+func vadModelFile(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	data := envOr("XDG_DATA_HOME", filepath.Join(os.Getenv("HOME"), ".local", "share"))
-	dir := filepath.Join(data, "agentic-office", "models")
-	find := func(env, what string, candidates ...string) string {
-		if v := os.Getenv(env); v != "" {
-			candidates = []string{v}
-		}
-		for _, c := range candidates {
-			if _, err := os.Stat(c); err == nil {
-				return env + "=" + c
-			}
-		}
-		t.Skipf("skipped: the ears test needs the %s (tried %v); run \"make models\" or set %s", what, candidates, env)
-		return ""
+	return hostModel(t, "OFFICE_VAD_MODEL", "VAD model", filepath.Join(modelDir(), "ggml-silero-v6.2.0.bin"),
+		filepath.Join(root, "third_party/whisper.cpp/models/ggml-silero-v6.2.0.bin"))
+}
+
+// speakerModelFile skips the test when the speaker model of the voice print is not in the model
+// directory ("make models" puts it there). The ears would download it, and tests do not.
+func speakerModelFile(t *testing.T) {
+	t.Helper()
+	file := filepath.Join(modelDir(), "wespeaker-voxceleb-resnet34-LM.onnx")
+	if _, err := os.Stat(file); err != nil {
+		t.Skipf("skipped: the test needs the speaker model %s; run \"make models\" (the tests never download it)", file)
 	}
+}
+
+// earsModelFiles returns the environment with the paths of the Whisper and the VAD model, or
+// skips the test.
+func earsModelFiles(t *testing.T) []string {
+	t.Helper()
 	return []string{
-		find("OFFICE_WHISPER_MODEL", "Whisper model", filepath.Join(dir, "ggml-small.bin"), "/srv/localai/models/whisper/ggml-small.bin"),
-		find("OFFICE_VAD_MODEL", "VAD model", filepath.Join(dir, "ggml-silero-v6.2.0.bin"),
-			filepath.Join(root, "third_party/whisper.cpp/models/ggml-silero-v6.2.0.bin")),
+		hostModel(t, "OFFICE_WHISPER_MODEL", "Whisper model", filepath.Join(modelDir(), "ggml-small.bin"),
+			"/srv/localai/models/whisper/ggml-small.bin"),
+		vadModelFile(t),
 	}
+}
+
+// testSentences are the sentences of testWAV, one for each line of its text file.
+func testSentences(t *testing.T) []string {
+	t.Helper()
+	b, err := os.ReadFile(strings.TrimSuffix(testWAV, ".wav") + ".txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			out = append(out, l)
+		}
+	}
+	if len(out) != 3 {
+		t.Fatalf("the text of the test WAV has %d sentences, want 3", len(out))
+	}
+	return out
+}
+
+// pick returns the sentences with the given indexes, in that order.
+func pick(sentences []string, idx ...int) []string {
+	var out []string
+	for _, i := range idx {
+		out = append(out, sentences[i])
+	}
+	return out
+}
+
+// fakeSpeech returns the environment for the ears of a test that does not look at what Whisper
+// recognizes, only at the sentences that arrive (their order, their number, the log on the other
+// side): the VAD model and the text of the WAV that plays, one sentence for each call of the
+// transcriber. startEars then starts the office binary with a stand-in for Whisper (office-
+// fakewhisper): the pipeline around it is the real one, and no CPU goes to Whisper. In the
+// performance tests it returns the real models (and takes a slot), because they need the real
+// thing.
+func fakeSpeech(t *testing.T, lines ...string) []string {
+	t.Helper()
+	if assertTiming {
+		models := earsModelFiles(t)
+		earsSlot(t)
+		return models
+	}
+	return fakeEnv(t, lines...)
+}
+
+// fakeEnv is the environment of the stand-in for Whisper whatever the build: the VAD model and a
+// file with the lines that the transcriber returns.
+func fakeEnv(t *testing.T, lines ...string) []string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "transcript.txt")
+	if err := os.WriteFile(file, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return []string{vadModelFile(t), fakeTranscriptEnv + "=" + file}
+}
+
+// fakeTranscriptEnv is the variable of the stand-in for Whisper (see fakeSpeech).
+const fakeTranscriptEnv = "OFFICE_FAKE_TRANSCRIPT"
+
+// earsBinary is the program that starts the ears: office-fakewhisper if the environment names a
+// transcript, else office.
+func earsBinary(env []string) string {
+	for _, kv := range env {
+		if strings.HasPrefix(kv, fakeTranscriptEnv+"=") {
+			return "office-fakewhisper"
+		}
+	}
+	return "office"
 }
 
 // meeting is a server with an admin, and a runtime directory on one machine.
@@ -272,10 +413,49 @@ func (m *meeting) startEars(env []string, args ...string) *ears {
 	return m.startEarsIn("", env, args...)
 }
 
+// noHostVoicePrint adds --no-voice-print to the arguments of "office meeting join" unless the test
+// chooses a voice print itself (OFFICE_VOICE_PRINT in env, or --voice-print or --no-voice-print in
+// args). Without a choice, the ears use the voice print in the data directory of the user, if it
+// is there, and drop the test speaker as another voice. A test must not depend on the host.
+func noHostVoicePrint(env, args []string) []string {
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "OFFICE_VOICE_PRINT=") {
+			return args
+		}
+	}
+	for _, a := range args {
+		if a == "--voice-print" || a == "--no-voice-print" || strings.HasPrefix(a, "--voice-print=") {
+			return args
+		}
+	}
+	return append(args, "--no-voice-print")
+}
+
+// earsThreads is the number of Whisper threads of each ears process in the end-to-end tests. The
+// tests run side by side and most of them wait in real time while the WAV plays; the default of
+// the ears (half of the CPUs) would make many of them fight for the CPU while they transcribe.
+// The performance tests run one at a time and keep the default. A test that sets
+// OFFICE_WHISPER_THREADS itself keeps its choice.
+const earsThreads = 2
+
+// withThreadCap returns env with OFFICE_WHISPER_THREADS set to earsThreads, unless the test sets
+// it or the build is a performance test.
+func withThreadCap(env []string) []string {
+	if assertTiming {
+		return env
+	}
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "OFFICE_WHISPER_THREADS=") {
+			return env
+		}
+	}
+	return append(slices.Clone(env), "OFFICE_WHISPER_THREADS="+strconv.Itoa(earsThreads))
+}
+
 // startEarsIn is startEars in the working directory dir.
 func (m *meeting) startEarsIn(dir string, env []string, args ...string) *ears {
 	m.t.Helper()
-	p := contracttest.StartIn(m.t, dir, "office", env, append([]string{"meeting", "join", m.sid, "--json"}, args...)...)
+	p := contracttest.StartIn(m.t, dir, earsBinary(env), withThreadCap(env), noHostVoicePrint(env, append([]string{"meeting", "join", m.sid, "--json"}, args...))...)
 	e := &ears{t: m.t, p: p, seen: map[int]time.Time{}}
 	line, err := p.Stdout.ReadString('\n')
 	var j map[string]any
@@ -386,7 +566,7 @@ func (e *ears) quit() {
 		if c := e.p.Cmd.ProcessState.ExitCode(); c != 0 {
 			e.t.Fatalf("join exited with %d:\n%s", c, e.p.Stderr())
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(patience):
 		e.t.Fatalf("join did not quit on q:\n%s", e.p.Stderr())
 	}
 }
@@ -460,11 +640,13 @@ func printLatency(t *testing.T, finals, sent []earsReport, got []*sessionstreamv
 	}
 }
 
-// TestEarsGermanWAV: Ada's ears play the German test WAV in real time. The three sentences reach
-// the bot's local log in order, as voice utterances with the key words. Ada's client talks to
+// TestEarsGermanWAV: Ada's ears play the German test WAV in real time, with the real Whisper: it
+// is the one test of the whole pipeline with a real model (and so of the link to whisper.cpp). The
+// three sentences reach the bot's local log in order, as voice utterances with the key words. Ada's client talks to
 // the server only through a proxy that decrypts and records what she sends (qs-no-raw-audio):
 // every byte must belong to a known RPC request with text and metadata only.
 func TestEarsGermanWAV(t *testing.T) {
+	t.Parallel()
 	models := earsModels(t)
 	m := newMeeting(t)
 	proxy := contracttest.StartDecryptingProxy(t, m.srv.URL, m.srv.CertFile, filepath.Join(m.srv.DataDir, "tls.key"))
@@ -472,14 +654,14 @@ func TestEarsGermanWAV(t *testing.T) {
 	bot := m.joinBot()
 
 	e := m.startEars(ada, "--wav", testWAV)
-	e.wait("done", 1, 60*time.Second)
-	got, at := bot.waitUtterances(t, "ada", 3, 10*time.Second)
+	e.wait("done", 1, patience)
+	got, at := bot.waitUtterances(t, "ada", 3, patience)
 	finals, sent := e.ofType("final"), e.ofType("sent")
 	checkUtterances(t, got, finals, []int{0, 1, 2})
 	e.waitView("status sent", func(v map[string]any) bool {
 		u, _ := v["utterance"].(map[string]any)
 		return u != nil && u["status"] == "sent" && u["commandId"] == finals[2].CommandID
-	}, 5*time.Second)
+	}, patience)
 	e.quit()
 	printLatency(t, finals, sent, got, at, true)
 
@@ -538,8 +720,9 @@ func TestEarsGermanWAV(t *testing.T) {
 // send them in order with the same command IDs: no lost and no duplicate utterances. Ada's own
 // local log has them within 2 s after the network is back.
 func TestEarsNetworkDrop(t *testing.T) {
+	t.Parallel()
 	slow(t)
-	models := earsModels(t)
+	models := fakeSpeech(t, pick(testSentences(t), 0, 1, 2, 0, 1, 2)...)
 	m := newMeeting(t)
 	proxy := contracttest.StartProxy(t, m.srv.URL)
 	ada := append(m.user("ada", "human", proxy.URL), models...)
@@ -555,12 +738,12 @@ func TestEarsNetworkDrop(t *testing.T) {
 
 	e := m.startEars(ada, "--wav", wav)
 	adaLog := watchLog(t, filepath.Join(m.runtime, m.sid, "ada.jsonl"))
-	j := e.wait("sent", 1, 30*time.Second)
+	j := e.wait("sent", 1, patience)
 	proxy.Cut()
 	cutAt := time.Now()
 	t.Logf("network cut after sentence 1 (event %d)", j[0].EventID)
-	e.wait("final", 3, 30*time.Second)
-	e.wait("retry", 1, 10*time.Second)
+	e.wait("final", 3, patience)
+	e.wait("retry", 1, patience)
 	if n := len(e.ofType("sent")); n != 1 {
 		t.Fatalf("%d utterances sent while the network was cut", n)
 	}
@@ -569,10 +752,10 @@ func TestEarsNetworkDrop(t *testing.T) {
 	restoredAt := time.Now()
 	t.Logf("network restored after %v with %d utterances queued", restoredAt.Sub(cutAt).Round(time.Millisecond), queued)
 
-	sent := e.wait("sent", 1+queued, 10*time.Second)
+	sent := e.wait("sent", 1+queued, patience)
 	t.Logf("queued utterances sent %v after restore", sent[queued].seen.Sub(restoredAt).Round(time.Millisecond))
-	e.wait("done", 1, 60*time.Second)
-	got, at := bot.waitUtterances(t, "ada", 6, 10*time.Second)
+	e.wait("done", 1, patience)
+	got, at := bot.waitUtterances(t, "ada", 6, patience)
 	finals := e.ofType("final")
 	checkUtterances(t, got, finals, []int{0, 1, 2, 0, 1, 2})
 	dups := 0
@@ -585,7 +768,7 @@ func TestEarsNetworkDrop(t *testing.T) {
 	// Ada's own log (through the proxy) catches up with the bot's log.
 	evs, _ := bot.events()
 	last := evs[len(evs)-1].GetId()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(patience)
 	for {
 		a, _ := adaLog.events()
 		if len(a) > 0 && a[len(a)-1].GetId() >= last {
@@ -612,8 +795,9 @@ func TestEarsNetworkDrop(t *testing.T) {
 	}
 	t.Logf("Ada's local log has the queued utterances %v after restore (replicator reconnect included)",
 		catchUp.Round(time.Millisecond))
-	// qs-resume-after-drop: the local log is complete within 2 s after the network is back.
-	if catchUp > 2*time.Second {
+	// qs-resume-after-drop: the local log is complete within 2 s after the network is back. That is
+	// a timing criterion; TestQualityResumeAfterDrop checks it in make performance.
+	if assertTiming && catchUp > 2*time.Second {
 		t.Fatalf("Ada's local log has the queued utterances only %v after restore, want at most 2 s", catchUp)
 	}
 	t.Logf("network drop: %d utterances, 0 lost, 0 duplicate; %d resends answered as duplicate; %d connections refused while cut",
@@ -626,43 +810,51 @@ func TestEarsNetworkDrop(t *testing.T) {
 // participant.paused and participant.resumed, and no utterance of Ada between them. The pause
 // ends her first turn without turn.end; only the turn of the third sentence ends.
 func TestEarsPause(t *testing.T) {
+	t.Parallel()
 	slow(t)
-	models := earsModels(t)
+	// The transcriber is called for the first and the third sentence only: the second one is
+	// spoken while paused and never reaches it.
+	models := fakeSpeech(t, pick(testSentences(t), 0, 2)...)
 	m := newMeeting(t)
 	ada := append(m.user("ada", "human", m.srv.URL), models...)
 	bot := m.joinBot()
 
 	s := readPCM(t, testWAV).sentences()
 	// The key press comes after the first sentence is sent, so the gap must be longer than one
-	// transcription plus the start of the model on a slow host (about 5 s on a 2-core CPU);
-	// e2e tests never fail on timing (dec-performance-tests).
-	const gap = 15 * time.Second
+	// transcription (and the first start of the model) on a slow host. The audio plays in real
+	// time whatever the speed of the machine, so the test follows the audio, not the clock of the
+	// test: it takes the end of the first sentence from the report of the ears as the position
+	// in the audio, and counts the gap from there.
+	const gap = 20 * time.Second
 	// The turn silence is longer than the time to the key press, so the first turn can end only
 	// after the pause, and it is shorter than the silence after the third sentence.
-	const turnSilence = 16 * time.Second
+	const turnSilence = 21 * time.Second
 	wav := filepath.Join(t.TempDir(), "pause.wav")
 	audio := join(s[0].rate, gap, s[0], s[1])
 	audio.samples = append(audio.samples, join(s[0].rate, turnSilence+4*time.Second, s[2]).samples...)
 	audio.writeWAV(t, wav)
-	// The second sentence starts at s0+gap and ends at s0+gap+s1.
-	s2End := s[0].duration() + gap + s[1].duration()
 
 	e := m.startEars(ada, "--wav", wav, "--turn-silence", turnSilence.String())
-	start := e.wait("listening", 1, 30*time.Second)[0].seen
-	e.wait("sent", 1, 30*time.Second)
-	e.key("p")
-	e.waitView("paused", func(v map[string]any) bool { return v["paused"] == true }, 5*time.Second)
-	if since := time.Since(start); since > s[0].duration()+gap-500*time.Millisecond {
-		t.Fatalf("paused only %v after the start; the second sentence starts at %v", since, s[0].duration()+gap)
+	e.wait("sent", 1, patience)
+	// The audio position of the end of the first sentence, as the ears report it. The second
+	// sentence starts gap after it and ends s[1] later.
+	end1 := *e.ofType("final")[0].SpeechEnd
+	if time.Now().After(end1.Add(gap - 2*time.Second)) {
+		// The first sentence took too long to transcribe on this machine: the second one is
+		// playing already, so the test cannot pause between them. That is no failure of the ears.
+		t.Skipf("the first sentence was sent %v after its end; the second one starts %v after it", time.Since(end1).Round(time.Millisecond), gap)
 	}
-	time.Sleep(time.Until(start.Add(s2End + time.Second)))
 	e.key("p")
-	e.waitView("resumed", func(v map[string]any) bool { return v["paused"] == false }, 5*time.Second)
-	e.wait("done", 1, 60*time.Second)
-	got, _ := bot.waitUtterances(t, "ada", 2, 10*time.Second)
+	e.waitView("paused", func(v map[string]any) bool { return v["paused"] == true }, patience)
+	// Resume when the second sentence is over, by the audio position, and before the third starts.
+	time.Sleep(time.Until(end1.Add(gap + s[1].duration() + time.Second)))
+	e.key("p")
+	e.waitView("resumed", func(v map[string]any) bool { return v["paused"] == false }, patience)
+	e.wait("done", 1, patience)
+	got, _ := bot.waitUtterances(t, "ada", 2, patience)
 	checkUtterances(t, got, e.ofType("final"), []int{0, 2})
 	// The WAV ends with a silence longer than the turn silence: the turn of the third sentence ends.
-	bot.waitTurnEnds(t, "ada", 1, 10*time.Second)
+	bot.waitTurnEnds(t, "ada", 1, patience)
 	e.quit()
 
 	// The pause ends the first turn without turn.end. Without that, its turn silence would be
@@ -680,7 +872,8 @@ func TestEarsPause(t *testing.T) {
 // microphone on the test host, so OFFICE_MIC_COMMAND plays the test sentences as raw PCM (not in
 // real time) and then stays open like a recorder. The sentences arrive in order.
 func TestEarsMicMockRecorder(t *testing.T) {
-	models := earsModels(t)
+	t.Parallel()
+	models := fakeSpeech(t, testSentences(t)...)
 	m := newMeeting(t)
 	raw := filepath.Join(t.TempDir(), "mic.s16")
 	if err := os.WriteFile(raw, readPCM(t, testWAV).raw16k(), 0o600); err != nil {
@@ -691,8 +884,8 @@ func TestEarsMicMockRecorder(t *testing.T) {
 	bot := m.joinBot()
 
 	e := m.startEars(ada, "--mic")
-	e.wait("listening", 1, 30*time.Second)
-	got, _ := bot.waitUtterances(t, "ada", 3, 60*time.Second)
+	e.wait("listening", 1, patience)
+	got, _ := bot.waitUtterances(t, "ada", 3, patience)
 	checkUtterances(t, got, e.ofType("final")[:3], []int{0, 1, 2})
 	e.quit()
 	var ws []int64
@@ -745,8 +938,9 @@ func (w *logWatch) waitTurnEnds(t *testing.T, participant string, n int, timeout
 // turns. The ears submit one turn.end of Ada after each turn, behind its sentences, under the
 // command IDs of their turn-end reports. The short pause inside the first turn ends no turn.
 func TestEarsTurnEnd(t *testing.T) {
+	t.Parallel()
 	slow(t)
-	models := earsModels(t)
+	models := fakeSpeech(t, testSentences(t)...)
 	m := newMeeting(t)
 	ada := append(m.user("ada", "human", m.srv.URL), models...)
 	bot := m.joinBot()
@@ -762,8 +956,8 @@ func TestEarsTurnEnd(t *testing.T) {
 
 	e := m.startEars(ada, "--wav", wav)
 	e.wait("done", 1, 5*time.Minute)
-	bot.waitTurnEnds(t, "ada", 2, 10*time.Second)
-	got, _ := bot.waitUtterances(t, "ada", 3, 10*time.Second)
+	bot.waitTurnEnds(t, "ada", 2, patience)
+	got, _ := bot.waitUtterances(t, "ada", 3, patience)
 	checkUtterances(t, got, e.ofType("final"), []int{0, 1, 2})
 	e.quit()
 

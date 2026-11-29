@@ -55,7 +55,7 @@ func gitURL(srv *contracttest.Hub, tenant string) string { return srv.URL + "/gi
 
 func tokenOf(t *testing.T, a *contracttest.Actor) string {
 	t.Helper()
-	tok, err := a.Tokens.Token(ctx10(t))
+	tok, err := a.Tokens.Token(testCtx(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func tokenOf(t *testing.T, a *contracttest.Actor) string {
 
 func writeDoc(t *testing.T, a *contracttest.Actor, path, content string) {
 	t.Helper()
-	if _, err := a.Document.CreateDocument(ctx10(t), &documentv1.CreateDocumentRequest{Path: path, Content: content,
+	if _, err := a.Document.CreateDocument(testCtx(t), &documentv1.CreateDocumentRequest{Path: path, Content: content,
 		CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatalf("create %s: %v", path, err)
 	}
@@ -260,17 +260,17 @@ func TestGitAccessServesNoSessionLogs(t *testing.T) {
 	join2(t, ada, "weekly")
 	speak(t, ada, "weekly", public)
 	id := speak(t, ada, "weekly", secret)
-	if _, err := ada.Commands.MarkOffTheRecord(ctx10(t), &sessioncommandsv1.MarkOffTheRecordRequest{SessionId: "weekly",
+	if _, err := ada.Commands.MarkOffTheRecord(testCtx(t), &sessioncommandsv1.MarkOffTheRecordRequest{SessionId: "weekly",
 		CommandId: coreapi.NewCommandID(), ParticipantId: ada.ParticipantID, UtteranceEventId: id}); err != nil {
 		t.Fatal(err)
 	}
 	recordDecision(t, ada, "A decision.", "weekly")
-	if _, err := ada.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: "weekly",
+	if _, err := ada.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: "weekly",
 		CommandId: coreapi.NewCommandID(), ParticipantId: ada.ParticipantID}); err != nil {
 		t.Fatal(err)
 	}
 	// The session is in the session-log repository before the clone.
-	contracttest.WaitArchived(t, srv.TenantSessionLogsDir(contracttest.DefaultTenant), "weekly", 20*time.Second, (*contracttest.ArchivedSession).Ended)
+	contracttest.WaitArchived(t, srv.TenantSessionLogsDir(contracttest.DefaultTenant), "weekly", patience, (*contracttest.ArchivedSession).Ended)
 
 	work := t.TempDir()
 	clone := filepath.Join(work, "c")

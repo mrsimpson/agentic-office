@@ -55,7 +55,7 @@ func TestFailedStartWritesNothing(t *testing.T) {
 func TestRestartWithOtherTLSHosts(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	args := []string{"-addr", "127.0.0.1:0", "-data-dir", srv.DataDir, "-signing-key", srv.SigningKeyFile}
@@ -73,7 +73,7 @@ func TestRestartWithOtherTLSHosts(t *testing.T) {
 	}
 	// The covered name starts.
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil, "-tls-hosts", "localhost")
-	if _, err := srv.Stop(5 * time.Second); err != nil {
+	if _, err := srv.Stop(30 * time.Second); err != nil {
 		t.Fatal(err)
 	}
 }

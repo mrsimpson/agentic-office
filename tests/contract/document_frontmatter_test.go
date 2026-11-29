@@ -173,7 +173,7 @@ func TestDocumentFrontMatterOnInterface(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	create := func(path, content string) (*documentv1.CreateDocumentResponse, error) {
 		return ada.Document.CreateDocument(ctx, &documentv1.CreateDocumentRequest{Path: path, Content: content, CommandId: coreapi.NewCommandID()})
 	}
@@ -217,7 +217,7 @@ func TestDocumentHintsOnInterface(t *testing.T) {
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
 	ada := m.join("Ada", kHuman)
 	a := m.a(ada)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	m.stageDocument(ada, "documents/staged.md", "# Staged\n")
 	writeDoc(t, a, "documents/area/released.md", "# Released\n")
 

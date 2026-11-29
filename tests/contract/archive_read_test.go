@@ -23,7 +23,7 @@ func TestArchiveReadFileAndList(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	d1 := render(t, ada, budgetDeck())
 	second := budgetDeck()
 	second.Title = "Other deck"
@@ -73,7 +73,7 @@ func TestArchiveReadRefuses(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	render(t, ada, budgetDeck())
 	read := func(c contracttest.Clients, p string) error {
 		_, err := c.Archive.ReadFile(ctx, &archivev1.ReadFileRequest{Path: p})

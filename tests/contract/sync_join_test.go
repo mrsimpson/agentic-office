@@ -83,7 +83,7 @@ func TestSyncJoinFollowsTheClone(t *testing.T) {
 		if _, errOut, code := s.u.office(where.dir, "meeting", "leave", "--session", sid); code != 0 {
 			t.Fatalf("leave: %d %s", code, errOut)
 		}
-		waitUntil(t, 30*time.Second, "the replicator to stop", func() bool { return !alive(j.ReplicatorPID) })
+		waitUntil(t, patience, "the replicator to stop", func() bool { return !alive(j.ReplicatorPID) })
 		writeDoc(t, s.ada, "documents/plan/after-"+name+".md", "# After\n")
 		time.Sleep(time.Second)
 		if _, err := os.Stat(filepath.Join(s.dir, "documents/plan/after-"+name+".md")); err == nil {
@@ -171,7 +171,7 @@ func (s *syncSet) startMCPIn(t *testing.T, dir string) *mcpServer {
 	m := &mcpServer{t: t, cmd: cmd, stderr: &syncBuffer{}}
 	cmd.Stderr = m.stderr
 	client := mcp.NewClient(&mcp.Implementation{Name: "contract-test", Version: "1"}, nil)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	cs, err := client.Connect(ctx, &mcp.CommandTransport{Command: cmd, TerminateDuration: 10 * time.Second}, nil)
 	if err != nil {
