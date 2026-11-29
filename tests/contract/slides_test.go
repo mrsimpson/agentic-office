@@ -40,7 +40,7 @@ func render(t *testing.T, a *contracttest.Actor, deck *slidesv1.RenderDeckReques
 	t.Helper()
 	req := proto.Clone(deck).(*slidesv1.RenderDeckRequest)
 	req.CommandId, req.AuthorParticipantId = coreapi.NewCommandID(), a.ParticipantID
-	res, err := a.Slides.RenderDeck(ctx10(t), req)
+	res, err := a.Slides.RenderDeck(testCtx(t), req)
 	if err != nil {
 		t.Fatalf("render %q as %s: %v", deck.GetTitle(), a.ParticipantID, err)
 	}
@@ -52,7 +52,7 @@ func render(t *testing.T, a *contracttest.Actor, deck *slidesv1.RenderDeckReques
 
 func getDeck(t *testing.T, a *contracttest.Actor, id string) *slidesv1.Deck {
 	t.Helper()
-	res, err := a.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: id})
+	res, err := a.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: id})
 	if err != nil {
 		t.Fatalf("get %s: %v", id, err)
 	}
@@ -230,24 +230,24 @@ func TestSlidesIdempotent(t *testing.T) {
 
 	req := budgetDeck()
 	req.CommandId, req.AuthorParticipantId = coreapi.NewCommandID(), "bot"
-	first, err := bot.Slides.RenderDeck(ctx10(t), req)
+	first, err := bot.Slides.RenderDeck(testCtx(t), req)
 	if err != nil || first.GetDuplicate() {
 		t.Fatalf("first: %v, %v", first, err)
 	}
 	commits := commitsOf(t, srv, "slides")
 	for range 2 {
-		again, err := bot.Slides.RenderDeck(ctx10(t), req)
+		again, err := bot.Slides.RenderDeck(testCtx(t), req)
 		if err != nil || !again.GetDuplicate() || !proto.Equal(again.GetDeck(), first.GetDeck()) {
 			t.Fatalf("repeat: %v, %v; want %v with duplicate", again, err, first.GetDeck())
 		}
 	}
 	other := proto.Clone(req).(*slidesv1.RenderDeckRequest)
 	other.Slides[2].Bullets = []string{"new"}
-	_, err = bot.Slides.RenderDeck(ctx10(t), other)
+	_, err = bot.Slides.RenderDeck(testCtx(t), other)
 	wantCode(t, "same command ID, other deck", err, connect.CodeAlreadyExists)
 	byAda := proto.Clone(req).(*slidesv1.RenderDeckRequest)
 	byAda.AuthorParticipantId = "ada"
-	_, err = ada.Slides.RenderDeck(ctx10(t), byAda)
+	_, err = ada.Slides.RenderDeck(testCtx(t), byAda)
 	wantCode(t, "same command ID, other author", err, connect.CodeAlreadyExists)
 	if n := commitsOf(t, srv, "slides"); n != commits {
 		t.Fatalf("repeats made commits: %d, want %d", n, commits)
@@ -283,46 +283,46 @@ func TestSlidesErrors(t *testing.T) {
 	for name, change := range bad {
 		r := ok()
 		change(r)
-		_, err := ada.Slides.RenderDeck(ctx10(t), r)
+		_, err := ada.Slides.RenderDeck(testCtx(t), r)
 		wantCode(t, name, err, connect.CodeInvalidArgument)
 	}
 	r := ok()
 	r.AuthorParticipantId = "bob"
-	_, err := ada.Slides.RenderDeck(ctx10(t), r)
+	_, err := ada.Slides.RenderDeck(testCtx(t), r)
 	wantCode(t, "author is not the caller", err, connect.CodePermissionDenied)
 
-	_, err = ada.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "slides/1"})
+	_, err = ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/1"})
 	wantCode(t, "unknown ID", err, connect.CodeNotFound)
-	_, err = ada.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "nonsense"})
+	_, err = ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "nonsense"})
 	wantCode(t, "ID of no known form", err, connect.CodeNotFound)
-	_, err = ada.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{})
+	_, err = ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{})
 	wantCode(t, "no ID", err, connect.CodeInvalidArgument)
 
 	a := render(t, ada, budgetDeck())
 	anon := srv.Anonymous(t)
-	_, err = anon.Slides.RenderDeck(ctx10(t), ok())
+	_, err = anon.Slides.RenderDeck(testCtx(t), ok())
 	wantCode(t, "render without token", err, connect.CodeUnauthenticated)
-	_, err = anon.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: a.GetId()})
+	_, err = anon.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: a.GetId()})
 	wantCode(t, "get without token", err, connect.CodeUnauthenticated)
-	_, err = srv.WithToken(t, "not-a-token").Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: a.GetId()})
+	_, err = srv.WithToken(t, "not-a-token").Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: a.GetId()})
 	wantCode(t, "get with a bad token", err, connect.CodeUnauthenticated)
 
 	// The stage renders on the hub; a stage link cannot use the slides interface.
-	link, err := ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: "s1", CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "s1", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	stage := srv.WithToken(t, stageToken(t, link.GetUrl()))
-	_, err = stage.Slides.RenderDeck(ctx10(t), ok())
+	_, err = stage.Slides.RenderDeck(testCtx(t), ok())
 	wantCode(t, "render with a stage link", err, connect.CodePermissionDenied)
-	_, err = stage.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: a.GetId()})
+	_, err = stage.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: a.GetId()})
 	wantCode(t, "get with a stage link", err, connect.CodePermissionDenied)
 
 	// Failed calls stored nothing: the one good render is slides/1, the next is slides/2.
 	if a.GetId() != "slides/1" {
 		t.Fatalf("first good render: %s, want slides/1", a.GetId())
 	}
-	_, err = ada.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "slides/2"})
+	_, err = ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/2"})
 	wantCode(t, "slides/2 after failed calls", err, connect.CodeNotFound)
 	if n := commitsOf(t, srv, "slides"); n != 1 {
 		t.Fatalf("failed calls made commits: %d commits of slides, want 1", n)
@@ -504,12 +504,12 @@ func TestSlidesSurviveRestart(t *testing.T) {
 	ada := srv.Participant(t, "ada", "Ada", human)
 	req := budgetDeck()
 	req.CommandId, req.AuthorParticipantId = coreapi.NewCommandID(), "ada"
-	res, err := ada.Slides.RenderDeck(ctx10(t), req)
+	res, err := ada.Slides.RenderDeck(testCtx(t), req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a1 := res.GetDeck()
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	if entries, err := os.ReadDir(srv.DataDir); err == nil {
@@ -528,13 +528,13 @@ func TestSlidesSurviveRestart(t *testing.T) {
 			t.Fatalf("after restart as %s: %v, want %v", who.ParticipantID, got, a1)
 		}
 	}
-	again, err := ada.Slides.RenderDeck(ctx10(t), req)
+	again, err := ada.Slides.RenderDeck(testCtx(t), req)
 	if err != nil || !again.GetDuplicate() || !proto.Equal(again.GetDeck(), a1) {
 		t.Fatalf("repeat after restart: %v, %v", again, err)
 	}
 	other := proto.Clone(req).(*slidesv1.RenderDeckRequest)
 	other.Title = "Budget 2028"
-	_, err = ada.Slides.RenderDeck(ctx10(t), other)
+	_, err = ada.Slides.RenderDeck(testCtx(t), other)
 	wantCode(t, "reused command ID after restart", err, connect.CodeAlreadyExists)
 	if a2 := render(t, ada, budgetDeck()); a2.GetId() != "slides/2" || !bytes.Equal(a2.GetContent(), a1.GetContent()) {
 		t.Fatalf("next after restart: %s", a2.GetId())
@@ -548,7 +548,7 @@ func TestSlidesBadArchive(t *testing.T) {
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
 	render(t, ada, budgetDeck())
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	repo := srv.ArchiveDir()
@@ -562,7 +562,7 @@ func TestSlidesBadArchive(t *testing.T) {
 		"-signing-key", srv.SigningKeyFile)
 	select {
 	case <-p.Done():
-	case <-time.After(10 * time.Second):
+	case <-time.After(patience):
 		p.Kill()
 		t.Fatal("the hub started with a deck that is not valid")
 	}

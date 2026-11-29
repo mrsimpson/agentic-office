@@ -11,7 +11,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"testing"
-	"time"
 
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 
@@ -46,7 +45,7 @@ func hubKey(t *testing.T, s interface {
 	GetHubKey(context.Context, *sessioncommandsv1.GetHubKeyRequest) (*sessioncommandsv1.GetHubKeyResponse, error)
 }) ed25519.PublicKey {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	res, err := s.GetHubKey(ctx, &sessioncommandsv1.GetHubKeyRequest{})
 	if err != nil {

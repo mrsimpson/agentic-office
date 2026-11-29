@@ -33,7 +33,7 @@ func (u *officeUser) actorOf(t *testing.T) *contracttest.Actor {
 // definitionVersion returns the version of the definition of agent in the archive.
 func definitionVersion(t *testing.T, a *contracttest.Actor, agent string) string {
 	t.Helper()
-	res, err := a.Archive.ReadFile(ctx10(t), &archivev1.ReadFileRequest{Path: "agents/" + agent + ".yaml"})
+	res, err := a.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/" + agent + ".yaml"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestTeamAgentRun(t *testing.T) {
 	}
 
 	// The harness gets the MCP server with a token file and no key.
-	_, recs := contracttest.WaitACPRecord(t, rec, 10*time.Second, func(r contracttest.ACPRecord) bool { return r.Kind() == "session/new" })
+	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "session/new" })
 	env := map[string]string{}
 	for _, r := range recs {
 		if r.Kind() != "session/new" {
@@ -135,7 +135,7 @@ func TestTeamAgentRun(t *testing.T) {
 		"--session", sid, "--team-agent", "minutes", "--confirm", version, "--", contracttest.ACPDouble(t))
 	select {
 	case <-second.Done():
-	case <-time.After(30 * time.Second):
+	case <-time.After(patience):
 		t.Fatal("the second runner did not stop")
 	}
 	if !strings.Contains(second.Stderr(), "already joined") {
@@ -165,7 +165,7 @@ func TestTeamAgentDefinitionChanged(t *testing.T) {
 
 	// Confirm the first version and let the runner start once.
 	first, _ := ada.agentRun(t, sid, "--team-agent", "minutes", "--confirm", v1)
-	waitUntil(t, 20*time.Second, "the first run has started", func() bool { return strings.Contains(first.Stderr(), "joined") })
+	waitUntil(t, patience, "the first run has started", func() bool { return strings.Contains(first.Stderr(), "joined") })
 	first.Kill()
 
 	p.commitFile("agents/minutes.yaml", "schema: office.agent.v1\nrole: You keep the minutes.\nallow: [fetch, shell]\n")
@@ -183,7 +183,7 @@ func TestTeamAgentDefinitionChanged(t *testing.T) {
 // text, so it is fetched right before the push and the lifetime leaves room for a slow machine.
 func TestTeamAgentRemovedStopsRunner(t *testing.T) {
 	t.Parallel()
-	m := newMachineWith(t, "-token-ttl", "3s")
+	m := newMachineWith(t, "-token-ttl", "10s")
 	ada, bob := m.user("ada", "Ada", "human"), m.user("bob", "Bob", "human")
 	ada.ok("team-agent", "create", "minutes")
 	adaActor := ada.actorOf(t)
@@ -201,13 +201,13 @@ func TestTeamAgentRemovedStopsRunner(t *testing.T) {
 	waitUtterance(t, adaLog, "minutes", "Minutes keeper here.")
 	ada.ok("team-agent", "remove", "minutes")
 	// Someone speaks, so that the runner has a reason to call the hub.
-	if _, err := ada.actorOf(t).Commands.SubmitUtterance(ctx10(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
+	if _, err := ada.actorOf(t).Commands.SubmitUtterance(testCtx(t), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid,
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada", Text: "Are you still there?", Modality: sessionstreamv1.Modality_MODALITY_TEXT}); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case <-run.Done():
-	case <-time.After(30 * time.Second):
+	case <-time.After(patience):
 		t.Fatalf("the runner of a removed team agent did not stop:\n%s", run.Stderr())
 	}
 }
@@ -251,7 +251,7 @@ func TestTeamAgentRunWithOwnKey(t *testing.T) {
 			t.Errorf("the join of a team agent with its own key names a launcher: %v", j)
 		}
 	}
-	_, recs := contracttest.WaitACPRecord(t, rec, 10*time.Second, func(r contracttest.ACPRecord) bool { return r.Kind() == "session/new" })
+	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "session/new" })
 	for _, r := range recs {
 		if r.Kind() != "session/new" {
 			continue

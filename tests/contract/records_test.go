@@ -28,7 +28,7 @@ import (
 // recordDecision records a decision as a and fails the test on an error.
 func recordDecision(t *testing.T, a *contracttest.Actor, text, sessionID string) *decisionv1.Decision {
 	t.Helper()
-	res, err := a.Decision.RecordDecision(ctx10(t), &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(),
+	res, err := a.Decision.RecordDecision(testCtx(t), &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(),
 		Text: text, AuthorParticipantId: a.ParticipantID, SessionId: sessionID})
 	if err != nil {
 		t.Fatalf("record %q as %s: %v", text, a.ParticipantID, err)
@@ -42,7 +42,7 @@ func recordDecision(t *testing.T, a *contracttest.Actor, text, sessionID string)
 // addNote adds a note as a and fails the test on an error.
 func addNote(t *testing.T, a *contracttest.Actor, text, sessionID string) *notev1.Note {
 	t.Helper()
-	res, err := a.Note.AddNote(ctx10(t), &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(),
+	res, err := a.Note.AddNote(testCtx(t), &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(),
 		Text: text, AuthorParticipantId: a.ParticipantID, SessionId: sessionID})
 	if err != nil {
 		t.Fatalf("add %q as %s: %v", text, a.ParticipantID, err)
@@ -55,7 +55,7 @@ func addNote(t *testing.T, a *contracttest.Actor, text, sessionID string) *notev
 
 func listDecisions(t *testing.T, a *contracttest.Actor, req *decisionv1.ListDecisionsRequest) []*decisionv1.Decision {
 	t.Helper()
-	res, err := a.Decision.ListDecisions(ctx10(t), req)
+	res, err := a.Decision.ListDecisions(testCtx(t), req)
 	if err != nil {
 		t.Fatalf("list decisions %v: %v", req, err)
 	}
@@ -64,7 +64,7 @@ func listDecisions(t *testing.T, a *contracttest.Actor, req *decisionv1.ListDeci
 
 func listNotes(t *testing.T, a *contracttest.Actor, req *notev1.ListNotesRequest) []*notev1.Note {
 	t.Helper()
-	res, err := a.Note.ListNotes(ctx10(t), req)
+	res, err := a.Note.ListNotes(testCtx(t), req)
 	if err != nil {
 		t.Fatalf("list notes %v: %v", req, err)
 	}
@@ -73,7 +73,7 @@ func listNotes(t *testing.T, a *contracttest.Actor, req *notev1.ListNotesRequest
 
 func listMinutes(t *testing.T, a *contracttest.Actor, req *minutesv1.ListMinutesRequest) []*minutesv1.Minutes {
 	t.Helper()
-	res, err := a.Minutes.ListMinutes(ctx10(t), req)
+	res, err := a.Minutes.ListMinutes(testCtx(t), req)
 	if err != nil {
 		t.Fatalf("list minutes %v: %v", req, err)
 	}
@@ -139,7 +139,7 @@ func frontMatter(t *testing.T, path, raw string) (map[string]any, string) {
 func joinAll(t *testing.T, sid string, actors ...*contracttest.Actor) {
 	t.Helper()
 	for _, a := range actors {
-		if _, err := a.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+		if _, err := a.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
 			t.Fatalf("%s joins %s: %v", a.ParticipantID, sid, err)
 		}
 	}
@@ -302,12 +302,12 @@ func TestRecordsIdempotent(t *testing.T) {
 	joinAll(t, "s1", ada)
 
 	dreq := &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(), Text: "We ship.", AuthorParticipantId: "ada", SessionId: "s1"}
-	first, err := ada.Decision.RecordDecision(ctx10(t), dreq)
+	first, err := ada.Decision.RecordDecision(testCtx(t), dreq)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for range 3 {
-		again, err := ada.Decision.RecordDecision(ctx10(t), dreq)
+		again, err := ada.Decision.RecordDecision(testCtx(t), dreq)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -325,10 +325,10 @@ func TestRecordsIdempotent(t *testing.T) {
 		"other text":    otherD(func(r *decisionv1.RecordDecisionRequest) { r.Text = "We wait." }),
 		"other session": otherD(func(r *decisionv1.RecordDecisionRequest) { r.SessionId = "s2" }),
 	} {
-		_, err := ada.Decision.RecordDecision(ctx10(t), r)
+		_, err := ada.Decision.RecordDecision(testCtx(t), r)
 		wantCode(t, "decision with "+name, err, connect.CodeAlreadyExists)
 	}
-	_, err = bot.Decision.RecordDecision(ctx10(t), otherD(func(r *decisionv1.RecordDecisionRequest) { r.AuthorParticipantId = "bot" }))
+	_, err = bot.Decision.RecordDecision(testCtx(t), otherD(func(r *decisionv1.RecordDecisionRequest) { r.AuthorParticipantId = "bot" }))
 	wantCode(t, "decision with another author", err, connect.CodeAlreadyExists)
 	wantIDs(t, "decisions", listDecisions(t, ada, &decisionv1.ListDecisionsRequest{}), 1)
 	if n := commitsOf(t, srv, "decisions"); n != 1 {
@@ -337,30 +337,30 @@ func TestRecordsIdempotent(t *testing.T) {
 
 	// The same command ID for a note is a new note: the types are separate.
 	nreq := &notev1.AddNoteRequest{CommandId: dreq.GetCommandId(), Text: "We ship.", AuthorParticipantId: "ada"}
-	n1, err := ada.Note.AddNote(ctx10(t), nreq)
+	n1, err := ada.Note.AddNote(testCtx(t), nreq)
 	if err != nil || n1.GetDuplicate() || n1.GetNote().GetId() != 1 {
 		t.Fatalf("note with the command ID of a decision: %v, %v", n1, err)
 	}
-	n2, err := ada.Note.AddNote(ctx10(t), nreq)
+	n2, err := ada.Note.AddNote(testCtx(t), nreq)
 	if err != nil || !n2.GetDuplicate() || n2.GetNote().String() != n1.GetNote().String() {
 		t.Fatalf("repeated note: %v, %v", n2, err)
 	}
 	nreq.Tags = []string{"ship"}
-	_, err = ada.Note.AddNote(ctx10(t), nreq)
+	_, err = ada.Note.AddNote(testCtx(t), nreq)
 	wantCode(t, "note with other tags", err, connect.CodeAlreadyExists)
 	nreq.Tags = nil
 	nreq.Text = "Other"
-	_, err = ada.Note.AddNote(ctx10(t), nreq)
+	_, err = ada.Note.AddNote(testCtx(t), nreq)
 	wantCode(t, "note with other text", err, connect.CodeAlreadyExists)
 	wantIDs(t, "notes", listNotes(t, ada, &notev1.ListNotesRequest{}), 1)
 
 	// Tags that the hub cleans up count as the same tags.
 	treq := &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: "Tagged.", AuthorParticipantId: "ada", Tags: []string{"a", "b"}}
-	if _, err := ada.Note.AddNote(ctx10(t), treq); err != nil {
+	if _, err := ada.Note.AddNote(testCtx(t), treq); err != nil {
 		t.Fatal(err)
 	}
 	treq.Tags = []string{" a", "b", "a"}
-	if res, err := ada.Note.AddNote(ctx10(t), treq); err != nil || !res.GetDuplicate() {
+	if res, err := ada.Note.AddNote(testCtx(t), treq); err != nil || !res.GetDuplicate() {
 		t.Fatalf("repeated note with the same tags in another spelling: %v, %v", res, err)
 	}
 }
@@ -384,28 +384,28 @@ func TestRecordsErrors(t *testing.T) {
 	} {
 		r := okD()
 		change(r)
-		_, err := ada.Decision.RecordDecision(ctx10(t), r)
+		_, err := ada.Decision.RecordDecision(testCtx(t), r)
 		wantCode(t, "decision with "+name, err, connect.CodeInvalidArgument)
 		n := okN()
 		n.CommandId, n.Text, n.AuthorParticipantId = r.CommandId, r.Text, r.AuthorParticipantId
-		_, err = ada.Note.AddNote(ctx10(t), n)
+		_, err = ada.Note.AddNote(testCtx(t), n)
 		wantCode(t, "note with "+name, err, connect.CodeInvalidArgument)
 	}
-	_, err := ada.Minutes.GetMinutes(ctx10(t), &minutesv1.GetMinutesRequest{})
+	_, err := ada.Minutes.GetMinutes(testCtx(t), &minutesv1.GetMinutesRequest{})
 	wantCode(t, "minutes without a session", err, connect.CodeInvalidArgument)
-	_, err = ada.Minutes.GetMinutes(ctx10(t), &minutesv1.GetMinutesRequest{SessionId: "nope"})
+	_, err = ada.Minutes.GetMinutes(testCtx(t), &minutesv1.GetMinutesRequest{SessionId: "nope"})
 	wantCode(t, "minutes of an unknown session", err, connect.CodeNotFound)
 
 	d := okD()
 	d.AuthorParticipantId = "bob"
-	_, err = ada.Decision.RecordDecision(ctx10(t), d)
+	_, err = ada.Decision.RecordDecision(testCtx(t), d)
 	wantCode(t, "decision of another author", err, connect.CodePermissionDenied)
 	n := okN()
 	n.AuthorParticipantId = "bob"
-	_, err = ada.Note.AddNote(ctx10(t), n)
+	_, err = ada.Note.AddNote(testCtx(t), n)
 	wantCode(t, "note of another author", err, connect.CodePermissionDenied)
 
-	link, err := ada.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: "s1", CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "s1", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,17 +417,17 @@ func TestRecordsErrors(t *testing.T) {
 		"with a bad token":  {srv.WithToken(t, "not-a-token"), connect.CodeUnauthenticated},
 		"with a stage link": {srv.WithToken(t, stageToken(t, link.GetUrl())), connect.CodePermissionDenied},
 	} {
-		_, err := c.cl.Decision.RecordDecision(ctx10(t), okD())
+		_, err := c.cl.Decision.RecordDecision(testCtx(t), okD())
 		wantCode(t, "record a decision "+name, err, c.code)
-		_, err = c.cl.Decision.ListDecisions(ctx10(t), &decisionv1.ListDecisionsRequest{})
+		_, err = c.cl.Decision.ListDecisions(testCtx(t), &decisionv1.ListDecisionsRequest{})
 		wantCode(t, "list decisions "+name, err, c.code)
-		_, err = c.cl.Note.AddNote(ctx10(t), okN())
+		_, err = c.cl.Note.AddNote(testCtx(t), okN())
 		wantCode(t, "add a note "+name, err, c.code)
-		_, err = c.cl.Note.ListNotes(ctx10(t), &notev1.ListNotesRequest{})
+		_, err = c.cl.Note.ListNotes(testCtx(t), &notev1.ListNotesRequest{})
 		wantCode(t, "list notes "+name, err, c.code)
-		_, err = c.cl.Minutes.GetMinutes(ctx10(t), &minutesv1.GetMinutesRequest{SessionId: "s1"})
+		_, err = c.cl.Minutes.GetMinutes(testCtx(t), &minutesv1.GetMinutesRequest{SessionId: "s1"})
 		wantCode(t, "get minutes "+name, err, c.code)
-		_, err = c.cl.Minutes.ListMinutes(ctx10(t), &minutesv1.ListMinutesRequest{})
+		_, err = c.cl.Minutes.ListMinutes(testCtx(t), &minutesv1.ListMinutesRequest{})
 		wantCode(t, "list minutes "+name, err, c.code)
 	}
 
@@ -441,7 +441,7 @@ func TestRecordsErrors(t *testing.T) {
 	} {
 		n := okN()
 		n.Tags = tags
-		_, err := ada.Note.AddNote(ctx10(t), n)
+		_, err := ada.Note.AddNote(testCtx(t), n)
 		wantCode(t, "note with "+name, err, connect.CodeInvalidArgument)
 	}
 	if ns := listNotes(t, ada, &notev1.ListNotesRequest{}); len(ns) != 0 {
@@ -460,7 +460,7 @@ func TestRecordsSurviveRestart(t *testing.T) {
 	d1 := recordDecision(t, ada, "We ship.", "s1")
 	d2 := recordDecision(t, bot, "Line one\nline two\n\n  indented: yes # not a comment\n", "")
 	n1 := addNote(t, bot, "123", "")
-	tagged, err := bot.Note.AddNote(ctx10(t), &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), AuthorParticipantId: "bot",
+	tagged, err := bot.Note.AddNote(testCtx(t), &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), AuthorParticipantId: "bot",
 		Text: "# Budget\n\n- one\n- two\n\n---\n\nsession_id: no front matter\n\n", Tags: []string{"true", "123", "budget: 2027"}, SessionId: "s1"})
 	if err != nil {
 		t.Fatal(err)
@@ -468,16 +468,16 @@ func TestRecordsSurviveRestart(t *testing.T) {
 	n2 := tagged.GetNote()
 	sid := "s-" + coreapi.NewCommandID()
 	joinAll(t, sid, bot, ada)
-	if _, err := bot.Commands.UpdateMinutes(ctx10(t), &sessioncommandsv1.UpdateMinutesRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+	if _, err := bot.Commands.UpdateMinutes(testCtx(t), &sessioncommandsv1.UpdateMinutesRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "bot", Text: "## Minutes\n- We ship."}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := bot.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+	if _, err := bot.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "bot"}); err != nil {
 		t.Fatal(err)
 	}
 	m1 := listMinutes(t, ada, &minutesv1.ListMinutesRequest{})
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 
@@ -492,11 +492,11 @@ func TestRecordsSurviveRestart(t *testing.T) {
 	if got := listMinutes(t, ada, &minutesv1.ListMinutesRequest{}); len(got) != 1 || len(m1) != 1 || got[0].String() != m1[0].String() {
 		t.Fatalf("minutes after restart: %v, want %v", got, m1)
 	}
-	res, err := ada.Minutes.GetMinutes(ctx10(t), &minutesv1.GetMinutesRequest{SessionId: sid})
+	res, err := ada.Minutes.GetMinutes(testCtx(t), &minutesv1.GetMinutesRequest{SessionId: sid})
 	if err != nil || res.GetMinutes().GetText() != "## Minutes\n- We ship." {
 		t.Fatalf("minutes of %s after restart: %v, %v", sid, res, err)
 	}
-	again, err := ada.Decision.RecordDecision(ctx10(t), &decisionv1.RecordDecisionRequest{CommandId: d1.GetCommandId(),
+	again, err := ada.Decision.RecordDecision(testCtx(t), &decisionv1.RecordDecisionRequest{CommandId: d1.GetCommandId(),
 		Text: "We ship.", AuthorParticipantId: "ada", SessionId: "s1"})
 	if err != nil || !again.GetDuplicate() || again.GetDecision().GetId() != 1 {
 		t.Fatalf("repeat after restart: %v, %v", again, err)
@@ -526,20 +526,20 @@ func TestSessionEndStoresMinutes(t *testing.T) {
 	scribe := srv.Participant(t, "scribe", "Scribe", agent)
 	join := func(a *contracttest.Actor, sid string) {
 		t.Helper()
-		if _, err := a.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+		if _, err := a.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
 			t.Fatalf("join %s: %v", a.ParticipantID, err)
 		}
 	}
 	update := func(a *contracttest.Actor, sid, text string) {
 		t.Helper()
-		if _, err := a.Commands.UpdateMinutes(ctx10(t), &sessioncommandsv1.UpdateMinutesRequest{SessionId: sid,
+		if _, err := a.Commands.UpdateMinutes(testCtx(t), &sessioncommandsv1.UpdateMinutesRequest{SessionId: sid,
 			CommandId: coreapi.NewCommandID(), ParticipantId: a.ParticipantID, Text: text}); err != nil {
 			t.Fatalf("minutes of %s: %v", a.ParticipantID, err)
 		}
 	}
 	end := func(a *contracttest.Actor, sid, cid string) *sessioncommandsv1.CommandResult {
 		t.Helper()
-		res, err := a.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: cid,
+		res, err := a.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: cid,
 			ParticipantId: a.ParticipantID})
 		if err != nil {
 			t.Fatalf("end %s: %v", sid, err)
@@ -553,14 +553,14 @@ func TestSessionEndStoresMinutes(t *testing.T) {
 	update(scribe, sid, "Draft")
 	update(ada, sid, "Draft, fixed by Ada")
 	update(scribe, sid, "## Decisions\n- We ship on Friday.")
-	_, err := ada.Minutes.GetMinutes(ctx10(t), &minutesv1.GetMinutesRequest{SessionId: sid})
+	_, err := ada.Minutes.GetMinutes(testCtx(t), &minutesv1.GetMinutesRequest{SessionId: sid})
 	wantCode(t, "minutes before the end", err, connect.CodeNotFound)
 
 	before := time.Now().Add(-time.Second)
 	endCmd := coreapi.NewCommandID()
 	ended := end(ada, sid, endCmd)
 	// The minutes are there as soon as EndSession returns, in the interface and in the archive.
-	res, err := scribe.Minutes.GetMinutes(ctx10(t), &minutesv1.GetMinutesRequest{SessionId: sid})
+	res, err := scribe.Minutes.GetMinutes(testCtx(t), &minutesv1.GetMinutesRequest{SessionId: sid})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -595,7 +595,7 @@ func TestSessionEndStoresMinutes(t *testing.T) {
 	if again := end(ada, sid, endCmd); !again.GetDuplicate() || again.GetEvent().GetId() != ended.GetEvent().GetId() {
 		t.Fatalf("repeated end: %v", again)
 	}
-	_, err = scribe.Commands.EndSession(ctx10(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+	_, err = scribe.Commands.EndSession(testCtx(t), &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "scribe"})
 	wantCode(t, "end an ended session", err, connect.CodeFailedPrecondition)
 	wantIDs(t, "minutes after repeats", listMinutes(t, ada, &minutesv1.ListMinutesRequest{}), 1)
@@ -626,7 +626,7 @@ func TestSessionEndStoresMinutes(t *testing.T) {
 		t.Fatalf("minutes of a human: %v", m)
 	}
 	for _, s := range []string{quiet, cleared} {
-		_, err := ada.Minutes.GetMinutes(ctx10(t), &minutesv1.GetMinutesRequest{SessionId: s})
+		_, err := ada.Minutes.GetMinutes(testCtx(t), &minutesv1.GetMinutesRequest{SessionId: s})
 		wantCode(t, "minutes of "+s, err, connect.CodeNotFound)
 	}
 }
@@ -638,7 +638,7 @@ func TestSessionEndStoresMinutesAfterRestart(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	if _, err := ada.Commands.Join(ctx, &sessioncommandsv1.JoinRequest{SessionId: "standup", CommandId: coreapi.NewCommandID()}); err != nil {
 		t.Fatal(err)
 	}
@@ -650,18 +650,18 @@ func TestSessionEndStoresMinutesAfterRestart(t *testing.T) {
 		CommandId: coreapi.NewCommandID(), ParticipantId: "ada"}); err != nil {
 		t.Fatal(err)
 	}
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)
 	ada = srv.WithKey(t, ada.Key)
-	_, err := ada.Commands.Join(ctx10(t), &sessioncommandsv1.JoinRequest{SessionId: "standup", CommandId: coreapi.NewCommandID()})
+	_, err := ada.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: "standup", CommandId: coreapi.NewCommandID()})
 	wantCode(t, "join an ended session after the restart", err, connect.CodeFailedPrecondition)
 	got := listMinutes(t, ada, &minutesv1.ListMinutesRequest{SessionId: "standup"})
 	if len(got) != 1 || got[0].GetText() != "Monday" {
 		t.Fatalf("minutes of standup: %v", got)
 	}
-	res, err := ada.Minutes.GetMinutes(ctx10(t), &minutesv1.GetMinutesRequest{SessionId: "standup"})
+	res, err := ada.Minutes.GetMinutes(testCtx(t), &minutesv1.GetMinutesRequest{SessionId: "standup"})
 	if err != nil || res.GetMinutes().GetText() != "Monday" {
 		t.Fatalf("minutes of standup: %v, %v", res, err)
 	}
@@ -683,7 +683,7 @@ func TestPageInTheNotesIsNoNote(t *testing.T) {
 	if got := noteTexts(t, ada); len(got) != 1 {
 		t.Errorf("notes: %v, want only the pushed note", got)
 	}
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)

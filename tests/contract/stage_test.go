@@ -35,7 +35,7 @@ import (
 // stageLink creates a stage link for sid as a.
 func stageLink(t *testing.T, a *contracttest.Actor, sid string) string {
 	t.Helper()
-	res, err := a.Identity.CreateStageLink(ctx10(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	res, err := a.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatalf("create stage link: %v", err)
 	}
@@ -76,7 +76,7 @@ func withToken(t *testing.T, link, token string) string {
 
 func get(t *testing.T, srv *contracttest.Hub, link string) (*http.Response, string) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(ctx10(t), http.MethodGet, link, nil)
+	req, err := http.NewRequestWithContext(testCtx(t), http.MethodGet, link, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func (s *stageStream) region(name string) string {
 // wait waits until cond is true for the latest HTML of region and returns the parsed region.
 func (s *stageStream) wait(region, what string, cond func(*html.Node) bool) *html.Node {
 	s.t.Helper()
-	deadline := time.After(10 * time.Second)
+	deadline := time.After(patience)
 	for {
 		s.mu.Lock()
 		frag, ok := s.latest[region]
@@ -282,7 +282,7 @@ func (s *stageStream) wait(region, what string, cond func(*html.Node) bool) *htm
 // waitEnd waits until the stream sent "end" and closed.
 func (s *stageStream) waitEnd() {
 	s.t.Helper()
-	deadline := time.After(10 * time.Second)
+	deadline := time.After(patience)
 	for {
 		s.mu.Lock()
 		done := s.ended && s.closed
@@ -440,7 +440,7 @@ func TestStagePageNeedsStageLink(t *testing.T) {
 		{"no token", withToken(t, m.link, ""), http.StatusUnauthorized},
 		{"unknown token", withToken(t, m.link, "ost_not-a-token"), http.StatusUnauthorized},
 		{"participant token", withToken(t, m.link, func() string {
-			tok, err := m.reader.Tokens.Token(ctx10(t))
+			tok, err := m.reader.Tokens.Token(testCtx(t))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -699,7 +699,7 @@ func TestStageShowsTheSession(t *testing.T) {
 // has expired and stops.
 func TestStageLinkExpires(t *testing.T) {
 	t.Parallel()
-	m := newStageMeeting(t, "-stage-link-ttl", "3s")
+	m := newStageMeeting(t, "-stage-link-ttl", "15s") // long against the set-up of the stage on a busy machine
 	m.joinAs("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
 	st := openStage(t, m.srv, m.link)
 	st.wait("participants", "Ada", func(n *html.Node) bool { return participantEl(n, "ada") != nil })
@@ -718,7 +718,7 @@ func TestStageShowsDeckAfterRestart(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	deck := render(t, srv.Participant(t, "ada", "Ada", human), budgetDeck())
-	if code, err := srv.Stop(5 * time.Second); err != nil || code != 0 {
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)

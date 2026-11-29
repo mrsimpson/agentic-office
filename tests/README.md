@@ -11,9 +11,13 @@ through its interfaces:
   restarts it with the same file. `Hub.Participant` registers a key for a test
   participant and returns authenticated clients. It never imports the package that
   implements the block.
-- Every contract test calls `t.Parallel()` as its first statement, so that the suite runs in a few
-  minutes. A test that cannot run in parallel says why in a comment right above the function,
+- Every contract test and every end-to-end test calls `t.Parallel()` as its first statement, so
+  that the suites run in a few minutes. A test that cannot run in parallel says why in a comment right above the function,
   `// not parallel: <reason>`; `tests/architecture` fails and names every test that does neither.
+  The end-to-end tests are independent of the host: the helpers that start the ears pass
+  `--no-voice-print` (a test that wants a voice print names its own file) and cap the Whisper
+  threads, so that many tests wait side by side. `make performance` runs with `-parallel 1`, because
+  parallel tests would disturb the timing criteria.
 - `tests/contract/stub_example_test.go` shows a test against a stub service.
 - `tests/contract/mcp_test.go` starts `office mcp` and talks to it over stdio with the MCP Go SDK
   client: every tool and its result, the log path that receives the events of all participants,
@@ -130,12 +134,12 @@ through its interfaces:
   session. Only `make performance` fails on the latency of commands and the stream (maximum
   < 200 ms). `QS_ARCHIVE_DURATION` sets how long Ada speaks (default `12s`).
   `TestArchiveRecordsDoNotWaitForSessionWrites` uses the same wrapper with
-  commits of 2 s, an interval of 100 ms and Ada speaking every 50 ms. In three rounds it records
-  a decision while a session write runs and a note while the decision is committed. It checks
+  record commits of 3 s and session writes of 6 s, an interval of 100 ms and Ada speaking every 50 ms. In three rounds it records
+  a decision right after a session write has started and a note while the decision is committed. It checks
   from the commit log of the wrapper that no record waits for a session write that started after
   the call (the decision waits at most for the one in progress, the note for none), that session
   writes still run between the rounds, and that the last commit has the whole session. Only
-  `make performance` fails on the time of a record call (< 4.5 s: one other commit and its own).
+  `make performance` fails on the time of a record call (< 6.5 s: one other commit and its own).
 - `tests/e2e/sync_test.go` tests the whole artifact sync path (`dec-artifact-sync`) with the real
   `office-hub`, the real `office` and the plain `git` tool, with several participants and two
   tenants. The contract tests (`sync_init_test.go`, `sync_update_test.go`, `gitpush_test.go`,

@@ -32,6 +32,7 @@ var regexpFilledIn = regexp.MustCompile(`restore: session "restart": \w+ filled 
 // replicator fills in the rest from its local copy, and everyone continues: both local logs, the
 // hub and the archive have every event exactly once, with IDs without gaps.
 func TestHubRestartRestoresFromArchiveAndPeers(t *testing.T) {
+	t.Parallel()
 	gate := contracttest.NewGitGate(t)
 	hubArgs := []string{"-archive-interval", "300ms", "-restore-wait", "1m"}
 	srv := contracttest.StartHub(t, gate.Env, hubArgs...)

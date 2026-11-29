@@ -23,6 +23,7 @@ import (
 // agent answers through the office MCP server, and the human reads the answer in their own log.
 // When the human ends the meeting, the agent gets a last prompt and the runner stops.
 func TestAgentThroughRunner(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	runtime := filepath.Join(t.TempDir(), "run")
 	configHome := t.TempDir() // no user configuration file of the host

@@ -21,6 +21,7 @@ import (
 // TLS and joins a session. Later work packages add the real end-to-end scenarios (voice to agent
 // log, resume, latency).
 func TestSmoke(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", identityv1.ActorKind_ACTOR_KIND_HUMAN)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

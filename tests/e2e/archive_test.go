@@ -32,6 +32,11 @@ const slowCommit = 5 * time.Second
 // tenant) or a record (a commit in the artifact repository of a tenant). It returns the directory
 // to put first in PATH and the log file.
 func slowGit(t *testing.T, d time.Duration) (string, string) {
+	return slowGitKinds(t, d, d)
+}
+
+// slowGitKinds is slowGit with a commit time for session writes and another one for records.
+func slowGitKinds(t *testing.T, session, record time.Duration) (string, string) {
 	t.Helper()
 	real, err := exec.LookPath("git")
 	if err != nil {
@@ -45,19 +50,19 @@ func slowGit(t *testing.T, d time.Duration) (string, string) {
 	script := fmt.Sprintf(`#!/bin/sh
 # Only the commits of the tenant repositories count; the hub repository is not slowed.
 case "$PWD" in
-  */repos/tenants/*) kind=record;;
-  */repos/session-logs/*) kind=session;;
+  */repos/tenants/*) kind=record; pause=%[4]d;;
+  */repos/session-logs/*) kind=session; pause=%[3]d;;
   *) exec %[2]q "$@";;
 esac
 if [ "$1" = commit-tree ]; then
   echo "start $(date +%%s%%N) $kind" >> %[1]q
-  sleep %[3]d
+  sleep $pause
   %[2]q "$@"; rc=$?
   echo "end $(date +%%s%%N) $kind" >> %[1]q
   exit $rc
 fi
 exec %[2]q "$@"
-`, logFile, real, int(d.Seconds()))
+`, logFile, real, int(session.Seconds()), int(record.Seconds()))
 	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -121,6 +126,7 @@ func commitSpans(t *testing.T, logFile string) []commitSpan {
 // write has the whole session with a tree head that verifies. The latency target is asserted
 // only with the build tag performance.
 func TestQualityArchiveNoBackpressure(t *testing.T) {
+	t.Parallel()
 	slow(t)
 	gitDir, commitLog := slowGit(t, slowCommit)
 	duration := qsDuration(t, "QS_ARCHIVE_DURATION", 12*time.Second)
@@ -241,13 +247,44 @@ func TestQualityArchiveNoBackpressure(t *testing.T) {
 	}
 }
 
-// recordCommit is how long every commit takes in TestArchiveRecordsDoNotWaitForSessionWrites.
-const recordCommit = 2 * time.Second
+// recordCommit and sessionCommit are how long a record commit and a session write take in
+// TestArchiveRecordsDoNotWaitForSessionWrites. A session write is much longer than a record: the
+// hub does a number of Git calls before the commit of a record, and on a busy machine they take
+// seconds. The record commit must still start while the session write runs.
+const (
+	recordCommit  = 3 * time.Second
+	sessionCommit = 6 * time.Second
+)
+
+// waitFreshSessionWrite waits until a session write runs that started a moment ago, so that a
+// call made now has almost the whole time of the write to start its commit: on a busy machine the
+// hub needs time for its Git calls before the commit. A write that is already nearly over would
+// end before the commit of the record starts, and the test could not tell that from a record that
+// waits for the write. Session writes follow each other without a pause, so the next one comes.
+func waitFreshSessionWrite(t *testing.T, logFile string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * sessionCommit)
+	for {
+		spans := commitSpans(t, logFile)
+		for i := len(spans) - 1; i >= 0; i-- {
+			if spans[i].session {
+				if spans[i].end.IsZero() && time.Since(spans[i].start) < sessionCommit/6 {
+					return
+				}
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("timeout waiting for a session write that has just started")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
 
 // waitCommitRunning waits until a commit of the given kind runs, and returns it.
 func waitCommitRunning(t *testing.T, logFile string, session bool) commitSpan {
 	t.Helper()
-	deadline := time.Now().Add(10 * recordCommit)
+	deadline := time.Now().Add(10 * sessionCommit)
 	for {
 		spans := commitSpans(t, logFile)
 		for i := len(spans) - 1; i >= 0; i-- {
@@ -263,15 +300,16 @@ func waitCommitRunning(t *testing.T, logFile string, session bool) commitSpan {
 }
 
 // A record is written synchronously and does not wait behind a session write, because the session
-// logs have their own repository and so their own commit queue. Every commit takes 2 s, the interval
+// logs have their own repository and so their own commit queue. A record commit takes 3 s, a session write 6 s, the interval
 // is 100 ms and a participant speaks every 50 ms, so a session write is always running or
 // waiting. In each round a decision is recorded while a session write runs, and a note while the
 // decision is committed. The decision is committed while the session write goes on; the note
 // waits for the decision only. Session writes still happen between the rounds, and the last write
 // has the whole session. The latency is asserted only with the build tag performance.
 func TestArchiveRecordsDoNotWaitForSessionWrites(t *testing.T) {
+	t.Parallel()
 	slow(t)
-	gitDir, commitLog := slowGit(t, recordCommit)
+	gitDir, commitLog := slowGitKinds(t, sessionCommit, recordCommit)
 	srv := contracttest.StartHub(t, []string{"PATH=" + gitDir + string(os.PathListSeparator) + os.Getenv("PATH")},
 		"-archive-interval", "100ms")
 	ada := srv.Participant(t, "ada", "Ada", identityv1.ActorKind_ACTOR_KIND_HUMAN)
@@ -317,7 +355,7 @@ func TestArchiveRecordsDoNotWaitForSessionWrites(t *testing.T) {
 		return done
 	}
 	for r := range rounds {
-		waitCommitRunning(t, commitLog, true)
+		waitFreshSessionWrite(t, commitLog)
 		decided := record(fmt.Sprintf("decision %d", r+1), func() error {
 			_, err := ada.Decision.RecordDecision(ctx, &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(),
 				Text: fmt.Sprintf("Decision %d.", r+1), AuthorParticipantId: "ada", SessionId: sid})
@@ -346,7 +384,7 @@ func TestArchiveRecordsDoNotWaitForSessionWrites(t *testing.T) {
 
 	// Session writes still happen: the last write has the whole session.
 	repo := srv.SessionLogsDir()
-	last := contracttest.WaitArchived(t, repo, sid, 10*recordCommit, (*contracttest.ArchivedSession).Ended)
+	last := contracttest.WaitArchived(t, repo, sid, 10*sessionCommit, (*contracttest.ArchivedSession).Ended)
 	evs, err := ada.Stream.GetEvents(ctx, &sessionstreamv1.GetEventsRequest{SessionId: sid, Limit: 1000})
 	if err != nil {
 		t.Fatal(err)

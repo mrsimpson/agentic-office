@@ -62,7 +62,7 @@ func TestPortalAdministration(t *testing.T) {
 	admin := srv.Admin(t)
 	srv.Participant(t, "ada", "Ada Lovelace", human)
 	srv.Participant(t, "bot", "Bot", identityv1.ActorKind_ACTOR_KIND_AGENT)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	newLink := func() string {
 		res, err := admin.Identity.CreatePortalLink(ctx, &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID()})
 		if err != nil {
@@ -191,7 +191,7 @@ func TestPortalRefusesOthers(t *testing.T) {
 	srv := contracttest.StartHub(t, nil)
 	srv.Participant(t, "ada", "Ada", human)
 	bob := srv.Participant(t, "bob", "Bob", human)
-	res, err := bob.Identity.CreatePortalLink(ctx10(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID()})
+	res, err := bob.Identity.CreatePortalLink(testCtx(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatalf("portal link for a member: %v", err)
 	}
@@ -205,7 +205,7 @@ func TestPortalRefusesOthers(t *testing.T) {
 		}
 	}
 
-	req, _ := http.NewRequestWithContext(ctx10(t), http.MethodGet, srv.URL+"/portal/admin/keys", nil)
+	req, _ := http.NewRequestWithContext(testCtx(t), http.MethodGet, srv.URL+"/portal/admin/keys", nil)
 	req.AddCookie(&http.Cookie{Name: "office_portal", Value: "oat_forged"})
 	r, err := srv.HTTPClient(t).Do(req)
 	if err != nil {
@@ -219,7 +219,7 @@ func TestPortalRefusesOthers(t *testing.T) {
 	if r.StatusCode != http.StatusUnauthorized || !cleared {
 		t.Errorf("forged cookie: status %d, cookie cleared %v", r.StatusCode, cleared)
 	}
-	post, _ := http.NewRequestWithContext(ctx10(t), http.MethodPost, srv.URL+"/portal/admin/keys", nil)
+	post, _ := http.NewRequestWithContext(testCtx(t), http.MethodPost, srv.URL+"/portal/admin/keys", nil)
 	r, err = srv.HTTPClient(t).Do(post)
 	if err != nil {
 		t.Fatal(err)
@@ -237,7 +237,7 @@ func TestPortalRefusesOthers(t *testing.T) {
 // signIn returns a browser that has opened a fresh portal link of the system admin.
 func signIn(t *testing.T, srv *contracttest.Hub) *http.Client {
 	t.Helper()
-	res, err := srv.Admin(t).Identity.CreatePortalLink(ctx10(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID()})
+	res, err := srv.Admin(t).Identity.CreatePortalLink(testCtx(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +275,7 @@ func post(t *testing.T, hc *http.Client, url string, v url.Values) (*http.Respon
 func keyWorks(t *testing.T, srv *contracttest.Hub, key ed25519.PrivateKey) bool {
 	t.Helper()
 	ts := auth.NewTokenSource(contracttest.NewClients(srv.URL, srv.HTTPClient(t)).Identity, key)
-	_, err := ts.ParticipantID(ctx10(t))
+	_, err := ts.ParticipantID(testCtx(t))
 	return err == nil
 }
 
@@ -382,7 +382,7 @@ func TestPortalFormsRefuse(t *testing.T) {
 	if res, _ := post(t, b, reg, form(map[string]string{"csrf": "wrong"})); res.StatusCode != http.StatusForbidden {
 		t.Errorf("wrong token: status %d", res.StatusCode)
 	}
-	req, _ := http.NewRequestWithContext(ctx10(t), http.MethodPost, reg, strings.NewReader(form(nil).Encode()))
+	req, _ := http.NewRequestWithContext(testCtx(t), http.MethodPost, reg, strings.NewReader(form(nil).Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Origin", "https://evil.example")
 	if res, err := b.Do(req); err != nil || res.StatusCode != http.StatusForbidden {
@@ -397,7 +397,7 @@ func TestPortalFormsRefuse(t *testing.T) {
 	if strings.Contains(body, `name="referrer" content="no-referrer"`) {
 		t.Error("the page sets the referrer policy no-referrer: a browser sends Origin: null with the forms")
 	}
-	req, _ = http.NewRequestWithContext(ctx10(t), http.MethodPost, reg, strings.NewReader(form(nil).Encode()))
+	req, _ = http.NewRequestWithContext(testCtx(t), http.MethodPost, reg, strings.NewReader(form(nil).Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Origin", "null")
 	if res, err := b.Do(req); err != nil || res.StatusCode != http.StatusForbidden {
@@ -457,7 +457,7 @@ func TestPortalFormsRefuse(t *testing.T) {
 // browser and the page it ends on.
 func openPortal(t *testing.T, srv *contracttest.Hub, a *contracttest.Actor, tenant string) (*http.Client, *http.Response, *html.Node) {
 	t.Helper()
-	link, err := a.Identity.CreatePortalLink(ctx10(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID(), TenantId: tenant})
+	link, err := a.Identity.CreatePortalLink(testCtx(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID(), TenantId: tenant})
 	if err != nil {
 		t.Fatalf("portal link of %s for %q: %v", a.ParticipantID, tenant, err)
 	}
@@ -565,7 +565,7 @@ func TestPortalTenants(t *testing.T) {
 	}
 
 	// A link names only a tenant of the user.
-	_, err := bob.Identity.CreatePortalLink(ctx10(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID(), TenantId: "no-such-tenant"})
+	_, err := bob.Identity.CreatePortalLink(testCtx(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID(), TenantId: "no-such-tenant"})
 	wantCode(t, "portal link for a foreign tenant", err, connect.CodeNotFound)
 
 	// The system admin is no member: the start page lists no tenant, and the tenant does not exist.
@@ -592,7 +592,7 @@ func TestPortalSessionView(t *testing.T) {
 	ada := srv.Participant(t, "ada", "Ada", human) // tenant admin
 	bob := srv.Participant(t, "bob", "Bob", human)
 	dora := srv.Participant(t, "dora", "Dora", human)
-	ctx := ctx10(t)
+	ctx := testCtx(t)
 	sid := "budget/" + coreapi.NewCommandID()
 	joinAs(t, bob, sid)
 	say := func(text string) uint32 {

@@ -57,12 +57,13 @@ e2e-vet:
 
 # Performance tests: the quality scenarios with their timing criteria and their full lengths (30
 # minutes of speech, a network drop of 60 s). Build tags e2e and performance. Run them on the
-# reference host; the end-to-end tests never fail on timing.
+# reference host; the end-to-end tests never fail on timing. -parallel 1 runs the parallel tests one
+# at a time, so that they do not disturb each other's timing.
 QS_SPEECH_DURATION ?= 30m
 QS_DROP_DURATION ?= 60s
 performance: build
 	{ OFFICE_BIN_DIR=$(BIN) QS_SPEECH_DURATION=$(QS_SPEECH_DURATION) QS_DROP_DURATION=$(QS_DROP_DURATION) \
-		$(GO) test -tags e2e,performance -count=1 -v -timeout 90m -run '^TestQuality' ./tests/e2e/... 2>&1; \
+		$(GO) test -tags e2e,performance -count=1 -v -parallel 1 -timeout 90m -run '^TestQuality' ./tests/e2e/... 2>&1; \
 		echo $$? > $(BIN)/performance.exit; } | tee $(BIN)/performance.log
 	@echo "== quality scenarios (also in $(BIN)/performance.log)"; grep '^QS ' $(BIN)/performance.log; exit $$(cat $(BIN)/performance.exit)
 

@@ -222,7 +222,7 @@ func TestPortalServesItsStyleSheets(t *testing.T) {
 	check("error page", res, body)
 
 	// A page with a login.
-	link, err := admin.Identity.CreatePortalLink(ctx10(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID()})
+	link, err := admin.Identity.CreatePortalLink(testCtx(t), &identityv1.CreatePortalLinkRequest{CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

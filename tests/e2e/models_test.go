@@ -21,6 +21,7 @@ import (
 // no internet. A file with another checksum is thrown away. A model that the user chose and that
 // is missing is an error, not a download.
 func TestEarsDownloadMissingModels(t *testing.T) {
+	t.Parallel()
 	var whisperFile, vadFile string
 	for _, kv := range earsModels(t) {
 		k, v, _ := strings.Cut(kv, "=")
@@ -92,7 +93,7 @@ func TestEarsDownloadMissingModels(t *testing.T) {
 		env := append(m.user("ada", "human", m.srv.URL), noModels...)
 		env = append(env, "XDG_DATA_HOME="+data, "OFFICE_MODEL_URL="+mirror.URL+"/good",
 			"OFFICE_VAD_MODEL="+filepath.Join(data, "missing.bin"))
-		_, errOut, code := contracttest.Run(t, "office", env, "meeting", "join", m.sid, "--wav", testWAV)
+		_, errOut, code := contracttest.Run(t, "office", env, noHostVoicePrint(env, []string{"meeting", "join", m.sid, "--wav", testWAV})...)
 		if code == 0 || !strings.Contains(errOut, "missing.bin not found") {
 			t.Fatalf("join with a missing chosen model: exit %d, %q", code, errOut)
 		}
@@ -106,6 +107,7 @@ func TestEarsDownloadMissingModels(t *testing.T) {
 // unless --fast, or there is no GPU (then the fast model, with a note), or a model is chosen by
 // name or as a file. No model is downloaded and no hub is needed.
 func TestModelSelection(t *testing.T) {
+	t.Parallel()
 	base := []string{"OFFICE_WHISPER_MODEL=", "OFFICE_WHISPER_LANGUAGE=", "XDG_DATA_HOME=" + t.TempDir()}
 	for _, c := range []struct {
 		name     string
@@ -170,6 +172,7 @@ func TestModelSelection(t *testing.T) {
 // its SHA-256. A mirror with wrong files shows which file was asked for, without a download of
 // a large model.
 func TestModelDownloadChoice(t *testing.T) {
+	t.Parallel()
 	var whisperFile, vadFile string
 	for _, kv := range earsModels(t) {
 		k, v, _ := strings.Cut(kv, "=")
@@ -236,6 +239,7 @@ func TestModelDownloadChoice(t *testing.T) {
 // fast one with --fast or without a GPU (and says so). A file in the model directory stands in
 // for the large model, so nothing large is downloaded.
 func TestEarsChooseModel(t *testing.T) {
+	t.Parallel()
 	var whisperFile, vadFile string
 	for _, kv := range earsModels(t) {
 		k, v, _ := strings.Cut(kv, "=")

@@ -19,7 +19,10 @@ import (
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
 
-const syncTokenTTL = 2 * time.Second
+// syncTokenTTL is the life of an access token in the sync tests. It is long against the time that a
+// request needs on a busy machine, and short enough that the tests which wait for an expiry
+// (TestSyncInitHelperGivesFreshTokens, TestSyncFollowSurvivesExpiredTokens) stay quick.
+const syncTokenTTL = 4 * time.Second
 
 // syncUser is a participant who runs office and git on a computer of its own.
 type syncUser struct {

@@ -45,7 +45,7 @@ func TestUpdateKeepsAPushedChangeOfAnotherField(t *testing.T) {
 	}
 	race.Arm(t, "tasks/000001.yaml", strings.Replace(stored, "Original description.", "Pushed description.", 1))
 	done := taskv1.TaskStatus_TASK_STATUS_DONE
-	res, err := ada.Task.UpdateTask(ctx10(t), &taskv1.UpdateTaskRequest{CommandId: coreapi.NewCommandID(), Ref: task.GetRef(),
+	res, err := ada.Task.UpdateTask(testCtx(t), &taskv1.UpdateTaskRequest{CommandId: coreapi.NewCommandID(), Ref: task.GetRef(),
 		ParticipantId: ada.ParticipantID, Status: &done})
 	if err != nil {
 		t.Fatalf("update: %v", err)
@@ -101,10 +101,10 @@ func TestRemovedHighestNumberDoesNotReturnAfterRestart(t *testing.T) {
 	if ts := listTasks(t, ada, &taskv1.ListTasksRequest{}).GetTasks(); len(ts) != 1 || ts[0].GetRef() != "local:1" {
 		t.Errorf("tasks after the restart: %s", refsOf(ts))
 	}
-	if _, err := ada.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "slides/1"}); err != nil {
+	if _, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/1"}); err != nil {
 		t.Errorf("the first deck after the restart: %v", err)
 	}
-	if _, err := ada.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "slides/2"}); err == nil {
+	if _, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/2"}); err == nil {
 		t.Error("the removed deck is shown")
 	}
 

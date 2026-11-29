@@ -125,7 +125,7 @@ func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
 	p.mustPush()
 
 	waitFor(t, "the pushed decision", func() bool {
-		ds, err := ada.Decision.ListDecisions(ctx10(t), &decisionv1.ListDecisionsRequest{})
+		ds, err := ada.Decision.ListDecisions(testCtx(t), &decisionv1.ListDecisionsRequest{})
 		return err == nil && len(ds.GetDecisions()) == 1 && ds.GetDecisions()[0].GetId() == 7 && ds.GetDecisions()[0].GetText() == "Pushed decision."
 	})
 	waitFor(t, "the pushed minutes", func() bool {
@@ -133,11 +133,11 @@ func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
 	})
 	waitFor(t, "the pushed note", func() bool { return noteTexts(t, ada)[3] == "Pushed note." })
 	waitFor(t, "the pushed task", func() bool {
-		res, err := ada.Task.GetTask(ctx10(t), &taskv1.GetTaskRequest{Ref: "local:5"})
+		res, err := ada.Task.GetTask(testCtx(t), &taskv1.GetTaskRequest{Ref: "local:5"})
 		return err == nil && res.GetTask().GetTitle() == "Pushed task"
 	})
 	waitFor(t, "the pushed deck", func() bool {
-		res, err := ada.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "slides/4"})
+		res, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/4"})
 		return err == nil && strings.Contains(string(res.GetDeck().GetContent()), "Pushed deck")
 	})
 
@@ -149,7 +149,7 @@ func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
 	waitFor(t, "the changed note", func() bool { return noteTexts(t, ada)[3] == "Changed note." })
 	waitFor(t, "the changed task", func() bool { return getTaskOrNil(t, ada, "local:5").GetTitle() == "Changed task" })
 	waitFor(t, "the changed deck", func() bool {
-		res, err := ada.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "slides/4"})
+		res, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/4"})
 		return err == nil && strings.Contains(string(res.GetDeck().GetContent()), "Changed deck")
 	})
 
@@ -176,7 +176,7 @@ func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
 	waitFor(t, "the removed note", func() bool { _, ok := noteTexts(t, ada)[3]; return !ok })
 	waitFor(t, "the removed task", func() bool { return getTaskOrNil(t, ada, "local:5") == nil })
 	waitFor(t, "the removed deck", func() bool {
-		_, err := ada.Slides.GetDeck(ctx10(t), &slidesv1.GetDeckRequest{Id: "slides/4"})
+		_, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/4"})
 		return err != nil
 	})
 	waitFor(t, "the removed decision", func() bool { return len(listDecisions(t, ada, &decisionv1.ListDecisionsRequest{})) == 0 })
@@ -236,7 +236,7 @@ func TestPushedAndCreatedNotesKeepBoth(t *testing.T) {
 		done := make(chan struct{})
 		go func(i int) {
 			defer close(done)
-			res, err := ada.Note.AddNote(ctx10(t), &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: fmt.Sprintf("hub %d", i), AuthorParticipantId: ada.ParticipantID})
+			res, err := ada.Note.AddNote(testCtx(t), &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: fmt.Sprintf("hub %d", i), AuthorParticipantId: ada.ParticipantID})
 			if err != nil {
 				t.Errorf("add note %d: %v", i, err)
 				return
@@ -360,7 +360,7 @@ func nextNoteNumber(t *testing.T, clone string) int {
 
 func getTaskOrNil(t *testing.T, a *contracttest.Actor, ref string) *taskv1.Task {
 	t.Helper()
-	res, err := a.Task.GetTask(ctx10(t), &taskv1.GetTaskRequest{Ref: ref})
+	res, err := a.Task.GetTask(testCtx(t), &taskv1.GetTaskRequest{Ref: ref})
 	if err != nil {
 		return nil
 	}

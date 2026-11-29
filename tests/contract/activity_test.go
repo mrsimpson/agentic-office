@@ -42,7 +42,7 @@ type activityWatch struct {
 // wait waits until the stream sends a list for which ok is true and returns it.
 func (w *activityWatch) wait(what string, ok func([]*sessionactivityv1.Activity) bool) []*sessionactivityv1.Activity {
 	w.t.Helper()
-	deadline := time.After(10 * time.Second)
+	deadline := time.After(patience)
 	for {
 		select {
 		case as := <-w.next:
@@ -150,7 +150,7 @@ func TestSessionActivity(t *testing.T) {
 		if !errors.Is(err, io.EOF) {
 			t.Errorf("the activity stream ended with %v, want the end of the stream", err)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(patience):
 		t.Fatal("the activity stream did not close after session.ended")
 	}
 	if code := connect.CodeOf(m.report(bot, working, "", false)); code != connect.CodeFailedPrecondition {

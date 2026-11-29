@@ -50,6 +50,7 @@ func voiceEnv(t *testing.T, env []string) ([]string, string) {
 // TestVoicePrintEnrolShowDelete: the voice print is made from speech, kept readable for the user
 // only, described without its numbers, and deleted on request.
 func TestVoicePrintEnrolShowDelete(t *testing.T) {
+	t.Parallel()
 	models := earsModels(t)
 	m := newMeeting(t)
 	env, file := voiceEnv(t, append(m.user("ada", "human", m.srv.URL), models...))
@@ -97,6 +98,7 @@ func TestVoicePrintEnrolShowDelete(t *testing.T) {
 
 // TestVoicePrintRefusesTooLittleSpeech: a short recording makes no voice print.
 func TestVoicePrintRefusesTooLittleSpeech(t *testing.T) {
+	t.Parallel()
 	models := earsModels(t)
 	m := newMeeting(t)
 	env, file := voiceEnv(t, append(m.user("ada", "human", m.srv.URL), models...))
@@ -112,6 +114,7 @@ func TestVoicePrintRefusesTooLittleSpeech(t *testing.T) {
 // TestVoicePrintLoudspeakers: with a voice print, a second voice from the loudspeakers does not
 // reach the session. Without it, it does (the headset constraint).
 func TestVoicePrintLoudspeakers(t *testing.T) {
+	t.Parallel()
 	slow(t)
 	models := earsModels(t)
 	m := newMeeting(t)
@@ -154,6 +157,7 @@ func TestVoicePrintLoudspeakers(t *testing.T) {
 // TestNoVoicePrintHearsEverything: --no-voice-print is the headset setup. With loudspeakers, the
 // voice of the other person is transcribed too, and the ears say nothing about other voices.
 func TestNoVoicePrintHearsEverything(t *testing.T) {
+	t.Parallel()
 	slow(t)
 	models := earsModels(t)
 	m := newMeeting(t)
@@ -187,6 +191,7 @@ func TestNoVoicePrintHearsEverything(t *testing.T) {
 // hint must be in the log of an agent. The sentence of the loudspeaker voice may be partly
 // there: that is exactly what the hint is for.
 func TestVoicePrintOverlapHint(t *testing.T) {
+	t.Parallel()
 	slow(t)
 	models := earsModels(t)
 	m := newMeeting(t)

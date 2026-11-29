@@ -21,6 +21,7 @@ import (
 // prompt "Businessplan" changes "Pusines Plan" into "BuSinisplan", not into "Businessplan"; other
 // forms of the prompt ("Glossar: …", one term per sentence, no commas) did no better.
 func TestEarsVocabulary(t *testing.T) {
+	t.Parallel()
 	models := earsModels(t)
 	wav, err := filepath.Abs(testWAV)
 	if err != nil {
@@ -81,7 +82,7 @@ func TestEarsVocabulary(t *testing.T) {
 		m := newMeeting(t)
 		env := append(m.user("ada", "human", m.srv.URL), models...)
 		missing := filepath.Join(t.TempDir(), "missing.txt")
-		_, errOut, code := contracttest.Run(t, "office", env, "meeting", "join", m.sid, "--wav", wav, "--vocabulary", missing)
+		_, errOut, code := contracttest.Run(t, "office", env, noHostVoicePrint(env, []string{"meeting", "join", m.sid, "--wav", wav, "--vocabulary", missing})...)
 		if code == 0 || !strings.Contains(errOut, "missing.txt") {
 			t.Fatalf("join with a missing vocabulary: exit %d, %q", code, errOut)
 		}

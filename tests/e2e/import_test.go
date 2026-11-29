@@ -28,6 +28,7 @@ import (
 // human reads the minutes, the decision and the task back with the CLI. The archive holds the
 // session, marked as imported, with a tree head that covers it.
 func TestImportedConversationToRecords(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "1h")
 	runtime := filepath.Join(t.TempDir(), "run")
 	envFor := func(key string) []string {

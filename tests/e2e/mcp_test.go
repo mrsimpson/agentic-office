@@ -26,6 +26,7 @@ import (
 // follows its log with the filter that meeting_join describes (tail -f | grep), wakes up on
 // turn.end, and answers through the tools. The human reads the answers in their own log.
 func TestAgentThroughMCP(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	runtime := filepath.Join(t.TempDir(), "run")
 	envFor := func(key string) []string {

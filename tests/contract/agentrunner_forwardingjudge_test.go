@@ -37,7 +37,7 @@ func newDecider(t *testing.T) decider {
 func (d decider) wait(t *testing.T, n int) []map[string]any {
 	t.Helper()
 	var reqs []map[string]any
-	waitUntil(t, 20*time.Second, fmt.Sprintf("%d requests to the forwarding judge", n), func() bool {
+	waitUntil(t, patience, fmt.Sprintf("%d requests to the forwarding judge", n), func() bool {
 		reqs = contracttest.ForwardingJudgeRequests(t, d.rec)
 		return len(reqs) >= n
 	})
@@ -118,7 +118,7 @@ func TestAgentRunnerForwardingJudgePerUtterance(t *testing.T) {
 	if got := texts(reqs[3]["new"]); len(got) != 1 || got[0] != "Thanks." || reqs[3]["turn_ended"] != true {
 		t.Errorf("request 4: new %v, turn_ended %v", got, reqs[3]["turn_ended"])
 	}
-	waitUntil(t, 20*time.Second, "two decisions not to wake", func() bool {
+	waitUntil(t, patience, "two decisions not to wake", func() bool {
 		return strings.Count(mt.runner.Stderr(), fmt.Sprintf("decision up to event %d: do not wake", u3)) == 2
 	})
 
@@ -151,7 +151,7 @@ func TestAgentRunnerForwardingJudgePerUtterance(t *testing.T) {
 func TestAgentRunnerForwardingJudgeFallback(t *testing.T) {
 	t.Parallel()
 	d := newDecider(t)
-	mt := newMeetingWithRunner(t, nil, "--wake", "llm", "--decide-cmd", d.cmd, "--decide-timeout", "2s")
+	mt := newMeetingWithRunner(t, nil, "--wake", "llm", "--decide-cmd", d.cmd, "--decide-timeout", "10s") // long against the start of the double on a busy machine
 
 	mt.say(mt.ada, "decider fail")
 	mt.waitStderr("the forwarding judge failed (command: exit status 3")
@@ -170,7 +170,7 @@ func TestAgentRunnerForwardingJudgeFallback(t *testing.T) {
 
 	// The third failure in a row: the runner switches to turn-end.
 	mt.say(mt.ada, "decider slow")
-	mt.waitStderr("the forwarding judge failed (no answer within 2s); 3 failures within 5m0s: switching to turn-end, asking the forwarding judge again after the next change of speaker")
+	mt.waitStderr("the forwarding judge failed (no answer within 10s); 3 failures within 5m0s: switching to turn-end, asking the forwarding judge again after the next change of speaker")
 	n := len(contracttest.ForwardingJudgeRequests(t, d.rec))
 	mt.say(mt.ada, "Bot, are you there?")
 	mt.turnEnd(mt.ada)

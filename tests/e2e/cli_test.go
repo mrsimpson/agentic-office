@@ -23,6 +23,7 @@ import (
 // CLI. The agent reacts to what it reads in its local log, only with CLI commands. Both local
 // logs end with session.ended and are equal.
 func TestTwoCLIParticipants(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	runtime := filepath.Join(t.TempDir(), "run")
 	envFor := func(key string) []string {

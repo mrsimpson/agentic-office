@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -272,10 +273,49 @@ func (m *meeting) startEars(env []string, args ...string) *ears {
 	return m.startEarsIn("", env, args...)
 }
 
+// noHostVoicePrint adds --no-voice-print to the arguments of "office meeting join" unless the test
+// chooses a voice print itself (OFFICE_VOICE_PRINT in env, or --voice-print or --no-voice-print in
+// args). Without a choice, the ears use the voice print in the data directory of the user, if it
+// is there, and drop the test speaker as another voice. A test must not depend on the host.
+func noHostVoicePrint(env, args []string) []string {
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "OFFICE_VOICE_PRINT=") {
+			return args
+		}
+	}
+	for _, a := range args {
+		if a == "--voice-print" || a == "--no-voice-print" || strings.HasPrefix(a, "--voice-print=") {
+			return args
+		}
+	}
+	return append(args, "--no-voice-print")
+}
+
+// earsThreads is the number of Whisper threads of each ears process in the end-to-end tests. The
+// tests run side by side and most of them wait in real time while the WAV plays; the default of
+// the ears (half of the CPUs) would make many of them fight for the CPU while they transcribe.
+// The performance tests run one at a time and keep the default. A test that sets
+// OFFICE_WHISPER_THREADS itself keeps its choice.
+const earsThreads = 2
+
+// withThreadCap returns env with OFFICE_WHISPER_THREADS set to earsThreads, unless the test sets
+// it or the build is a performance test.
+func withThreadCap(env []string) []string {
+	if assertTiming {
+		return env
+	}
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "OFFICE_WHISPER_THREADS=") {
+			return env
+		}
+	}
+	return append(slices.Clone(env), "OFFICE_WHISPER_THREADS="+strconv.Itoa(earsThreads))
+}
+
 // startEarsIn is startEars in the working directory dir.
 func (m *meeting) startEarsIn(dir string, env []string, args ...string) *ears {
 	m.t.Helper()
-	p := contracttest.StartIn(m.t, dir, "office", env, append([]string{"meeting", "join", m.sid, "--json"}, args...)...)
+	p := contracttest.StartIn(m.t, dir, "office", withThreadCap(env), noHostVoicePrint(env, append([]string{"meeting", "join", m.sid, "--json"}, args...))...)
 	e := &ears{t: m.t, p: p, seen: map[int]time.Time{}}
 	line, err := p.Stdout.ReadString('\n')
 	var j map[string]any
@@ -465,6 +505,7 @@ func printLatency(t *testing.T, finals, sent []earsReport, got []*sessionstreamv
 // the server only through a proxy that decrypts and records what she sends (qs-no-raw-audio):
 // every byte must belong to a known RPC request with text and metadata only.
 func TestEarsGermanWAV(t *testing.T) {
+	t.Parallel()
 	models := earsModels(t)
 	m := newMeeting(t)
 	proxy := contracttest.StartDecryptingProxy(t, m.srv.URL, m.srv.CertFile, filepath.Join(m.srv.DataDir, "tls.key"))
@@ -538,6 +579,7 @@ func TestEarsGermanWAV(t *testing.T) {
 // send them in order with the same command IDs: no lost and no duplicate utterances. Ada's own
 // local log has them within 2 s after the network is back.
 func TestEarsNetworkDrop(t *testing.T) {
+	t.Parallel()
 	slow(t)
 	models := earsModels(t)
 	m := newMeeting(t)
@@ -626,6 +668,7 @@ func TestEarsNetworkDrop(t *testing.T) {
 // participant.paused and participant.resumed, and no utterance of Ada between them. The pause
 // ends her first turn without turn.end; only the turn of the third sentence ends.
 func TestEarsPause(t *testing.T) {
+	t.Parallel()
 	slow(t)
 	models := earsModels(t)
 	m := newMeeting(t)
@@ -680,6 +723,7 @@ func TestEarsPause(t *testing.T) {
 // microphone on the test host, so OFFICE_MIC_COMMAND plays the test sentences as raw PCM (not in
 // real time) and then stays open like a recorder. The sentences arrive in order.
 func TestEarsMicMockRecorder(t *testing.T) {
+	t.Parallel()
 	models := earsModels(t)
 	m := newMeeting(t)
 	raw := filepath.Join(t.TempDir(), "mic.s16")
@@ -745,6 +789,7 @@ func (w *logWatch) waitTurnEnds(t *testing.T, participant string, n int, timeout
 // turns. The ears submit one turn.end of Ada after each turn, behind its sentences, under the
 // command IDs of their turn-end reports. The short pause inside the first turn ends no turn.
 func TestEarsTurnEnd(t *testing.T) {
+	t.Parallel()
 	slow(t)
 	models := earsModels(t)
 	m := newMeeting(t)

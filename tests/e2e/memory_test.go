@@ -52,6 +52,7 @@ func ctx60(t *testing.T) context.Context {
 }
 
 func TestQualitySessionMemory(t *testing.T) {
+	t.Parallel()
 	const sessions, utterances, textBytes = 60, 200, 4096
 	srv := contracttest.StartHub(t, nil, "-archive-interval", "100ms")
 	ada := srv.Participant(t, "ada", "Ada", identityv1.ActorKind_ACTOR_KIND_HUMAN)

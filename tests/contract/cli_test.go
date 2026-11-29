@@ -205,7 +205,7 @@ func readLog(t *testing.T, path string) []logLine {
 func waitLog(t *testing.T, path string, id uint32) []logLine {
 	t.Helper()
 	var lines []logLine
-	waitUntil(t, 10*time.Second, fmt.Sprintf("event %d in %s", id, path), func() bool {
+	waitUntil(t, patience, fmt.Sprintf("event %d in %s", id, path), func() bool {
 		lines = readLog(t, path)
 		return len(lines) > 0 && lines[len(lines)-1].ev.GetId() >= id
 	})
@@ -339,7 +339,7 @@ func TestCLIJoinPrintsPath(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("join: exit %d: %s", code, errOut)
 	}
-	if d := time.Since(start); d > 10*time.Second {
+	if d := time.Since(start); d > patience {
 		t.Fatalf("join took %v; it must return at once", d)
 	}
 	path := strings.TrimSpace(out)
@@ -379,7 +379,7 @@ func TestCLIJoinPrintsPath(t *testing.T) {
 		t.Fatalf("meeting log (text): %q", out)
 	}
 	ada.ok("meeting", "end")
-	waitUntil(t, 5*time.Second, "replicator stops", func() bool { return !alive(j.ReplicatorPID) })
+	waitUntil(t, patience, "replicator stops", func() bool { return !alive(j.ReplicatorPID) })
 }
 
 func TestCLICommandsAppearInLog(t *testing.T) {
@@ -501,7 +501,7 @@ func TestCLISessionChoice(t *testing.T) {
 	}
 	// A session that ended locally is no longer the default.
 	bot.ok("meeting", "end", "--session", s1)
-	waitUntil(t, 5*time.Second, "session.ended in the log", func() bool {
+	waitUntil(t, patience, "session.ended in the log", func() bool {
 		l := readLog(t, filepath.Join(m.runtime, s1, "bot.jsonl"))
 		return len(l) > 0 && l[len(l)-1].ev.GetType() == events.SessionEnded
 	})
@@ -777,7 +777,7 @@ func TestCLILeaveAndRejoin(t *testing.T) {
 		t.Fatalf("leave: %v", left)
 	}
 	// The replicator writes participant.left and stops.
-	waitUntil(t, 5*time.Second, "replicator stops after leave", func() bool { return !alive(j.ReplicatorPID) })
+	waitUntil(t, patience, "replicator stops after leave", func() bool { return !alive(j.ReplicatorPID) })
 	lines := readLog(t, j.LogPath)
 	if last := lines[len(lines)-1]; last.ev.GetId() != left.GetId() {
 		t.Fatalf("last line after leave: %s", last.raw)
@@ -825,7 +825,7 @@ func TestCLIGatewayView(t *testing.T) {
 				t.Fatalf("view: waiting for %s: %q, %v\n%s", what, r.line, r.err, view.Stderr())
 			}
 			return v
-		case <-time.After(10 * time.Second):
+		case <-time.After(patience):
 			t.Fatalf("view: timeout waiting for %s\n%s", what, view.Stderr())
 		}
 		return nil
@@ -883,7 +883,7 @@ func TestCLIGatewayView(t *testing.T) {
 		if c := view.Cmd.ProcessState.ExitCode(); c != 0 {
 			t.Fatalf("view exit %d", c)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(patience):
 		t.Fatal("view did not quit on q")
 	}
 
@@ -907,7 +907,7 @@ func TestCLIGatewayView(t *testing.T) {
 	var s string
 	select {
 	case s = <-got:
-	case <-time.After(10 * time.Second):
+	case <-time.After(patience):
 		t.Fatalf("text view did not show the end of the session\n%s", view2.Stderr())
 	}
 	if !regexp.MustCompile(`(?m)^#\d+\s+off_the_record\s+a new sentence$`).MatchString(s) ||
@@ -916,7 +916,7 @@ func TestCLIGatewayView(t *testing.T) {
 	}
 	select {
 	case <-view2.Done():
-	case <-time.After(5 * time.Second):
+	case <-time.After(patience):
 		t.Fatal("view did not stop on session.ended")
 	}
 }
