@@ -85,6 +85,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/tasks/api/taskv1connect"
 	"github.com/mrsimpson/agentic-office/hub/tenant"
 	"github.com/mrsimpson/agentic-office/hub/tenant/api/tenantv1connect"
+	"github.com/mrsimpson/agentic-office/hub/tenant/theme"
 	"github.com/mrsimpson/agentic-office/hub/wiki/api/wikiv1connect"
 )
 
@@ -388,7 +389,15 @@ func main() {
 	sessionlistv1connect.RegisterSessionListServiceHandler(cs, listMux{rts})
 	identityv1connect.RegisterIdentityServiceHandler(cs, ids)
 	userv1connect.RegisterUserServiceHandler(cs, ids)
-	tenantv1connect.RegisterTenantServiceHandler(cs, tenant.New(ids, repos))
+	// Tenants keeps the themes of the tenants and reads them from the hub repository. The stage and
+	// the portal will read them in-process (if-tenant-theme, tenants as a theme.Reader).
+	tenantSvc, err := tenant.New(context.Background(), ids, repos)
+	if err != nil {
+		log.Fatal(err)
+	}
+	tenantv1connect.RegisterTenantServiceHandler(cs, tenantSvc)
+	var themes theme.Reader = tenantSvc
+	_ = themes // the stage and the portal get it with the next work package
 	decisionv1connect.RegisterDecisionServiceHandler(cs, decisionMux{rts})
 	minutesv1connect.RegisterMinutesServiceHandler(cs, minutesMux{rts})
 	notev1connect.RegisterNoteServiceHandler(cs, noteMux{rts})
@@ -399,7 +408,14 @@ func main() {
 	changesv1connect.RegisterArchiveChangesServiceHandler(cs, archiveChangesMux{rts})
 	wikiv1connect.RegisterWikiServiceHandler(cs, wikiMux{rts})
 	mux := http.NewServeMux()
-	connecthttp.Mount(mux, cs)
+	// A message may have 4 MiB, the default. Only SetTenantTheme takes a theme bundle of up to
+	// 4 MiB, which is the whole message, so it gets a little more room; the handler checks the size.
+	connecthttp.Mount(mux, cs, connecthttp.WithConditionalOptions(func(spec connect.Spec) []connecthttp.Option {
+		if spec.Procedure == tenantv1connect.TenantServiceSetTenantThemeProcedure {
+			return []connecthttp.Option{connecthttp.WithReadMaxBytes(tenant.WireLimit)}
+		}
+		return nil
+	}))
 	// The health check needs no token and reads no state, so a container probe can use it.
 	mux.Handle("GET "+health.Path, health.Handler())
 	// Git access serves the artifact repository of each tenant at /git/<tenant>. It checks the

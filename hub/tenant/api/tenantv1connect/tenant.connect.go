@@ -13,6 +13,39 @@
 // procedures name the tenant in the request. A caller who is no member of the tenant gets the
 // answer for a tenant that does not exist.
 //
+// A tenant admin sets the theme of the tenant (dec-tenant-theme): one zip archive in the format
+// office.theme.v1, which the hub checks, stores and turns into a style sheet. A tenant never
+// supplies a style sheet. Every member reads the theme. The format:
+//
+//   theme.json          required
+//   fonts/<name>.woff2  optional, only the files that theme.json names
+//
+// theme.json is one JSON object with the fields schema ("office.theme.v1"), name (the name of the
+// theme, 1 to 64 characters), tokens and fonts. tokens is a map from the name of a design token
+// to its value. A name is "--db-" followed by lowercase letters and digits joined by hyphens. A
+// value has one of these types and nothing else, never raw CSS: a colour (#rgb, #rrggbb or
+// #rrggbbaa), a number with an optional unit (px, rem, em, %, ms, s, deg, vw or vh), a list of
+// font names, a font (weight, size with line height, font names), a list of shadows (2 to 4
+// lengths, optional inset, a hex colour or rgb() or rgba() with numbers) and a timing function
+// (cubic-bezier with four numbers). The theme sets 1 to 2000 tokens. fonts is a list of font
+// faces with family, weight (100 to 900), style (normal or italic) and file. The hub checks the
+// contrast of the label on the brand colour: if the theme sets --db-brand-origin-light-default
+// or --db-brand-on-origin-light-default, it must set both, and they must reach the contrast
+// ratio 4.5:1 of WCAG; the same holds for the pair with "dark". It checks no other colour.
+//
+// Example of theme.json:
+//
+//   {"schema": "office.theme.v1", "name": "Acme",
+//    "tokens": {"--db-brand-origin-light-default": "#1b5e20",
+//               "--db-brand-on-origin-light-default": "#ffffff",
+//               "--db-border-radius-sm": "0.25rem",
+//               "--db-font-family-sans": "\"Acme Sans\", Helvetica, sans-serif"},
+//    "fonts": [{"family": "Acme Sans", "weight": 400, "file": "fonts/acme-regular.woff2"}]}
+//
+// The limits: 4 MiB for the archive, 8 MiB unpacked, 40 entries, 2 MiB for a font file. A theme
+// that fails a check is rejected with invalid_argument; the message names the check and the
+// token, and never repeats a value. The full rules are in the documentation of the code.
+//
 // Every call needs an access token (see identity.proto). Every command carries a command_id that
 // the client creates (dec-idempotent-commands).
 
@@ -57,6 +90,15 @@ const (
 	// TenantServiceListTeamAgentsProcedure is the procedure name of the TenantService's ListTeamAgents
 	// RPC.
 	TenantServiceListTeamAgentsProcedure = "/office.tenant.v1.TenantService/ListTeamAgents"
+	// TenantServiceSetTenantThemeProcedure is the procedure name of the TenantService's SetTenantTheme
+	// RPC.
+	TenantServiceSetTenantThemeProcedure = "/office.tenant.v1.TenantService/SetTenantTheme"
+	// TenantServiceGetTenantThemeProcedure is the procedure name of the TenantService's GetTenantTheme
+	// RPC.
+	TenantServiceGetTenantThemeProcedure = "/office.tenant.v1.TenantService/GetTenantTheme"
+	// TenantServiceRemoveTenantThemeProcedure is the procedure name of the TenantService's
+	// RemoveTenantTheme RPC.
+	TenantServiceRemoveTenantThemeProcedure = "/office.tenant.v1.TenantService/RemoveTenantTheme"
 )
 
 var (
@@ -102,6 +144,27 @@ var (
 			Procedure:  TenantServiceListTeamAgentsProcedure,
 		}
 	})
+	tenantServiceSetTenantThemeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     api.File_office_tenant_v1_tenant_proto.Services().ByName("TenantService").Methods().ByName("SetTenantTheme"),
+			Procedure:  TenantServiceSetTenantThemeProcedure,
+		}
+	})
+	tenantServiceGetTenantThemeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     api.File_office_tenant_v1_tenant_proto.Services().ByName("TenantService").Methods().ByName("GetTenantTheme"),
+			Procedure:  TenantServiceGetTenantThemeProcedure,
+		}
+	})
+	tenantServiceRemoveTenantThemeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     api.File_office_tenant_v1_tenant_proto.Services().ByName("TenantService").Methods().ByName("RemoveTenantTheme"),
+			Procedure:  TenantServiceRemoveTenantThemeProcedure,
+		}
+	})
 )
 
 // TenantServiceClient is a client for the office.tenant.v1.TenantService service.
@@ -122,6 +185,15 @@ type TenantServiceClient interface {
 	RemoveTeamAgent(context.Context, *api.RemoveTeamAgentRequest) (*api.RemoveTeamAgentResponse, error)
 	// ListTeamAgents returns the team agents of a tenant, also the removed ones. Every member may.
 	ListTeamAgents(context.Context, *api.ListTeamAgentsRequest) (*api.ListTeamAgentsResponse, error)
+	// SetTenantTheme checks the theme bundle and stores it; it replaces the earlier theme of the
+	// tenant. Only a tenant admin of the tenant may. A bundle that fails a check, or is larger
+	// than 4 MiB, fails with invalid_argument. The same bundle always gets the same hash.
+	SetTenantTheme(context.Context, *api.SetTenantThemeRequest) (*api.SetTenantThemeResponse, error)
+	// GetTenantTheme returns the theme of a tenant, or says that there is none. Every member may.
+	GetTenantTheme(context.Context, *api.GetTenantThemeRequest) (*api.GetTenantThemeResponse, error)
+	// RemoveTenantTheme removes the theme of a tenant. A tenant without a theme is not an error.
+	// Only a tenant admin of the tenant may.
+	RemoveTenantTheme(context.Context, *api.RemoveTenantThemeRequest) (*api.RemoveTenantThemeResponse, error)
 }
 
 // NewTenantServiceClient constructs a client for the office.tenant.v1.TenantService service.
@@ -148,6 +220,15 @@ type TenantServiceHandler interface {
 	RemoveTeamAgent(context.Context, *api.RemoveTeamAgentRequest) (*api.RemoveTeamAgentResponse, error)
 	// ListTeamAgents returns the team agents of a tenant, also the removed ones. Every member may.
 	ListTeamAgents(context.Context, *api.ListTeamAgentsRequest) (*api.ListTeamAgentsResponse, error)
+	// SetTenantTheme checks the theme bundle and stores it; it replaces the earlier theme of the
+	// tenant. Only a tenant admin of the tenant may. A bundle that fails a check, or is larger
+	// than 4 MiB, fails with invalid_argument. The same bundle always gets the same hash.
+	SetTenantTheme(context.Context, *api.SetTenantThemeRequest) (*api.SetTenantThemeResponse, error)
+	// GetTenantTheme returns the theme of a tenant, or says that there is none. Every member may.
+	GetTenantTheme(context.Context, *api.GetTenantThemeRequest) (*api.GetTenantThemeResponse, error)
+	// RemoveTenantTheme removes the theme of a tenant. A tenant without a theme is not an error.
+	// Only a tenant admin of the tenant may.
+	RemoveTenantTheme(context.Context, *api.RemoveTenantThemeRequest) (*api.RemoveTenantThemeResponse, error)
 }
 
 // RegisterTenantServiceHandler registers svc as the office.tenant.v1.TenantService implementation
@@ -161,6 +242,9 @@ func RegisterTenantServiceHandler(server *connect.Server, svc TenantServiceHandl
 		connect.Method{Spec: tenantServiceCreateTeamAgentSpec(), Handler: adapter.createTeamAgent},
 		connect.Method{Spec: tenantServiceRemoveTeamAgentSpec(), Handler: adapter.removeTeamAgent},
 		connect.Method{Spec: tenantServiceListTeamAgentsSpec(), Handler: adapter.listTeamAgents},
+		connect.Method{Spec: tenantServiceSetTenantThemeSpec(), Handler: adapter.setTenantTheme},
+		connect.Method{Spec: tenantServiceGetTenantThemeSpec(), Handler: adapter.getTenantTheme},
+		connect.Method{Spec: tenantServiceRemoveTenantThemeSpec(), Handler: adapter.removeTenantTheme},
 	)
 }
 
@@ -189,6 +273,18 @@ func (UnimplementedTenantServiceHandler) RemoveTeamAgent(context.Context, *api.R
 
 func (UnimplementedTenantServiceHandler) ListTeamAgents(context.Context, *api.ListTeamAgentsRequest) (*api.ListTeamAgentsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "office.tenant.v1.TenantService.ListTeamAgents is not implemented")
+}
+
+func (UnimplementedTenantServiceHandler) SetTenantTheme(context.Context, *api.SetTenantThemeRequest) (*api.SetTenantThemeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "office.tenant.v1.TenantService.SetTenantTheme is not implemented")
+}
+
+func (UnimplementedTenantServiceHandler) GetTenantTheme(context.Context, *api.GetTenantThemeRequest) (*api.GetTenantThemeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "office.tenant.v1.TenantService.GetTenantTheme is not implemented")
+}
+
+func (UnimplementedTenantServiceHandler) RemoveTenantTheme(context.Context, *api.RemoveTenantThemeRequest) (*api.RemoveTenantThemeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "office.tenant.v1.TenantService.RemoveTenantTheme is not implemented")
 }
 
 type tenantServiceClient struct {
@@ -238,6 +334,30 @@ func (c *tenantServiceClient) RemoveTeamAgent(ctx context.Context, req *api.Remo
 func (c *tenantServiceClient) ListTeamAgents(ctx context.Context, req *api.ListTeamAgentsRequest) (*api.ListTeamAgentsResponse, error) {
 	var res api.ListTeamAgentsResponse
 	if err := c.client.CallUnary(ctx, tenantServiceListTeamAgentsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *tenantServiceClient) SetTenantTheme(ctx context.Context, req *api.SetTenantThemeRequest) (*api.SetTenantThemeResponse, error) {
+	var res api.SetTenantThemeResponse
+	if err := c.client.CallUnary(ctx, tenantServiceSetTenantThemeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *tenantServiceClient) GetTenantTheme(ctx context.Context, req *api.GetTenantThemeRequest) (*api.GetTenantThemeResponse, error) {
+	var res api.GetTenantThemeResponse
+	if err := c.client.CallUnary(ctx, tenantServiceGetTenantThemeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *tenantServiceClient) RemoveTenantTheme(ctx context.Context, req *api.RemoveTenantThemeRequest) (*api.RemoveTenantThemeResponse, error) {
+	var res api.RemoveTenantThemeResponse
+	if err := c.client.CallUnary(ctx, tenantServiceRemoveTenantThemeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -311,6 +431,42 @@ func (h tenantServiceHandler) listTeamAgents(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.ListTeamAgents(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h tenantServiceHandler) setTenantTheme(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req api.SetTenantThemeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetTenantTheme(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h tenantServiceHandler) getTenantTheme(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req api.GetTenantThemeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetTenantTheme(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h tenantServiceHandler) removeTenantTheme(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req api.RemoveTenantThemeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveTenantTheme(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -13,6 +13,39 @@
 // procedures name the tenant in the request. A caller who is no member of the tenant gets the
 // answer for a tenant that does not exist.
 //
+// A tenant admin sets the theme of the tenant (dec-tenant-theme): one zip archive in the format
+// office.theme.v1, which the hub checks, stores and turns into a style sheet. A tenant never
+// supplies a style sheet. Every member reads the theme. The format:
+//
+//   theme.json          required
+//   fonts/<name>.woff2  optional, only the files that theme.json names
+//
+// theme.json is one JSON object with the fields schema ("office.theme.v1"), name (the name of the
+// theme, 1 to 64 characters), tokens and fonts. tokens is a map from the name of a design token
+// to its value. A name is "--db-" followed by lowercase letters and digits joined by hyphens. A
+// value has one of these types and nothing else, never raw CSS: a colour (#rgb, #rrggbb or
+// #rrggbbaa), a number with an optional unit (px, rem, em, %, ms, s, deg, vw or vh), a list of
+// font names, a font (weight, size with line height, font names), a list of shadows (2 to 4
+// lengths, optional inset, a hex colour or rgb() or rgba() with numbers) and a timing function
+// (cubic-bezier with four numbers). The theme sets 1 to 2000 tokens. fonts is a list of font
+// faces with family, weight (100 to 900), style (normal or italic) and file. The hub checks the
+// contrast of the label on the brand colour: if the theme sets --db-brand-origin-light-default
+// or --db-brand-on-origin-light-default, it must set both, and they must reach the contrast
+// ratio 4.5:1 of WCAG; the same holds for the pair with "dark". It checks no other colour.
+//
+// Example of theme.json:
+//
+//   {"schema": "office.theme.v1", "name": "Acme",
+//    "tokens": {"--db-brand-origin-light-default": "#1b5e20",
+//               "--db-brand-on-origin-light-default": "#ffffff",
+//               "--db-border-radius-sm": "0.25rem",
+//               "--db-font-family-sans": "\"Acme Sans\", Helvetica, sans-serif"},
+//    "fonts": [{"family": "Acme Sans", "weight": 400, "file": "fonts/acme-regular.woff2"}]}
+//
+// The limits: 4 MiB for the archive, 8 MiB unpacked, 40 entries, 2 MiB for a font file. A theme
+// that fails a check is rejected with invalid_argument; the message names the check and the
+// token, and never repeats a value. The full rules are in the documentation of the code.
+//
 // Every call needs an access token (see identity.proto). Every command carries a command_id that
 // the client creates (dec-idempotent-commands).
 
@@ -742,6 +775,402 @@ func (x *ListTeamAgentsResponse) GetAgents() []*TeamAgent {
 	return nil
 }
 
+type SetTenantThemeRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	CommandId string                 `protobuf:"bytes,1,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
+	TenantId  string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	// bundle is the zip archive of the theme (see above).
+	Bundle        []byte `protobuf:"bytes,3,opt,name=bundle,proto3" json:"bundle,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTenantThemeRequest) Reset() {
+	*x = SetTenantThemeRequest{}
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTenantThemeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTenantThemeRequest) ProtoMessage() {}
+
+func (x *SetTenantThemeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTenantThemeRequest.ProtoReflect.Descriptor instead.
+func (*SetTenantThemeRequest) Descriptor() ([]byte, []int) {
+	return file_office_tenant_v1_tenant_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SetTenantThemeRequest) GetCommandId() string {
+	if x != nil {
+		return x.CommandId
+	}
+	return ""
+}
+
+func (x *SetTenantThemeRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *SetTenantThemeRequest) GetBundle() []byte {
+	if x != nil {
+		return x.Bundle
+	}
+	return nil
+}
+
+type SetTenantThemeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// hash identifies the content of the theme: 32 lowercase hex digits.
+	Hash string `protobuf:"bytes,1,opt,name=hash,proto3" json:"hash,omitempty"`
+	// name is the name of the theme.
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTenantThemeResponse) Reset() {
+	*x = SetTenantThemeResponse{}
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTenantThemeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTenantThemeResponse) ProtoMessage() {}
+
+func (x *SetTenantThemeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTenantThemeResponse.ProtoReflect.Descriptor instead.
+func (*SetTenantThemeResponse) Descriptor() ([]byte, []int) {
+	return file_office_tenant_v1_tenant_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SetTenantThemeResponse) GetHash() string {
+	if x != nil {
+		return x.Hash
+	}
+	return ""
+}
+
+func (x *SetTenantThemeResponse) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type GetTenantThemeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTenantThemeRequest) Reset() {
+	*x = GetTenantThemeRequest{}
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTenantThemeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTenantThemeRequest) ProtoMessage() {}
+
+func (x *GetTenantThemeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTenantThemeRequest.ProtoReflect.Descriptor instead.
+func (*GetTenantThemeRequest) Descriptor() ([]byte, []int) {
+	return file_office_tenant_v1_tenant_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetTenantThemeRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+type GetTenantThemeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// has_theme is false when the tenant has no theme; the other fields are empty then.
+	HasTheme bool   `protobuf:"varint,1,opt,name=has_theme,json=hasTheme,proto3" json:"has_theme,omitempty"`
+	Name     string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Hash     string `protobuf:"bytes,3,opt,name=hash,proto3" json:"hash,omitempty"`
+	// tokens are the accepted tokens of the theme.
+	Tokens map[string]string `protobuf:"bytes,4,rep,name=tokens,proto3" json:"tokens,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// fonts are the font faces of the theme, ordered by family, weight and style.
+	Fonts         []*ThemeFont `protobuf:"bytes,5,rep,name=fonts,proto3" json:"fonts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTenantThemeResponse) Reset() {
+	*x = GetTenantThemeResponse{}
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTenantThemeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTenantThemeResponse) ProtoMessage() {}
+
+func (x *GetTenantThemeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTenantThemeResponse.ProtoReflect.Descriptor instead.
+func (*GetTenantThemeResponse) Descriptor() ([]byte, []int) {
+	return file_office_tenant_v1_tenant_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetTenantThemeResponse) GetHasTheme() bool {
+	if x != nil {
+		return x.HasTheme
+	}
+	return false
+}
+
+func (x *GetTenantThemeResponse) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *GetTenantThemeResponse) GetHash() string {
+	if x != nil {
+		return x.Hash
+	}
+	return ""
+}
+
+func (x *GetTenantThemeResponse) GetTokens() map[string]string {
+	if x != nil {
+		return x.Tokens
+	}
+	return nil
+}
+
+func (x *GetTenantThemeResponse) GetFonts() []*ThemeFont {
+	if x != nil {
+		return x.Fonts
+	}
+	return nil
+}
+
+type ThemeFont struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Family string                 `protobuf:"bytes,1,opt,name=family,proto3" json:"family,omitempty"`
+	Weight int32                  `protobuf:"varint,2,opt,name=weight,proto3" json:"weight,omitempty"`
+	// style is "normal" or "italic".
+	Style string `protobuf:"bytes,3,opt,name=style,proto3" json:"style,omitempty"`
+	// file is the path in the bundle, for example "fonts/acme-regular.woff2".
+	File          string `protobuf:"bytes,4,opt,name=file,proto3" json:"file,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ThemeFont) Reset() {
+	*x = ThemeFont{}
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ThemeFont) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ThemeFont) ProtoMessage() {}
+
+func (x *ThemeFont) ProtoReflect() protoreflect.Message {
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ThemeFont.ProtoReflect.Descriptor instead.
+func (*ThemeFont) Descriptor() ([]byte, []int) {
+	return file_office_tenant_v1_tenant_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ThemeFont) GetFamily() string {
+	if x != nil {
+		return x.Family
+	}
+	return ""
+}
+
+func (x *ThemeFont) GetWeight() int32 {
+	if x != nil {
+		return x.Weight
+	}
+	return 0
+}
+
+func (x *ThemeFont) GetStyle() string {
+	if x != nil {
+		return x.Style
+	}
+	return ""
+}
+
+func (x *ThemeFont) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+type RemoveTenantThemeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CommandId     string                 `protobuf:"bytes,1,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
+	TenantId      string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveTenantThemeRequest) Reset() {
+	*x = RemoveTenantThemeRequest{}
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveTenantThemeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveTenantThemeRequest) ProtoMessage() {}
+
+func (x *RemoveTenantThemeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveTenantThemeRequest.ProtoReflect.Descriptor instead.
+func (*RemoveTenantThemeRequest) Descriptor() ([]byte, []int) {
+	return file_office_tenant_v1_tenant_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *RemoveTenantThemeRequest) GetCommandId() string {
+	if x != nil {
+		return x.CommandId
+	}
+	return ""
+}
+
+func (x *RemoveTenantThemeRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+type RemoveTenantThemeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveTenantThemeResponse) Reset() {
+	*x = RemoveTenantThemeResponse{}
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveTenantThemeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveTenantThemeResponse) ProtoMessage() {}
+
+func (x *RemoveTenantThemeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_office_tenant_v1_tenant_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveTenantThemeResponse.ProtoReflect.Descriptor instead.
+func (*RemoveTenantThemeResponse) Descriptor() ([]byte, []int) {
+	return file_office_tenant_v1_tenant_proto_rawDescGZIP(), []int{20}
+}
+
 var File_office_tenant_v1_tenant_proto protoreflect.FileDescriptor
 
 const file_office_tenant_v1_tenant_proto_rawDesc = "" +
@@ -792,14 +1221,46 @@ const file_office_tenant_v1_tenant_proto_rawDesc = "" +
 	"\x15ListTeamAgentsRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\"M\n" +
 	"\x16ListTeamAgentsResponse\x123\n" +
-	"\x06agents\x18\x01 \x03(\v2\x1b.office.tenant.v1.TeamAgentR\x06agents2\xde\x04\n" +
+	"\x06agents\x18\x01 \x03(\v2\x1b.office.tenant.v1.TeamAgentR\x06agents\"k\n" +
+	"\x15SetTenantThemeRequest\x12\x1d\n" +
+	"\n" +
+	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x16\n" +
+	"\x06bundle\x18\x03 \x01(\fR\x06bundle\"@\n" +
+	"\x16SetTenantThemeResponse\x12\x12\n" +
+	"\x04hash\x18\x01 \x01(\tR\x04hash\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"4\n" +
+	"\x15GetTenantThemeRequest\x12\x1b\n" +
+	"\ttenant_id\x18\x01 \x01(\tR\btenantId\"\x99\x02\n" +
+	"\x16GetTenantThemeResponse\x12\x1b\n" +
+	"\thas_theme\x18\x01 \x01(\bR\bhasTheme\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04hash\x18\x03 \x01(\tR\x04hash\x12L\n" +
+	"\x06tokens\x18\x04 \x03(\v24.office.tenant.v1.GetTenantThemeResponse.TokensEntryR\x06tokens\x121\n" +
+	"\x05fonts\x18\x05 \x03(\v2\x1b.office.tenant.v1.ThemeFontR\x05fonts\x1a9\n" +
+	"\vTokensEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"e\n" +
+	"\tThemeFont\x12\x16\n" +
+	"\x06family\x18\x01 \x01(\tR\x06family\x12\x16\n" +
+	"\x06weight\x18\x02 \x01(\x05R\x06weight\x12\x14\n" +
+	"\x05style\x18\x03 \x01(\tR\x05style\x12\x12\n" +
+	"\x04file\x18\x04 \x01(\tR\x04file\"V\n" +
+	"\x18RemoveTenantThemeRequest\x12\x1d\n" +
+	"\n" +
+	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\"\x1b\n" +
+	"\x19RemoveTenantThemeResponse2\x96\a\n" +
 	"\rTenantService\x12]\n" +
 	"\fCreateTenant\x12%.office.tenant.v1.CreateTenantRequest\x1a&.office.tenant.v1.CreateTenantResponse\x12]\n" +
 	"\fRemoveTenant\x12%.office.tenant.v1.RemoveTenantRequest\x1a&.office.tenant.v1.RemoveTenantResponse\x12Z\n" +
 	"\vListTenants\x12$.office.tenant.v1.ListTenantsRequest\x1a%.office.tenant.v1.ListTenantsResponse\x12f\n" +
 	"\x0fCreateTeamAgent\x12(.office.tenant.v1.CreateTeamAgentRequest\x1a).office.tenant.v1.CreateTeamAgentResponse\x12f\n" +
 	"\x0fRemoveTeamAgent\x12(.office.tenant.v1.RemoveTeamAgentRequest\x1a).office.tenant.v1.RemoveTeamAgentResponse\x12c\n" +
-	"\x0eListTeamAgents\x12'.office.tenant.v1.ListTeamAgentsRequest\x1a(.office.tenant.v1.ListTeamAgentsResponseB=Z;github.com/mrsimpson/agentic-office/hub/tenant/api;tenantv1b\x06proto3"
+	"\x0eListTeamAgents\x12'.office.tenant.v1.ListTeamAgentsRequest\x1a(.office.tenant.v1.ListTeamAgentsResponse\x12c\n" +
+	"\x0eSetTenantTheme\x12'.office.tenant.v1.SetTenantThemeRequest\x1a(.office.tenant.v1.SetTenantThemeResponse\x12c\n" +
+	"\x0eGetTenantTheme\x12'.office.tenant.v1.GetTenantThemeRequest\x1a(.office.tenant.v1.GetTenantThemeResponse\x12l\n" +
+	"\x11RemoveTenantTheme\x12*.office.tenant.v1.RemoveTenantThemeRequest\x1a+.office.tenant.v1.RemoveTenantThemeResponseB=Z;github.com/mrsimpson/agentic-office/hub/tenant/api;tenantv1b\x06proto3"
 
 var (
 	file_office_tenant_v1_tenant_proto_rawDescOnce sync.Once
@@ -813,48 +1274,64 @@ func file_office_tenant_v1_tenant_proto_rawDescGZIP() []byte {
 	return file_office_tenant_v1_tenant_proto_rawDescData
 }
 
-var file_office_tenant_v1_tenant_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_office_tenant_v1_tenant_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_office_tenant_v1_tenant_proto_goTypes = []any{
-	(*Tenant)(nil),                  // 0: office.tenant.v1.Tenant
-	(*CreateTenantRequest)(nil),     // 1: office.tenant.v1.CreateTenantRequest
-	(*CreateTenantResponse)(nil),    // 2: office.tenant.v1.CreateTenantResponse
-	(*RemoveTenantRequest)(nil),     // 3: office.tenant.v1.RemoveTenantRequest
-	(*RemoveTenantResponse)(nil),    // 4: office.tenant.v1.RemoveTenantResponse
-	(*ListTenantsRequest)(nil),      // 5: office.tenant.v1.ListTenantsRequest
-	(*ListTenantsResponse)(nil),     // 6: office.tenant.v1.ListTenantsResponse
-	(*TeamAgent)(nil),               // 7: office.tenant.v1.TeamAgent
-	(*CreateTeamAgentRequest)(nil),  // 8: office.tenant.v1.CreateTeamAgentRequest
-	(*CreateTeamAgentResponse)(nil), // 9: office.tenant.v1.CreateTeamAgentResponse
-	(*RemoveTeamAgentRequest)(nil),  // 10: office.tenant.v1.RemoveTeamAgentRequest
-	(*RemoveTeamAgentResponse)(nil), // 11: office.tenant.v1.RemoveTeamAgentResponse
-	(*ListTeamAgentsRequest)(nil),   // 12: office.tenant.v1.ListTeamAgentsRequest
-	(*ListTeamAgentsResponse)(nil),  // 13: office.tenant.v1.ListTeamAgentsResponse
-	(*timestamppb.Timestamp)(nil),   // 14: google.protobuf.Timestamp
+	(*Tenant)(nil),                    // 0: office.tenant.v1.Tenant
+	(*CreateTenantRequest)(nil),       // 1: office.tenant.v1.CreateTenantRequest
+	(*CreateTenantResponse)(nil),      // 2: office.tenant.v1.CreateTenantResponse
+	(*RemoveTenantRequest)(nil),       // 3: office.tenant.v1.RemoveTenantRequest
+	(*RemoveTenantResponse)(nil),      // 4: office.tenant.v1.RemoveTenantResponse
+	(*ListTenantsRequest)(nil),        // 5: office.tenant.v1.ListTenantsRequest
+	(*ListTenantsResponse)(nil),       // 6: office.tenant.v1.ListTenantsResponse
+	(*TeamAgent)(nil),                 // 7: office.tenant.v1.TeamAgent
+	(*CreateTeamAgentRequest)(nil),    // 8: office.tenant.v1.CreateTeamAgentRequest
+	(*CreateTeamAgentResponse)(nil),   // 9: office.tenant.v1.CreateTeamAgentResponse
+	(*RemoveTeamAgentRequest)(nil),    // 10: office.tenant.v1.RemoveTeamAgentRequest
+	(*RemoveTeamAgentResponse)(nil),   // 11: office.tenant.v1.RemoveTeamAgentResponse
+	(*ListTeamAgentsRequest)(nil),     // 12: office.tenant.v1.ListTeamAgentsRequest
+	(*ListTeamAgentsResponse)(nil),    // 13: office.tenant.v1.ListTeamAgentsResponse
+	(*SetTenantThemeRequest)(nil),     // 14: office.tenant.v1.SetTenantThemeRequest
+	(*SetTenantThemeResponse)(nil),    // 15: office.tenant.v1.SetTenantThemeResponse
+	(*GetTenantThemeRequest)(nil),     // 16: office.tenant.v1.GetTenantThemeRequest
+	(*GetTenantThemeResponse)(nil),    // 17: office.tenant.v1.GetTenantThemeResponse
+	(*ThemeFont)(nil),                 // 18: office.tenant.v1.ThemeFont
+	(*RemoveTenantThemeRequest)(nil),  // 19: office.tenant.v1.RemoveTenantThemeRequest
+	(*RemoveTenantThemeResponse)(nil), // 20: office.tenant.v1.RemoveTenantThemeResponse
+	nil,                               // 21: office.tenant.v1.GetTenantThemeResponse.TokensEntry
+	(*timestamppb.Timestamp)(nil),     // 22: google.protobuf.Timestamp
 }
 var file_office_tenant_v1_tenant_proto_depIdxs = []int32{
-	14, // 0: office.tenant.v1.Tenant.valid_from:type_name -> google.protobuf.Timestamp
-	14, // 1: office.tenant.v1.Tenant.valid_until:type_name -> google.protobuf.Timestamp
+	22, // 0: office.tenant.v1.Tenant.valid_from:type_name -> google.protobuf.Timestamp
+	22, // 1: office.tenant.v1.Tenant.valid_until:type_name -> google.protobuf.Timestamp
 	0,  // 2: office.tenant.v1.ListTenantsResponse.tenants:type_name -> office.tenant.v1.Tenant
-	14, // 3: office.tenant.v1.TeamAgent.valid_from:type_name -> google.protobuf.Timestamp
-	14, // 4: office.tenant.v1.TeamAgent.valid_until:type_name -> google.protobuf.Timestamp
+	22, // 3: office.tenant.v1.TeamAgent.valid_from:type_name -> google.protobuf.Timestamp
+	22, // 4: office.tenant.v1.TeamAgent.valid_until:type_name -> google.protobuf.Timestamp
 	7,  // 5: office.tenant.v1.ListTeamAgentsResponse.agents:type_name -> office.tenant.v1.TeamAgent
-	1,  // 6: office.tenant.v1.TenantService.CreateTenant:input_type -> office.tenant.v1.CreateTenantRequest
-	3,  // 7: office.tenant.v1.TenantService.RemoveTenant:input_type -> office.tenant.v1.RemoveTenantRequest
-	5,  // 8: office.tenant.v1.TenantService.ListTenants:input_type -> office.tenant.v1.ListTenantsRequest
-	8,  // 9: office.tenant.v1.TenantService.CreateTeamAgent:input_type -> office.tenant.v1.CreateTeamAgentRequest
-	10, // 10: office.tenant.v1.TenantService.RemoveTeamAgent:input_type -> office.tenant.v1.RemoveTeamAgentRequest
-	12, // 11: office.tenant.v1.TenantService.ListTeamAgents:input_type -> office.tenant.v1.ListTeamAgentsRequest
-	2,  // 12: office.tenant.v1.TenantService.CreateTenant:output_type -> office.tenant.v1.CreateTenantResponse
-	4,  // 13: office.tenant.v1.TenantService.RemoveTenant:output_type -> office.tenant.v1.RemoveTenantResponse
-	6,  // 14: office.tenant.v1.TenantService.ListTenants:output_type -> office.tenant.v1.ListTenantsResponse
-	9,  // 15: office.tenant.v1.TenantService.CreateTeamAgent:output_type -> office.tenant.v1.CreateTeamAgentResponse
-	11, // 16: office.tenant.v1.TenantService.RemoveTeamAgent:output_type -> office.tenant.v1.RemoveTeamAgentResponse
-	13, // 17: office.tenant.v1.TenantService.ListTeamAgents:output_type -> office.tenant.v1.ListTeamAgentsResponse
-	12, // [12:18] is the sub-list for method output_type
-	6,  // [6:12] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	21, // 6: office.tenant.v1.GetTenantThemeResponse.tokens:type_name -> office.tenant.v1.GetTenantThemeResponse.TokensEntry
+	18, // 7: office.tenant.v1.GetTenantThemeResponse.fonts:type_name -> office.tenant.v1.ThemeFont
+	1,  // 8: office.tenant.v1.TenantService.CreateTenant:input_type -> office.tenant.v1.CreateTenantRequest
+	3,  // 9: office.tenant.v1.TenantService.RemoveTenant:input_type -> office.tenant.v1.RemoveTenantRequest
+	5,  // 10: office.tenant.v1.TenantService.ListTenants:input_type -> office.tenant.v1.ListTenantsRequest
+	8,  // 11: office.tenant.v1.TenantService.CreateTeamAgent:input_type -> office.tenant.v1.CreateTeamAgentRequest
+	10, // 12: office.tenant.v1.TenantService.RemoveTeamAgent:input_type -> office.tenant.v1.RemoveTeamAgentRequest
+	12, // 13: office.tenant.v1.TenantService.ListTeamAgents:input_type -> office.tenant.v1.ListTeamAgentsRequest
+	14, // 14: office.tenant.v1.TenantService.SetTenantTheme:input_type -> office.tenant.v1.SetTenantThemeRequest
+	16, // 15: office.tenant.v1.TenantService.GetTenantTheme:input_type -> office.tenant.v1.GetTenantThemeRequest
+	19, // 16: office.tenant.v1.TenantService.RemoveTenantTheme:input_type -> office.tenant.v1.RemoveTenantThemeRequest
+	2,  // 17: office.tenant.v1.TenantService.CreateTenant:output_type -> office.tenant.v1.CreateTenantResponse
+	4,  // 18: office.tenant.v1.TenantService.RemoveTenant:output_type -> office.tenant.v1.RemoveTenantResponse
+	6,  // 19: office.tenant.v1.TenantService.ListTenants:output_type -> office.tenant.v1.ListTenantsResponse
+	9,  // 20: office.tenant.v1.TenantService.CreateTeamAgent:output_type -> office.tenant.v1.CreateTeamAgentResponse
+	11, // 21: office.tenant.v1.TenantService.RemoveTeamAgent:output_type -> office.tenant.v1.RemoveTeamAgentResponse
+	13, // 22: office.tenant.v1.TenantService.ListTeamAgents:output_type -> office.tenant.v1.ListTeamAgentsResponse
+	15, // 23: office.tenant.v1.TenantService.SetTenantTheme:output_type -> office.tenant.v1.SetTenantThemeResponse
+	17, // 24: office.tenant.v1.TenantService.GetTenantTheme:output_type -> office.tenant.v1.GetTenantThemeResponse
+	20, // 25: office.tenant.v1.TenantService.RemoveTenantTheme:output_type -> office.tenant.v1.RemoveTenantThemeResponse
+	17, // [17:26] is the sub-list for method output_type
+	8,  // [8:17] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_office_tenant_v1_tenant_proto_init() }
@@ -868,7 +1345,7 @@ func file_office_tenant_v1_tenant_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_office_tenant_v1_tenant_proto_rawDesc), len(file_office_tenant_v1_tenant_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

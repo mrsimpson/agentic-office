@@ -354,7 +354,10 @@ Creates, lists and removes tenants; only a system admin may. Creating a tenant g
 repository and names its first tenant admin. The same interface manages the team agents of a
 tenant (`dec-team-agents`): a tenant admin creates and removes a team agent, and every member
 lists the team agents of the tenant. These calls name the tenant. The definition is a file and is
-changed like every file of the tenant.
+changed like every file of the tenant. The same interface sets, shows and removes the theme of a
+tenant (`dec-tenant-theme`): a tenant admin uploads one archive that holds a map of design tokens
+with typed values and the font files, and every member shows the theme. The hub checks the archive
+at every upload and rejects a theme that fails a check. The commands are idempotent.
 
 ```arc42
 :::interface
@@ -1224,6 +1227,13 @@ file, and Tenants checks it like the owner of any schema (`if-tenants-check`). T
 show a definition, and no agent changes it. Synchronisation with
 remotes is not part of this stage.
 
+Tenants also owns the theme of a tenant (`dec-tenant-theme`). It checks the theme archive at every
+upload, stores the accepted theme in the hub repository (`if-archive-storage`), not in the
+repository of the tenant, and loads the stored themes when the hub starts. It writes the style
+sheet from the accepted values itself; no text of the archive reaches a style sheet unchecked.
+The stage and the portal read the themes through `if-tenant-theme`. Tenants gets the display name
+of the tenant from Identity through the tenant roster; it keeps no copy.
+
 ```arc42
 :::building-block
 id: bb-tenants
@@ -1233,6 +1243,26 @@ parent: bb-office-hub
 implements: concept-multi-tenancy
 requires: if-token-check, if-tenant-roster, if-archive-storage
 path: hub/tenant
+:::
+```
+
+#### Tenant theme
+
+The in-process interface through which the stage and the portal read the theme of a tenant. A
+reader asks for the theme of a tenant, to render a page of that tenant, and for a theme by the
+hash of its content, to serve the style sheet and the fonts at an address that holds the hash and
+no tenant. A theme gives its name, its hash, the display name of the tenant, the style sheet and
+the font files. The style sheet is written from the accepted values, so a reader serves it as it
+is. A tenant without a theme, an ended tenant and an unknown hash answer "none", and the reader
+uses the default theme.
+
+```arc42
+:::interface
+id: if-tenant-theme
+title: Tenant theme
+provider: bb-tenants
+protocol: In-process Go call
+path: hub/tenant/theme
 :::
 ```
 

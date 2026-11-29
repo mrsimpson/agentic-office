@@ -1538,7 +1538,8 @@ public image cannot carry it. A page must also stay closed to foreign content (`
 **Decision:** A tenant has a configuration that Tenants owns. It holds the display name of the
 tenant and its theme; the hub keeps only the ID. A tenant admin sets the theme through the Tenant
 API, with a command of the client. The call takes one archive with a fixed structure: a description
-with typed values for the colours, the corner radius and the font names, and the font files. The tenant
+with a map of design tokens with typed values (colours, lengths, numbers, font names and shadows) and
+the font names, and the font files. The hub accepts only these value types. The tenant
 never supplies a style sheet. The hub checks the archive at every upload: the paths, the sizes, the
 names and the types of the values, the format of the font files and the contrast between a brand
 colour and the text on it. It rejects a theme that fails a check, and it makes the style sheet itself
