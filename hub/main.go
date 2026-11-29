@@ -156,7 +156,6 @@ var (
 	gitMaxFileKiB   = flag.Int64("git-max-file-kib", gitaccess.DefaultMaxFileBytes>>10, "largest artifact file in a push, in KiB; a larger file refuses the push")
 	gitMaxFiles     = flag.Int("git-max-files", gitaccess.DefaultMaxFiles, "most files that one push may change; a push that changes more is refused")
 	gracePeriod     = flag.Duration("release-grace-period", 24*time.Hour, "time between the end of a session with humans and its release by the hub, for every tenant; a human who took part can release earlier or object")
-	defaultTheme    = flag.String("default-theme", "", "theme archive (zip, the same format and checks as the theme of a tenant) for the pages of no tenant and for tenants without a theme: the login result, the list of tenants, the administration and the error pages. Checked at start; a file that fails a check stops the hub. Without it, those pages have the built-in look")
 	restoreWait     = flag.Duration("restore-wait", 10*time.Second, "after a restart, how long a restored session that has not ended waits for a peer to fill in the events after the last write to the archive")
 )
 
@@ -224,11 +223,9 @@ First start: the hub needs a signing key and the first system admin, who runs th
   without your system and global git configuration.
 - The artifact repository of a tenant can be fetched with Git at https://<hub>/git/<tenant>. The
   password is an access token; the user name is ignored. Pushing is not allowed yet.
-- -default-theme FILE names a theme archive (zip) that the pages use when they have no tenant (the
-  result of a portal link, the list of tenants, the administration, the error pages) and for a tenant
-  without a theme of its own. It has the format and the checks of the theme of a tenant. The hub
-  checks it at start and does not start with a file that fails a check. Without it, those pages have
-  the built-in look. The hub reads the file at every start.
+- A tenant admin sets the theme of the tenant through the API. Pages without a tenant (the list of
+  tenants, the administration, the error pages) and pages of a tenant without a theme have the
+  built-in neutral look.
 - GET /healthz answers 200 and "ok" without a login, for a container probe.
 
 Files in the data directory (-data-dir):
@@ -300,18 +297,6 @@ func main() {
 	signingKey, err := auth.ReadKey(*signingKeyFile)
 	if err != nil {
 		log.Fatalf("signing key: %v; %s", err, keygenHint)
-	}
-	// The default theme has the checks of the theme of a tenant. The hub holds it in memory only
-	// and takes it again at every start.
-	var defaultThemeZip []byte
-	if *defaultTheme != "" {
-		var err error
-		if defaultThemeZip, err = os.ReadFile(*defaultTheme); err == nil {
-			err = tenant.CheckTheme(defaultThemeZip)
-		}
-		if err != nil {
-			log.Fatalf("-default-theme %s: %v", *defaultTheme, err)
-		}
 	}
 	// At the first start, the hub repository does not exist yet and the hub needs the first
 	// system admin. Later starts ignore the flag.
@@ -414,11 +399,6 @@ func main() {
 		log.Fatal(err)
 	}
 	tenantv1connect.RegisterTenantServiceHandler(cs, tenantSvc)
-	if defaultThemeZip != nil {
-		if err := tenantSvc.SetDefaultTheme(defaultThemeZip); err != nil {
-			log.Fatalf("-default-theme %s: %v", *defaultTheme, err)
-		}
-	}
 	var themes theme.Reader = tenantSvc
 	decisionv1connect.RegisterDecisionServiceHandler(cs, decisionMux{rts})
 	minutesv1connect.RegisterMinutesServiceHandler(cs, minutesMux{rts})

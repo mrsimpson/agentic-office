@@ -3,21 +3,17 @@ package contract
 // Contract tests of the look of a tenant on the stage and in the portal (dec-tenant-theme): the
 // pages link the theme of their tenant after the base style sheet, serve it and its fonts at an
 // address that holds a hash and no tenant, allow fonts from their own origin and show the display
-// name of the tenant. A page without a tenant, and a tenant without a theme, have the default
-// theme that the operator names at start. The tests start the real office-hub, set themes through
+// name of the tenant. A page without a tenant, and a tenant without a theme, link no theme. The tests start the real office-hub, set themes through
 // if-tenant-api and read the pages as a browser does. No test depends on timing.
 
 import (
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"golang.org/x/net/html"
 
-	"github.com/mrsimpson/agentic-office/hub/identity/api/auth"
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
 
@@ -231,7 +227,7 @@ func TestStageAppliesTheTenantTheme(t *testing.T) {
 	}
 	checkThemeFiles(t, p.srv, globex, "#7a1fa2")
 
-	// A tenant without a theme and no default theme: no theme link, but its name.
+	// A tenant without a theme: no theme link, but its name.
 	res, body = get(t, p.srv, stageLink(t, p.ivy, "weekly"))
 	doc = parseDoc(t, body)
 	if th := pageTheme(t, doc, "/stage/assets/", "stage"); th != "" || tenantName(t, doc) != "INITECH" {
@@ -241,7 +237,7 @@ func TestStageAppliesTheTenantTheme(t *testing.T) {
 		t.Errorf("stage of a tenant without a theme: status %d, CSP %q", res.StatusCode, res.Header.Get("Content-Security-Policy"))
 	}
 
-	// The error page shows no tenant and no theme (no default is set), and allows fonts too.
+	// The error page shows no tenant and no theme, and allows fonts too.
 	res, body = get(t, p.srv, withToken(t, stageLink(t, p.ada, "weekly"), ""))
 	doc = parseDoc(t, body)
 	if res.StatusCode != http.StatusUnauthorized || pageTheme(t, doc, "/stage/assets/", "stage") != "" ||
@@ -311,13 +307,13 @@ func TestPortalAppliesTheTenantTheme(t *testing.T) {
 		t.Errorf("a non-member opens acme: status %d, theme links %v", res.StatusCode, themeHrefs(parseDoc(t, body)))
 	}
 
-	// A tenant without a theme and no default theme links none, and still shows its name.
+	// A tenant without a theme links none, and still shows its name.
 	_, _, doc3 := openPortal(t, p.srv, p.ivy, "initech")
 	if th := pageTheme(t, doc3, "/portal/assets/", "portal"); th != "" || tenantName(t, doc3) != "INITECH" {
 		t.Errorf("portal of a tenant without a theme: theme %q, name %q", th, tenantName(t, doc3))
 	}
 
-	// A page without a tenant has no tenant name and no theme (no default is set).
+	// A page without a tenant has no tenant name and no theme.
 	_, res, doc4 := openPortal(t, p.srv, p.srv.Admin(t), "")
 	if res.StatusCode != http.StatusOK || pageTheme(t, doc4, "/portal/assets/", "portal") != "" ||
 		len(findAll(doc4, withAttr("data-tenant-name", ""))) != 0 {
@@ -378,114 +374,5 @@ func TestTenantThemeReplacedAndRemovedOnThePages(t *testing.T) {
 	}
 	if res, _ := fetch(t, hc, p.srv.URL+s2); res.StatusCode != http.StatusNotFound {
 		t.Errorf("GET %s after the removal: status %d, want 404", s2, res.StatusCode)
-	}
-}
-
-// The default theme that the operator names at start is the look of every page without a tenant
-// and of every tenant without a theme. A tenant with a theme of its own keeps it. The address of
-// the default theme answers like that of any theme.
-func TestDefaultThemeOnThePages(t *testing.T) {
-	t.Parallel()
-	file := filepath.Join(t.TempDir(), "default.zip")
-	if err := os.WriteFile(file, pagesTheme(t, "House", "#003366"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	p := startPages(t, "-default-theme", file)
-	if _, err := setTheme(t, p.ada, "acme", pagesTheme(t, "Acme", "#0a5c36")); err != nil {
-		t.Fatal(err)
-	}
-
-	// A tenant without a theme: the default theme, and its own name.
-	_, body := get(t, p.srv, stageLink(t, p.gus, "weekly"))
-	doc := parseDoc(t, body)
-	def := pageTheme(t, doc, "/stage/assets/", "stage")
-	if def == "" || tenantName(t, doc) != "GLOBEX" {
-		t.Fatalf("stage of a tenant without a theme: theme %q, name %q", def, tenantName(t, doc))
-	}
-	checkThemeFiles(t, p.srv, def, "#003366")
-	_, _, pdoc := openPortal(t, p.srv, p.ivy, "initech")
-	if th := pageTheme(t, pdoc, "/portal/assets/", "portal"); hashOf(t, th) != hashOf(t, def) || tenantName(t, pdoc) != "INITECH" {
-		t.Errorf("portal of a tenant without a theme: theme %q, name %q, want the default %q", th, tenantName(t, pdoc), def)
-	}
-
-	// A tenant with a theme keeps it.
-	_, _, pdoc = openPortal(t, p.srv, p.ada, "acme")
-	if th := pageTheme(t, pdoc, "/portal/assets/", "portal"); th == "" || hashOf(t, th) == hashOf(t, def) {
-		t.Errorf("portal of acme: theme %q, want its own and not the default %q", th, def)
-	}
-
-	// Pages without a tenant: the error pages, the page of a link that does not work, a page
-	// without a login and the start page of a system admin.
-	res, body := get(t, p.srv, withToken(t, stageLink(t, p.ada, "weekly"), ""))
-	if th := pageTheme(t, parseDoc(t, body), "/stage/assets/", "stage"); res.StatusCode != http.StatusUnauthorized || hashOf(t, th) != hashOf(t, def) {
-		t.Errorf("stage error page: status %d, theme %q", res.StatusCode, th)
-	}
-	for _, page := range []string{"/portal/login?code=opl_unknown", "/portal/", "/portal/admin/keys", "/portal/nothing"} {
-		res, body := fetch(t, p.srv.HTTPClient(t), p.srv.URL+page)
-		d := parseDoc(t, body)
-		if th := pageTheme(t, d, "/portal/assets/", "portal"); res.StatusCode < 400 || hashOf(t, th) != hashOf(t, def) ||
-			len(findAll(d, withAttr("data-tenant-name", ""))) != 0 {
-			t.Errorf("GET %s: status %d, theme %q, want the default theme %q", page, res.StatusCode, th, def)
-		}
-	}
-	_, res2, adoc := openPortal(t, p.srv, p.srv.Admin(t), "")
-	if th := pageTheme(t, adoc, "/portal/assets/", "portal"); res2.StatusCode != http.StatusOK || hashOf(t, th) != hashOf(t, def) {
-		t.Errorf("start page of the system admin: status %d, theme %q", res2.StatusCode, th)
-	}
-	// A page of a tenant that does not exist for the user also has the default theme only.
-	b2, _, _ := openPortal(t, p.srv, p.gus, "globex")
-	res3, body := fetch(t, b2, p.srv.URL+"/portal/t/acme/")
-	if th := pageTheme(t, parseDoc(t, body), "/portal/assets/", "portal"); res3.StatusCode != http.StatusNotFound || hashOf(t, th) != hashOf(t, def) {
-		t.Errorf("a non-member opens acme: status %d, theme %q, want the default %q", res3.StatusCode, th, def)
-	}
-
-	// The default theme stays when the tenant removes its own, and the tenant then uses it.
-	if err := removeTheme(t, p.ada, "acme"); err != nil {
-		t.Fatal(err)
-	}
-	_, _, pdoc = openPortal(t, p.srv, p.ada, "acme")
-	if th := pageTheme(t, pdoc, "/portal/assets/", "portal"); hashOf(t, th) != hashOf(t, def) {
-		t.Errorf("acme after it removed its theme links %q, want the default %q", th, def)
-	}
-}
-
-// A default theme that fails a check, or that cannot be read, stops the hub with a message and
-// writes nothing to the data directory.
-func TestInvalidDefaultThemeStopsTheHub(t *testing.T) {
-	t.Parallel()
-	signing := filepath.Join(t.TempDir(), "signing.key")
-	keygen(t, signing)
-	pub := newKey(t)
-	bad := zipOf(t, zipEntry{name: "theme.json", data: themeJSON(t, "Bad", map[string]string{"--db-x": "url(//evil)"})})
-	noContrast := zipOf(t, zipEntry{name: "theme.json", data: themeJSON(t, "Pale", map[string]string{
-		"--db-brand-origin-light-default": "#ffffff", "--db-brand-on-origin-light-default": "#fefefe"})})
-	dir := t.TempDir()
-	write := func(name string, data []byte) string {
-		f := filepath.Join(dir, name)
-		if err := os.WriteFile(f, data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return f
-	}
-	for name, file := range map[string]string{
-		"a value that is no token value":      write("bad.zip", bad),
-		"a text that has too little contrast": write("pale.zip", noContrast),
-		"a file that is no archive":           write("text.zip", []byte("not a zip")),
-		"a file that does not exist":          filepath.Join(dir, "missing.zip"),
-	} {
-		t.Run(name, func(t *testing.T) {
-			data := filepath.Join(t.TempDir(), "data")
-			_, errOut, code := contracttest.Run(t, "office-hub", nil, "-addr", "127.0.0.1:0", "-data-dir", data,
-				"-signing-key", signing, "-first-system-admin", "root="+auth.FormatPublicKey(auth.PublicKey(pub)), "-default-theme", file)
-			if code == 0 || strings.Contains(errOut, "listening on") {
-				t.Fatalf("hub started with a default theme that is not valid:\n%s", errOut)
-			}
-			if !strings.Contains(errOut, "-default-theme") || !strings.Contains(errOut, file) {
-				t.Errorf("the message does not name the flag and the file:\n%s", errOut)
-			}
-			if _, err := os.Stat(data); !os.IsNotExist(err) {
-				t.Errorf("the failed start wrote to the data directory")
-			}
-		})
 	}
 }

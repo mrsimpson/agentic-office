@@ -461,7 +461,7 @@ sequenceDiagram
     bb_portal->>bb_wiki: pages, ingest queue and broken links of the tenant, with the token
     bb_wiki-->>bb_portal: artifacts, sources that no document cites, links that lead nowhere
     bb_portal->>bb_tenants: theme and display name of the tenant
-    bb_tenants-->>bb_portal: theme, or none for the default theme, and the name
+    bb_tenants-->>bb_portal: theme, or none, and the name
     bb_portal-->>actor_human: start page of the tenant: the wiki home, in the look of the tenant
 ```
 

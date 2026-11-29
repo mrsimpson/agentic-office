@@ -16,7 +16,7 @@
 // the inner HTML of that region; the one inline script (Script) only replaces the region. An
 // event "end" ends the stream. The page links two style sheets of its own origin (Assets): the
 // base of the design system and the page. Between them it links the style sheet of the theme
-// (dec-tenant-theme) of the tenant of the stage link, or the default theme, if there is one, and it
+// (dec-tenant-theme) of the tenant of the stage link, if the tenant has one, and it
 // shows the display name of the tenant. The address of a theme holds a hash of its content and
 // neither a token nor a tenant ID, so it does not tell that a tenant exists. Its
 // Content-Security-Policy (PageCSP) allows style sheets of the same origin and inline styles
@@ -119,7 +119,7 @@ type Templates struct {
 	// Script, and optional Theme (the address of the style sheet of a theme) and TenantName.
 	Page *template.Template
 	// ErrorPage is the page for a missing, unknown, expired or wrong token. Fields: Title,
-	// Message, Status and optional Theme.
+	// Message and Status.
 	ErrorPage *template.Template
 	// Regions renders the inner HTML of each region (one template per name in Regions).
 	Regions *template.Template
@@ -215,7 +215,7 @@ var embedded = func() *Templates {
 }()
 
 // ErrorPage is the page for a missing, unknown, expired or wrong token. It shows no session
-// data. Fields: Title, Message, Status and optional Theme.
+// data. Fields: Title, Message and Status.
 var ErrorPage = embedded.ErrorPage
 
 // Script opens the event stream and replaces each region with the HTML the server rendered. The

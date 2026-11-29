@@ -32,8 +32,8 @@
 //
 // The navigation shows only what the key may see. The pages have no scripts. They link two style
 // sheets of their own origin (the base of the design system and the page), between them the style
-// sheet of the theme (dec-tenant-theme) of the tenant of the page, or the default theme, if there
-// is one, and no other asset. A page of a tenant shows the display name of the tenant in the
+// sheet of the theme (dec-tenant-theme) of the tenant of the page, if the tenant has one, and no
+// other asset. A page of a tenant shows the display name of the tenant in the
 // navigation. The address of a theme holds a hash of its content and neither a login nor a tenant
 // ID, so it does not tell that a tenant exists. The session is a cookie (CookieName) that scripts
 // cannot read. The Content-Security-Policy (CSP) allows only style sheets and fonts of the same
@@ -213,7 +213,7 @@ type Templates struct {
 	// style sheet of a theme, optional), Mode and the fields of the mode. The parts of the page (release, wiki and the lists of the wiki) are templates of it.
 	Page *template.Template
 	// ErrorPage is the page for a missing, used or expired session or link. It shows no data.
-	// Fields: Title, Message and Theme (optional).
+	// Fields: Title and Message.
 	ErrorPage *template.Template
 	// Assets are the static files of the pages, served at AssetPrefix.
 	Assets []Asset
@@ -335,7 +335,7 @@ var Page = embedded.Page
 var Assets = embedded.Assets
 
 // ErrorPage is the page for a missing, used or expired session or link. It shows no data. Fields:
-// Title, Message and Theme (optional).
+// Title and Message.
 var ErrorPage = embedded.ErrorPage
 
 func splitWords(s string) []string {

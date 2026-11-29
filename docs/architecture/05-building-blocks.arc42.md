@@ -563,7 +563,8 @@ exactly the rights of the key (`dec-web-portal`). The wiki interface decides wha
 where a link leads; the portal only turns links between artifacts into links between its pages.
 The pages have the look of the tenant of the page, and the navigation names the tenant by its
 display name (`dec-tenant-theme`). The portal reads both through `if-tenant-theme`, and only after
-it knows that the user is a member of the tenant. A page without a tenant has the default theme.
+it knows that the user is a member of the tenant. A page without a tenant, and a page of a tenant
+without a theme, has the built-in neutral look.
 
 ```arc42
 :::building-block
@@ -589,8 +590,8 @@ session. It can also read one artifact of the session at a time, for the own foc
 browser; that read changes nothing in the session. The page has the look of the tenant of its
 stage link and shows the display name of that tenant; the stage reads both through
 `if-tenant-theme`. The style sheet and the fonts of a theme come at addresses that need no token
-and name no tenant (`dec-tenant-theme`). A page without a tenant, such as an error page, has the
-default theme.
+and name no tenant (`dec-tenant-theme`). A page without a tenant, such as an error page, and a page
+of a tenant without a theme have the built-in neutral look.
 
 ```arc42
 :::interface
@@ -1238,10 +1239,8 @@ Tenants also owns the theme of a tenant (`dec-tenant-theme`). It checks the them
 upload, stores the accepted theme in the hub repository (`if-archive-storage`), not in the
 repository of the tenant, and loads the stored themes when the hub starts. It writes the style
 sheet from the accepted values itself; no text of the archive reaches a style sheet unchecked.
-The stage and the portal read the themes through `if-tenant-theme`. Tenants also holds the default
-theme, which the operator names when the hub starts; it checks it like the theme of a tenant and
-keeps it in memory only. Tenants gets the display name of the tenant from Identity through the
-tenant roster; it keeps no copy.
+The stage and the portal read the themes through `if-tenant-theme`. Tenants gets the display name
+of the tenant from Identity through the tenant roster; it keeps no copy.
 
 ```arc42
 :::building-block
@@ -1261,11 +1260,10 @@ The in-process interface through which the stage and the portal read the theme o
 reader asks for the theme of a tenant, to render a page of that tenant, and for a theme by the
 hash of its content, to serve the style sheet and the fonts at an address that holds the hash and
 no tenant. A reader also asks for the display name of an active tenant, which it shows whether or
-not the tenant has a theme, and for the default theme that the operator names when the hub starts.
-A theme gives its name, its hash, the display name of the tenant, the style sheet and the font
+not the tenant has a theme. A theme gives its name, its hash, the display name of the tenant, the style sheet and the font
 files. The style sheet is written from the accepted values, so a reader serves it as it is. A
-tenant without a theme, an ended tenant and an unknown hash answer "none", and the reader uses the
-default theme. A hash finds the theme of an active tenant or the default theme.
+tenant without a theme, an ended tenant and an unknown hash answer "none", and the reader links no
+theme. A hash finds the theme of an active tenant.
 
 ```arc42
 :::interface

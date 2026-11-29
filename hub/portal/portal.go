@@ -243,9 +243,9 @@ func (h *Handler) theme(w http.ResponseWriter, r *http.Request, rest string) {
 }
 
 // look returns what a page shows of the theme: the address of the style sheet of the theme of the
-// tenant, or of the default theme (empty if there is none), and the display name of the tenant. A
-// page without a tenant has an empty tenant ID. The caller has checked that the user is a member
-// of the tenant.
+// tenant (empty if the tenant has none or the page has no tenant), and the display name of the
+// tenant. A page without a tenant has an empty tenant ID. The caller has checked that the user is
+// a member of the tenant.
 func (h *Handler) look(tenantID string) (themeHref, tenantName string) {
 	if h.opts.Themes == nil {
 		return "", ""
@@ -256,18 +256,14 @@ func (h *Handler) look(tenantID string) (themeHref, tenantName string) {
 			return web.ThemePath(t.Hash), tenantName
 		}
 	}
-	if t, ok := h.opts.Themes.Default(); ok {
-		return web.ThemePath(t.Hash), tenantName
-	}
 	return "", tenantName
 }
 
-// fail answers with an error page. It shows no data of a tenant, so it has the default theme.
+// fail answers with an error page. It shows no data of a tenant, so it links no theme.
 func (h *Handler) fail(w http.ResponseWriter, status int, title, msg string) {
-	href, _ := h.look("")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	_ = web.ErrorPage.Execute(w, map[string]any{"Title": title, "Message": msg, "Theme": href})
+	_ = web.ErrorPage.Execute(w, map[string]any{"Title": title, "Message": msg})
 }
 
 const askForLink = "Ask for a new link with: office portal link"
@@ -430,7 +426,7 @@ func (h *Handler) page(w http.ResponseWriter, u *user, active, tenant string, da
 
 // render writes a page with the frame. The theme and the display name are those of the tenant, if
 // the user is a member of it (the page of any other tenant does not exist for the user); a page
-// without a tenant has the default theme.
+// without a tenant links no theme.
 func (h *Handler) render(w http.ResponseWriter, status int, u *user, active, tenant string, data map[string]any) {
 	if _, member := u.membership(tenant); !member {
 		tenant = ""

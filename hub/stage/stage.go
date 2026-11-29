@@ -215,8 +215,8 @@ func (h *Handler) theme(w http.ResponseWriter, r *http.Request, rest string) {
 }
 
 // look is what a page shows of the theme: the address of the style sheet of the theme of the
-// tenant, or of the default theme (empty if there is none), and the display name of the tenant.
-// An empty tenant is a page without a tenant.
+// tenant (empty if the tenant has none or the page has no tenant), and the display name of the
+// tenant. An empty tenant is a page without a tenant.
 func (h *Handler) look(tenantID string) (themeHref, tenantName string) {
 	if h.opts.Themes == nil {
 		return "", ""
@@ -226,9 +226,6 @@ func (h *Handler) look(tenantID string) (themeHref, tenantName string) {
 		if t, ok := h.opts.Themes.ForTenant(tenantID); ok {
 			return web.ThemePath(t.Hash), tenantName
 		}
-	}
-	if t, ok := h.opts.Themes.Default(); ok {
-		return web.ThemePath(t.Hash), tenantName
 	}
 	return "", tenantName
 }
@@ -257,14 +254,12 @@ func (h *Handler) check(token, sid string) (StageLink, int, string, string) {
 	return link, http.StatusOK, "", ""
 }
 
-// fail answers with an error page. It shows no session data and no tenant, so it has the default
-// theme.
+// fail answers with an error page. It shows no session data and no tenant, so it links no theme.
 func (h *Handler) fail(w http.ResponseWriter, status int, title, msg string) {
-	href, _ := h.look("")
 	w.Header().Set("Content-Security-Policy", web.ErrorCSP)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	_ = web.ErrorPage.Execute(w, map[string]any{"Title": title, "Message": msg, "Status": status, "Theme": href})
+	_ = web.ErrorPage.Execute(w, map[string]any{"Title": title, "Message": msg, "Status": status})
 }
 
 // page renders the page with an empty view. The event stream fills it.
