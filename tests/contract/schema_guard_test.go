@@ -46,6 +46,13 @@ const firstSessionRevision = 1
 
 const schemaDir = "testdata/schema"
 
+// oldLineDir holds a stored session of oldLineSchema with an artifact.shown event in its old
+// line form.
+const (
+	oldLineSchema = "office.sessionstream.v1/1"
+	oldLineDir    = schemaDir + "/office.sessionstream.v1/1-artifact-shown"
+)
+
 // contractText returns the stored form of the root messages, and of every message and enum they
 // use, in a stable text. Comments and the order of the declarations do not count.
 func contractText(roots ...protoreflect.MessageDescriptor) string {
@@ -206,9 +213,22 @@ func TestSchemaGuardStoredSessions(t *testing.T) {
 	if os.Getenv(updateSchemaEnv) != "" {
 		writeStoredSession(t, filepath.Join(schemaDir, filepath.FromSlash(sessionstreamv1.Schema)))
 	}
+	type stored struct{ schema, dir string }
+	var sessions []stored
 	for rev := firstSessionRevision; rev <= current; rev++ {
 		schema := name + "/" + strconv.Itoa(rev)
-		dir := filepath.Join(schemaDir, filepath.FromSlash(schema))
+		sessions = append(sessions, stored{schema, filepath.Join(schemaDir, filepath.FromSlash(schema))})
+	}
+	// Schema 1 had a second line form: artifact.shown, before the payload got its new name.
+	sessions = append(sessions, stored{oldLineSchema, oldLineDir})
+	for _, s := range sessions {
+		schema, dir := s.schema, s.dir
+		// Every older schema has its migration to the schema of this code. migration_test.go runs
+		// it on the stored session.
+		if schema != sessionstreamv1.Schema && !sessionstreamv1.MigratesToSchema(schema) {
+			t.Errorf("schema %q has no migration to schema %q (sessionstreamv1.Migrations): see \"Schema guard\" in tests/README.md",
+				schema, sessionstreamv1.Schema)
+		}
 		data, err := os.ReadFile(filepath.Join(dir, "tree-head.yaml"))
 		if err != nil {
 			t.Errorf("schema %q has no stored session (%v): see \"Schema guard\" in tests/README.md", schema, err)
@@ -241,6 +261,10 @@ func TestSchemaGuardStoredSessions(t *testing.T) {
 				continue
 			}
 			again, err := logfile.MarshalLine(ev)
+			if dir == oldLineDir && ev.GetType() == "artifact.shown" {
+				// Read, but written with the new name of the payload.
+				again = line
+			}
 			if err != nil || !bytes.Equal(again, line) {
 				t.Errorf("schema %q: this code writes stored line %d in another form (%v)\nstored:  %swritten: %s", schema, i+1, err, line, again)
 			}

@@ -19,9 +19,14 @@
 //   - A session belongs to one schema (dec-session-schema, sessionstreamv1.Schema). The leaves depend on
 //     the encoding of the events, so this code checks only logs of the schema it knows: every
 //     check of a tree head fails with ErrSchema for a head of another schema.
+//   - An ended session of an older schema moves to the schema of the hub with session.migrated
+//     events, one per step (sessionstreamv1.Migrations). A migration keeps the events and their
+//     leaves. The event carries the tree head of the log before it, signed with the old schema.
+//     VerifyEvents checks every such event of a copy. VerifyMigratedConsistency follows the events
+//     from a head of an older schema to a head of this schema.
 //
-// The client side is VerifyTreeHead, VerifyEvents, VerifyInclusion, VerifyEventInclusion and
-// VerifyConsistency. The hub side is RootHash, InclusionProof, ConsistencyProof, SignTreeHead and
+// The client side is VerifyTreeHead, VerifyEvents, VerifyInclusion, VerifyEventInclusion,
+// VerifyConsistency and VerifyMigratedConsistency. The hub side is RootHash, InclusionProof, ConsistencyProof, SignTreeHead and
 // VerifyTreeHeadSignature.
 package merkle
 
@@ -347,6 +352,49 @@ func VerifyEvents(evs []*sessionstreamv1.Event, sth *sessionstreamv1.SignedTreeH
 	if !bytes.Equal(RootHash(leaves), sth.GetRootHash()) {
 		return fail("events do not give the root hash of the tree head")
 	}
+	// The migrations of the copy (dec-session-schema): each one starts where the one before
+	// ended, and its old tree head covers exactly the events before it.
+	schema := ""
+	for i, ev := range evs {
+		if ev.GetSessionMigrated() == nil {
+			continue
+		}
+		if err := verifyMigration(ev, schema, hubKey); err != nil {
+			return err
+		}
+		if !bytes.Equal(RootHash(leaves[:i]), ev.GetSessionMigrated().GetFromTreeHead().GetRootHash()) {
+			return fail("events before the migration %d do not give the root hash of its old tree head", ev.GetId())
+		}
+		schema = ev.GetSessionMigrated().GetSchema()
+	}
+	return nil
+}
+
+// verifyMigration checks a session.migrated event by itself: its old tree head is signed by the
+// hub, belongs to the session and ends right before the event, and the step from its schema to
+// the schema of the event is a known one. from, if set, is the schema that the old head must have.
+func verifyMigration(ev *sessionstreamv1.Event, from string, hubKey ed25519.PublicKey) error {
+	m := ev.GetSessionMigrated()
+	old := m.GetFromTreeHead()
+	if old == nil {
+		return fail("migration %d has no old tree head", ev.GetId())
+	}
+	if err := VerifyTreeHeadSignature(old, hubKey); err != nil {
+		return fmt.Errorf("old tree head of the migration %d: %w", ev.GetId(), err)
+	}
+	if old.GetSessionId() != ev.GetSessionId() {
+		return fail("old tree head of the migration %d belongs to session %q", ev.GetId(), old.GetSessionId())
+	}
+	if old.GetTreeSize()+1 != ev.GetId() {
+		return fail("old tree head of the migration %d has %d events, not %d", ev.GetId(), old.GetTreeSize(), ev.GetId()-1)
+	}
+	if from != "" && old.GetSchema() != from {
+		return fail("migration %d starts at schema %q, but the session had schema %q", ev.GetId(), old.GetSchema(), from)
+	}
+	if next, ok := sessionstreamv1.NextSchema(old.GetSchema()); !ok || next != m.GetSchema() {
+		return fmt.Errorf("%w: %w: this code knows no migration from schema %q to schema %q (event %d)",
+			ErrVerify, ErrSchema, old.GetSchema(), m.GetSchema(), ev.GetId())
+	}
 	return nil
 }
 
@@ -379,6 +427,58 @@ func VerifyTreeHeadConsistency(older, newer *sessionstreamv1.SignedTreeHead, pro
 	}
 	if older.GetSessionId() != newer.GetSessionId() {
 		return fail("tree heads belong to different sessions")
+	}
+	return VerifyConsistency(uint64(older.GetTreeSize()), uint64(newer.GetTreeSize()),
+		older.GetRootHash(), newer.GetRootHash(), proof)
+}
+
+// VerifyMigratedConsistency checks a tree head of an older schema against a tree head of the
+// schema of this code (dec-session-schema): the newer log extends the older one, and the
+// session.migrated events of the log lead from the schema of the older head to the schema of the
+// newer one. A peer that holds a head from before a migration uses it to accept the head after it.
+//
+// migrations are the session.migrated events of the session, in the order of the log. Take them
+// from a copy that VerifyEvents checked against newer, or check each one with
+// VerifyEventInclusion. proof is the consistency proof between the two heads
+// (GetConsistencyProof). Two heads of the same schema need no migrations.
+func VerifyMigratedConsistency(older, newer *sessionstreamv1.SignedTreeHead, proof [][]byte,
+	migrations []*sessionstreamv1.Event, hubKey ed25519.PublicKey) error {
+	if err := VerifyTreeHeadSignature(older, hubKey); err != nil {
+		return err
+	}
+	if err := VerifyTreeHead(newer, hubKey); err != nil {
+		return err
+	}
+	if older.GetSessionId() != newer.GetSessionId() {
+		return fail("tree heads belong to different sessions")
+	}
+	schema := older.GetSchema()
+	for _, ev := range migrations {
+		if schema == newer.GetSchema() {
+			break
+		}
+		if ev.GetSessionMigrated() == nil {
+			return fail("event %d is not a migration", ev.GetId())
+		}
+		if ev.GetSessionId() != newer.GetSessionId() {
+			return fail("migration %d belongs to session %q", ev.GetId(), ev.GetSessionId())
+		}
+		if ev.GetSessionMigrated().GetFromTreeHead().GetSchema() != schema {
+			// A step before the older head.
+			continue
+		}
+		if err := verifyMigration(ev, schema, hubKey); err != nil {
+			return err
+		}
+		if ev.GetId() <= older.GetTreeSize() || ev.GetId() > newer.GetTreeSize() {
+			return fail("migration %d does not lie between the tree heads (%d and %d events)",
+				ev.GetId(), older.GetTreeSize(), newer.GetTreeSize())
+		}
+		schema = ev.GetSessionMigrated().GetSchema()
+	}
+	if schema != newer.GetSchema() {
+		return fmt.Errorf("%w: %w: no migration leads from schema %q of the older tree head to schema %q",
+			ErrVerify, ErrSchema, schema, newer.GetSchema())
 	}
 	return VerifyConsistency(uint64(older.GetTreeSize()), uint64(newer.GetTreeSize()),
 		older.GetRootHash(), newer.GetRootHash(), proof)

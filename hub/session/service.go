@@ -147,8 +147,9 @@ type state struct {
 	mu     sync.Mutex // serialises the commands of the session
 	loaded bool
 	// schema is the schema of the session (dec-session-schema): sessionstreamv1.Schema for a session
-	// this hub started, the schema of the stored tree head for a restored one. The hub continues
-	// only sessions of its own schema; see checkSchema.
+	// this hub started, the schema of the stored tree head for a restored one. The hub writes
+	// only to sessions of its own schema; a session of an older schema migrates first, see
+	// migrate.
 	schema  string
 	lastID  uint32
 	ended   bool
@@ -278,6 +279,8 @@ func (st *state) apply(ev *sessionstreamv1.Event) error {
 		st.addReader(st.importer)
 	case *sessionstreamv1.Event_ImportCompleted:
 		st.importing = false
+	case *sessionstreamv1.Event_SessionMigrated:
+		st.schema = p.SessionMigrated.GetSchema()
 	}
 	// An utterance of an imported speaker is an imported utterance, also when an importer extends
 	// a complete import (if-session-import).
@@ -329,18 +332,61 @@ func newState(schema string) *state {
 	return &state{schema: schema, participants: map[string]*participant{}, utterances: map[uint32]*utterance{}}
 }
 
-// checkSchema fails for a session of another schema than the one of this hub
-// (dec-session-schema): the hub serves its log but does not continue it. The caller holds st.mu.
-func (st *state) checkSchema() error {
+// HubEndCommandID is the command ID of session.ended when the hub ends a session of an older
+// schema that was still running when the hub got its schema (dec-session-schema).
+const HubEndCommandID = "office/end"
+
+// HubMigrateCommandPrefix starts the command ID of session.migrated; the schema that the step
+// leads to follows. A session takes every step once, so the ID is unique in its log.
+const HubMigrateCommandPrefix = "office/migrate/"
+
+// migrate moves a session of an older schema to the schema of this hub before a write
+// (dec-session-schema). It appends one session.migrated event per step
+// (sessionstreamv1.Migrations); each carries the tree head of the log before it, signed with the
+// old schema, and every later head has the new schema. The events of the session stay as they
+// are. A session that was still running is ended by the hub first: no client of the old schema
+// may continue it. A session of a schema without steps fails: the hub serves its log but never
+// writes to it. A read never migrates. A session of the schema of the hub is left alone, so a
+// repeated call does nothing. The caller holds st.mu and writes the session to the archive.
+func (s *Service) migrate(ctx context.Context, sid string, st *state) error {
 	if st.schema == sessionstreamv1.Schema {
 		return nil
 	}
-	return precondition(schemaMismatch(st.schema))
+	if !sessionstreamv1.MigratesToSchema(st.schema) {
+		return precondition(schemaMismatch(st.schema))
+	}
+	from := st.schema
+	if !st.ended {
+		end := &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: HubEndCommandID}
+		if err := s.storeMinutes(ctx, st, end); err != nil {
+			return err
+		}
+		if err := s.setDeadline(ctx, sid, st); err != nil {
+			return err
+		}
+		ev := &sessionstreamv1.Event{SessionId: sid, CommandId: HubEndCommandID,
+			Payload: &sessionstreamv1.Event_SessionEnded{SessionEnded: &sessionstreamv1.SessionEnded{TreeHead: s.signedHead(sid, st)}}}
+		if err := s.appendEvent(sid, st, ev); err != nil {
+			return err
+		}
+		s.logf("session %q: ended by the hub: it was running with schema %q", sid, from)
+	}
+	for st.schema != sessionstreamv1.Schema {
+		next, _ := sessionstreamv1.NextSchema(st.schema)
+		ev := &sessionstreamv1.Event{SessionId: sid, CommandId: HubMigrateCommandPrefix + next,
+			Payload: &sessionstreamv1.Event_SessionMigrated{SessionMigrated: &sessionstreamv1.SessionMigrated{
+				FromTreeHead: s.signedHead(sid, st), Schema: next}}}
+		if err := s.appendEvent(sid, st, ev); err != nil {
+			return err
+		}
+	}
+	s.logf("session %q: migrated from schema %q to schema %q", sid, from, st.schema)
+	return nil
 }
 
 func schemaMismatch(schema string) string {
 	return "the session has schema \"" + schema + "\"; this hub has schema \"" + sessionstreamv1.Schema +
-		"\" and does not continue a session of another schema"
+		"\" and has no migration for it, so it does not write to the session"
 }
 
 // lock returns the locked state of a session. It loads the state from the store on first use.
@@ -489,10 +535,10 @@ func (s *Service) runLocked(ctx context.Context, c command, isJoin bool) (*sessi
 		}
 		return &sessioncommandsv1.CommandResult{Event: prev, Duplicate: true}, st.ended, nil
 	}
-	if err := st.checkSchema(); err != nil {
+	if err := st.checkRestored(); err != nil {
 		return nil, false, err
 	}
-	if err := st.checkRestored(); err != nil {
+	if err := s.migrate(ctx, c.sessionID, st); err != nil {
 		return nil, false, err
 	}
 	if st.importing {
