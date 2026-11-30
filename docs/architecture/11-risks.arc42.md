@@ -341,28 +341,28 @@ mitigation: The key is a secret of the release pipeline and never passes through
 
 ## A guest hears everything that is said in the session
 
-A guest is a normal participant in the session (`dec-guest-access`). They read what members say
-and what agents write, also what an agent knows from the tenant. Text from a guest reaches the
-agents too, and it can carry instructions for an agent.
+A guest takes part in the session (`dec-guest-access`). They read what members say and what agents
+write, also what an agent knows from the tenant. Text from a guest reaches the agents too, and it
+can carry instructions for an agent.
 
 ```arc42
 :::risk
 id: risk-guest-in-session
 title: A guest hears everything that is said in the session
 severity: medium
-mitigation: The join event marks a guest, and the stage shows it, so everyone knows who listens; the guest reads no artifact of the tenant, only what the session stages; the meeting session refuses a guest after the end of the session; release, deletion and every access outside the session stay with members; agents treat text from a guest as they treat any text from outside
+mitigation: A human member in the session admits every guest by name; the join event marks a guest and names the member who admitted, and the stage shows it; a guest reads no artifact of the tenant and changes none, and a focused tenant artifact shows as a placeholder; every other interface refuses the token of a guest; the meeting session removes a guest at once and refuses the guest after the end; release, deletion and every access outside the session stay with human members; agents treat text from a guest as they treat any text from outside
 :::
 ```
 
 ## An invitation link reaches the wrong person
 
-Whoever opens the invitation link first becomes the guest.
+Whoever opens the invitation link first can ask to join as a guest.
 
 ```arc42
 :::risk
 id: risk-guest-link
 title: An invitation link reaches the wrong person
 severity: low
-mitigation: The link works once and expires after 24 hours; the meeting session lets a guest join only while a member is in the session and refuses the guest after the end; a member who took part sees every guest in the session and revokes the token; the link names one session and no tenant data (dec-guest-access)
+mitigation: The link works once and lives until the session ends, at most 24 hours; a guest who opens it only waits, and a human member in the session admits or sends away by name; a guest token lives at most 12 hours and opens only the guest commands; the link names one session and no tenant data (dec-guest-access)
 :::
 ```

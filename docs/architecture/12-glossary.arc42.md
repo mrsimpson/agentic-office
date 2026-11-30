@@ -561,7 +561,7 @@ Who may read a session (`concept-multi-tenancy`).
 :::glossary-term
 id: term-session-reader
 title: Reader of a session
-definition: Everyone who ever joined the session, the participant who imported it, the tenant admins of its tenant, and a stage link of the session; a guest reads only while the session runs
+definition: Everyone who ever joined the session, the participant who imported it, the tenant admins of its tenant, and a stage link of the session; an admitted guest reads on the stage while the session runs
 :::
 ```
 
@@ -597,7 +597,7 @@ How the artifacts of a session reach every member (`concept-session-release`).
 :::glossary-term
 id: term-release
 title: Release
-definition: The step that moves the staging area of a session into the artifact repository in one commit, by a member who took part or by the hub when the grace period ends
+definition: The step that moves the staging area of a session into the artifact repository in one commit, by a human member who took part or by the hub when the grace period ends
 :::
 ```
 
@@ -693,7 +693,7 @@ A human who takes part in one session and is no member of the tenant (`dec-guest
 :::glossary-term
 id: term-guest
 title: Guest
-definition: A human participant of one session who is no member of the tenant; a guest has the rights of a participant inside the session and no right outside it
+definition: A human participant of one session who is no member of the tenant; a human member in the session admitted the guest, and the guest commands are all that a guest can use
 :::
 ```
 
@@ -705,6 +705,18 @@ The link that lets one guest into one session (`dec-guest-access`).
 :::glossary-term
 id: term-invitation-link
 title: Invitation link
-definition: A link that a member who took part creates for one guest of one running session; opened once, it gives an access token that the meeting session accepts only while the session runs
+definition: A link that a human member in a running session asks for, for one guest; opened once, it gives a guest token that is bound to the session and lets the guest wait for the admission
+:::
+```
+
+## Waiting room
+
+Where a guest waits until a human member admits them (`dec-guest-access`).
+
+```arc42
+:::glossary-term
+id: term-waiting-room
+title: Waiting room
+definition: The names of the guests of a session who wait for the admission of a human member; the meeting session keeps them next to the activities and never writes them to the log
 :::
 ```

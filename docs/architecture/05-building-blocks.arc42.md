@@ -119,6 +119,8 @@ flowchart LR
     bb_stage -->|if-session-stream| bb_session_service
     bb_stage -->|if-session-activity| bb_session_service
     bb_stage -->|if-session-commands| bb_session_service
+    bb_stage -->|if-guest-commands| bb_session_service
+    bb_session_service -->|if-guest-invitation| bb_identity
     bb_stage -->|if-slides-api| bb_slides
     bb_stage -->|if-auth-api| bb_identity
     bb_stage -->|if-archive-read| bb_archive
@@ -156,7 +158,7 @@ flowchart LR
 
 ### Session commands
 
-The synchronous way to act in a session, for members and for the guest of the session (`dec-guest-access`): join and leave, say something, correct the text of a sentence or mark a
+The synchronous way to act in a session: join and leave, say something, correct the text of a sentence or mark a
 sentence off the record, pause, raise a hand, update the minutes, focus an artifact, end the session. Each
 successful call creates exactly one event in the log, and each call carries an ID created by the
 client, so a repeated call has no extra effect and a client may always repeat after a drop.
@@ -175,7 +177,7 @@ if a new search finds the same quotes. An ended session takes only the events th
 `dec-session-end-milestone` names.
 
 An ended session that is not released also takes the trim, the delete and the restore
-(`dec-session-trim-delete`), from every member who took part and from every tenant admin.
+(`dec-session-trim-delete`), from every human member who took part and from every tenant admin.
 
 The interface also tells the readers of a session (`concept-multi-tenancy`) its release: the
 status and deadline, the staged files, whether the caller may release or object now, and, once
@@ -312,13 +314,33 @@ path: hub/session/listapi
 :::
 ```
 
+### Guest commands
+
+The only interface that a guest token opens (`dec-guest-access`). A guest waits for the admission of
+a human member, joins, leaves, submits a text or voice utterance and the end of a turn, pauses and
+resumes the own capture, raises a hand, marks an own sentence off the record, and asks for a stage
+link for the own session. It has no command that reads the log, the artifacts or the tenant, and no
+command that changes an artifact. The meeting session checks the admission, the end and the removal
+of a guest in every call. A guest who was removed, or whose session has ended, gets a refusal.
+
+```arc42
+:::interface
+id: if-guest-commands
+title: Guest commands
+provider: bb-office-hub
+x-realized-by: bb-session-service
+protocol: Connect RPC (dec-connect-rpc)
+path: hub/session/guestapi
+:::
+```
+
 ### Auth API
 
 Proves who a caller is: the client signs a challenge from the hub with its private key and gets a
 short-lived access token that is bound to its key. The answer names the participant and the
 display name of the participant, which the client uses as the author of commits
 (`dec-artifact-sync`). The interface also creates the links
-for the stage, with the identity of the caller or read-only on request, the one-time links of the portal (`dec-web-portal`) and the invitation links for a guest of a session (`dec-guest-access`): a member who took part creates and revokes them, and the answer to an opened link is a token that is bound to one session. A member of a tenant can also ask for a token as a team agent of that tenant; the request names the
+for the stage, with the identity of the caller or read-only on request, the one-time links of the portal (`dec-web-portal`) and, for a guest, the swap of the code of an invitation for a token that is bound to one session (`dec-guest-access`). A member of a tenant can also ask for a token as a team agent of that tenant; the request names the
 confirmed version of its definition (`concept-identity`). The calls of the meeting session, the records, the tasks and the slides name a
 tenant, and Identity checks that the caller is a member of it. The auth and user APIs name
 no tenant, because they work across tenants.
@@ -557,7 +579,7 @@ minutes are in the wiki (they are not before the release of the session), which 
 them, and what the session produced. A short action bar holds the release and the objection, and a
 menu with trim and delete. The release view shows its readers the release
 (`concept-session-release`): the status, the deadline, the staged artifacts and the artifacts that
-the release kept back. There, a member who took part releases, confirms quotes off the record,
+the release kept back. There, a human member who took part releases, confirms quotes off the record,
 objects, and discards a kept artifact. A refusal because of quotes stands above the views, so no
 view hides it.
 
@@ -645,7 +667,10 @@ Manages sessions and their participants. It accepts utterances from the ears and
 participants, and writes everything to one append-only event log per session. It also takes
 imported conversations (`if-session-import`) and writes them into the log of a new session, so a
 session log has one writer in every case. Next to the log, it keeps the short-lived activities of
-the participants (`if-session-activity`). A team agent is in a session at most once: a second
+the participants (`if-session-activity`). It also keeps the waiting room of a session: the names of
+the guests who wait for an admission. A human member in the session invites, admits and removes
+guests through the session commands (`dec-guest-access`). It ends a session when its last human
+member leaves (`dec-end-with-last-member`). A team agent is in a session at most once: a second
 join is refused with "already joined" (`dec-team-agents`). Subscribers receive the log from a
 cursor onwards. It lists the sessions that a caller may see (`if-session-list`). Events are merged
 by time only: the participant model already says who spoke.
@@ -663,7 +688,7 @@ title: Meeting session
 technology: Go / connect-go
 parent: bb-office-hub
 implements: concept-event-log, concept-participant-model, concept-identity, concept-session-release
-requires: if-minutes-api, if-token-check, if-archive-storage
+requires: if-minutes-api, if-token-check, if-archive-storage, if-guest-invitation
 path: hub/session
 :::
 ```
@@ -1174,7 +1199,7 @@ id: bb-stage
 title: Stage
 technology: Go, rendered by the hub / server-sent events
 parent: bb-office-hub
-requires: if-session-stream, if-session-activity, if-session-commands, if-slides-api, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme
+requires: if-session-stream, if-session-activity, if-session-commands, if-guest-commands, if-slides-api, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme
 implements: concept-transparency, concept-session-release
 path: hub/stage
 :::
@@ -1192,7 +1217,7 @@ belongs to one tenant (`dec-team-agents`); Identity creates it when the tenant a
 issues a token as the agent to every member of that tenant. It has no key unless a tenant admin
 registers one for it, for a run without a human: it then authenticates as any user does and works in
 its tenant as a member who is no tenant admin. Its token carries the version of the definition that the member confirmed. Identity issues short-lived access tokens and
-creates links for the stage, with the identity of the caller or read-only on request, and invitation links for guests. The token check tells the other parts of the hub who the
+creates links for the stage, with the identity of the caller or read-only on request, and the codes of invitations for the meeting session (`if-guest-invitation`). The token check tells the other parts of the hub who the
 caller is, whether they are a system admin and which tenants they belong to with which role, or that they are the guest of one session (`dec-guest-access`). For
 a token as a team agent, it also names the agent launcher and the version of the definition, and it tells that the participant is an agent, so that other parts can refuse what no agent may do.
 
@@ -1219,6 +1244,24 @@ title: Token check
 provider: bb-identity
 protocol: In-process Go call
 path: hub/identity/tokencheck
+:::
+```
+
+#### Guest invitation
+
+The in-process interface through which the meeting session asks Identity for the code of an
+invitation to one session (`dec-guest-access`). Identity checks nothing about the session: the
+meeting session has checked that the caller is a human member in it. Identity keeps the code, swaps
+it once for a guest token that is bound to the session, and lets that token pass only to the guest
+commands.
+
+```arc42
+:::interface
+id: if-guest-invitation
+title: Guest invitation
+provider: bb-identity
+protocol: In-process Go call
+path: hub/identity/invitation
 :::
 ```
 
@@ -1553,7 +1596,7 @@ path: client/core/api
 ### office CLI
 
 The main access for humans and for agents with a shell. It joins a meeting and starts the
-replication (and the follow of the local clone, when it was started in a set-up directory), runs the agent runner, invites a guest to the running session, imports conversations, and covers slides, the stage,
+replication (and the follow of the local clone, when it was started in a set-up directory), runs the agent runner, invites, admits and removes a guest of the running session, imports conversations, and covers slides, the stage,
 decisions, minutes, notes and tasks. A tenant admin also sets, shows and removes the theme of the
 tenant (`dec-tenant-theme`): the CLI sends a zip archive as it is, or zips a folder that holds
 only a theme description and font files, and shows the refusals of the hub unchanged. The hub makes

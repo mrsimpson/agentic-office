@@ -999,7 +999,7 @@ far too much. Humans want to delete such a session, or cut it off at a chosen se
 session only grows and is signed (`dec-merkle-log`). **Decision:** A trim and a delete are recorded
 in the log, like every other change of a session. Readers apply them; the log itself stays as it
 was. Both can be undone. They apply to an ended session that is not released, and they never end a
-session. Members who took part and tenant admins may do them; agents and guests may not. What the session
+session. Human human members who took part and tenant admins may do them; agents and guests may not. What the session
 already staged or released stays as it is. **Consequences:** The log, its signatures and the
 restore from peers stay valid. The cut-off sentences stay in the session log, which only the
 participants, the importer and the tenant admins read (`concept-session-release`); the tenant never
@@ -1361,7 +1361,7 @@ sign a challenge without more work. **Decision:** One web portal for every user 
 CLI. The link works once and expires after a few minutes. The portal swaps it for an access token
 of the key, which the page cannot read. Every page calls the interfaces of the hub with this token, so the portal has
 exactly the rights of the key. The portal reads only, except the administration of keys by system
-admins and the release of a session by a member who took part (`concept-session-release`). Writing
+admins and the release of a session by a human member who took part (`concept-session-release`). Writing
 content stays with the CLI, MCP and Git (`dec-artifact-sync`). The stage stays separate: it is
 opened by a link without login, for one session, for a screen share. The meeting session lists the
 sessions that a caller may see through an interface of its own (`if-session-list`).
@@ -1823,38 +1823,53 @@ addresses: qg-usability, qg-confidentiality
 
 ## A guest takes part in one session without a membership
 
-**Context:** People from outside an organisation should take part in a meeting. They are no
-members of the tenant and must read nothing of it. A call of a session needs a membership today,
-and the only access without one is the stage link, which cannot act. **Decision:** A guest is a
-participant of exactly one session. A member who has joined the running session asks Identity for
-an invitation link, with the CLI or the portal (`if-auth-api`); the link names the session and its
-tenant. The code works once and lives 24 hours, because a guest opens it when the meeting starts, which can be
-hours after the invitation. The guest may open it at any time, but the meeting session accepts the
-join of a guest only while at least one member is in the session; before that, the page of the guest
-waits. The guest opens it, gives a display name, and gets an access token that is bound to this
-session and that the page cannot read. The token lives at most 12 hours, and the page renews it for as long as
-the invitation stands. The join event marks the participant as a guest, so everyone sees it. The meeting session refuses
-every call of a guest after the end of the session, and the session ends when its last member
-leaves (`dec-end-with-last-member`); Identity cannot know the end, because the meeting
-session depends on Identity. A member who took part can revoke the invitation earlier. In the session, a guest is a normal participant: they
-read the session from their join on, speak, type, correct, raise a hand, set the focus, and create
-and change the staged artifacts of the session, the minutes too. A guest never releases, objects,
-trims, deletes or restores a session; these are for members who took part
-(`concept-session-release`). A guest reads and writes nothing outside the session: no archive
-read, Git access, artifact stream, wiki, tenant API, session list, other session, and no change to
-an artifact that is already released. The stage shows a guest the content of the staged artifacts
-of the session only; an artifact of the tenant that someone focuses shows as a placeholder
-without content. **Consequences:** No registration of keys and no membership for a guest. The
-token check tells the other parts that the caller is a guest of one session, and each part
-refuses what a guest may not do. A guest hears and reads everything that is said in the session, so
-members and their agents decide what the session contains (`risk-guest-in-session`). The link is
-the credential until the guest opens it (`risk-guest-link`). **Rejected:** a guest role in a
-tenant (every part that checks a membership would need a second kind of member, and a role in the
-tenant reaches the released artifacts and the wiki); a registered user with a key (a key is
-registered by hand when we meet the person, `concept-identity`); stubs for everything that is not
-a record (the guest hears it anyway). The event of a focus carries the path of the artifact, and the hub does not check that the
-artifact exists. A guest therefore sees the path of a focused tenant artifact, and no content. The
-maintainer accepts this for now.
+**Context:** People from outside an organisation should take part in a meeting, also by voice.
+They are no members of the tenant and must read nothing of it. A call of a session needs a
+membership. The only access without one is the stage link, which cannot act. **Decision:** A guest
+is a participant of exactly one session. The way in has three steps.
+
+1. A human member who is in the running session asks the meeting session for an invitation. The
+   meeting session asks Identity for a code (`if-guest-invitation`). The link names the session.
+   The code works once and lives until the session ends, at most 24 hours.
+2. The guest opens the link and gives a display name. Identity swaps the code for a guest token
+   that is bound to this session and lives at most 12 hours. The guest now waits in the waiting
+   room. The meeting session keeps the name there and shows it to the human members in the session
+   next to the activities (`if-session-activity`). The waiting room is not part of the log.
+3. A human member who is in the session admits the guest or sends them away. Only an admitted
+   guest can join. The join event marks the participant as a guest and names the member who
+   admitted them, so everyone sees it.
+
+A guest token opens one interface: the guest commands (`if-guest-commands`), which the meeting
+session provides. It holds waiting for the admission, join, leave, text and voice utterances, the
+end of a turn, pause and resume of the own capture, raising a hand, marking an own sentence off the
+record, and a stage link for the own session. A guest does not correct, set the focus, or change
+minutes or artifacts, and never releases, objects, trims, deletes or restores a session. Every
+other interface refuses a guest token: Identity lets it pass only to the guest commands, as it
+lets a stage token pass only to the reads of the stage today. A guest keeps no copy of the log, so
+the client of a guest runs the ears and no replicator, no restore offer and no agent runner. A
+guest reads the session on the stage. The stage reads with its own rights and shows the content of
+the artifacts that the session staged; an artifact of the tenant that someone focuses shows as a
+placeholder. A guest is no reader of the staging area. The path of a focused tenant artifact is
+visible to a guest; the maintainer accepts this for now. The meeting session enforces everything
+that depends on the session: the admission, the removal of a guest by a human member in the
+session, which works at once, and the end. It refuses every call of a guest after the end of the
+session, because Identity cannot know the end (the meeting session depends on Identity).
+**Consequences:** No key and no membership for a guest. A guest cannot enter without a human
+member who sees the name and says yes. The ears of a guest work as those of a member
+(`dec-consent-by-mic`). Three parts know guests: Identity, the meeting session and the stage; the
+records, documents, slides, archive, Git access and wiki never see a guest token. The session ends
+when its last human member leaves (`dec-end-with-last-member`), so a guest never stays alone. A
+guest hears and reads everything in the session, so members and their agents decide what it
+contains (`risk-guest-in-session`). The link is the credential until a guest opens it, and a member
+admits the guest by name (`risk-guest-link`). The participant client gets a guest mode with the
+implementation. **Rejected:** a guest role in a tenant (every part that checks a membership would
+need a second kind of member, and a role in the tenant reaches the released artifacts and the
+wiki); a registered user with a key (a browser has none, and every guest would leave a record that
+is never removed, `concept-multi-tenancy`); an invitation that the meeting session signs and checks
+itself (a second place of authentication); one interface for members and guests with a check in
+every command (a forgotten check is a leak). OPEN: whether a guest may mark a sentence off the
+record in the grace period after the end (`dec-off-the-record`); today a guest can mark only while
+the session runs.
 
 ```arc42
 :::decision
@@ -1871,7 +1886,8 @@ addresses: qg-confidentiality, qg-usability, risk-guest-in-session, risk-guest-l
 **Context:** The stage is read-only and its link carries no identity, so a person without a client
 cannot say anything, and a guest has no client at all. Typing is easier than speaking for many
 people. **Decision:** The stage link of a member carries the identity of the member by default, and
-a guest gets the stage through the invitation link (`dec-guest-access`). A read-only link without
+a guest gets the stage through the stage link that the guest commands make after the admission
+(`dec-guest-access`). A read-only link without
 an identity is made only when the member asks for it. As in the portal, the code of the link works
 once and the hub swaps it for an access token that the page cannot read (`dec-web-portal`). A page
 with an identity has a message box that sends a text utterance as that participant, like any typed

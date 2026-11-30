@@ -642,7 +642,7 @@ sequenceDiagram
 
 ## A human releases a session
 
-A session with humans has ended and waits for its release. A member who took part reads the staged
+A session with humans has ended and waits for its release. A human member who took part reads the staged
 artifacts in the portal and releases. The meeting session finds a word-for-word quote of a
 sentence off the record in a staged file and refuses the release. The human reads the places and
 confirms the quotes (`if-session-commands`). The meeting session logs the release, and the archive
@@ -653,7 +653,7 @@ moves the area into the artifact repository in one commit with the human as its 
 :::runtime-scenario
 id: rs-human-releases
 title: A human releases a session
-trigger: A member who took part releases an ended session
+trigger: A human member who took part releases an ended session
 involves: bb-portal, bb-session-service, bb-archive, bb-office-hub
 :::
 ```
@@ -1310,4 +1310,54 @@ title: A system admin creates a tenant, the tenant admin adds a member
 trigger: A system admin creates a tenant
 involves: bb-office-hub, bb-tenants, bb-identity, bb-archive
 :::
+```
+
+## A guest joins a session
+
+A human member who is in a running session asks the meeting session for an invitation. The meeting
+session asks Identity for a code and gives the member the link. The guest opens the link and gives
+a name. Identity swaps the code for a guest token that is bound to the session. The guest commands
+put the guest in the waiting room, and the human members in the session see the name next to the
+activities. One of them admits the guest. The guest joins, and the join event marks the guest and
+names the member who admitted them. From then on the guest reads on the stage and speaks or types
+through the guest commands. When the last human member leaves, the meeting session ends the session
+and refuses every further call of the guest (`dec-guest-access`, `dec-end-with-last-member`).
+
+```arc42
+:::runtime-scenario
+id: rs-guest-joins
+title: A guest joins a session
+trigger: A human member invites a guest to a running session
+involves: bb-session-service, bb-identity, bb-stage, bb-office-hub
+:::
+```
+
+```arc42
+:::diagram
+id: seq-guest-joins
+notation: mermaid-sequence
+scenario: rs-guest-joins
+aliases: actor_human=actor-human, bb_session_service=bb-session-service, bb_identity=bb-identity, bb_stage=bb-stage
+:::
+```
+
+```mermaid
+sequenceDiagram
+    participant actor_human as Human participant
+    participant bb_session_service as Meeting session
+    participant bb_identity as Identity
+    participant bb_stage as Stage
+    actor_human->>bb_session_service: invite a guest to this session
+    bb_session_service->>bb_identity: make the code of an invitation
+    bb_identity-->>bb_session_service: code
+    bb_session_service-->>actor_human: link
+    Note over actor_human: the guest opens the link and gives a name
+    actor_human->>bb_identity: swap the code (the guest)
+    bb_identity-->>actor_human: guest token for this session
+    actor_human->>bb_session_service: wait for the admission (the guest)
+    bb_session_service-->>actor_human: the name shows next to the activities of the members
+    actor_human->>bb_session_service: admit the guest (a human member)
+    actor_human->>bb_session_service: join (the guest)
+    bb_session_service-->>actor_human: join event with the guest mark and the admitting member
+    actor_human->>bb_stage: read the session on the stage (the guest)
 ```
