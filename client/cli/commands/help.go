@@ -351,7 +351,7 @@ and {"ended":true}.`,
 		Details: `Reads the events after the event ID N (default 0) from the hub, in the line format of the local
 log. Event IDs grow by one without gaps. Use it to fill a gap in a copy, or poll it when you
 cannot follow a file. A sentence that is off the record comes as a placeholder: the same ID,
-"offTheRecord": true, no text. --json prints {"events": [...], "more": bool}.`,
+"offTheRecord": true, no text. The same holds for the utterance.corrected lines of that sentence. --json prints {"events": [...], "more": bool}.`,
 		Examples: []string{"office meeting events --session design-review --after 41 --limit 20",
 			`office meeting events --session design-review | jq -c 'select(.type == "utterance.final")'`}},
 	{Name: "meeting leave", Group: groupMeeting, Summary: "leave the meeting",
@@ -389,6 +389,17 @@ agents that wait for the end of a turn wake up.`,
 new utterance.off_the_record line. Everyone who reads the session later gets a placeholder
 instead of the text, and the stage hides it. Agents must not use such a sentence anywhere.`,
 		Examples: []string{"office utterance off-the-record 42", "office utterance off-the-record --last"}},
+	{Name: "utterance correct", Group: groupMeeting, Summary: "correct a transcription error of a sentence",
+		Usage: "utterance correct <event-id> (<text> | --file <path>)",
+		Details: `Replaces the text of a sentence of any participant in a running meeting, for example a name, a
+term or a number that Whisper heard wrongly. Give the event ID of the sentence and its complete
+corrected text; --file reads the text from a file (- for stdin). What is said stays said: the log
+gets a new utterance.corrected line with your participant ID as the author, and the original line
+stays. The stage and the portal show the corrected text and who corrected it, and agents get it
+marked as corrected. The last correction counts. A sentence that is off the record cannot be
+corrected, and marking it off the record later hides all its corrections too. After the end of the
+meeting nobody can correct. Correct only a transcription error, never what a person meant.`,
+		Examples: []string{`office utterance correct 42 "We use Kubernetes for the rollout."`, "office utterance correct 42 --file fixed.txt"}},
 	{Name: "signal turn-end", Group: groupMeeting, Summary: "tell the meeting that a turn has ended",
 		Usage:    "signal turn-end [--participant P]",
 		Details:  "With --mic the ears send turn.end for you. After typed text, send it yourself. --participant defaults to you.",

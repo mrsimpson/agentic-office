@@ -159,7 +159,7 @@ func mcpJoined(t *testing.T, v map[string]any) (logPath, pid string, replicatorP
 
 // The tools of if-mcp. Names use "_" instead of "." (see package tools).
 var mcpTools = []string{"meeting_join", "meeting_log", "meeting_leave", "meeting_pause", "meeting_resume", "meeting_end",
-	"utterance_say", "utterance_off_the_record", "signal_turn_end", "signal_silence_long", "signal_addressed", "hand_raise",
+	"utterance_say", "utterance_off_the_record", "utterance_correct", "signal_turn_end", "signal_silence_long", "signal_addressed", "hand_raise",
 	"minutes_update", "stage_focus", "stage_link", "slides_render", "slides_get", "document_create", "document_change", "document_get", "document_list", "decision_record", "decision_list", "minutes_get", "minutes_list", "note_add", "note_list",
 	"task_create", "task_get", "task_list", "task_update", "session_import", "session_release", "session_hold", "whoami"}
 
@@ -276,6 +276,12 @@ func TestMCPJoinAndCommands(t *testing.T) {
 	do(events.TurnEnd, "signal_turn_end", map[string]any{"participant": "ada"})
 	do(events.SilenceLong, "signal_silence_long", map[string]any{"duration": "12s"})
 	do(events.Addressed, "signal_addressed", map[string]any{"participant": "bot", "utteranceEventId": adaUtt.GetId()})
+	// An agent corrects what Whisper heard wrongly: a new line with the agent as the author.
+	_, corr := eventOf(t, do(events.UtteranceCorrected, "utterance_correct", map[string]any{"eventId": adaUtt.GetId(), "text": " Hello bot, can you summarise? "}))
+	if c := corr.GetUtteranceCorrected(); c.GetUtteranceEventId() != adaUtt.GetId() || c.GetText() != "Hello bot, can you summarise?" {
+		t.Fatalf("utterance_correct: %v", corr)
+	}
+	s.fails("not_found", "utterance_correct", map[string]any{"eventId": 1, "text": "not an utterance"})
 	_, ret := eventOf(t, do(events.UtteranceOffTheRecord, "utterance_off_the_record", map[string]any{"eventId": utt.GetId()}))
 	if ret.GetUtteranceOffTheRecord().GetUtteranceEventId() != utt.GetId() {
 		t.Fatalf("mark off the record points to %d, want %d", ret.GetUtteranceOffTheRecord().GetUtteranceEventId(), utt.GetId())
@@ -479,6 +485,11 @@ func TestMCPErrors(t *testing.T) {
 		{"utterance_say", map[string]any{"text": ""}},
 		{"utterance_say", map[string]any{"txt": "typo"}},
 		{"utterance_say", map[string]any{"text": 42}},
+		{"utterance_correct", nil},
+		{"utterance_correct", map[string]any{"eventId": 1}},
+		{"utterance_correct", map[string]any{"eventId": 1, "text": " "}},
+		{"utterance_correct", map[string]any{"text": "no event"}},
+		{"utterance_correct", map[string]any{"eventId": -1, "text": "x"}},
 		{"utterance_off_the_record", nil},
 		{"utterance_off_the_record", map[string]any{"eventId": 1, "last": true}},
 		{"utterance_off_the_record", map[string]any{"eventId": -1}},

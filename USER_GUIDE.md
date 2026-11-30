@@ -705,6 +705,18 @@ reads the session later gets a placeholder: the same event ID, `"offTheRecord": 
 The stage hides it. Agents must not use such a sentence anywhere, and nobody should put it into
 minutes, decisions, notes or documents; the hub does not check this.
 
+**Transcription errors.** Whisper sometimes hears a name, a term or a number wrongly. Anybody in a
+running meeting, a person or an agent, can correct a sentence of anybody:
+`office utterance correct 42 "We use Kubernetes for the rollout."` (long text with
+`--file <path>`, or `--file -` for stdin). What is said stays said: the original line stays in the
+log, and a new `utterance.corrected` line holds the new text and your participant ID as the author.
+The stage and the portal show the corrected text with "corrected by <name>". An agent that the
+runner started gets the corrected text, marked with who corrected it, and a note about a
+correction of a sentence that it got before. The last correction counts. You cannot correct a
+sentence that is off the record, and you cannot correct after the meeting ended. If the speaker
+marks a sentence off the record later, all its corrections go off the record with it: readers get
+placeholders for them, too.
+
 Other commands for the meeting: `meeting pause` and `meeting resume`, `signal turn-end`,
 `signal silence-long` and `signal addressed` for agents and scripts, `hand raise`.
 
@@ -1835,7 +1847,7 @@ again. If it stops in between, tell it to keep listening.
 |---|---|
 | `meeting_join`, `meeting_log`, `meeting_events` | `meeting join`, `meeting log`, `meeting events` |
 | `meeting_leave`, `meeting_pause`, `meeting_resume`, `meeting_end` | `meeting leave`, `pause`, `resume`, `end` |
-| `utterance_say`, `utterance_off_the_record` | `say`, `utterance off-the-record` |
+| `utterance_say`, `utterance_off_the_record`, `utterance_correct` | `say`, `utterance off-the-record`, `utterance correct` |
 | `signal_turn_end`, `signal_silence_long`, `signal_addressed` | `signal …` |
 | `hand_raise`, `minutes_update` | `hand raise`, `minutes update` |
 | `stage_focus`, `stage_link` | `stage focus`, `stage link` |

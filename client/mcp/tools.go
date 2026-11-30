@@ -178,6 +178,18 @@ func (s *Server) addTools(srv *sdk.Server) {
 			return c.MarkOffTheRecord(ctx, sid, in.EventID)
 		})
 
+	sessionTool(srv, s, tools.UtteranceCorrect,
+		func(in tools.CorrectIn) string { return in.Session },
+		func(ctx context.Context, c coreapi.Client, sid string, in tools.CorrectIn) (*sessioncommandsv1.CommandResult, error) {
+			if in.EventID == 0 {
+				return nil, usagef("eventId is required")
+			}
+			if blank(in.Text) {
+				return nil, usagef("text is required")
+			}
+			return c.CorrectUtterance(ctx, sid, in.EventID, strings.TrimSpace(in.Text))
+		})
+
 	sessionTool(srv, s, tools.SignalTurnEnd,
 		func(in tools.TurnEndIn) string { return in.Session },
 		func(ctx context.Context, c coreapi.Client, sid string, in tools.TurnEndIn) (*sessioncommandsv1.CommandResult, error) {

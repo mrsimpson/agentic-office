@@ -140,6 +140,7 @@ type lineView struct {
 	Time, Speaker    string
 	SpeakerId        string
 	Agent, Corrected bool
+	CorrectedBy      string // the display name of the author of the last correction
 	Text             string
 }
 
@@ -454,13 +455,17 @@ func viewOf(sid string, evs []*sessionstreamv1.Event) sessionView {
 				SpeakerId: u.GetParticipantId(), Agent: who.Agent, Text: u.GetText()})
 			all = append(all, v.Lines[len(v.Lines)-1])
 		case *sessionstreamv1.Event_UtteranceCorrected:
-			if i, ok := lines[p.UtteranceCorrected.GetUtteranceEventId()]; ok {
-				v.Lines[i].Text, v.Lines[i].Corrected = p.UtteranceCorrected.GetText(), true
+			if i, ok := lines[p.UtteranceCorrected.GetUtteranceEventId()]; ok && !p.UtteranceCorrected.GetOffTheRecord() {
+				who := names[ev.GetActorParticipantId()]
+				if who.Name == "" {
+					who.Name = ev.GetActorParticipantId()
+				}
+				v.Lines[i].Text, v.Lines[i].Corrected, v.Lines[i].CorrectedBy = p.UtteranceCorrected.GetText(), true, who.Name
 			}
 		case *sessionstreamv1.Event_UtteranceOffTheRecord:
 			// The hub sends the original as a placeholder already; drop a line that came before.
 			if i, ok := lines[p.UtteranceOffTheRecord.GetUtteranceEventId()]; ok {
-				v.Lines[i].Text = ""
+				v.Lines[i].Text, v.Lines[i].Corrected, v.Lines[i].CorrectedBy = "", false, ""
 			}
 		case *sessionstreamv1.Event_MinutesUpdated:
 			minutes = p.MinutesUpdated.GetText()
