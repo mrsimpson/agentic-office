@@ -1,0 +1,16 @@
+enum office.minutes.v1.AuthorKind 000000 AUTHOR_KIND_UNSPECIFIED
+enum office.minutes.v1.AuthorKind 000001 AUTHOR_KIND_HUMAN
+enum office.minutes.v1.AuthorKind 000002 AUTHOR_KIND_AGENT
+field google.protobuf.Timestamp 000001 seconds json=seconds type=int64
+field google.protobuf.Timestamp 000002 nanos json=nanos type=int32
+field office.minutes.v1.Minutes 000001 id json=id type=uint32
+field office.minutes.v1.Minutes 000002 session_id json=sessionId type=string
+field office.minutes.v1.Minutes 000003 text json=text type=string
+field office.minutes.v1.Minutes 000004 author_participant_id json=authorParticipantId type=string
+field office.minutes.v1.Minutes 000005 author_kind json=authorKind type=office.minutes.v1.AuthorKind
+field office.minutes.v1.Minutes 000006 time json=time type=google.protobuf.Timestamp
+field office.minutes.v1.Minutes 000007 command_id json=commandId type=string
+field office.minutes.v1.Minutes 000008 staged json=staged type=bool
+field office.minutes.v1.Minutes 000009 stub json=stub type=bool
+message google.protobuf.Timestamp
+message office.minutes.v1.Minutes

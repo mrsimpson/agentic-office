@@ -185,3 +185,33 @@ through its interfaces:
 - The programs that a test starts never see the `OFFICE_*` variables of your shell or your cloud
   session (`contracttest.Environ`), so a configured hub, tenant or key cannot change a test. A test
   sets the variables it needs itself.
+
+## Schema guard
+
+`tests/contract/schema_guard_test.go` keeps stored data usable across changes of a contract
+(`dec-session-schema`). It fails when a stored form changes without a new schema, and when this
+code no longer reads the stored data of an older schema. Its files lie in
+`tests/contract/testdata/schema/<schema>/`:
+
+- `contract.txt` is the recorded stored form of a schema: the messages, fields, JSON names and
+  enum values, and for the session also the dotted type of every event. Comments do not count.
+- `log.jsonl` and `tree-head.yaml` are a stored session of a session schema, written by a hub of
+  that schema.
+
+The guard covers the session schema and the schemas of the records (decision, minutes, note).
+
+When `TestSchemaGuardSessionContract` or `TestSchemaGuardRecordContracts` fails, you changed a
+stored form. Do this in the same change:
+
+1. Give the contract a new schema: the next revision of the session schema, or the next version
+   of the record schema. Never change the `contract.txt` of an existing schema.
+2. Ship the migration from the old schema to the new one, one step per schema.
+3. Record the new schema: run `make build`, then
+   `OFFICE_BIN_DIR=bin OFFICE_UPDATE_SCHEMA=1 go test -count=1 -run TestSchemaGuard ./tests/contract/`.
+   It writes the `contract.txt` of the current schemas and the stored session of the current
+   session schema. Keep the files of the old schemas as they are.
+
+When `TestSchemaGuardStoredSessions` fails, this code no longer reads a stored session of an older
+schema, or computes other leaves for it. Keep the old form readable, or let the migration read it.
+Do not change the stored session of an old schema. `firstSessionRevision` in the test is the oldest
+schema a store may still hold; only the maintainer raises it.
