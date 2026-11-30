@@ -27,8 +27,8 @@ message Event {
   string command_id = 5;
   // actor_participant_id is the participant whose command created the event.
   string actor_participant_id = 6;
-  // leaf_hash is set only on a placeholder: an utterance.final that is off the record
-  // (utterance_final.off_the_record is true). It is the leaf hash of the original event in the
+  // leaf_hash is set only on a placeholder: an utterance.final or utterance.corrected that is off
+  // the record (off_the_record is true). It is the leaf hash of the original event in the
   // Merkle tree of the session log (dec-merkle-log). A verifier uses it instead of hashing the
   // placeholder, so a copy with placeholders still verifies. It is empty in the log itself and in
   // every other event. See package merkle for the leaf of an event.
@@ -96,9 +96,18 @@ message UtteranceOffTheRecord {
   uint32 utterance_event_id = 1;
 }
 
+// UtteranceCorrected replaces the text of an utterance for every reader (dec-utterance-correction).
+// The utterance.final event keeps the heard text in the log. actor_participant_id of the event is
+// the author of the correction: a person or an agent, never the speaker by default. The last
+// correction of an utterance counts.
 message UtteranceCorrected {
+  // utterance_event_id is the ID of the utterance.final event that the text replaces.
   uint32 utterance_event_id = 1;
   string text = 2;
+  // off_the_record is true if the utterance was marked off the record. The event is then a
+  // placeholder: it keeps its ID, but the text is empty, like the placeholder of the utterance
+  // (dec-off-the-record).
+  bool off_the_record = 3;
 }
 
 message TurnEnd {

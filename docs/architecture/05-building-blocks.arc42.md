@@ -155,10 +155,15 @@ flowchart LR
 
 ### Session commands
 
-The synchronous way to act in a session: join and leave, say something or mark a sentence off the
-record, pause, raise a hand, update the minutes, focus an artifact, end the session. Each
+The synchronous way to act in a session: join and leave, say something, correct the text of a sentence or mark a
+sentence off the record, pause, raise a hand, update the minutes, focus an artifact, end the session. Each
 successful call creates exactly one event in the log, and each call carries an ID created by the
 client, so a repeated call has no extra effect and a client may always repeat after a drop.
+
+A correction (`dec-utterance-correction`) is open to every participant of a running session, human
+or agent. It adds an event with the author and keeps the original. The hub refuses it for an
+utterance that is off the record, for an event that is no utterance, and after the end of the
+session. A mark off the record that comes later hides the original and its corrections.
 
 The same interface carries the release of an ended session (`concept-session-release`): release
 and object. Only a human who took part in the session may call them, also after leaving; an agent
@@ -1606,7 +1611,9 @@ session and one agent, it:
 - when it wakes the agent, sends data only: what others said since its last delivery, with when
   and who said it and whether that participant is a human or an agent, and the hint of the ears
   that another voice may be in an utterance (`dec-overlap-hint`), but not the agent's
-  own utterances or sentences off the record; nothing is lost and nothing is sent twice;
+  own utterances or sentences off the record; a corrected sentence comes with its corrected text,
+  marked with the author, and a correction of a sentence that the agent got before comes with the
+  next delivery (`dec-utterance-correction`); nothing is lost and nothing is sent twice;
 - reports what the agent is doing, so the stage can show it (`if-session-activity`): working
   and the short name of the tool it calls, waiting, or that its reply reached nobody;
 - after the session ends, sends a last prompt and stops the harness.

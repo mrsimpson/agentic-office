@@ -116,6 +116,9 @@ For the first setup, follow https://mrsimpson.github.io/agentic-office/llms.txt.
 - The role of an agent says what the agent does and what it is like, for example "takes the
   minutes" or "speaks only when addressed". Do not write the rules of taking part into a role:
   the runner gives them to every agent.
+- The ears can hear names and terms wrongly. An agent that is sure of the right word can fix the
+  sentence with the tool `utterance_correct`, and a human with `office utterance correct
+  <event-id> <text>`. The original stays in the log, and the correction names its author.
 - A typed sentence wakes an agent with the `turn-end` strategy only after `office signal turn-end`.
   Speech does not need it.
 - Microphone: the human starts `office meeting join <session> --mic --language <language> --fast`

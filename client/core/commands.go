@@ -218,6 +218,15 @@ func (c *hubClient) MarkOffTheRecord(ctx context.Context, sessionID string, utte
 	})
 }
 
+// CorrectUtterance replaces the text of an utterance by its event ID (dec-utterance-correction).
+func (c *hubClient) CorrectUtterance(ctx context.Context, sessionID string, utteranceEventID uint32, text string) (*sessioncommandsv1.CommandResult, error) {
+	return c.command(ctx, func(pid, id string) (*sessioncommandsv1.CommandResult, error) {
+		r, err := c.commands.CorrectUtterance(ctx, &sessioncommandsv1.CorrectUtteranceRequest{SessionId: sessionID, CommandId: id,
+			ParticipantId: pid, UtteranceEventId: utteranceEventID, Text: text})
+		return r.GetResult(), err
+	})
+}
+
 // TurnEnd submits a turn.end signal for participantID (empty: the caller).
 func (c *hubClient) TurnEnd(ctx context.Context, sessionID, participantID string) (*sessioncommandsv1.CommandResult, error) {
 	return c.SubmitTurnEnd(ctx, sessionID, coreapi.NewCommandID(), participantID)

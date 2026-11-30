@@ -636,6 +636,130 @@ func (x *MarkOffTheRecordResponse) GetResult() *CommandResult {
 	return nil
 }
 
+// CorrectUtteranceRequest replaces the text of an utterance. Any participant of a running session
+// may correct, a person or an agent; participant_id is the author. It fails for an utterance
+// that is off the record, for an ID that is not an utterance.final event and after
+// session.ended. The last correction counts.
+type CorrectUtteranceRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	SessionId        string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	CommandId        string                 `protobuf:"bytes,2,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
+	ParticipantId    string                 `protobuf:"bytes,3,opt,name=participant_id,json=participantId,proto3" json:"participant_id,omitempty"`
+	UtteranceEventId uint32                 `protobuf:"varint,4,opt,name=utterance_event_id,json=utteranceEventId,proto3" json:"utterance_event_id,omitempty"`
+	Text             string                 `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CorrectUtteranceRequest) Reset() {
+	*x = CorrectUtteranceRequest{}
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CorrectUtteranceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CorrectUtteranceRequest) ProtoMessage() {}
+
+func (x *CorrectUtteranceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CorrectUtteranceRequest.ProtoReflect.Descriptor instead.
+func (*CorrectUtteranceRequest) Descriptor() ([]byte, []int) {
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CorrectUtteranceRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *CorrectUtteranceRequest) GetCommandId() string {
+	if x != nil {
+		return x.CommandId
+	}
+	return ""
+}
+
+func (x *CorrectUtteranceRequest) GetParticipantId() string {
+	if x != nil {
+		return x.ParticipantId
+	}
+	return ""
+}
+
+func (x *CorrectUtteranceRequest) GetUtteranceEventId() uint32 {
+	if x != nil {
+		return x.UtteranceEventId
+	}
+	return 0
+}
+
+func (x *CorrectUtteranceRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type CorrectUtteranceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        *CommandResult         `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CorrectUtteranceResponse) Reset() {
+	*x = CorrectUtteranceResponse{}
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CorrectUtteranceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CorrectUtteranceResponse) ProtoMessage() {}
+
+func (x *CorrectUtteranceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CorrectUtteranceResponse.ProtoReflect.Descriptor instead.
+func (*CorrectUtteranceResponse) Descriptor() ([]byte, []int) {
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CorrectUtteranceResponse) GetResult() *CommandResult {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
 type SubmitSignalRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -653,7 +777,7 @@ type SubmitSignalRequest struct {
 
 func (x *SubmitSignalRequest) Reset() {
 	*x = SubmitSignalRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[9]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -665,7 +789,7 @@ func (x *SubmitSignalRequest) String() string {
 func (*SubmitSignalRequest) ProtoMessage() {}
 
 func (x *SubmitSignalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[9]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -678,7 +802,7 @@ func (x *SubmitSignalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitSignalRequest.ProtoReflect.Descriptor instead.
 func (*SubmitSignalRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{9}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SubmitSignalRequest) GetSessionId() string {
@@ -767,7 +891,7 @@ type SubmitSignalResponse struct {
 
 func (x *SubmitSignalResponse) Reset() {
 	*x = SubmitSignalResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[10]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -779,7 +903,7 @@ func (x *SubmitSignalResponse) String() string {
 func (*SubmitSignalResponse) ProtoMessage() {}
 
 func (x *SubmitSignalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[10]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -792,7 +916,7 @@ func (x *SubmitSignalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitSignalResponse.ProtoReflect.Descriptor instead.
 func (*SubmitSignalResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{10}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SubmitSignalResponse) GetResult() *CommandResult {
@@ -813,7 +937,7 @@ type PauseRequest struct {
 
 func (x *PauseRequest) Reset() {
 	*x = PauseRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[11]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -825,7 +949,7 @@ func (x *PauseRequest) String() string {
 func (*PauseRequest) ProtoMessage() {}
 
 func (x *PauseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[11]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -838,7 +962,7 @@ func (x *PauseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseRequest.ProtoReflect.Descriptor instead.
 func (*PauseRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{11}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PauseRequest) GetSessionId() string {
@@ -871,7 +995,7 @@ type PauseResponse struct {
 
 func (x *PauseResponse) Reset() {
 	*x = PauseResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[12]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -883,7 +1007,7 @@ func (x *PauseResponse) String() string {
 func (*PauseResponse) ProtoMessage() {}
 
 func (x *PauseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[12]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -896,7 +1020,7 @@ func (x *PauseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseResponse.ProtoReflect.Descriptor instead.
 func (*PauseResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{12}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PauseResponse) GetResult() *CommandResult {
@@ -917,7 +1041,7 @@ type ResumeRequest struct {
 
 func (x *ResumeRequest) Reset() {
 	*x = ResumeRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[13]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -929,7 +1053,7 @@ func (x *ResumeRequest) String() string {
 func (*ResumeRequest) ProtoMessage() {}
 
 func (x *ResumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[13]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -942,7 +1066,7 @@ func (x *ResumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeRequest.ProtoReflect.Descriptor instead.
 func (*ResumeRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{13}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ResumeRequest) GetSessionId() string {
@@ -975,7 +1099,7 @@ type ResumeResponse struct {
 
 func (x *ResumeResponse) Reset() {
 	*x = ResumeResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[14]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -987,7 +1111,7 @@ func (x *ResumeResponse) String() string {
 func (*ResumeResponse) ProtoMessage() {}
 
 func (x *ResumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[14]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1000,7 +1124,7 @@ func (x *ResumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeResponse.ProtoReflect.Descriptor instead.
 func (*ResumeResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{14}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ResumeResponse) GetResult() *CommandResult {
@@ -1022,7 +1146,7 @@ type RaiseHandRequest struct {
 
 func (x *RaiseHandRequest) Reset() {
 	*x = RaiseHandRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[15]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1158,7 @@ func (x *RaiseHandRequest) String() string {
 func (*RaiseHandRequest) ProtoMessage() {}
 
 func (x *RaiseHandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[15]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1171,7 @@ func (x *RaiseHandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaiseHandRequest.ProtoReflect.Descriptor instead.
 func (*RaiseHandRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{15}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RaiseHandRequest) GetSessionId() string {
@@ -1087,7 +1211,7 @@ type RaiseHandResponse struct {
 
 func (x *RaiseHandResponse) Reset() {
 	*x = RaiseHandResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[16]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1099,7 +1223,7 @@ func (x *RaiseHandResponse) String() string {
 func (*RaiseHandResponse) ProtoMessage() {}
 
 func (x *RaiseHandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[16]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1112,7 +1236,7 @@ func (x *RaiseHandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaiseHandResponse.ProtoReflect.Descriptor instead.
 func (*RaiseHandResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{16}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RaiseHandResponse) GetResult() *CommandResult {
@@ -1134,7 +1258,7 @@ type UpdateMinutesRequest struct {
 
 func (x *UpdateMinutesRequest) Reset() {
 	*x = UpdateMinutesRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[17]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1146,7 +1270,7 @@ func (x *UpdateMinutesRequest) String() string {
 func (*UpdateMinutesRequest) ProtoMessage() {}
 
 func (x *UpdateMinutesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[17]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1159,7 +1283,7 @@ func (x *UpdateMinutesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMinutesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMinutesRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{17}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UpdateMinutesRequest) GetSessionId() string {
@@ -1199,7 +1323,7 @@ type UpdateMinutesResponse struct {
 
 func (x *UpdateMinutesResponse) Reset() {
 	*x = UpdateMinutesResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[18]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1335,7 @@ func (x *UpdateMinutesResponse) String() string {
 func (*UpdateMinutesResponse) ProtoMessage() {}
 
 func (x *UpdateMinutesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[18]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1348,7 @@ func (x *UpdateMinutesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMinutesResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMinutesResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{18}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpdateMinutesResponse) GetResult() *CommandResult {
@@ -1246,7 +1370,7 @@ type FocusArtifactRequest struct {
 
 func (x *FocusArtifactRequest) Reset() {
 	*x = FocusArtifactRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[19]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1258,7 +1382,7 @@ func (x *FocusArtifactRequest) String() string {
 func (*FocusArtifactRequest) ProtoMessage() {}
 
 func (x *FocusArtifactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[19]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1271,7 +1395,7 @@ func (x *FocusArtifactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusArtifactRequest.ProtoReflect.Descriptor instead.
 func (*FocusArtifactRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{19}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *FocusArtifactRequest) GetSessionId() string {
@@ -1311,7 +1435,7 @@ type FocusArtifactResponse struct {
 
 func (x *FocusArtifactResponse) Reset() {
 	*x = FocusArtifactResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[20]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1323,7 +1447,7 @@ func (x *FocusArtifactResponse) String() string {
 func (*FocusArtifactResponse) ProtoMessage() {}
 
 func (x *FocusArtifactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[20]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1336,7 +1460,7 @@ func (x *FocusArtifactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusArtifactResponse.ProtoReflect.Descriptor instead.
 func (*FocusArtifactResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{20}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *FocusArtifactResponse) GetResult() *CommandResult {
@@ -1357,7 +1481,7 @@ type EndSessionRequest struct {
 
 func (x *EndSessionRequest) Reset() {
 	*x = EndSessionRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[21]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1369,7 +1493,7 @@ func (x *EndSessionRequest) String() string {
 func (*EndSessionRequest) ProtoMessage() {}
 
 func (x *EndSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[21]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1382,7 +1506,7 @@ func (x *EndSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSessionRequest.ProtoReflect.Descriptor instead.
 func (*EndSessionRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{21}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *EndSessionRequest) GetSessionId() string {
@@ -1417,7 +1541,7 @@ type EndSessionResponse struct {
 
 func (x *EndSessionResponse) Reset() {
 	*x = EndSessionResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[22]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1429,7 +1553,7 @@ func (x *EndSessionResponse) String() string {
 func (*EndSessionResponse) ProtoMessage() {}
 
 func (x *EndSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[22]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1442,7 +1566,7 @@ func (x *EndSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSessionResponse.ProtoReflect.Descriptor instead.
 func (*EndSessionResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{22}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *EndSessionResponse) GetResult() *CommandResult {
@@ -1471,7 +1595,7 @@ type ReleaseStatus struct {
 
 func (x *ReleaseStatus) Reset() {
 	*x = ReleaseStatus{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[23]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1483,7 +1607,7 @@ func (x *ReleaseStatus) String() string {
 func (*ReleaseStatus) ProtoMessage() {}
 
 func (x *ReleaseStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[23]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1496,7 +1620,7 @@ func (x *ReleaseStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseStatus.ProtoReflect.Descriptor instead.
 func (*ReleaseStatus) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{23}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ReleaseStatus) GetState() ReleaseState {
@@ -1527,7 +1651,7 @@ type ReleaseSessionRequest struct {
 
 func (x *ReleaseSessionRequest) Reset() {
 	*x = ReleaseSessionRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[24]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1663,7 @@ func (x *ReleaseSessionRequest) String() string {
 func (*ReleaseSessionRequest) ProtoMessage() {}
 
 func (x *ReleaseSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[24]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,7 +1676,7 @@ func (x *ReleaseSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseSessionRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseSessionRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{24}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ReleaseSessionRequest) GetSessionId() string {
@@ -1597,7 +1721,7 @@ type ReleaseSessionResponse struct {
 
 func (x *ReleaseSessionResponse) Reset() {
 	*x = ReleaseSessionResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[25]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1609,7 +1733,7 @@ func (x *ReleaseSessionResponse) String() string {
 func (*ReleaseSessionResponse) ProtoMessage() {}
 
 func (x *ReleaseSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[25]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1622,7 +1746,7 @@ func (x *ReleaseSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseSessionResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseSessionResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{25}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ReleaseSessionResponse) GetResult() *CommandResult {
@@ -1654,7 +1778,7 @@ type QuoteRefusal struct {
 
 func (x *QuoteRefusal) Reset() {
 	*x = QuoteRefusal{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[26]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1666,7 +1790,7 @@ func (x *QuoteRefusal) String() string {
 func (*QuoteRefusal) ProtoMessage() {}
 
 func (x *QuoteRefusal) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[26]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1679,7 +1803,7 @@ func (x *QuoteRefusal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuoteRefusal.ProtoReflect.Descriptor instead.
 func (*QuoteRefusal) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{26}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *QuoteRefusal) GetQuotes() []*Quote {
@@ -1711,7 +1835,7 @@ type Quote struct {
 
 func (x *Quote) Reset() {
 	*x = Quote{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[27]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1723,7 +1847,7 @@ func (x *Quote) String() string {
 func (*Quote) ProtoMessage() {}
 
 func (x *Quote) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[27]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1736,7 +1860,7 @@ func (x *Quote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Quote.ProtoReflect.Descriptor instead.
 func (*Quote) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{27}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *Quote) GetPath() string {
@@ -1771,7 +1895,7 @@ type ObjectToReleaseRequest struct {
 
 func (x *ObjectToReleaseRequest) Reset() {
 	*x = ObjectToReleaseRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[28]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1783,7 +1907,7 @@ func (x *ObjectToReleaseRequest) String() string {
 func (*ObjectToReleaseRequest) ProtoMessage() {}
 
 func (x *ObjectToReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[28]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1796,7 +1920,7 @@ func (x *ObjectToReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectToReleaseRequest.ProtoReflect.Descriptor instead.
 func (*ObjectToReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{28}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ObjectToReleaseRequest) GetSessionId() string {
@@ -1829,7 +1953,7 @@ type ObjectToReleaseResponse struct {
 
 func (x *ObjectToReleaseResponse) Reset() {
 	*x = ObjectToReleaseResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[29]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1841,7 +1965,7 @@ func (x *ObjectToReleaseResponse) String() string {
 func (*ObjectToReleaseResponse) ProtoMessage() {}
 
 func (x *ObjectToReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[29]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1854,7 +1978,7 @@ func (x *ObjectToReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectToReleaseResponse.ProtoReflect.Descriptor instead.
 func (*ObjectToReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{29}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ObjectToReleaseResponse) GetResult() *CommandResult {
@@ -1873,7 +1997,7 @@ type GetReleaseRequest struct {
 
 func (x *GetReleaseRequest) Reset() {
 	*x = GetReleaseRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[30]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1885,7 +2009,7 @@ func (x *GetReleaseRequest) String() string {
 func (*GetReleaseRequest) ProtoMessage() {}
 
 func (x *GetReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[30]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1898,7 +2022,7 @@ func (x *GetReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReleaseRequest.ProtoReflect.Descriptor instead.
 func (*GetReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{30}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetReleaseRequest) GetSessionId() string {
@@ -1931,7 +2055,7 @@ type GetReleaseResponse struct {
 
 func (x *GetReleaseResponse) Reset() {
 	*x = GetReleaseResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[31]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1943,7 +2067,7 @@ func (x *GetReleaseResponse) String() string {
 func (*GetReleaseResponse) ProtoMessage() {}
 
 func (x *GetReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[31]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1956,7 +2080,7 @@ func (x *GetReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReleaseResponse.ProtoReflect.Descriptor instead.
 func (*GetReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{31}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetReleaseResponse) GetStatus() *ReleaseStatus {
@@ -2014,7 +2138,7 @@ type ReleaseCommit struct {
 
 func (x *ReleaseCommit) Reset() {
 	*x = ReleaseCommit{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[32]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2026,7 +2150,7 @@ func (x *ReleaseCommit) String() string {
 func (*ReleaseCommit) ProtoMessage() {}
 
 func (x *ReleaseCommit) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[32]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2039,7 +2163,7 @@ func (x *ReleaseCommit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseCommit.ProtoReflect.Descriptor instead.
 func (*ReleaseCommit) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{32}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ReleaseCommit) GetCommitId() string {
@@ -2088,7 +2212,7 @@ type CommitAuthor struct {
 
 func (x *CommitAuthor) Reset() {
 	*x = CommitAuthor{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[33]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2100,7 +2224,7 @@ func (x *CommitAuthor) String() string {
 func (*CommitAuthor) ProtoMessage() {}
 
 func (x *CommitAuthor) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[33]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2113,7 +2237,7 @@ func (x *CommitAuthor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitAuthor.ProtoReflect.Descriptor instead.
 func (*CommitAuthor) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{33}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CommitAuthor) GetName() string {
@@ -2141,7 +2265,7 @@ type GetTreeHeadRequest struct {
 
 func (x *GetTreeHeadRequest) Reset() {
 	*x = GetTreeHeadRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[34]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2153,7 +2277,7 @@ func (x *GetTreeHeadRequest) String() string {
 func (*GetTreeHeadRequest) ProtoMessage() {}
 
 func (x *GetTreeHeadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[34]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2166,7 +2290,7 @@ func (x *GetTreeHeadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTreeHeadRequest.ProtoReflect.Descriptor instead.
 func (*GetTreeHeadRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{34}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetTreeHeadRequest) GetSessionId() string {
@@ -2192,7 +2316,7 @@ type GetTreeHeadResponse struct {
 
 func (x *GetTreeHeadResponse) Reset() {
 	*x = GetTreeHeadResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[35]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2204,7 +2328,7 @@ func (x *GetTreeHeadResponse) String() string {
 func (*GetTreeHeadResponse) ProtoMessage() {}
 
 func (x *GetTreeHeadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[35]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2217,7 +2341,7 @@ func (x *GetTreeHeadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTreeHeadResponse.ProtoReflect.Descriptor instead.
 func (*GetTreeHeadResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{35}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GetTreeHeadResponse) GetTreeHead() *streamapi.SignedTreeHead {
@@ -2240,7 +2364,7 @@ type GetConsistencyProofRequest struct {
 
 func (x *GetConsistencyProofRequest) Reset() {
 	*x = GetConsistencyProofRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[36]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2252,7 +2376,7 @@ func (x *GetConsistencyProofRequest) String() string {
 func (*GetConsistencyProofRequest) ProtoMessage() {}
 
 func (x *GetConsistencyProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[36]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2265,7 +2389,7 @@ func (x *GetConsistencyProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConsistencyProofRequest.ProtoReflect.Descriptor instead.
 func (*GetConsistencyProofRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{36}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GetConsistencyProofRequest) GetSessionId() string {
@@ -2302,7 +2426,7 @@ type GetConsistencyProofResponse struct {
 
 func (x *GetConsistencyProofResponse) Reset() {
 	*x = GetConsistencyProofResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[37]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2314,7 +2438,7 @@ func (x *GetConsistencyProofResponse) String() string {
 func (*GetConsistencyProofResponse) ProtoMessage() {}
 
 func (x *GetConsistencyProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[37]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2327,7 +2451,7 @@ func (x *GetConsistencyProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConsistencyProofResponse.ProtoReflect.Descriptor instead.
 func (*GetConsistencyProofResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{37}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetConsistencyProofResponse) GetFirstSize() uint32 {
@@ -2364,7 +2488,7 @@ type GetInclusionProofRequest struct {
 
 func (x *GetInclusionProofRequest) Reset() {
 	*x = GetInclusionProofRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[38]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2376,7 +2500,7 @@ func (x *GetInclusionProofRequest) String() string {
 func (*GetInclusionProofRequest) ProtoMessage() {}
 
 func (x *GetInclusionProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[38]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2389,7 +2513,7 @@ func (x *GetInclusionProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInclusionProofRequest.ProtoReflect.Descriptor instead.
 func (*GetInclusionProofRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{38}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetInclusionProofRequest) GetSessionId() string {
@@ -2425,7 +2549,7 @@ type GetInclusionProofResponse struct {
 
 func (x *GetInclusionProofResponse) Reset() {
 	*x = GetInclusionProofResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[39]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2437,7 +2561,7 @@ func (x *GetInclusionProofResponse) String() string {
 func (*GetInclusionProofResponse) ProtoMessage() {}
 
 func (x *GetInclusionProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[39]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2450,7 +2574,7 @@ func (x *GetInclusionProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInclusionProofResponse.ProtoReflect.Descriptor instead.
 func (*GetInclusionProofResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{39}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetInclusionProofResponse) GetEventId() uint32 {
@@ -2482,7 +2606,7 @@ type GetHubKeyRequest struct {
 
 func (x *GetHubKeyRequest) Reset() {
 	*x = GetHubKeyRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[40]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2494,7 +2618,7 @@ func (x *GetHubKeyRequest) String() string {
 func (*GetHubKeyRequest) ProtoMessage() {}
 
 func (x *GetHubKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[40]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2507,7 +2631,7 @@ func (x *GetHubKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHubKeyRequest.ProtoReflect.Descriptor instead.
 func (*GetHubKeyRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{40}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{42}
 }
 
 type GetHubKeyResponse struct {
@@ -2520,7 +2644,7 @@ type GetHubKeyResponse struct {
 
 func (x *GetHubKeyResponse) Reset() {
 	*x = GetHubKeyResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[41]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2532,7 +2656,7 @@ func (x *GetHubKeyResponse) String() string {
 func (*GetHubKeyResponse) ProtoMessage() {}
 
 func (x *GetHubKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[41]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2545,7 +2669,7 @@ func (x *GetHubKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHubKeyResponse.ProtoReflect.Descriptor instead.
 func (*GetHubKeyResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{41}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetHubKeyResponse) GetPublicKey() []byte {
@@ -2573,7 +2697,7 @@ type OfferLogRequest struct {
 
 func (x *OfferLogRequest) Reset() {
 	*x = OfferLogRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[42]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2585,7 +2709,7 @@ func (x *OfferLogRequest) String() string {
 func (*OfferLogRequest) ProtoMessage() {}
 
 func (x *OfferLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[42]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2598,7 +2722,7 @@ func (x *OfferLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfferLogRequest.ProtoReflect.Descriptor instead.
 func (*OfferLogRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{42}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *OfferLogRequest) GetSessionId() string {
@@ -2642,7 +2766,7 @@ type OfferLogResponse struct {
 
 func (x *OfferLogResponse) Reset() {
 	*x = OfferLogResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[43]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2654,7 +2778,7 @@ func (x *OfferLogResponse) String() string {
 func (*OfferLogResponse) ProtoMessage() {}
 
 func (x *OfferLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[43]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2667,7 +2791,7 @@ func (x *OfferLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfferLogResponse.ProtoReflect.Descriptor instead.
 func (*OfferLogResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{43}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *OfferLogResponse) GetAccepted() bool {
@@ -2697,7 +2821,7 @@ type TrimSessionRequest struct {
 
 func (x *TrimSessionRequest) Reset() {
 	*x = TrimSessionRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[44]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2709,7 +2833,7 @@ func (x *TrimSessionRequest) String() string {
 func (*TrimSessionRequest) ProtoMessage() {}
 
 func (x *TrimSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[44]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2722,7 +2846,7 @@ func (x *TrimSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrimSessionRequest.ProtoReflect.Descriptor instead.
 func (*TrimSessionRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{44}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *TrimSessionRequest) GetSessionId() string {
@@ -2763,7 +2887,7 @@ type TrimSessionResponse struct {
 
 func (x *TrimSessionResponse) Reset() {
 	*x = TrimSessionResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[45]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2775,7 +2899,7 @@ func (x *TrimSessionResponse) String() string {
 func (*TrimSessionResponse) ProtoMessage() {}
 
 func (x *TrimSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[45]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2788,7 +2912,7 @@ func (x *TrimSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrimSessionResponse.ProtoReflect.Descriptor instead.
 func (*TrimSessionResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{45}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *TrimSessionResponse) GetResult() *CommandResult {
@@ -2809,7 +2933,7 @@ type DeleteSessionRequest struct {
 
 func (x *DeleteSessionRequest) Reset() {
 	*x = DeleteSessionRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[46]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2821,7 +2945,7 @@ func (x *DeleteSessionRequest) String() string {
 func (*DeleteSessionRequest) ProtoMessage() {}
 
 func (x *DeleteSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[46]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2834,7 +2958,7 @@ func (x *DeleteSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSessionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSessionRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{46}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *DeleteSessionRequest) GetSessionId() string {
@@ -2868,7 +2992,7 @@ type DeleteSessionResponse struct {
 
 func (x *DeleteSessionResponse) Reset() {
 	*x = DeleteSessionResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[47]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2880,7 +3004,7 @@ func (x *DeleteSessionResponse) String() string {
 func (*DeleteSessionResponse) ProtoMessage() {}
 
 func (x *DeleteSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[47]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2893,7 +3017,7 @@ func (x *DeleteSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSessionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSessionResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{47}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DeleteSessionResponse) GetResult() *CommandResult {
@@ -2914,7 +3038,7 @@ type RestoreSessionRequest struct {
 
 func (x *RestoreSessionRequest) Reset() {
 	*x = RestoreSessionRequest{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[48]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2926,7 +3050,7 @@ func (x *RestoreSessionRequest) String() string {
 func (*RestoreSessionRequest) ProtoMessage() {}
 
 func (x *RestoreSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[48]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2939,7 +3063,7 @@ func (x *RestoreSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreSessionRequest.ProtoReflect.Descriptor instead.
 func (*RestoreSessionRequest) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{48}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *RestoreSessionRequest) GetSessionId() string {
@@ -2973,7 +3097,7 @@ type RestoreSessionResponse struct {
 
 func (x *RestoreSessionResponse) Reset() {
 	*x = RestoreSessionResponse{}
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[49]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2985,7 +3109,7 @@ func (x *RestoreSessionResponse) String() string {
 func (*RestoreSessionResponse) ProtoMessage() {}
 
 func (x *RestoreSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[49]
+	mi := &file_office_sessioncommands_v1_commands_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2998,7 +3122,7 @@ func (x *RestoreSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreSessionResponse.ProtoReflect.Descriptor instead.
 func (*RestoreSessionResponse) Descriptor() ([]byte, []int) {
-	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{49}
+	return file_office_sessioncommands_v1_commands_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *RestoreSessionResponse) GetResult() *CommandResult {
@@ -3055,6 +3179,16 @@ const file_office_sessioncommands_v1_commands_proto_rawDesc = "" +
 	"\x0eparticipant_id\x18\x03 \x01(\tR\rparticipantId\x12,\n" +
 	"\x12utterance_event_id\x18\x04 \x01(\rR\x10utteranceEventId\"\\\n" +
 	"\x18MarkOffTheRecordResponse\x12@\n" +
+	"\x06result\x18\x01 \x01(\v2(.office.sessioncommands.v1.CommandResultR\x06result\"\xc0\x01\n" +
+	"\x17CorrectUtteranceRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
+	"\n" +
+	"command_id\x18\x02 \x01(\tR\tcommandId\x12%\n" +
+	"\x0eparticipant_id\x18\x03 \x01(\tR\rparticipantId\x12,\n" +
+	"\x12utterance_event_id\x18\x04 \x01(\rR\x10utteranceEventId\x12\x12\n" +
+	"\x04text\x18\x05 \x01(\tR\x04text\"\\\n" +
+	"\x18CorrectUtteranceResponse\x12@\n" +
 	"\x06result\x18\x01 \x01(\v2(.office.sessioncommands.v1.CommandResultR\x06result\"\xd2\x02\n" +
 	"\x13SubmitSignalRequest\x12\x1d\n" +
 	"\n" +
@@ -3244,12 +3378,13 @@ const file_office_sessioncommands_v1_commands_proto_rawDesc = "" +
 	"\x12RELEASE_STATE_OPEN\x10\x01\x12\x19\n" +
 	"\x15RELEASE_STATE_WAITING\x10\x02\x12\x16\n" +
 	"\x12RELEASE_STATE_HELD\x10\x03\x12\x1a\n" +
-	"\x16RELEASE_STATE_RELEASED\x10\x042\xa2\x13\n" +
+	"\x16RELEASE_STATE_RELEASED\x10\x042\x9f\x14\n" +
 	"\x16SessionCommandsService\x12W\n" +
 	"\x04Join\x12&.office.sessioncommands.v1.JoinRequest\x1a'.office.sessioncommands.v1.JoinResponse\x12Z\n" +
 	"\x05Leave\x12'.office.sessioncommands.v1.LeaveRequest\x1a(.office.sessioncommands.v1.LeaveResponse\x12x\n" +
 	"\x0fSubmitUtterance\x121.office.sessioncommands.v1.SubmitUtteranceRequest\x1a2.office.sessioncommands.v1.SubmitUtteranceResponse\x12{\n" +
-	"\x10MarkOffTheRecord\x122.office.sessioncommands.v1.MarkOffTheRecordRequest\x1a3.office.sessioncommands.v1.MarkOffTheRecordResponse\x12o\n" +
+	"\x10MarkOffTheRecord\x122.office.sessioncommands.v1.MarkOffTheRecordRequest\x1a3.office.sessioncommands.v1.MarkOffTheRecordResponse\x12{\n" +
+	"\x10CorrectUtterance\x122.office.sessioncommands.v1.CorrectUtteranceRequest\x1a3.office.sessioncommands.v1.CorrectUtteranceResponse\x12o\n" +
 	"\fSubmitSignal\x12..office.sessioncommands.v1.SubmitSignalRequest\x1a/.office.sessioncommands.v1.SubmitSignalResponse\x12Z\n" +
 	"\x05Pause\x12'.office.sessioncommands.v1.PauseRequest\x1a(.office.sessioncommands.v1.PauseResponse\x12]\n" +
 	"\x06Resume\x12(.office.sessioncommands.v1.ResumeRequest\x1a).office.sessioncommands.v1.ResumeResponse\x12f\n" +
@@ -3284,7 +3419,7 @@ func file_office_sessioncommands_v1_commands_proto_rawDescGZIP() []byte {
 }
 
 var file_office_sessioncommands_v1_commands_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_office_sessioncommands_v1_commands_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_office_sessioncommands_v1_commands_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
 var file_office_sessioncommands_v1_commands_proto_goTypes = []any{
 	(ReleaseState)(0),                   // 0: office.sessioncommands.v1.ReleaseState
 	(*CommandResult)(nil),               // 1: office.sessioncommands.v1.CommandResult
@@ -3296,143 +3431,148 @@ var file_office_sessioncommands_v1_commands_proto_goTypes = []any{
 	(*SubmitUtteranceResponse)(nil),     // 7: office.sessioncommands.v1.SubmitUtteranceResponse
 	(*MarkOffTheRecordRequest)(nil),     // 8: office.sessioncommands.v1.MarkOffTheRecordRequest
 	(*MarkOffTheRecordResponse)(nil),    // 9: office.sessioncommands.v1.MarkOffTheRecordResponse
-	(*SubmitSignalRequest)(nil),         // 10: office.sessioncommands.v1.SubmitSignalRequest
-	(*SubmitSignalResponse)(nil),        // 11: office.sessioncommands.v1.SubmitSignalResponse
-	(*PauseRequest)(nil),                // 12: office.sessioncommands.v1.PauseRequest
-	(*PauseResponse)(nil),               // 13: office.sessioncommands.v1.PauseResponse
-	(*ResumeRequest)(nil),               // 14: office.sessioncommands.v1.ResumeRequest
-	(*ResumeResponse)(nil),              // 15: office.sessioncommands.v1.ResumeResponse
-	(*RaiseHandRequest)(nil),            // 16: office.sessioncommands.v1.RaiseHandRequest
-	(*RaiseHandResponse)(nil),           // 17: office.sessioncommands.v1.RaiseHandResponse
-	(*UpdateMinutesRequest)(nil),        // 18: office.sessioncommands.v1.UpdateMinutesRequest
-	(*UpdateMinutesResponse)(nil),       // 19: office.sessioncommands.v1.UpdateMinutesResponse
-	(*FocusArtifactRequest)(nil),        // 20: office.sessioncommands.v1.FocusArtifactRequest
-	(*FocusArtifactResponse)(nil),       // 21: office.sessioncommands.v1.FocusArtifactResponse
-	(*EndSessionRequest)(nil),           // 22: office.sessioncommands.v1.EndSessionRequest
-	(*EndSessionResponse)(nil),          // 23: office.sessioncommands.v1.EndSessionResponse
-	(*ReleaseStatus)(nil),               // 24: office.sessioncommands.v1.ReleaseStatus
-	(*ReleaseSessionRequest)(nil),       // 25: office.sessioncommands.v1.ReleaseSessionRequest
-	(*ReleaseSessionResponse)(nil),      // 26: office.sessioncommands.v1.ReleaseSessionResponse
-	(*QuoteRefusal)(nil),                // 27: office.sessioncommands.v1.QuoteRefusal
-	(*Quote)(nil),                       // 28: office.sessioncommands.v1.Quote
-	(*ObjectToReleaseRequest)(nil),      // 29: office.sessioncommands.v1.ObjectToReleaseRequest
-	(*ObjectToReleaseResponse)(nil),     // 30: office.sessioncommands.v1.ObjectToReleaseResponse
-	(*GetReleaseRequest)(nil),           // 31: office.sessioncommands.v1.GetReleaseRequest
-	(*GetReleaseResponse)(nil),          // 32: office.sessioncommands.v1.GetReleaseResponse
-	(*ReleaseCommit)(nil),               // 33: office.sessioncommands.v1.ReleaseCommit
-	(*CommitAuthor)(nil),                // 34: office.sessioncommands.v1.CommitAuthor
-	(*GetTreeHeadRequest)(nil),          // 35: office.sessioncommands.v1.GetTreeHeadRequest
-	(*GetTreeHeadResponse)(nil),         // 36: office.sessioncommands.v1.GetTreeHeadResponse
-	(*GetConsistencyProofRequest)(nil),  // 37: office.sessioncommands.v1.GetConsistencyProofRequest
-	(*GetConsistencyProofResponse)(nil), // 38: office.sessioncommands.v1.GetConsistencyProofResponse
-	(*GetInclusionProofRequest)(nil),    // 39: office.sessioncommands.v1.GetInclusionProofRequest
-	(*GetInclusionProofResponse)(nil),   // 40: office.sessioncommands.v1.GetInclusionProofResponse
-	(*GetHubKeyRequest)(nil),            // 41: office.sessioncommands.v1.GetHubKeyRequest
-	(*GetHubKeyResponse)(nil),           // 42: office.sessioncommands.v1.GetHubKeyResponse
-	(*OfferLogRequest)(nil),             // 43: office.sessioncommands.v1.OfferLogRequest
-	(*OfferLogResponse)(nil),            // 44: office.sessioncommands.v1.OfferLogResponse
-	(*TrimSessionRequest)(nil),          // 45: office.sessioncommands.v1.TrimSessionRequest
-	(*TrimSessionResponse)(nil),         // 46: office.sessioncommands.v1.TrimSessionResponse
-	(*DeleteSessionRequest)(nil),        // 47: office.sessioncommands.v1.DeleteSessionRequest
-	(*DeleteSessionResponse)(nil),       // 48: office.sessioncommands.v1.DeleteSessionResponse
-	(*RestoreSessionRequest)(nil),       // 49: office.sessioncommands.v1.RestoreSessionRequest
-	(*RestoreSessionResponse)(nil),      // 50: office.sessioncommands.v1.RestoreSessionResponse
-	(*streamapi.Event)(nil),             // 51: office.sessionstream.v1.Event
-	(streamapi.ParticipantKind)(0),      // 52: office.sessionstream.v1.ParticipantKind
-	(streamapi.Modality)(0),             // 53: office.sessionstream.v1.Modality
-	(*timestamppb.Timestamp)(nil),       // 54: google.protobuf.Timestamp
-	(*streamapi.TurnEnd)(nil),           // 55: office.sessionstream.v1.TurnEnd
-	(*streamapi.SilenceLong)(nil),       // 56: office.sessionstream.v1.SilenceLong
-	(*streamapi.Addressed)(nil),         // 57: office.sessionstream.v1.Addressed
-	(*streamapi.SignedTreeHead)(nil),    // 58: office.sessionstream.v1.SignedTreeHead
+	(*CorrectUtteranceRequest)(nil),     // 10: office.sessioncommands.v1.CorrectUtteranceRequest
+	(*CorrectUtteranceResponse)(nil),    // 11: office.sessioncommands.v1.CorrectUtteranceResponse
+	(*SubmitSignalRequest)(nil),         // 12: office.sessioncommands.v1.SubmitSignalRequest
+	(*SubmitSignalResponse)(nil),        // 13: office.sessioncommands.v1.SubmitSignalResponse
+	(*PauseRequest)(nil),                // 14: office.sessioncommands.v1.PauseRequest
+	(*PauseResponse)(nil),               // 15: office.sessioncommands.v1.PauseResponse
+	(*ResumeRequest)(nil),               // 16: office.sessioncommands.v1.ResumeRequest
+	(*ResumeResponse)(nil),              // 17: office.sessioncommands.v1.ResumeResponse
+	(*RaiseHandRequest)(nil),            // 18: office.sessioncommands.v1.RaiseHandRequest
+	(*RaiseHandResponse)(nil),           // 19: office.sessioncommands.v1.RaiseHandResponse
+	(*UpdateMinutesRequest)(nil),        // 20: office.sessioncommands.v1.UpdateMinutesRequest
+	(*UpdateMinutesResponse)(nil),       // 21: office.sessioncommands.v1.UpdateMinutesResponse
+	(*FocusArtifactRequest)(nil),        // 22: office.sessioncommands.v1.FocusArtifactRequest
+	(*FocusArtifactResponse)(nil),       // 23: office.sessioncommands.v1.FocusArtifactResponse
+	(*EndSessionRequest)(nil),           // 24: office.sessioncommands.v1.EndSessionRequest
+	(*EndSessionResponse)(nil),          // 25: office.sessioncommands.v1.EndSessionResponse
+	(*ReleaseStatus)(nil),               // 26: office.sessioncommands.v1.ReleaseStatus
+	(*ReleaseSessionRequest)(nil),       // 27: office.sessioncommands.v1.ReleaseSessionRequest
+	(*ReleaseSessionResponse)(nil),      // 28: office.sessioncommands.v1.ReleaseSessionResponse
+	(*QuoteRefusal)(nil),                // 29: office.sessioncommands.v1.QuoteRefusal
+	(*Quote)(nil),                       // 30: office.sessioncommands.v1.Quote
+	(*ObjectToReleaseRequest)(nil),      // 31: office.sessioncommands.v1.ObjectToReleaseRequest
+	(*ObjectToReleaseResponse)(nil),     // 32: office.sessioncommands.v1.ObjectToReleaseResponse
+	(*GetReleaseRequest)(nil),           // 33: office.sessioncommands.v1.GetReleaseRequest
+	(*GetReleaseResponse)(nil),          // 34: office.sessioncommands.v1.GetReleaseResponse
+	(*ReleaseCommit)(nil),               // 35: office.sessioncommands.v1.ReleaseCommit
+	(*CommitAuthor)(nil),                // 36: office.sessioncommands.v1.CommitAuthor
+	(*GetTreeHeadRequest)(nil),          // 37: office.sessioncommands.v1.GetTreeHeadRequest
+	(*GetTreeHeadResponse)(nil),         // 38: office.sessioncommands.v1.GetTreeHeadResponse
+	(*GetConsistencyProofRequest)(nil),  // 39: office.sessioncommands.v1.GetConsistencyProofRequest
+	(*GetConsistencyProofResponse)(nil), // 40: office.sessioncommands.v1.GetConsistencyProofResponse
+	(*GetInclusionProofRequest)(nil),    // 41: office.sessioncommands.v1.GetInclusionProofRequest
+	(*GetInclusionProofResponse)(nil),   // 42: office.sessioncommands.v1.GetInclusionProofResponse
+	(*GetHubKeyRequest)(nil),            // 43: office.sessioncommands.v1.GetHubKeyRequest
+	(*GetHubKeyResponse)(nil),           // 44: office.sessioncommands.v1.GetHubKeyResponse
+	(*OfferLogRequest)(nil),             // 45: office.sessioncommands.v1.OfferLogRequest
+	(*OfferLogResponse)(nil),            // 46: office.sessioncommands.v1.OfferLogResponse
+	(*TrimSessionRequest)(nil),          // 47: office.sessioncommands.v1.TrimSessionRequest
+	(*TrimSessionResponse)(nil),         // 48: office.sessioncommands.v1.TrimSessionResponse
+	(*DeleteSessionRequest)(nil),        // 49: office.sessioncommands.v1.DeleteSessionRequest
+	(*DeleteSessionResponse)(nil),       // 50: office.sessioncommands.v1.DeleteSessionResponse
+	(*RestoreSessionRequest)(nil),       // 51: office.sessioncommands.v1.RestoreSessionRequest
+	(*RestoreSessionResponse)(nil),      // 52: office.sessioncommands.v1.RestoreSessionResponse
+	(*streamapi.Event)(nil),             // 53: office.sessionstream.v1.Event
+	(streamapi.ParticipantKind)(0),      // 54: office.sessionstream.v1.ParticipantKind
+	(streamapi.Modality)(0),             // 55: office.sessionstream.v1.Modality
+	(*timestamppb.Timestamp)(nil),       // 56: google.protobuf.Timestamp
+	(*streamapi.TurnEnd)(nil),           // 57: office.sessionstream.v1.TurnEnd
+	(*streamapi.SilenceLong)(nil),       // 58: office.sessionstream.v1.SilenceLong
+	(*streamapi.Addressed)(nil),         // 59: office.sessionstream.v1.Addressed
+	(*streamapi.SignedTreeHead)(nil),    // 60: office.sessionstream.v1.SignedTreeHead
 }
 var file_office_sessioncommands_v1_commands_proto_depIdxs = []int32{
-	51, // 0: office.sessioncommands.v1.CommandResult.event:type_name -> office.sessionstream.v1.Event
-	52, // 1: office.sessioncommands.v1.JoinRequest.kind:type_name -> office.sessionstream.v1.ParticipantKind
+	53, // 0: office.sessioncommands.v1.CommandResult.event:type_name -> office.sessionstream.v1.Event
+	54, // 1: office.sessioncommands.v1.JoinRequest.kind:type_name -> office.sessionstream.v1.ParticipantKind
 	1,  // 2: office.sessioncommands.v1.JoinResponse.result:type_name -> office.sessioncommands.v1.CommandResult
 	1,  // 3: office.sessioncommands.v1.LeaveResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	53, // 4: office.sessioncommands.v1.SubmitUtteranceRequest.modality:type_name -> office.sessionstream.v1.Modality
-	54, // 5: office.sessioncommands.v1.SubmitUtteranceRequest.transcribed_at:type_name -> google.protobuf.Timestamp
+	55, // 4: office.sessioncommands.v1.SubmitUtteranceRequest.modality:type_name -> office.sessionstream.v1.Modality
+	56, // 5: office.sessioncommands.v1.SubmitUtteranceRequest.transcribed_at:type_name -> google.protobuf.Timestamp
 	1,  // 6: office.sessioncommands.v1.SubmitUtteranceResponse.result:type_name -> office.sessioncommands.v1.CommandResult
 	1,  // 7: office.sessioncommands.v1.MarkOffTheRecordResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	55, // 8: office.sessioncommands.v1.SubmitSignalRequest.turn_end:type_name -> office.sessionstream.v1.TurnEnd
-	56, // 9: office.sessioncommands.v1.SubmitSignalRequest.silence_long:type_name -> office.sessionstream.v1.SilenceLong
-	57, // 10: office.sessioncommands.v1.SubmitSignalRequest.addressed:type_name -> office.sessionstream.v1.Addressed
-	1,  // 11: office.sessioncommands.v1.SubmitSignalResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	1,  // 12: office.sessioncommands.v1.PauseResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	1,  // 13: office.sessioncommands.v1.ResumeResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	1,  // 14: office.sessioncommands.v1.RaiseHandResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	1,  // 15: office.sessioncommands.v1.UpdateMinutesResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	1,  // 16: office.sessioncommands.v1.FocusArtifactResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	1,  // 17: office.sessioncommands.v1.EndSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	24, // 18: office.sessioncommands.v1.EndSessionResponse.release:type_name -> office.sessioncommands.v1.ReleaseStatus
-	0,  // 19: office.sessioncommands.v1.ReleaseStatus.state:type_name -> office.sessioncommands.v1.ReleaseState
-	54, // 20: office.sessioncommands.v1.ReleaseStatus.deadline:type_name -> google.protobuf.Timestamp
-	1,  // 21: office.sessioncommands.v1.ReleaseSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	28, // 22: office.sessioncommands.v1.ReleaseSessionResponse.quotes:type_name -> office.sessioncommands.v1.Quote
-	28, // 23: office.sessioncommands.v1.QuoteRefusal.quotes:type_name -> office.sessioncommands.v1.Quote
-	1,  // 24: office.sessioncommands.v1.ObjectToReleaseResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	24, // 25: office.sessioncommands.v1.GetReleaseResponse.status:type_name -> office.sessioncommands.v1.ReleaseStatus
-	33, // 26: office.sessioncommands.v1.GetReleaseResponse.commit:type_name -> office.sessioncommands.v1.ReleaseCommit
-	54, // 27: office.sessioncommands.v1.ReleaseCommit.time:type_name -> google.protobuf.Timestamp
-	34, // 28: office.sessioncommands.v1.ReleaseCommit.released_by:type_name -> office.sessioncommands.v1.CommitAuthor
-	34, // 29: office.sessioncommands.v1.ReleaseCommit.authors:type_name -> office.sessioncommands.v1.CommitAuthor
-	58, // 30: office.sessioncommands.v1.GetTreeHeadResponse.tree_head:type_name -> office.sessionstream.v1.SignedTreeHead
-	51, // 31: office.sessioncommands.v1.OfferLogRequest.events:type_name -> office.sessionstream.v1.Event
-	58, // 32: office.sessioncommands.v1.OfferLogRequest.tree_head:type_name -> office.sessionstream.v1.SignedTreeHead
-	58, // 33: office.sessioncommands.v1.OfferLogResponse.tree_head:type_name -> office.sessionstream.v1.SignedTreeHead
-	1,  // 34: office.sessioncommands.v1.TrimSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	1,  // 35: office.sessioncommands.v1.DeleteSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	1,  // 36: office.sessioncommands.v1.RestoreSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
-	2,  // 37: office.sessioncommands.v1.SessionCommandsService.Join:input_type -> office.sessioncommands.v1.JoinRequest
-	4,  // 38: office.sessioncommands.v1.SessionCommandsService.Leave:input_type -> office.sessioncommands.v1.LeaveRequest
-	6,  // 39: office.sessioncommands.v1.SessionCommandsService.SubmitUtterance:input_type -> office.sessioncommands.v1.SubmitUtteranceRequest
-	8,  // 40: office.sessioncommands.v1.SessionCommandsService.MarkOffTheRecord:input_type -> office.sessioncommands.v1.MarkOffTheRecordRequest
-	10, // 41: office.sessioncommands.v1.SessionCommandsService.SubmitSignal:input_type -> office.sessioncommands.v1.SubmitSignalRequest
-	12, // 42: office.sessioncommands.v1.SessionCommandsService.Pause:input_type -> office.sessioncommands.v1.PauseRequest
-	14, // 43: office.sessioncommands.v1.SessionCommandsService.Resume:input_type -> office.sessioncommands.v1.ResumeRequest
-	16, // 44: office.sessioncommands.v1.SessionCommandsService.RaiseHand:input_type -> office.sessioncommands.v1.RaiseHandRequest
-	18, // 45: office.sessioncommands.v1.SessionCommandsService.UpdateMinutes:input_type -> office.sessioncommands.v1.UpdateMinutesRequest
-	20, // 46: office.sessioncommands.v1.SessionCommandsService.FocusArtifact:input_type -> office.sessioncommands.v1.FocusArtifactRequest
-	22, // 47: office.sessioncommands.v1.SessionCommandsService.EndSession:input_type -> office.sessioncommands.v1.EndSessionRequest
-	25, // 48: office.sessioncommands.v1.SessionCommandsService.ReleaseSession:input_type -> office.sessioncommands.v1.ReleaseSessionRequest
-	29, // 49: office.sessioncommands.v1.SessionCommandsService.ObjectToRelease:input_type -> office.sessioncommands.v1.ObjectToReleaseRequest
-	45, // 50: office.sessioncommands.v1.SessionCommandsService.TrimSession:input_type -> office.sessioncommands.v1.TrimSessionRequest
-	47, // 51: office.sessioncommands.v1.SessionCommandsService.DeleteSession:input_type -> office.sessioncommands.v1.DeleteSessionRequest
-	49, // 52: office.sessioncommands.v1.SessionCommandsService.RestoreSession:input_type -> office.sessioncommands.v1.RestoreSessionRequest
-	31, // 53: office.sessioncommands.v1.SessionCommandsService.GetRelease:input_type -> office.sessioncommands.v1.GetReleaseRequest
-	35, // 54: office.sessioncommands.v1.SessionCommandsService.GetTreeHead:input_type -> office.sessioncommands.v1.GetTreeHeadRequest
-	37, // 55: office.sessioncommands.v1.SessionCommandsService.GetConsistencyProof:input_type -> office.sessioncommands.v1.GetConsistencyProofRequest
-	39, // 56: office.sessioncommands.v1.SessionCommandsService.GetInclusionProof:input_type -> office.sessioncommands.v1.GetInclusionProofRequest
-	41, // 57: office.sessioncommands.v1.SessionCommandsService.GetHubKey:input_type -> office.sessioncommands.v1.GetHubKeyRequest
-	43, // 58: office.sessioncommands.v1.SessionCommandsService.OfferLog:input_type -> office.sessioncommands.v1.OfferLogRequest
-	3,  // 59: office.sessioncommands.v1.SessionCommandsService.Join:output_type -> office.sessioncommands.v1.JoinResponse
-	5,  // 60: office.sessioncommands.v1.SessionCommandsService.Leave:output_type -> office.sessioncommands.v1.LeaveResponse
-	7,  // 61: office.sessioncommands.v1.SessionCommandsService.SubmitUtterance:output_type -> office.sessioncommands.v1.SubmitUtteranceResponse
-	9,  // 62: office.sessioncommands.v1.SessionCommandsService.MarkOffTheRecord:output_type -> office.sessioncommands.v1.MarkOffTheRecordResponse
-	11, // 63: office.sessioncommands.v1.SessionCommandsService.SubmitSignal:output_type -> office.sessioncommands.v1.SubmitSignalResponse
-	13, // 64: office.sessioncommands.v1.SessionCommandsService.Pause:output_type -> office.sessioncommands.v1.PauseResponse
-	15, // 65: office.sessioncommands.v1.SessionCommandsService.Resume:output_type -> office.sessioncommands.v1.ResumeResponse
-	17, // 66: office.sessioncommands.v1.SessionCommandsService.RaiseHand:output_type -> office.sessioncommands.v1.RaiseHandResponse
-	19, // 67: office.sessioncommands.v1.SessionCommandsService.UpdateMinutes:output_type -> office.sessioncommands.v1.UpdateMinutesResponse
-	21, // 68: office.sessioncommands.v1.SessionCommandsService.FocusArtifact:output_type -> office.sessioncommands.v1.FocusArtifactResponse
-	23, // 69: office.sessioncommands.v1.SessionCommandsService.EndSession:output_type -> office.sessioncommands.v1.EndSessionResponse
-	26, // 70: office.sessioncommands.v1.SessionCommandsService.ReleaseSession:output_type -> office.sessioncommands.v1.ReleaseSessionResponse
-	30, // 71: office.sessioncommands.v1.SessionCommandsService.ObjectToRelease:output_type -> office.sessioncommands.v1.ObjectToReleaseResponse
-	46, // 72: office.sessioncommands.v1.SessionCommandsService.TrimSession:output_type -> office.sessioncommands.v1.TrimSessionResponse
-	48, // 73: office.sessioncommands.v1.SessionCommandsService.DeleteSession:output_type -> office.sessioncommands.v1.DeleteSessionResponse
-	50, // 74: office.sessioncommands.v1.SessionCommandsService.RestoreSession:output_type -> office.sessioncommands.v1.RestoreSessionResponse
-	32, // 75: office.sessioncommands.v1.SessionCommandsService.GetRelease:output_type -> office.sessioncommands.v1.GetReleaseResponse
-	36, // 76: office.sessioncommands.v1.SessionCommandsService.GetTreeHead:output_type -> office.sessioncommands.v1.GetTreeHeadResponse
-	38, // 77: office.sessioncommands.v1.SessionCommandsService.GetConsistencyProof:output_type -> office.sessioncommands.v1.GetConsistencyProofResponse
-	40, // 78: office.sessioncommands.v1.SessionCommandsService.GetInclusionProof:output_type -> office.sessioncommands.v1.GetInclusionProofResponse
-	42, // 79: office.sessioncommands.v1.SessionCommandsService.GetHubKey:output_type -> office.sessioncommands.v1.GetHubKeyResponse
-	44, // 80: office.sessioncommands.v1.SessionCommandsService.OfferLog:output_type -> office.sessioncommands.v1.OfferLogResponse
-	59, // [59:81] is the sub-list for method output_type
-	37, // [37:59] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	1,  // 8: office.sessioncommands.v1.CorrectUtteranceResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	57, // 9: office.sessioncommands.v1.SubmitSignalRequest.turn_end:type_name -> office.sessionstream.v1.TurnEnd
+	58, // 10: office.sessioncommands.v1.SubmitSignalRequest.silence_long:type_name -> office.sessionstream.v1.SilenceLong
+	59, // 11: office.sessioncommands.v1.SubmitSignalRequest.addressed:type_name -> office.sessionstream.v1.Addressed
+	1,  // 12: office.sessioncommands.v1.SubmitSignalResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	1,  // 13: office.sessioncommands.v1.PauseResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	1,  // 14: office.sessioncommands.v1.ResumeResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	1,  // 15: office.sessioncommands.v1.RaiseHandResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	1,  // 16: office.sessioncommands.v1.UpdateMinutesResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	1,  // 17: office.sessioncommands.v1.FocusArtifactResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	1,  // 18: office.sessioncommands.v1.EndSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	26, // 19: office.sessioncommands.v1.EndSessionResponse.release:type_name -> office.sessioncommands.v1.ReleaseStatus
+	0,  // 20: office.sessioncommands.v1.ReleaseStatus.state:type_name -> office.sessioncommands.v1.ReleaseState
+	56, // 21: office.sessioncommands.v1.ReleaseStatus.deadline:type_name -> google.protobuf.Timestamp
+	1,  // 22: office.sessioncommands.v1.ReleaseSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	30, // 23: office.sessioncommands.v1.ReleaseSessionResponse.quotes:type_name -> office.sessioncommands.v1.Quote
+	30, // 24: office.sessioncommands.v1.QuoteRefusal.quotes:type_name -> office.sessioncommands.v1.Quote
+	1,  // 25: office.sessioncommands.v1.ObjectToReleaseResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	26, // 26: office.sessioncommands.v1.GetReleaseResponse.status:type_name -> office.sessioncommands.v1.ReleaseStatus
+	35, // 27: office.sessioncommands.v1.GetReleaseResponse.commit:type_name -> office.sessioncommands.v1.ReleaseCommit
+	56, // 28: office.sessioncommands.v1.ReleaseCommit.time:type_name -> google.protobuf.Timestamp
+	36, // 29: office.sessioncommands.v1.ReleaseCommit.released_by:type_name -> office.sessioncommands.v1.CommitAuthor
+	36, // 30: office.sessioncommands.v1.ReleaseCommit.authors:type_name -> office.sessioncommands.v1.CommitAuthor
+	60, // 31: office.sessioncommands.v1.GetTreeHeadResponse.tree_head:type_name -> office.sessionstream.v1.SignedTreeHead
+	53, // 32: office.sessioncommands.v1.OfferLogRequest.events:type_name -> office.sessionstream.v1.Event
+	60, // 33: office.sessioncommands.v1.OfferLogRequest.tree_head:type_name -> office.sessionstream.v1.SignedTreeHead
+	60, // 34: office.sessioncommands.v1.OfferLogResponse.tree_head:type_name -> office.sessionstream.v1.SignedTreeHead
+	1,  // 35: office.sessioncommands.v1.TrimSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	1,  // 36: office.sessioncommands.v1.DeleteSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	1,  // 37: office.sessioncommands.v1.RestoreSessionResponse.result:type_name -> office.sessioncommands.v1.CommandResult
+	2,  // 38: office.sessioncommands.v1.SessionCommandsService.Join:input_type -> office.sessioncommands.v1.JoinRequest
+	4,  // 39: office.sessioncommands.v1.SessionCommandsService.Leave:input_type -> office.sessioncommands.v1.LeaveRequest
+	6,  // 40: office.sessioncommands.v1.SessionCommandsService.SubmitUtterance:input_type -> office.sessioncommands.v1.SubmitUtteranceRequest
+	8,  // 41: office.sessioncommands.v1.SessionCommandsService.MarkOffTheRecord:input_type -> office.sessioncommands.v1.MarkOffTheRecordRequest
+	10, // 42: office.sessioncommands.v1.SessionCommandsService.CorrectUtterance:input_type -> office.sessioncommands.v1.CorrectUtteranceRequest
+	12, // 43: office.sessioncommands.v1.SessionCommandsService.SubmitSignal:input_type -> office.sessioncommands.v1.SubmitSignalRequest
+	14, // 44: office.sessioncommands.v1.SessionCommandsService.Pause:input_type -> office.sessioncommands.v1.PauseRequest
+	16, // 45: office.sessioncommands.v1.SessionCommandsService.Resume:input_type -> office.sessioncommands.v1.ResumeRequest
+	18, // 46: office.sessioncommands.v1.SessionCommandsService.RaiseHand:input_type -> office.sessioncommands.v1.RaiseHandRequest
+	20, // 47: office.sessioncommands.v1.SessionCommandsService.UpdateMinutes:input_type -> office.sessioncommands.v1.UpdateMinutesRequest
+	22, // 48: office.sessioncommands.v1.SessionCommandsService.FocusArtifact:input_type -> office.sessioncommands.v1.FocusArtifactRequest
+	24, // 49: office.sessioncommands.v1.SessionCommandsService.EndSession:input_type -> office.sessioncommands.v1.EndSessionRequest
+	27, // 50: office.sessioncommands.v1.SessionCommandsService.ReleaseSession:input_type -> office.sessioncommands.v1.ReleaseSessionRequest
+	31, // 51: office.sessioncommands.v1.SessionCommandsService.ObjectToRelease:input_type -> office.sessioncommands.v1.ObjectToReleaseRequest
+	47, // 52: office.sessioncommands.v1.SessionCommandsService.TrimSession:input_type -> office.sessioncommands.v1.TrimSessionRequest
+	49, // 53: office.sessioncommands.v1.SessionCommandsService.DeleteSession:input_type -> office.sessioncommands.v1.DeleteSessionRequest
+	51, // 54: office.sessioncommands.v1.SessionCommandsService.RestoreSession:input_type -> office.sessioncommands.v1.RestoreSessionRequest
+	33, // 55: office.sessioncommands.v1.SessionCommandsService.GetRelease:input_type -> office.sessioncommands.v1.GetReleaseRequest
+	37, // 56: office.sessioncommands.v1.SessionCommandsService.GetTreeHead:input_type -> office.sessioncommands.v1.GetTreeHeadRequest
+	39, // 57: office.sessioncommands.v1.SessionCommandsService.GetConsistencyProof:input_type -> office.sessioncommands.v1.GetConsistencyProofRequest
+	41, // 58: office.sessioncommands.v1.SessionCommandsService.GetInclusionProof:input_type -> office.sessioncommands.v1.GetInclusionProofRequest
+	43, // 59: office.sessioncommands.v1.SessionCommandsService.GetHubKey:input_type -> office.sessioncommands.v1.GetHubKeyRequest
+	45, // 60: office.sessioncommands.v1.SessionCommandsService.OfferLog:input_type -> office.sessioncommands.v1.OfferLogRequest
+	3,  // 61: office.sessioncommands.v1.SessionCommandsService.Join:output_type -> office.sessioncommands.v1.JoinResponse
+	5,  // 62: office.sessioncommands.v1.SessionCommandsService.Leave:output_type -> office.sessioncommands.v1.LeaveResponse
+	7,  // 63: office.sessioncommands.v1.SessionCommandsService.SubmitUtterance:output_type -> office.sessioncommands.v1.SubmitUtteranceResponse
+	9,  // 64: office.sessioncommands.v1.SessionCommandsService.MarkOffTheRecord:output_type -> office.sessioncommands.v1.MarkOffTheRecordResponse
+	11, // 65: office.sessioncommands.v1.SessionCommandsService.CorrectUtterance:output_type -> office.sessioncommands.v1.CorrectUtteranceResponse
+	13, // 66: office.sessioncommands.v1.SessionCommandsService.SubmitSignal:output_type -> office.sessioncommands.v1.SubmitSignalResponse
+	15, // 67: office.sessioncommands.v1.SessionCommandsService.Pause:output_type -> office.sessioncommands.v1.PauseResponse
+	17, // 68: office.sessioncommands.v1.SessionCommandsService.Resume:output_type -> office.sessioncommands.v1.ResumeResponse
+	19, // 69: office.sessioncommands.v1.SessionCommandsService.RaiseHand:output_type -> office.sessioncommands.v1.RaiseHandResponse
+	21, // 70: office.sessioncommands.v1.SessionCommandsService.UpdateMinutes:output_type -> office.sessioncommands.v1.UpdateMinutesResponse
+	23, // 71: office.sessioncommands.v1.SessionCommandsService.FocusArtifact:output_type -> office.sessioncommands.v1.FocusArtifactResponse
+	25, // 72: office.sessioncommands.v1.SessionCommandsService.EndSession:output_type -> office.sessioncommands.v1.EndSessionResponse
+	28, // 73: office.sessioncommands.v1.SessionCommandsService.ReleaseSession:output_type -> office.sessioncommands.v1.ReleaseSessionResponse
+	32, // 74: office.sessioncommands.v1.SessionCommandsService.ObjectToRelease:output_type -> office.sessioncommands.v1.ObjectToReleaseResponse
+	48, // 75: office.sessioncommands.v1.SessionCommandsService.TrimSession:output_type -> office.sessioncommands.v1.TrimSessionResponse
+	50, // 76: office.sessioncommands.v1.SessionCommandsService.DeleteSession:output_type -> office.sessioncommands.v1.DeleteSessionResponse
+	52, // 77: office.sessioncommands.v1.SessionCommandsService.RestoreSession:output_type -> office.sessioncommands.v1.RestoreSessionResponse
+	34, // 78: office.sessioncommands.v1.SessionCommandsService.GetRelease:output_type -> office.sessioncommands.v1.GetReleaseResponse
+	38, // 79: office.sessioncommands.v1.SessionCommandsService.GetTreeHead:output_type -> office.sessioncommands.v1.GetTreeHeadResponse
+	40, // 80: office.sessioncommands.v1.SessionCommandsService.GetConsistencyProof:output_type -> office.sessioncommands.v1.GetConsistencyProofResponse
+	42, // 81: office.sessioncommands.v1.SessionCommandsService.GetInclusionProof:output_type -> office.sessioncommands.v1.GetInclusionProofResponse
+	44, // 82: office.sessioncommands.v1.SessionCommandsService.GetHubKey:output_type -> office.sessioncommands.v1.GetHubKeyResponse
+	46, // 83: office.sessioncommands.v1.SessionCommandsService.OfferLog:output_type -> office.sessioncommands.v1.OfferLogResponse
+	61, // [61:84] is the sub-list for method output_type
+	38, // [38:61] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_office_sessioncommands_v1_commands_proto_init() }
@@ -3440,7 +3580,7 @@ func file_office_sessioncommands_v1_commands_proto_init() {
 	if File_office_sessioncommands_v1_commands_proto != nil {
 		return
 	}
-	file_office_sessioncommands_v1_commands_proto_msgTypes[9].OneofWrappers = []any{
+	file_office_sessioncommands_v1_commands_proto_msgTypes[11].OneofWrappers = []any{
 		(*SubmitSignalRequest_TurnEnd)(nil),
 		(*SubmitSignalRequest_SilenceLong)(nil),
 		(*SubmitSignalRequest_Addressed)(nil),
@@ -3451,7 +3591,7 @@ func file_office_sessioncommands_v1_commands_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_office_sessioncommands_v1_commands_proto_rawDesc), len(file_office_sessioncommands_v1_commands_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   50,
+			NumMessages:   52,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
