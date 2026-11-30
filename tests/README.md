@@ -146,8 +146,8 @@ through its interfaces:
   (`dec-session-schema`) with the stored sessions of the schema guard: the first write migrates an
   ended session with one `session.migrated` event per step, a read does not; delete, restore and
   trim work after it; the copy verifies; a peer with the old tree head follows the step; nothing
-  migrates twice. A session that was still running is ended by the hub first, after the copy of a
-  peer was taken.
+  migrates twice. A session that still has participants in it is ended by the hub first, after
+  the copy of a peer was taken; a session without participants in it migrates and goes on.
   `tests/e2e/restore_test.go` does the same with two CLI participants and their replicators:
   the hub restores 4 events from the archive, a replicator fills in 5 to 7, and both local logs,
   the hub and the archive end with every event exactly once.

@@ -76,12 +76,14 @@
 //     session.migrated event per step, with the tree head of the log before it, signed with the
 //     old schema; every later head has the new schema. The stored events stay as they are. A read
 //     never migrates, and a repeated command_id still returns its stored event. A session that
-//     was still running is ended by the hub first (session.ended with HubEndCommandID), so the
-//     command that caused it fails with FailedPrecondition; such a session without humans is
-//     released at its deadline. While the hub restores such a session, OfferLog takes a copy with
-//     a tree head of the old schema; every other copy of another schema than the one of its
-//     session fails with FailedPrecondition. A session of a schema without steps takes no write:
-//     every new command fails with FailedPrecondition, and the hub does not wait for its peers.
+//     has not ended and has a participant in it is ended by the hub first (session.ended with
+//     HubEndCommandID), so the command that caused it fails with FailedPrecondition; such a
+//     session without humans is released at its deadline. A session that has not ended and has
+//     no participant in it, such as an imported conversation, migrates and goes on. While the
+//     hub restores a session of an older schema, OfferLog takes a copy with a tree head of that
+//     schema; every other copy of another schema than the one of its session fails with
+//     FailedPrecondition. A session of a schema without steps takes no write: every new command
+//     fails with FailedPrecondition, and the hub does not wait for its peers.
 //   - Import (dec-session-import, import.go): the Service also realizes the session import
 //     (if-session-import). A page is checked as a whole, then written as ordinary events with the
 //     command ID of the page: session.imported first, participant.joined with imported set and the

@@ -906,10 +906,12 @@ addresses: risk-forged-copy, qg-confidentiality
 depends on the version of the session contract. A client with another version could compute
 other leaves and reject a correct copy. Every change of the schema leaves sessions of the old
 schema behind. If the hub only reads them, they cannot be deleted, trimmed or corrected any more,
-and code for old schemas piles up. **Decision:** A running session has one schema, the version of
-the session contract it was started with, and never changes it. The session records its schema. A
-hub with another schema does not continue a running session of an older schema. An ended session
-of an older schema moves to the schema of the hub by a migration: the hub appends one event that
+and code for old schemas piles up. **Decision:** A session has one schema, the version of
+the session contract it was started with, and keeps it while a participant is in it, because the
+participants follow it with that schema. The session records its schema. A hub with another
+schema does not continue such a session. A session of an older schema that nobody follows moves
+to the schema of the hub by a migration: an ended session, and a session without a participant in
+it, such as an imported conversation. The hub appends one event that
 names the old schema and the size of the log, and signs every later head with the new schema. The
 migration does not rewrite events. It needs the leaf of every stored event to stay the same, so a
 change of the schema keeps the leaves of stored events; a change that cannot keep them carries the
@@ -919,15 +921,17 @@ schema ships its migration, as one step from the schema before it; a session tha
 schemas behind takes every step, with one event per step. A migration runs when something writes
 to the session for the first time after the update; reading a session does not migrate it. A
 released session migrates like any other: the event changes nothing that was released. A session
-of the old schema that was still running does not go on: the hub first takes the copies of its
-peers, as after every restart (`dec-restore-from-peers`), then ends the session and migrates it.
+of the old schema that still has a participant in it does not go on: the hub first takes the
+copies of its peers, as after every restart (`dec-restore-from-peers`), then ends the session and
+migrates it. A session without a participant in it migrates and goes on, so the importer of a
+conversation can still extend it.
 The migration event carries the last tree head of the old schema, signed by the hub. A session is
 verified with the schema of each stretch of its log: a verifier that holds a head of the old
 schema follows the migration events from that head to the new one, and accepts a change of the
 schema only there. **Consequences:** Copies and archived sessions stay verifiable after
 an update of the contract, and old sessions stay deletable, trimmable and open for minutes. An
-update of the hub ends every running session of the old schema, also an imported conversation
-that its importer wanted to extend. Every change of the
+update of the hub ends every session of the old schema that still has a participant in it. Every
+change of the
 schema costs a migration and its test. The migration event is a new event, so it belongs to a
 schema revision itself. Each migration writes its events and one archive commit per session, when
 the session is first written. The code of a step is removed when the maintainer says that no

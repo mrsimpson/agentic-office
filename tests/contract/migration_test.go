@@ -295,8 +295,8 @@ var runningDir = filepath.Join(schemaDir, "office.sessionstream.v1", "2")
 
 const runningEvents = 5
 
-// A session of an older schema that was still running does not go on: with the first write, the
-// hub ends it and migrates it. The command itself fails, because the session has ended. After
+// A session of an older schema that still has participants in it does not go on: with the first
+// write, the hub ends it and migrates it. The command itself fails, because the session has ended. After
 // that the session is an ended session of the schema of the hub.
 func TestMigrationEndsARunningSession(t *testing.T) {
 	t.Parallel()
@@ -425,6 +425,58 @@ func TestMigrationKeepsTheMinutesChangeable(t *testing.T) {
 	evs := m.events()
 	if len(evs) != n+2 || evs[n].GetType() != events.SessionMigrated || evs[n+1].GetType() != events.ArtifactCreated {
 		t.Fatalf("after a new document: %d events, want the %d stored ones, session.migrated and artifact.created", len(evs), n)
+	}
+	if err := merkle.VerifyEvents(evs, m.head(0), hubKey(t, m.reader.Commands)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A session of an older schema that has not ended and has no participant in it migrates and goes
+// on: nobody follows it with the old schema. Here everyone left; the same holds for an imported
+// conversation, whose speakers are not participants. The session ran on this hub; the test only
+// signs its stored tree head with the schema before the one of the hub.
+func TestMigrationKeepsASessionWithoutParticipantsRunning(t *testing.T) {
+	t.Parallel()
+	previous := ""
+	for _, m := range sessionstreamv1.Migrations {
+		if m.To == sessionstreamv1.Schema {
+			previous = m.From
+		}
+	}
+	m := newMeetingArgs(t, "-archive-interval", "1h")
+	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
+	m.say(ada, "Before the update.")
+	if _, err := m.s(ada).Leave(m.ctx(), &sessioncommandsv1.LeaveRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID(), ParticipantId: ada}); err != nil {
+		t.Fatal(err)
+	}
+	if code, err := m.srv.Stop(10 * time.Second); err != nil || code != 0 {
+		t.Fatalf("stop: exit %d, %v", code, err)
+	}
+	repo := m.srv.SessionLogsDir()
+	c := contracttest.SessionCommits(t, repo, m.sid)
+	stored := contracttest.ReadArchivedSession(t, repo, m.sid, c[len(c)-1])
+	head, err := logfile.MarshalTreeHead(resign(stored.Head, previous, signingKey(t, m.srv)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	contracttest.Edit(t, repo, "Test: a session of schema "+previous, func(work string) {
+		contracttest.WriteFile(t, work, contracttest.ArchivedSessionDir(m.sid)+"/tree-head.yaml", string(head))
+	})
+	m.start(nil, "-archive-interval", "1h")
+	m.reader = m.srv.WithKey(t, m.reader.Key)
+
+	if _, err := m.a(ada).Commands.Join(m.ctx(), &sessioncommandsv1.JoinRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID()}); err != nil {
+		t.Fatalf("join a session of an older schema without participants: %v", err)
+	}
+	m.say(ada, "After the update.")
+	evs := m.events()
+	n := len(stored.Events)
+	if len(evs) != n+3 || evs[n].GetType() != events.SessionMigrated || evs[n+1].GetType() != events.ParticipantJoined ||
+		evs[n+2].GetType() != events.UtteranceFinal {
+		t.Fatalf("%d events, want the %d stored ones, session.migrated, the join and the utterance", len(evs), n)
+	}
+	if h := m.head(0); h.GetSchema() != sessionstreamv1.Schema {
+		t.Fatalf("head has schema %q", h.GetSchema())
 	}
 	if err := merkle.VerifyEvents(evs, m.head(0), hubKey(t, m.reader.Commands)); err != nil {
 		t.Fatal(err)

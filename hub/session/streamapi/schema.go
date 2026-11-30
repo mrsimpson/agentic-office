@@ -1,9 +1,10 @@
 package sessionstreamv1
 
 // Schema is the schema of the session contract that this code implements (dec-session-schema).
-// A running session belongs to exactly one schema: the one it was started with. Its signed tree
-// heads carry the schema (SignedTreeHead.schema), and the signature covers it. An ended session
-// of an older schema moves to this schema with one session.migrated event per step (Migrations).
+// A session belongs to one schema while participants are in it: the one it was started with. Its
+// signed tree heads carry the schema (SignedTreeHead.schema), and the signature covers it. A
+// session of an older schema that nobody follows moves to this schema with one session.migrated
+// event per step (Migrations).
 //
 // The form is "<Protobuf package>/<revision>". Increase the revision with every change of the
 // events, of their encoding or of their stored line (package logfile), for example a new field in

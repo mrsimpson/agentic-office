@@ -1732,7 +1732,8 @@ func (x *ImportCompleted) GetUtterances() uint32 {
 	return 0
 }
 
-// SessionMigrated moves an ended session to a newer schema (dec-session-schema). The hub appends
+// SessionMigrated moves a session that nobody follows to a newer schema (dec-session-schema): an
+// ended session, or one without a participant in it. The hub appends
 // it; the event has no actor. The events before it stay as they are: a migration never rewrites
 // an event, and the leaves of the events before it do not change. The hub signs every tree head
 // after this event with schema. A session that is several schemas behind gets one event per step.
@@ -1800,8 +1801,8 @@ type SignedTreeHead struct {
 	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// schema is the schema of the session (dec-session-schema): the version of the session contract
 	// the session was started with, for example "office.sessionstream.v1/2". A running session keeps
-	// its schema. A hub with a newer schema does not continue it; it migrates the ended session
-	// (SessionMigrated), and the heads after the migration carry the new schema. A verifier checks
+	// its schema while a participant is in it. A hub with a newer schema migrates the session once
+	// nobody follows it (SessionMigrated), and the heads after the migration carry the new schema. A verifier checks
 	// a head only with its own schema. The Go constant is Schema in this package.
 	Schema string `protobuf:"bytes,6,opt,name=schema,proto3" json:"schema,omitempty"`
 	// tree_size is the number of events in the tree. The last event in the tree has this ID.

@@ -19,7 +19,7 @@
 //   - A session belongs to one schema (dec-session-schema, sessionstreamv1.Schema). The leaves depend on
 //     the encoding of the events, so this code checks only logs of the schema it knows: every
 //     check of a tree head fails with ErrSchema for a head of another schema.
-//   - An ended session of an older schema moves to the schema of the hub with session.migrated
+//   - A session of an older schema that nobody follows moves to the schema of the hub with session.migrated
 //     events, one per step (sessionstreamv1.Migrations). A migration keeps the events and their
 //     leaves. The event carries the tree head of the log before it, signed with the old schema.
 //     VerifyEvents checks every such event of a copy. VerifyMigratedConsistency follows the events

@@ -209,6 +209,17 @@ type participant struct {
 	paused bool
 }
 
+// hasPresent reports whether a participant is in the session now: it joined and has not left.
+// The speakers of an imported conversation never count.
+func (st *state) hasPresent() bool {
+	for _, p := range st.participants {
+		if !p.left && !p.imported() {
+			return true
+		}
+	}
+	return false
+}
+
 // imported reports whether p is a speaker of an imported conversation. p may be nil.
 func (p *participant) imported() bool {
 	return p != nil && p.joined.GetParticipantJoined().GetImported()
@@ -333,7 +344,7 @@ func newState(schema string) *state {
 }
 
 // HubEndCommandID is the command ID of session.ended when the hub ends a session of an older
-// schema that was still running when the hub got its schema (dec-session-schema).
+// schema that still had participants in it when the hub got its schema (dec-session-schema).
 const HubEndCommandID = "office/end"
 
 // HubMigrateCommandPrefix starts the command ID of session.migrated; the schema that the step
@@ -344,8 +355,10 @@ const HubMigrateCommandPrefix = "office/migrate/"
 // (dec-session-schema). It appends one session.migrated event per step
 // (sessionstreamv1.Migrations); each carries the tree head of the log before it, signed with the
 // old schema, and every later head has the new schema. The events of the session stay as they
-// are. A session that was still running is ended by the hub first: no client of the old schema
-// may continue it. A session of a schema without steps fails: the hub serves its log but never
+// are. A session with a participant in it is ended by the hub first: the client of that
+// participant follows the session with the old schema and could not check the heads that follow.
+// A session without a participant in it, such as an imported conversation, has no follower; it
+// migrates and goes on. A session of a schema without steps fails: the hub serves its log but never
 // writes to it. A read never migrates. A session of the schema of the hub is left alone, so a
 // repeated call does nothing. The caller holds st.mu and writes the session to the archive.
 func (s *Service) migrate(ctx context.Context, sid string, st *state) error {
@@ -356,7 +369,7 @@ func (s *Service) migrate(ctx context.Context, sid string, st *state) error {
 		return precondition(schemaMismatch(st.schema))
 	}
 	from := st.schema
-	if !st.ended {
+	if !st.ended && st.hasPresent() {
 		end := &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: HubEndCommandID}
 		if err := s.storeMinutes(ctx, st, end); err != nil {
 			return err
@@ -369,7 +382,7 @@ func (s *Service) migrate(ctx context.Context, sid string, st *state) error {
 		if err := s.appendEvent(sid, st, ev); err != nil {
 			return err
 		}
-		s.logf("session %q: ended by the hub: it was running with schema %q", sid, from)
+		s.logf("session %q: ended by the hub: it was running with schema %q and had participants in it", sid, from)
 	}
 	for st.schema != sessionstreamv1.Schema {
 		next, _ := sessionstreamv1.NextSchema(st.schema)
