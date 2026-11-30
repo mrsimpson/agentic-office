@@ -164,11 +164,14 @@ func (c *hubClient) command(ctx context.Context, call func(pid, cmdID string) (*
 }
 
 // Leave removes the participant from the session and deletes its join state. The replicator
-// stops by itself when it has written the participant.left event.
-func (c *hubClient) Leave(ctx context.Context, sessionID string) (*sessioncommandsv1.CommandResult, error) {
-	res, err := c.command(ctx, func(pid, id string) (*sessioncommandsv1.CommandResult, error) {
-		r, err := c.commands.Leave(ctx, &sessioncommandsv1.LeaveRequest{SessionId: sessionID, CommandId: id, ParticipantId: pid})
-		return r.GetResult(), err
+// stops by itself when it has written the participant.left event. The answer says whether the
+// leave ended the session: the participant was the last human member in it
+// (dec-end-with-last-member).
+func (c *hubClient) Leave(ctx context.Context, sessionID string) (*sessioncommandsv1.LeaveResponse, error) {
+	var res *sessioncommandsv1.LeaveResponse
+	_, err := c.command(ctx, func(pid, id string) (r *sessioncommandsv1.CommandResult, err error) {
+		res, err = c.commands.Leave(ctx, &sessioncommandsv1.LeaveRequest{SessionId: sessionID, CommandId: id, ParticipantId: pid})
+		return res.GetResult(), err
 	})
 	if err != nil {
 		return nil, err

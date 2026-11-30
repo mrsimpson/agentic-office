@@ -199,6 +199,21 @@ func (p *participant) humanMember() bool {
 	return j.GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN && !j.GetGuest() && !j.GetImported()
 }
 
+// lastHumanMember reports whether the participant is a human member who is in the session, and no
+// other human member is in it. Guests, agents and imported speakers do not count
+// (dec-end-with-last-member). The caller holds st.mu.
+func (st *state) lastHumanMember(pid string) bool {
+	if !st.inSession(pid).humanMember() {
+		return false
+	}
+	for id, pt := range st.participants {
+		if id != pid && !pt.left && pt.humanMember() {
+			return false
+		}
+	}
+	return true
+}
+
 // checkGuest is the check of every call of a guest (dec-guest-access): the session of the token,
 // the end of the session, the admission and the removal. The caller holds st.mu.
 func (s *Service) checkGuest(sid string, c Caller, st *state) error {

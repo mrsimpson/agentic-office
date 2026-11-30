@@ -161,6 +161,9 @@ type state struct {
 	lastID  uint32
 	ended   bool
 	endedID uint32 // the ID of session.ended
+	// endedByHub is set when session.ended has no actor: the hub ended the session when its last
+	// human member left (dec-end-with-last-member).
+	endedByHub bool
 	// The release (concept-session-release): released is set by session.released, releasedBy is
 	// its actor (empty: the hub); held is set by release.objected.
 	released   bool
@@ -267,7 +270,7 @@ func (st *state) apply(ev *sessionstreamv1.Event) error {
 	case *sessionstreamv1.Event_MinutesUpdated:
 		st.minutes = ev
 	case *sessionstreamv1.Event_SessionEnded:
-		st.ended, st.endedID = true, ev.GetId()
+		st.ended, st.endedID, st.endedByHub = true, ev.GetId(), ev.GetActorParticipantId() == ""
 	case *sessionstreamv1.Event_SessionReleased:
 		st.released, st.releasedBy, st.held = true, ev.GetActorParticipantId(), false
 	case *sessionstreamv1.Event_ReleaseObjected:
@@ -434,6 +437,9 @@ type command struct {
 	// send: a typed remark (dec-stage-input).
 	stageInput bool
 	build      func(st *state, c Caller) (*sessionstreamv1.Event, error)
+	// then, if set, runs after the event of the command is in the log. An event that it returns
+	// follows as an event of the hub itself: it has no command ID and no actor.
+	then func(st *state) *sessionstreamv1.Event
 }
 
 // run carries out a command once (dec-idempotent-commands).
@@ -579,6 +585,14 @@ func (s *Service) runLocked(ctx context.Context, c command, isJoin bool) (*sessi
 	if err := s.appendEvent(c.sessionID, st, ev); err != nil {
 		return nil, false, err
 	}
+	if c.then != nil {
+		if next := c.then(st); next != nil {
+			next.SessionId = c.sessionID
+			if err := s.appendEvent(c.sessionID, st, next); err != nil {
+				return nil, false, err
+			}
+		}
+	}
 	return &sessioncommandsv1.CommandResult{Event: ev}, st.ended, nil
 }
 
@@ -703,19 +717,52 @@ func (s *Service) Join(ctx context.Context, req *sessioncommandsv1.JoinRequest) 
 	}, nil
 }
 
+// Leave appends participant.left. When the participant is the last human member in the session,
+// the meeting session then ends the session itself (dec-end-with-last-member): it stores the
+// minutes and writes the deadline of the release as EndSession does, and appends session.ended as
+// an event of the hub, without an actor. No human releases in the same step, so the grace period
+// of the release starts. Guests and agents do not count: the session ends whatever they do. A
+// member whose connection drops without a leave is still in the session.
 func (s *Service) Leave(ctx context.Context, req *sessioncommandsv1.LeaveRequest) (*sessioncommandsv1.LeaveResponse, error) {
+	sid, pid := req.GetSessionId(), req.GetParticipantId()
+	last := false
 	res, err := s.run(ctx, command{
-		sessionID: req.GetSessionId(), commandID: req.GetCommandId(), participantID: req.GetParticipantId(),
+		sessionID: sid, commandID: req.GetCommandId(), participantID: pid,
 		types: []string{events.ParticipantLeft},
-		build: func(*state, Caller) (*sessionstreamv1.Event, error) {
+		build: func(st *state, _ Caller) (*sessionstreamv1.Event, error) {
+			if last = st.lastHumanMember(pid); last {
+				// What can fail comes before the leave is in the log, so a repeated leave ends the
+				// session too. The minutes are stored once for this command.
+				if err := s.storeMinutes(ctx, st, sid, req.GetCommandId()); err != nil {
+					return nil, err
+				}
+				if err := s.setDeadline(ctx, sid, st); err != nil {
+					return nil, err
+				}
+			}
 			return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_ParticipantLeft{
-				ParticipantLeft: &sessionstreamv1.ParticipantLeft{ParticipantId: req.GetParticipantId()}}}, nil
+				ParticipantLeft: &sessionstreamv1.ParticipantLeft{ParticipantId: pid}}}, nil
+		},
+		then: func(st *state) *sessionstreamv1.Event {
+			if !last {
+				return nil
+			}
+			// The head of the log before session.ended (dec-merkle-log).
+			return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_SessionEnded{SessionEnded: &sessionstreamv1.SessionEnded{
+				TreeHead: s.signedHead(sid, st)}}}
 		},
 	}, false)
 	if err != nil {
 		return nil, err
 	}
-	return &sessioncommandsv1.LeaveResponse{Result: res}, nil
+	out := &sessioncommandsv1.LeaveResponse{Result: res}
+	// The session ended with this leave when session.ended follows it directly, as an event of
+	// the hub. This also holds for a repeated leave.
+	if st, err := s.lock(sid); err == nil {
+		out.SessionEnded = st.ended && st.endedByHub && st.endedID == res.GetEvent().GetId()+1
+		st.mu.Unlock()
+	}
+	return out, nil
 }
 
 func (s *Service) SubmitUtterance(ctx context.Context, req *sessioncommandsv1.SubmitUtteranceRequest) (*sessioncommandsv1.SubmitUtteranceResponse, error) {
@@ -963,7 +1010,7 @@ func (s *Service) EndSession(ctx context.Context, req *sessioncommandsv1.EndSess
 		sessionID: req.GetSessionId(), commandID: req.GetCommandId(), participantID: req.GetParticipantId(),
 		types: []string{events.SessionEnded},
 		build: func(st *state, _ Caller) (*sessionstreamv1.Event, error) {
-			if err := s.storeMinutes(ctx, st, req); err != nil {
+			if err := s.storeMinutes(ctx, st, req.GetSessionId(), req.GetCommandId()); err != nil {
 				return nil, err
 			}
 			// The deadline of the release goes into the staging area once, now
@@ -989,8 +1036,9 @@ func (s *Service) EndSession(ctx context.Context, req *sessioncommandsv1.EndSess
 	return &sessioncommandsv1.EndSessionResponse{Result: res, Release: rs}, nil
 }
 
-// storeMinutes stores the last minutes of the session. The caller holds st.mu.
-func (s *Service) storeMinutes(ctx context.Context, st *state, req *sessioncommandsv1.EndSessionRequest) error {
+// storeMinutes stores the last minutes of the session for the command that ends it. The caller
+// holds st.mu.
+func (s *Service) storeMinutes(ctx context.Context, st *state, sessionID, commandID string) error {
 	if s.minutes == nil || st.minutes == nil {
 		return nil
 	}
@@ -1006,7 +1054,7 @@ func (s *Service) storeMinutes(ctx context.Context, st *state, req *sessioncomma
 		name = pt.joined.GetParticipantJoined().GetDisplayName()
 	}
 	_, _, err := s.minutes.StoreMinutes(ctx, &minutesv1.Minutes{
-		CommandId: MinutesCommandPrefix + req.GetCommandId(), SessionId: req.GetSessionId(),
+		CommandId: MinutesCommandPrefix + commandID, SessionId: sessionID,
 		Text: text, AuthorParticipantId: author, AuthorKind: authorKind(kind),
 	}, name)
 	if err != nil {

@@ -314,6 +314,12 @@ type SessionCommandsServiceClient interface {
 	// join, with the same or a new command_id, returns the first join with duplicate set, as long
 	// as the participant has not left.
 	Join(context.Context, *commandsapi.JoinRequest) (*commandsapi.JoinResponse, error)
+	// Leave appends participant.left. When a human member leaves and no other human member is in
+	// the session, the hub ends the session itself, as EndSession does (dec-end-with-last-member):
+	// it stores the minutes, appends session.ended without an actor and without a command_id, and
+	// the grace period of the release starts. Guests and agents do not count. A session in which no
+	// human member ever leaves does not end by this rule, and a member whose connection drops
+	// without a leave is still in the session. This is the one command that can create two events.
 	Leave(context.Context, *commandsapi.LeaveRequest) (*commandsapi.LeaveResponse, error)
 	// SubmitUtterance appends an utterance.final event.
 	SubmitUtterance(context.Context, *commandsapi.SubmitUtteranceRequest) (*commandsapi.SubmitUtteranceResponse, error)
@@ -434,6 +440,12 @@ type SessionCommandsServiceHandler interface {
 	// join, with the same or a new command_id, returns the first join with duplicate set, as long
 	// as the participant has not left.
 	Join(context.Context, *commandsapi.JoinRequest) (*commandsapi.JoinResponse, error)
+	// Leave appends participant.left. When a human member leaves and no other human member is in
+	// the session, the hub ends the session itself, as EndSession does (dec-end-with-last-member):
+	// it stores the minutes, appends session.ended without an actor and without a command_id, and
+	// the grace period of the release starts. Guests and agents do not count. A session in which no
+	// human member ever leaves does not end by this rule, and a member whose connection drops
+	// without a leave is still in the session. This is the one command that can create two events.
 	Leave(context.Context, *commandsapi.LeaveRequest) (*commandsapi.LeaveResponse, error)
 	// SubmitUtterance appends an utterance.final event.
 	SubmitUtterance(context.Context, *commandsapi.SubmitUtteranceRequest) (*commandsapi.SubmitUtteranceResponse, error)

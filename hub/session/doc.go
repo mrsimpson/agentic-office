@@ -97,6 +97,12 @@
 //     participant who imported it, a tenant admin, and a stage link of the session. Everybody
 //     else gets NotFound, as for a session that does not exist. The stage link of a guest reads
 //     while the session runs and the guest is admitted.
+//   - The end with the last human member (dec-end-with-last-member): Leave ends the session when
+//     the participant is a human member and no other human member is in the session. It stores
+//     the minutes and the deadline of the release first, as EndSession does, then appends
+//     participant.left and session.ended in one step. That session.ended is an event of the hub: it
+//     has no actor and no command ID. Guests, agents and imported speakers do not count, so a
+//     session of agents only stays open; a member who did not leave counts as in the session.
 //   - Guests (dec-guest-access, guest.go): a guest is a human who takes part in one session and
 //     is no member of the tenant. The Service realizes the guest commands (if-guest-commands,
 //     Guests) and keeps the waiting room next to the activities: in memory only, never in the log.

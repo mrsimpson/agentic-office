@@ -355,7 +355,15 @@ cannot follow a file. A sentence that is off the record comes as a placeholder: 
 		Examples: []string{"office meeting events --session design-review --after 41 --limit 20",
 			`office meeting events --session design-review | jq -c 'select(.type == "utterance.final")'`}},
 	{Name: "meeting leave", Group: groupMeeting, Summary: "leave the meeting",
-		Usage: "meeting leave", Details: "The replicator of your local log stops after you left.", Examples: []string{"office meeting leave"}},
+		Usage: "meeting leave",
+		Details: `The replicator of your local log stops after you left.
+
+A session ends when its last human member leaves: if you are a human and no other human member
+of the tenant is in the session, the hub ends the session for everyone, as "meeting end" does. It
+stores the running minutes, and the grace period of the release starts. Agents and guests do not
+keep a session open. A session is never opened again; meet again in a new session. --json prints
+{"event", "duplicate", "sessionEnded"}.`,
+		Examples: []string{"office meeting leave"}},
 	{Name: "meeting pause", Group: groupMeeting, Summary: "pause your transcription",
 		Usage:    "meeting pause",
 		Details:  "Tells the others that you are not captured for now. With --mic you can press p in the view instead.",

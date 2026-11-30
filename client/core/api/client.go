@@ -88,7 +88,7 @@ type Client interface {
 	// machine, or ErrNoSession.
 	DefaultSession(ctx context.Context) (string, error)
 	// Leave removes the participant from the session and deletes its join state.
-	Leave(ctx context.Context, sessionID string) (*sessioncommandsv1.CommandResult, error)
+	Leave(ctx context.Context, sessionID string) (*sessioncommandsv1.LeaveResponse, error)
 	// Say submits a typed utterance.
 	Say(ctx context.Context, sessionID, text string) (*sessioncommandsv1.CommandResult, error)
 	// SubmitUtterance submits an utterance with a command ID that the caller created. overlap is

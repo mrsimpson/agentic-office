@@ -345,8 +345,11 @@ func (x *LeaveRequest) GetParticipantId() string {
 }
 
 type LeaveResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Result        *CommandResult         `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Result *CommandResult         `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	// session_ended is set when the leave ended the session: the participant was the last human
+	// member in it (dec-end-with-last-member).
+	SessionEnded  bool `protobuf:"varint,2,opt,name=session_ended,json=sessionEnded,proto3" json:"session_ended,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -386,6 +389,13 @@ func (x *LeaveResponse) GetResult() *CommandResult {
 		return x.Result
 	}
 	return nil
+}
+
+func (x *LeaveResponse) GetSessionEnded() bool {
+	if x != nil {
+		return x.SessionEnded
+	}
+	return false
 }
 
 type SubmitUtteranceRequest struct {
@@ -3484,9 +3494,10 @@ const file_office_sessioncommands_v1_commands_proto_rawDesc = "" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x02 \x01(\tR\tcommandId\x12%\n" +
-	"\x0eparticipant_id\x18\x03 \x01(\tR\rparticipantId\"Q\n" +
+	"\x0eparticipant_id\x18\x03 \x01(\tR\rparticipantId\"v\n" +
 	"\rLeaveResponse\x12@\n" +
-	"\x06result\x18\x01 \x01(\v2(.office.sessioncommands.v1.CommandResultR\x06result\"\xad\x02\n" +
+	"\x06result\x18\x01 \x01(\v2(.office.sessioncommands.v1.CommandResultR\x06result\x12#\n" +
+	"\rsession_ended\x18\x02 \x01(\bR\fsessionEnded\"\xad\x02\n" +
 	"\x16SubmitUtteranceRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +

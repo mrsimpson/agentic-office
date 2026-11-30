@@ -271,9 +271,29 @@ func (r *replicator) follow(ctx context.Context) (got bool, reason control.Reaso
 			return got, control.Ended, nil
 		case r.ParticipantID != "" && ev.GetType() == events.ParticipantLeft &&
 			ev.GetParticipantLeft().GetParticipantId() == r.ParticipantID:
+			if r.endedWithLeave(ctx) {
+				return got, control.Ended, nil
+			}
 			return got, control.Left, nil
 		}
 	}
+}
+
+// endedWithLeave takes session.ended into the local log when it follows the leave of the
+// participant directly: the hub ends a session when its last human member leaves
+// (dec-end-with-last-member), and it appends both events in one step. So the copy of the last
+// member ends with session.ended like every other copy. If the read fails, the log ends with the
+// leave, as after any leave.
+func (r *replicator) endedWithLeave(ctx context.Context) bool {
+	res, err := r.Stream.GetEvents(ctx, &sessionstreamv1.GetEventsRequest{SessionId: r.SessionID, AfterEventId: r.cursor, Limit: 1})
+	if err != nil || len(res.GetEvents()) != 1 {
+		return false
+	}
+	ev := res.GetEvents()[0]
+	if ev.GetType() != events.SessionEnded || ev.GetId() != r.cursor+1 {
+		return false
+	}
+	return r.write(ev) == nil
 }
 
 // write appends one line with a single write call, so a crash leaves at most one torn line.

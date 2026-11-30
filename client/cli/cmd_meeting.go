@@ -299,7 +299,16 @@ func cmdLeave(e *env, fs *flag.FlagSet) func([]string) error {
 				time.Sleep(20 * time.Millisecond)
 			}
 		}
-		return e.printResult(res)
+		if e.json {
+			out := coreapi.ResultJSON(res.GetResult())
+			out["sessionEnded"] = res.GetSessionEnded()
+			e.printJSON(out)
+			return nil
+		}
+		if res.GetSessionEnded() {
+			fmt.Fprintln(e.stderr, "You were the last human member in the session: the session has ended.")
+		}
+		return e.printResult(res.GetResult())
 	}
 }
 
