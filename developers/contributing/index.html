@@ -117,9 +117,13 @@ that says what is mocked and what the real thing needs, and continue.</li>
 the user <code dir="auto">claude-web</code> and the tenant <code dir="auto">claude-web-office</code>, where that user is a tenant admin.
 Write only there; read other tenants with <code dir="auto">--tenant</code>. Plain <code dir="auto">office</code> and the tests never reach
 the shared hub.</li>
-<li>We are before go-live: no backward compatibility. Do not keep old names, files, flags, formats,
-forwarding packages or migration notes. When you change something, change every user of it and
-remove the old form.</li>
+<li>No backward compatibility in the code: do not keep old names, files, flags, formats or
+forwarding packages. When you change something, change every user of it and remove the old form.
+Stored data is different: when a change makes stored data unreadable or unusable (for example a
+new session schema), ship a migration for it in the same change, so old data stays usable. The
+schema guard of the contract tests fails without it (<code dir="auto">tests/README.md</code>, “Schema guard”). Remove
+the migration code when the maintainer says that no store needs it any more
+(<code dir="auto">dec-session-schema</code>).</li>
 <li>Do not change accepted architecture decisions on your own. If the code shows that the
 architecture is wrong or incomplete, open an issue with the label <code dir="auto">architecture</code>.</li>
 </ul>
