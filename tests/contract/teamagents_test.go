@@ -489,6 +489,7 @@ func TestAgentTemplatesNameTheirSemanticAnchors(t *testing.T) {
 			"Sönke Ahrens", "literature notes",
 			"Evergreen notes", "Andy Matuschak",
 			"W3C PROV-O",
+			"Michael Nygard", "ADR",
 		},
 		"archivist": {
 			"Map of Content", "Nick Milo",

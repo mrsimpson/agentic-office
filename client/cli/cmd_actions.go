@@ -367,10 +367,60 @@ func listFlags(fs *flag.FlagSet, what string) (after, limit *uint) {
 	return after, limit
 }
 
+// decisionFlags adds the flags of the optional parts of a decision (Nygard's Architecture Decision
+// Record): --title, --context, --consequences, --supersedes, and --context-file and
+// --consequences-file for long texts. The returned function reads them after the parse.
+func decisionFlags(e *env, fs *flag.FlagSet) func() (coreapi.DecisionSections, error) {
+	title := fs.String("title", "", "a short name of the decision on one line")
+	context := fs.String("context", "", "why the team decided this, in Markdown")
+	contextFile := fs.String("context-file", "", "read the context from this file (- for stdin)")
+	consequences := fs.String("consequences", "", "what follows from the decision, in Markdown")
+	consequencesFile := fs.String("consequences-file", "", "read the consequences from this file (- for stdin)")
+	var supersedes stringList
+	fs.Var(&supersedes, "supersedes", "ID of an earlier decision that this one replaces; repeat it or give IDs separated by commas")
+	return func() (coreapi.DecisionSections, error) {
+		var d coreapi.DecisionSections
+		d.Title = *title
+		var err error
+		if d.Context, err = e.longText(*context, *contextFile, "context"); err != nil {
+			return d, err
+		}
+		if d.Consequences, err = e.longText(*consequences, *consequencesFile, "consequences"); err != nil {
+			return d, err
+		}
+		for _, v := range supersedes {
+			for _, part := range strings.Split(v, ",") {
+				n, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(part), "#"), 10, 32)
+				if err != nil || n == 0 {
+					return d, usagef("--supersedes: %q is not a decision ID", part)
+				}
+				d.Supersedes = append(d.Supersedes, uint32(n))
+			}
+		}
+		return d, nil
+	}
+}
+
+// longText returns a text from its flag or from its file flag, not both.
+func (e *env) longText(value, file, name string) (string, error) {
+	if value != "" && file != "" {
+		return "", usagef("give --%s or --%s-file, not both", name, name)
+	}
+	if file == "" {
+		return value, nil
+	}
+	return e.readText(nil, file)
+}
+
 func cmdDecisionRecord(e *env, fs *flag.FlagSet) func([]string) error {
 	file := fs.String("file", "", "read the text from this file (- for stdin)")
+	sections := decisionFlags(e, fs)
 	return func(args []string) error {
 		text, err := e.readRecordText(args, *file, "decision record")
+		if err != nil {
+			return err
+		}
+		d, err := sections()
 		if err != nil {
 			return err
 		}
@@ -379,7 +429,7 @@ func cmdDecisionRecord(e *env, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		// Only an explicit --session links the decision to a session.
-		res, err := c.RecordDecision(e.ctx, text, e.session)
+		res, err := c.RecordDecision(e.ctx, text, e.session, d)
 		if err != nil {
 			return err
 		}
@@ -415,10 +465,45 @@ func cmdDecisionList(e *env, fs *flag.FlagSet) func([]string) error {
 			return nil
 		}
 		for _, d := range ds {
-			fmt.Fprintln(e.stdout, listLine(d.GetId(), d.GetStub(), d.GetStaged(), d.GetAuthorParticipantId(), d.GetText()))
+			fmt.Fprintln(e.stdout, decisionLine(d))
 		}
 		return nil
 	}
+}
+
+// decisionLine is the text output of one decision in a list: the line of every record, with the
+// title before the text and the links to the decisions that it replaces or that replace it.
+func decisionLine(d interface {
+	GetId() uint32
+	GetStub() bool
+	GetStaged() bool
+	GetAuthorParticipantId() string
+	GetText() string
+	GetTitle() string
+	GetSupersedes() []uint32
+	GetSupersededBy() []uint32
+}) string {
+	text := d.GetText()
+	if d.GetTitle() != "" {
+		text = d.GetTitle() + ": " + text
+	}
+	line := listLine(d.GetId(), d.GetStub(), d.GetStaged(), d.GetAuthorParticipantId(), text)
+	if len(d.GetSupersedes()) > 0 {
+		line += " [replaces " + idList(d.GetSupersedes()) + "]"
+	}
+	if len(d.GetSupersededBy()) > 0 {
+		line += " [replaced by " + idList(d.GetSupersededBy()) + "]"
+	}
+	return line
+}
+
+// idList writes record IDs as "#3, #4".
+func idList(ids []uint32) string {
+	parts := make([]string, len(ids))
+	for i, n := range ids {
+		parts[i] = "#" + strconv.FormatUint(uint64(n), 10)
+	}
+	return strings.Join(parts, ", ")
 }
 
 func cmdNoteAdd(e *env, fs *flag.FlagSet) func([]string) error {
@@ -870,6 +955,42 @@ func cmdRecordChange(what string, tagged bool, change func(e *env, c coreapi.Cli
 	}
 }
 
+// cmdDecisionChange is "decision change": it replaces the text and the optional parts of a staged
+// decision. A part that the command leaves out becomes empty.
+func cmdDecisionChange(e *env, fs *flag.FlagSet) func([]string) error {
+	file := fs.String("file", "", "read the text from this file (- for stdin)")
+	sections := decisionFlags(e, fs)
+	use := "decision change <id> <text> | --file F --session S"
+	return func(args []string) error {
+		id, rest, err := recordID(args, use)
+		if err != nil {
+			return err
+		}
+		text, err := e.readRecordText(rest, *file, "decision change <id>")
+		if err != nil {
+			return err
+		}
+		d, err := sections()
+		if err != nil {
+			return err
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		res, err := c.ChangeDecision(e.ctx, id, e.session, text, d)
+		if err != nil {
+			return err
+		}
+		if e.json {
+			e.printJSON(map[string]any{"decision": recordJSON(res.GetDecision()), "duplicate": res.GetDuplicate()})
+		} else {
+			fmt.Fprintf(e.stdout, "decision %d changed\n", id)
+		}
+		return nil
+	}
+}
+
 // cmdRecordRemove is "decision remove", "note remove" and "minutes remove": they remove a staged
 // record of the session --session before its release.
 func cmdRecordRemove(what string, remove func(e *env, c coreapi.Client, id uint32) (bool, error)) func(*env, *flag.FlagSet) func([]string) error {
@@ -901,10 +1022,6 @@ func cmdRecordRemove(what string, remove func(e *env, c coreapi.Client, id uint3
 }
 
 var (
-	cmdDecisionChange = cmdRecordChange("decision", false, func(e *env, c coreapi.Client, id uint32, text string, _ []string) (proto.Message, bool, error) {
-		res, err := c.ChangeDecision(e.ctx, id, e.session, text)
-		return res.GetDecision(), res.GetDuplicate(), err
-	})
 	cmdDecisionRemove = cmdRecordRemove("decision", func(e *env, c coreapi.Client, id uint32) (bool, error) {
 		res, err := c.RemoveDecision(e.ctx, id, e.session)
 		return res.GetDuplicate(), err

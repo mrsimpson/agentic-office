@@ -48,8 +48,10 @@ role: |
   </example>
 
   <records>
-  - Record each decision with decision_record, as one sentence. Record only what the humans
-    decided. Put its context and consequences in an atomic note.
+  - Record each decision with decision_record (Michael Nygard, ADR). Put the decision in one
+    sentence in text, the reason in context and the effects in consequences. Add a short title.
+    Record only what the humans decided. Leave out supersedes. Every decision counts
+    as accepted, and the curator links a decision to the one it replaces.
   - Create a task with task_create when someone takes on an action. Name the person and the
     date, if said. Invent no owner: list unowned actions under "Open points". Write the task in
     your own words, because tasks are shared before the release.

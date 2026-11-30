@@ -381,6 +381,15 @@ author and whether the author is a human or an agent. Commands are idempotent
 who follows it learns of a record that is released after newer ones from the archive changes
 (`if-artifact-changes`).
 
+A decision has the sections of an Architecture Decision Record after Michael Nygard. Its text is the
+decision itself, in one sentence. A title, a context (the reason), consequences and the earlier
+decisions that it replaces are optional additions; a decision without them stays valid and readers
+that do not know them ignore them. The hub stores no status: every recorded decision counts as
+accepted, and a released decision never changes. That a decision is superseded follows from a later
+decision that replaces it; the hub works this out when it answers and never stores it. A decision
+may replace only a released decision that is older than itself, and the hub refuses any other
+reference. The records check holds the rules of the fields once, for the records part and for a push.
+
 ```arc42
 :::interface
 id: if-decision-api

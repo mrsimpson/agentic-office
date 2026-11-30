@@ -21,8 +21,9 @@ role: |
     linked).
   - Keep every page in at least one Map of Content (Nick Milo, LYT). Place pages under broader
     maps and narrower pages (W3C SKOS broader, narrower).
-  - Write a new decision record (Michael Nygard, ADR) that supersedes the old one. Never change
-    a released source.
+  - Replace a decision with a new decision record (Michael Nygard, ADR): list the old one in
+    supersedes, and give the reason in context and the effects in consequences. Never change a
+    released source.
   </relate>
 
   <distill>

@@ -1020,6 +1020,8 @@ office hand raise --topic "Budget"
 office minutes update --file minutes.md                # the running minutes, shown on the stage
 office decision record "We rent the new office from January."
 office decision record --session weekly --file decision.md
+office decision record --title "Release day" --context "Monday releases collided with the audit." \
+  --consequences "Hotfixes wait until Friday." --supersedes 7 "We ship on Friday."
 office note add --tag bank "Ask the bank about the loan."
 office task create "Send the numbers to the bank" --assignee grace --session weekly
 office task list --status open,in_progress --assignee grace
@@ -1043,6 +1045,17 @@ office meeting end
 - A decision or a note is linked to a session only with `--session`, and only a participant of
   the session may name it. It then waits for the release of the session, like the minutes; see the
   next section. A decision or a note without a session is shared with the tenant at once.
+- A decision follows the sections of an Architecture Decision Record (after Michael Nygard). The
+  text is the decision itself: one clear sentence. Everything else is optional: `--title` (one
+  line, up to 120 characters), `--context` (why; Markdown, up to 10,000 characters),
+  `--consequences` (what follows; Markdown, up to 10,000 characters) and `--supersedes` (the IDs of
+  earlier, released decisions that this one replaces, up to 20; repeat the flag or separate the IDs
+  by commas). Use `--context-file` and `--consequences-file` for long texts. A decision has no
+  status: every recorded decision counts as accepted, and a released decision never changes.
+  A decision counts as superseded when a later one lists it in `--supersedes`. `office decision
+  list` shows this as `[replaced by #9]` (and `[replaces #7]` on the later one); in `--json` it is
+  `supersededBy`. The hub works it out when you read; it is never stored. To replace a decision,
+  record a new one with `--supersedes`.
 - A note is Markdown. Give it tags with `--tag`, once per tag. The hub stores it as a Markdown file
   `notes/NNNNNN.md`: the front matter names the author, whether the author is a human or an agent,
   the time, the session and the tags, and the body is the text.
@@ -1118,7 +1131,7 @@ of the session may correct or remove them. Name the session of the artifact with
 ```sh
 office minutes show weekly --json              # the ID of the minutes, and "staged": true
 office minutes change 3 --session weekly --file minutes.md
-office decision change 4 --session weekly "We ship on Monday."
+office decision change 4 --session weekly "We ship on Monday."   # also replaces the title, context, consequences and supersedes
 office note remove 7 --session weekly
 office document get documents/plan.md --json   # the version, and "staged": true
 office document change documents/plan.md --base <version> --session weekly --file plan.md
