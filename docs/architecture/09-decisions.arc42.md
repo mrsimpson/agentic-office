@@ -142,6 +142,44 @@ addresses: qg-resumability, qg-usability, risk-retraction-leak, risk-agent-wakeu
 :::
 ```
 
+## An agent runs one task without a session, driven over ACP
+
+**Context:** Some agents work outside a meeting, for example a curator that reads released
+sources and writes and lints wiki pages (`concept-wiki`). A human, a cron job or a CI job starts
+them on purpose. The runner needs a session today: it joins, follows the log and waits for the
+meeting. Agent harnesses have non-interactive flags of their own, but the flags differ for each
+harness. An earlier separate task option was removed as feature creep (issue 286): it changed how
+the agent took part in a meeting. **Decision:** The runner has a second mode, one task without a
+session. The user gives the task in place of a session. The runner joins no session, runs no
+replicator, follows no log and uses no wake strategy. It opens one ACP session with the office
+tools without a session, hands the harness the skills, sends one prompt with the role and the task
+and no instructions for a meeting, waits for the end of the turn, and stops the harness. It does
+not restart the harness. It ends with an error when the turn fails or the harness stops. A task
+and a session exclude each other, and the wake options are refused with a task. The role, the
+tools, the confirmation and the token of a team agent work as for a meeting, so what the agent
+writes names the agent launcher and the confirmed version of the definition. A tool that needs a
+session takes it as an argument; the tools for documents, tasks, notes and records need none.
+**Consequences:** One mode works with every harness that speaks ACP, with no code for a harness.
+A curator runs from cron or CI with the same definition that a meeting uses. A task that fails
+halfway leaves what the agent already wrote; a rerun must be safe, which is a duty of the role.
+Nobody answers a question of the agent during the task. The mode differs from the removed task
+option: it adds no behaviour to a meeting and has no session at all. **Rejected:** the
+non-interactive flags of each harness (they differ, and the office would follow every change);
+a wrapper that only a cron job can use (a human and CI need the same); keeping the session
+requirement and a dummy session (it writes a session log and a participant for no meeting, and
+the wake machinery would run for nothing); a restart loop for a failed harness (a task has no log
+that tells the new harness what it missed, and a cron job can start the run again).
+
+```arc42
+:::decision
+id: dec-agent-task-mode
+title: An agent runs one task without a session, driven over ACP
+status: proposed
+date: 2026-11-30
+addresses: qg-usability, con-turn-based-agents
+:::
+```
+
 ## The activity of an agent is short-lived and not part of the log
 
 **Context:** While an agent works, for example searches the web or writes the minutes, nobody in
