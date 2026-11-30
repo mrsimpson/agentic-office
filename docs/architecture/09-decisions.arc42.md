@@ -945,7 +945,7 @@ one-off rewrite of old logs (it breaks the signed chain and the copies of peers)
 :::decision
 id: dec-session-schema
 title: A session belongs to exactly one schema, and a change of the schema migrates old sessions
-status: proposed
+status: accepted
 date: 2026-11-07
 addresses: risk-forged-copy, qg-resumability
 :::

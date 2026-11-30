@@ -65,7 +65,7 @@ Guidance for agents working in this repository.
   new session schema), ship a migration for it in the same change, so old data stays usable. The
   schema guard of the contract tests fails without it (`tests/README.md`, "Schema guard"). Remove
   the migration code when the maintainer says that no store needs it any more
-  (`dec-session-schema`, proposed).
+  (`dec-session-schema`).
 - Do not change accepted architecture decisions on your own. If the code shows that the
   architecture is wrong or incomplete, open an issue with the label `architecture`.
 
