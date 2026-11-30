@@ -1,5 +1,9 @@
 # How-to guides
 
+**The short path:** give your agent the skill that we ship, and it operates the office for you. See
+[Let an agent run the office for you](let-an-agent-run-the-office.md). The guides below are for doing
+it yourself, or for understanding what the agent does.
+
 These guides show what to do, and in which order. Each one solves one task. If you are new, start
 with the [tutorial](../tutorials/first-meeting-on-one-computer.md). If you want to know why
 something works as it does, read the [background](../explanation/index.md). For every flag, use
