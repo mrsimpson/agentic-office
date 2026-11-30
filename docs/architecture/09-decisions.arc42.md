@@ -1024,9 +1024,15 @@ all fail the check. Whoever holds the private key of the pipeline can publish a 
 accept; the key must stay a secret of the pipeline and never pass through a chat or an agent session.
 Releases that were made before the first signed one cannot update themselves; they need one manual
 install. The hint is a request that the participant did not ask for: the release host sees the
-address of the computer. OPEN: what happens after the private key is lost or stolen: clients that
-carry only that key must be installed by hand once; a second key in the list prepares a rotation.
-OPEN: the production key pair and the secret of the pipeline do not exist yet (#342). **Rejected:**
+address of the computer. The client carries two public keys. The pipeline signs with the first. The private half of the
+second is a backup that the maintainer keeps offline; it signs nothing in normal operation. If the
+first key is lost or stolen, the maintainer makes a new key, puts it into the pipeline and ships a
+client that pins the backup and the new key. The pipeline cannot sign that release, because old
+clients do not know the new key; the maintainer signs it by hand with the backup key. Clients that
+carry the backup key then update and drop the lost key. A client that has not updated yet still
+trusts the lost key, so a rotation narrows the window and does not close it. OPEN: a second rotation,
+because the backup key is then in use and needs its own backup.
+**Rejected:**
 the checksum file alone (no protection against a replaced release); signing each archive (it does not
 tie an archive to its tag, so an old signed archive passes for a new release); the GitHub API for
 discovery (a rate limit and a token for something that two static files answer); an update that runs
