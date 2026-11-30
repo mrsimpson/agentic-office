@@ -317,8 +317,8 @@ path: hub/session/listapi
 Proves who a caller is: the client signs a challenge from the hub with its private key and gets a
 short-lived access token that is bound to its key. The answer names the participant and the
 display name of the participant, which the client uses as the author of commits
-(`dec-artifact-sync`). The interface also creates the read-only links
-for the stage, the one-time links of the portal (`dec-web-portal`) and the invitation links for a guest of a session (`dec-guest-access`): a member who took part creates and revokes them, and the answer to an opened link is a token that is bound to one session. A member of a tenant can also ask for a token as a team agent of that tenant; the request names the
+(`dec-artifact-sync`). The interface also creates the links
+for the stage, with the identity of the caller or read-only on request, the one-time links of the portal (`dec-web-portal`) and the invitation links for a guest of a session (`dec-guest-access`): a member who took part creates and revokes them, and the answer to an opened link is a token that is bound to one session. A member of a tenant can also ask for a token as a team agent of that tenant; the request names the
 confirmed version of its definition (`concept-identity`). The calls of the meeting session, the records, the tasks and the slides name a
 tenant, and Identity checks that the caller is a member of it. The auth and user APIs name
 no tenant, because they work across tenants.
@@ -602,7 +602,7 @@ page follows the session through a stream of its regions. The minutes come first
 the artifacts of the session. Next to them, one block lists what needs a human (raised hands and
 replies that an agent gave only in its own chat) and takes no space when nothing does. A feed shows
 what the bots say and do. The transcript is a closed drawer with the last sentence, there to check
-the transcription. Opened by a stage link, the page is read-only: it has no message box and no button that changes the
+the transcription. Opened by a read-only stage link, the page is read-only: it has no message box and no button that changes the
 session. Opened with an identity, as a member or as a guest, it has a message box that sends a typed
 remark as that participant (`dec-stage-input`). It can also read one artifact of the session at a time, for the own focus of the
 browser; that read changes nothing in the session. The page has the look of the tenant of its
@@ -1166,7 +1166,7 @@ shows as its stub (`concept-session-release`).
 A viewer can open another artifact of the session in the own browser by its tab. That changes
 only this browser: the focus of the session stays, and nobody else's view changes. While a
 browser shows its own artifact, the tab of the shared focus pulses when the session focuses
-another artifact, and a click on it follows the session again. The stage link stays read-only.
+another artifact, and a click on it follows the session again. The read-only stage link stays read-only.
 
 ```arc42
 :::building-block
@@ -1192,7 +1192,7 @@ belongs to one tenant (`dec-team-agents`); Identity creates it when the tenant a
 issues a token as the agent to every member of that tenant. It has no key unless a tenant admin
 registers one for it, for a run without a human: it then authenticates as any user does and works in
 its tenant as a member who is no tenant admin. Its token carries the version of the definition that the member confirmed. Identity issues short-lived access tokens and
-creates read-only links for the stage and invitation links for guests. The token check tells the other parts of the hub who the
+creates links for the stage, with the identity of the caller or read-only on request, and invitation links for guests. The token check tells the other parts of the hub who the
 caller is, whether they are a system admin and which tenants they belong to with which role, or that they are the guest of one session (`dec-guest-access`). For
 a token as a team agent, it also names the agent launcher and the version of the definition, and it tells that the participant is an agent, so that other parts can refuse what no agent may do.
 

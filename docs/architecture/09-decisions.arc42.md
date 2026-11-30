@@ -1868,17 +1868,19 @@ addresses: qg-confidentiality, qg-usability, risk-guest-in-session, risk-guest-l
 
 **Context:** The stage is read-only and its link carries no identity, so a person without a client
 cannot say anything, and a guest has no client at all. Typing is easier than speaking for many
-people. **Decision:** A participant opens the stage with an identity: a member through the portal,
-a guest through the invitation link (`dec-guest-access`). The same swap as in the portal gives the
-page an access token that the page cannot read (`dec-web-portal`). The page then has a message box
-that sends a text utterance as that participant, like any typed remark
-(`concept-participant-model`). The stage link without an identity stays read-only and shows no
-box. **Consequences:** The stage calls the session commands. The log gets no new event type, and
-the hub checks the rights as for any caller. A page with an identity is not made for the shared
-screen, because its address is no secret that the link could carry. **Rejected:** a message box on
-the stage link (no author, and everyone who sees the link could write); a separate chat page (a
-second view of one session). OPEN: how a member reaches the stage with an identity, for example
-from the portal page of a running session.
+people. **Decision:** The stage link of a member carries the identity of the member by default, and
+a guest gets the stage through the invitation link (`dec-guest-access`). A read-only link without
+an identity is made only when the member asks for it. As in the portal, the code of the link works
+once and the hub swaps it for an access token that the page cannot read (`dec-web-portal`). A page
+with an identity has a message box that sends a text utterance as that participant, like any typed
+remark (`concept-participant-model`). A page opened by a read-only link shows no box.
+**Consequences:** The stage calls the session commands. The log gets no new event type, and the
+hub checks the rights as for any caller. A member who shares the stage on a screen shows the page
+with their identity; the people who watch the screen cannot type into it, and the address on the
+screen is useless after the first opening. A member who does not want this asks for the read-only
+link. **Rejected:** a message box on the read-only link (no author, and everyone who sees the link
+could write); the link with an identity only on request (the way that cannot act should not be the
+default for a member); a separate chat page (a second view of one session).
 
 ```arc42
 :::decision
