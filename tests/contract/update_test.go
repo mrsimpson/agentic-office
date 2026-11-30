@@ -580,17 +580,30 @@ func TestUpdateAcceptsASignatureMadeByOpenssl(t *testing.T) {
 
 func TestUpdateAcceptsEveryPinnedKey(t *testing.T) {
 	t.Parallel()
-	r := newRelease(t)
-	r.publish("v1.3.0", publication{})
-	otherPub, _, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	keys := base64.StdEncoding.EncodeToString(otherPub) + "," + r.pub
-	c := newClient(t, r, "v1.2.0", "OFFICE_RELEASE_KEYS="+keys)
-	_, errs, code := c.run("", "update", "--yes")
-	if code != 0 {
-		t.Fatalf("exit %d: %s", code, errs)
+	for _, signerFirst := range []bool{true, false} {
+		name := "signed by the last key of the list"
+		if signerFirst {
+			name = "signed by the first key of the list"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRelease(t)
+			r.publish("v1.3.0", publication{})
+			otherPub, _, err := ed25519.GenerateKey(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			other := base64.StdEncoding.EncodeToString(otherPub)
+			keys := other + "," + r.pub
+			if signerFirst {
+				keys = r.pub + "," + other
+			}
+			c := newClient(t, r, "v1.2.0", "OFFICE_RELEASE_KEYS="+keys)
+			_, errs, code := c.run("", "update", "--yes")
+			if code != 0 {
+				t.Fatalf("exit %d: %s", code, errs)
+			}
+		})
 	}
 }
 
