@@ -177,6 +177,15 @@ func TestMigrationOfAnEndedSession(t *testing.T) {
 				t.Fatalf("a read changed the session: head %v", h)
 			}
 
+			// A command that the session does not take leaves it as it is: an ended session takes
+			// no running minutes.
+			_, err := o.ada.Commands.UpdateMinutes(testCtx(t), &sessioncommandsv1.UpdateMinutesRequest{SessionId: o.sid,
+				CommandId: coreapi.NewCommandID(), ParticipantId: "ada", Text: "Too late."})
+			wantCode(t, "running minutes in an ended session", err, connect.CodeFailedPrecondition)
+			if h := o.treeHead(t); h.GetSchema() != o.head.GetSchema() || h.GetTreeSize() != uint32(n) {
+				t.Fatalf("a refused command changed the session: head %v", h)
+			}
+
 			// The first write migrates: here the delete of a participant who took part.
 			del, err := o.ada.Commands.DeleteSession(testCtx(t), &sessioncommandsv1.DeleteSessionRequest{SessionId: o.sid,
 				CommandId: coreapi.NewCommandID(), ParticipantId: "ada"})

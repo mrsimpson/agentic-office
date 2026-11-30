@@ -75,7 +75,8 @@
 //     of the hub, if sessionstreamv1.Migrations has the steps. The hub appends one
 //     session.migrated event per step, with the tree head of the log before it, signed with the
 //     old schema; every later head has the new schema. The stored events stay as they are. A read
-//     never migrates, and a repeated command_id still returns its stored event. A session that
+//     never migrates, a command that the session refuses for another reason does not either, and
+//     a repeated command_id still returns its stored event. A session that
 //     has not ended and has a participant in it is ended by the hub first (session.ended with
 //     HubEndCommandID), so the command that caused it fails with FailedPrecondition; such a
 //     session without humans is released at its deadline. A session that has not ended and has

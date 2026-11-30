@@ -551,9 +551,6 @@ func (s *Service) runLocked(ctx context.Context, c command, isJoin bool) (*sessi
 	if err := st.checkRestored(); err != nil {
 		return nil, false, err
 	}
-	if err := s.migrate(ctx, c.sessionID, st); err != nil {
-		return nil, false, err
-	}
 	if st.importing {
 		return nil, false, precondition("the session is being imported; it takes session commands after the import is complete")
 	}
@@ -596,6 +593,22 @@ func (s *Service) runLocked(ctx context.Context, c command, isJoin bool) (*sessi
 		}
 		if pt.left && !st.ended {
 			return nil, false, precondition("the participant has left the session")
+		}
+	}
+	// The command is one that the session takes: only now a session of an older schema migrates
+	// (dec-session-schema), so a command that fails for another reason leaves it as it is. The
+	// migration ends a session with participants in it; then the command comes after the end.
+	wasEnded, from := st.ended, st.schema
+	if err := s.migrate(ctx, c.sessionID, st); err != nil {
+		return nil, false, err
+	}
+	if st.ended && !wasEnded {
+		if c.afterEnd == nil {
+			return nil, false, precondition("the session has ended: the hub ended it, because it had the older schema \"" +
+				from + "\" and participants in it; start a new session")
+		}
+		if err := c.afterEnd(st); err != nil {
+			return nil, false, err
 		}
 	}
 	ev, err := c.build(st, caller)
