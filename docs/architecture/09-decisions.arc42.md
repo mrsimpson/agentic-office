@@ -1833,7 +1833,11 @@ hours after the invitation. The guest may open it at any time, but the meeting s
 join of a guest only while at least one member is in the session; before that, the page of the guest
 waits. The guest opens it, gives a display name, and gets an access token that is bound to this
 session and that the page cannot read. The token lives at most 12 hours, and the page renews it for as long as
-the invitation stands. The join event marks the participant as a guest, so everyone sees it. The meeting session refuses
+the invitation stands. The join event marks the participant as a guest, so everyone sees it. When the last member leaves a session that has a guest, the meeting
+session ends the session itself, as the end by a participant does (`dec-session-end-milestone`);
+no human releases in the same step, so the grace period of the release starts
+(`concept-session-release`). A member whose connection drops without a leave still counts as in the
+session. The meeting session refuses
 every call of a guest after the end of the session; Identity cannot know the end, because the meeting
 session depends on Identity. A member who took part can revoke the invitation earlier. In the session, a guest is a normal participant: they
 read the session from their join on, speak, type, correct, raise a hand, set the focus, and create

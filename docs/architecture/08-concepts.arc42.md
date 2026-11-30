@@ -216,7 +216,8 @@ read them (`concept-session-release`).
 running session, and the guest gets an access token that is bound to this session; the meeting
 session accepts it only while the session runs (`dec-guest-access`). Inside the session a guest is a normal participant. Outside it, a guest
 reads and writes nothing of the tenant, and the hub answers them as it answers a caller who is no
-member. A guest never releases or deletes a session.
+member. A guest never releases or deletes a session. When the last member leaves a session with a guest,
+the session ends.
 
 **Rules for changes.** Identity is the only writer of users, keys, memberships and system admins.
 It refuses a change when the caller may not make it, when the tenant or user does not exist, or
