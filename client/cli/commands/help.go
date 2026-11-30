@@ -686,20 +686,31 @@ name and a fresh access token of your key, but only for the hub of this connecti
 
 	// Decisions, notes, minutes and tasks.
 	{Name: "decision record", Group: groupRecords, Summary: "record a decision",
-		Usage: "decision record <text> | --file F [--session S]",
-		Details: `The decision gets the author and kind from your key. It is linked to a session only with an
+		Usage: "decision record <text> | --file F [--title T] [--context C | --context-file F] [--consequences C | --consequences-file F] [--supersedes ID[,ID...]] [--session S]",
+		Details: `<text> is the decision itself: one clear sentence. The other parts of an Architecture Decision
+Record (after Michael Nygard) are optional: --title is a short name on one line (up to 120
+characters), --context is the reason (Markdown, up to 10000 characters), --consequences is what
+follows (Markdown, up to 10000 characters), and --supersedes names the earlier, released decisions
+that this one replaces (up to 20 IDs; repeat the flag or separate the IDs by commas). Use
+--context-file and --consequences-file (- for stdin) for long texts. There is no status: every
+recorded decision counts as accepted, and a decision is superseded when a later one lists it.
+The decision gets the author and kind from your key. It is linked to a session only with an
 explicit --session, and only a participant of the session may name it. A decision of a session
 that is not released waits in the staging area of the session until the release; until then every
 participant may change or remove it (decision change, decision remove). Never put a sentence that
 is off the record into a record; the hub does not check this. --json prints {"decision": ...,
 "duplicate": ...}.`,
-		Examples: []string{`office decision record "We ship on Friday."`, "office decision record --session weekly --file decision.md"}},
+		Examples: []string{`office decision record "We ship on Friday."`, "office decision record --session weekly --file decision.md",
+			`office decision record --title "Release day" --context "Monday releases collided with the audit." --consequences "Hotfixes wait until Friday." --supersedes 7 "We ship on Friday."`}},
 	{Name: "decision list", Group: groupRecords, Summary: "list recorded decisions",
 		Usage: "decision list [--after N] [--limit N] [--session S]",
 		Details: `Oldest first, after the record ID N, at most --limit records (default 100, at most 1000). To
 read the next page, pass the ID of the last record. A staged record shows "(staged)" to the
 participants of its session and to tenant admins; everyone else sees only its ID and that it waits
-for the release of its session (in --json: "stub": true). --json prints {"decisions": [...]}.`,
+for the release of its session (in --json: "stub": true). A line shows the title before the text,
+"[replaces #3]" for the decisions that it supersedes and "[replaced by #9]" for the later
+decisions that supersede it ("supersededBy" in --json; the hub derives it and never stores it).
+--json prints {"decisions": [...]}, with title, context, consequences and supersedes if set.`,
 		Examples: []string{"office decision list --after 10 --limit 20"}},
 	{Name: "note add", Group: groupRecords, Summary: "add a note",
 		Usage: "note add <text> | --file F [--tag T]... [--session S]",
@@ -723,9 +734,11 @@ read its minutes. --json prints {"minutes": ...}.`,
 		Details:  "Paging as for \"decision list\". --json prints {\"minutes\": [...]}.",
 		Examples: []string{"office minutes list"}},
 	{Name: "decision change", Group: groupRecords, Summary: "change a staged decision before the release",
-		Usage: "decision change <id> <text> | --file F --session S",
+		Usage: "decision change <id> <text> | --file F [--title T] [--context C | --context-file F] [--consequences C | --consequences-file F] [--supersedes ID[,ID...]] --session S",
 		Details: `Replaces the text of a decision that waits for the release of its session. --session must
-name that session, and only a participant of it may change it; you become the author. A released
+name that session, and only a participant of it may change it; you become the author. The title,
+context, consequences and supersedes are replaced too, with the flags of "decision record": a part
+that you leave out becomes empty, so give all parts again. A released
 decision never changes: record a new one that refers to it. --json prints {"decision": ...,
 "duplicate": ...}.`,
 		Examples: []string{`office decision change 4 --session weekly "We ship on Monday."`}},

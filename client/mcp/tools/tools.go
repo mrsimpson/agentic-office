@@ -184,11 +184,11 @@ var SlidesGet = &sdk.Tool{Name: "slides_get", Title: "Get a slide deck", Annotat
 
 // DecisionRecord is the tool decision_record.
 var DecisionRecord = &sdk.Tool{Name: "decision_record", Title: "Record a decision", Annotations: Additive,
-	Description: `Record a decision of the team, for example "We ship on Friday.", with you as its author. Never put a sentence that is off the record into a decision. Give session to link it to a meeting; only a participant may. A decision of a meeting waits for the release of the session: until then the participants can change or remove it (decision_change, decision_remove). Returns {"decision", "duplicate"}.`}
+	Description: `Record a decision of the team, with you as its author. text is the decision in one clear sentence, for example "We ship on Friday."; give the reason in context and the effects in consequences (Markdown), a short name in title, and the IDs of earlier decisions that this one replaces in supersedes. Only the text is required. The hub never stores a status: every recorded decision counts as accepted, and a decision is superseded when a later one lists it in supersedes (decision_list shows supersededBy). Never put a sentence that is off the record into a decision. Give session to link it to a meeting; only a participant may. A decision of a meeting waits for the release of the session: until then the participants can change or remove it (decision_change, decision_remove). Returns {"decision", "duplicate"}.`}
 
 // DecisionList is the tool decision_list.
 var DecisionList = &sdk.Tool{Name: "decision_list", Title: "List decisions", Annotations: ReadOnly,
-	Description: `List the recorded decisions, oldest first. Page with afterId (the last ID you have). A decision that waits for the release of its session has "staged": true; if you did not take part in that session you see only its id and "stub": true. Returns {"decisions": […]}.`}
+	Description: `List the recorded decisions, oldest first. Page with afterId (the last ID you have). A decision has optional title, context, consequences and supersedes (IDs of earlier decisions it replaces); supersededBy lists the IDs of the later decisions that replace it. A decision that waits for the release of its session has "staged": true; if you did not take part in that session you see only its id and "stub": true. Returns {"decisions": […]}.`}
 
 // NoteAdd is the tool note_add.
 var NoteAdd = &sdk.Tool{Name: "note_add", Title: "Add a note", Annotations: Additive,
@@ -200,7 +200,7 @@ var NoteList = &sdk.Tool{Name: "note_list", Title: "List notes", Annotations: Re
 
 // DecisionChange is the tool decision_change.
 var DecisionChange = &sdk.Tool{Name: "decision_change", Title: "Change a staged decision", Annotations: Additive,
-	Description: `Replace the text of a decision that waits for the release of its session. session must be the session of the decision, and you must have taken part in it; you become the author. A released decision never changes: record a new one that refers to it. Never put a sentence that is off the record into it. Returns {"decision", "duplicate"}.`}
+	Description: `Replace the text, title, context, consequences and supersedes of a decision that waits for the release of its session; a part that you leave empty is cleared, so send all parts again. session must be the session of the decision, and you must have taken part in it; you become the author. A released decision never changes: record a new one that refers to it. Never put a sentence that is off the record into it. Returns {"decision", "duplicate"}.`}
 
 // DecisionRemove is the tool decision_remove.
 var DecisionRemove = &sdk.Tool{Name: "decision_remove", Title: "Remove a staged decision", Annotations: Destructive,
@@ -388,10 +388,25 @@ type FileIn struct {
 	Path string `json:"path,omitempty" jsonschema:"document_get: the path, for example \"documents/plan.md\". document_list: the directory (default \"documents\")."`
 }
 
-// RecordIn is the input of a tool.
-type RecordIn struct {
-	Text    string `json:"text" jsonschema:"The text. Never include a sentence that is off the record."`
-	Session string `json:"session,omitempty" jsonschema:"Link the record to this session. Default: no session (unlike the session commands)."`
+// DecisionRecordIn is the input of the tool decision_record.
+type DecisionRecordIn struct {
+	Text         string   `json:"text" jsonschema:"The decision, one clear sentence, for example \"We ship on Friday.\". Never include a sentence that is off the record."`
+	Title        string   `json:"title,omitempty" jsonschema:"A short name of the decision on one line (up to 120 characters)."`
+	Context      string   `json:"context,omitempty" jsonschema:"Why the team decided this: the situation and the options, in Markdown (up to 10000 characters)."`
+	Consequences string   `json:"consequences,omitempty" jsonschema:"What follows from the decision, in Markdown (up to 10000 characters)."`
+	Supersedes   []uint32 `json:"supersedes,omitempty" jsonschema:"IDs of earlier, released decisions that this decision replaces (up to 20)."`
+	Session      string   `json:"session,omitempty" jsonschema:"Link the decision to this session. Default: no session (unlike the session commands)."`
+}
+
+// DecisionChangeIn is the input of the tool decision_change.
+type DecisionChangeIn struct {
+	ID           uint32   `json:"id" jsonschema:"The ID of the decision."`
+	Text         string   `json:"text" jsonschema:"The new decision, one clear sentence. Never include a sentence that is off the record."`
+	Title        string   `json:"title,omitempty" jsonschema:"The new title; empty clears it."`
+	Context      string   `json:"context,omitempty" jsonschema:"The new context; empty clears it."`
+	Consequences string   `json:"consequences,omitempty" jsonschema:"The new consequences; empty clears them."`
+	Supersedes   []uint32 `json:"supersedes,omitempty" jsonschema:"The new IDs of the released decisions that this one replaces; empty clears them."`
+	Session      string   `json:"session" jsonschema:"The session of the decision."`
 }
 
 // NoteIn is the input of the tool note_add.

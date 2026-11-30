@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/mrsimpson/agentic-office/hub/archive/storage"
@@ -446,22 +447,97 @@ func keptBack(ctx context.Context, st storage.Staging, session, p string) (bool,
 // digest is the content of a change or a removal, for its idempotency.
 func digest(parts ...any) string { return fmt.Sprintf("%q", parts) }
 
+// decisionFields are the optional fields of a decision that a client sets.
+type decisionFields struct {
+	title, context, consequences string
+	supersedes                   []uint32
+}
+
+// sameFields reports whether two decisions hold the same optional fields.
+func sameFields(a, b *decisionv1.Decision) bool {
+	return a.GetTitle() == b.GetTitle() && a.GetContext() == b.GetContext() && a.GetConsequences() == b.GetConsequences() &&
+		slices.Equal(a.GetSupersedes(), b.GetSupersedes())
+}
+
+// decisionOptional returns the optional fields of a request, with the spaces around the title
+// removed, or InvalidArgument when a rule of the check (check.DecisionProblems) is broken or an ID
+// in supersedes does not name a released decision. id is the decision to change, or 0 for a new
+// one. Only a released decision can be replaced: a staged one may still change or go away, and a
+// reference to it could then point at nothing. A released decision can be replaced by a staged
+// one.
+func (s *Service) decisionOptional(id uint32, f decisionFields) (decisionFields, error) {
+	f.title = strings.TrimSpace(f.title)
+	if reasons := check.DecisionProblems(id, f.title, f.context, f.consequences, f.supersedes); len(reasons) > 0 {
+		return f, invalid(strings.Join(reasons, "; "))
+	}
+	high := s.decisions.highest()
+	for _, n := range f.supersedes {
+		switch {
+		case s.decisions.isReleased(n):
+		case n > high:
+			return f, invalid(fmt.Sprintf("supersedes names decision %d, which does not exist", n))
+		case s.decisions.locate(n).state == 0:
+			return f, invalid(fmt.Sprintf("supersedes names decision %d, which does not exist", n))
+		default:
+			return f, invalid(fmt.Sprintf("supersedes names decision %d, which is not released yet; only a released decision can be replaced", n))
+		}
+	}
+	return f, nil
+}
+
+// withSupersededBy returns the decisions with superseded_by set: the IDs of the decisions that
+// list them in supersedes, among the decisions that the caller may read. It never changes the
+// stored decisions.
+func (s *Service) withSupersededBy(ctx context.Context, who tokencheck.Caller, ds []*decisionv1.Decision) []*decisionv1.Decision {
+	if len(ds) == 0 {
+		return ds
+	}
+	by := map[uint32][]uint32{}
+	may := s.readerOf(ctx, who)
+	for _, e := range s.decisions.snapshot() {
+		if e.state != entryReleased && e.state != entryStaged {
+			continue
+		}
+		if r, ok := s.decisions.visible(e, may); ok && !r.GetStub() {
+			for _, n := range r.GetSupersedes() {
+				by[n] = append(by[n], r.GetId())
+			}
+		}
+	}
+	out := make([]*decisionv1.Decision, len(ds))
+	for i, d := range ds {
+		out[i] = d
+		if ids := by[d.GetId()]; len(ids) > 0 && !d.GetStub() {
+			c := proto.Clone(d).(*decisionv1.Decision)
+			c.SupersededBy = ids
+			out[i] = c
+		}
+	}
+	return out
+}
+
 // RecordDecision records a decision of the participant of the access token.
 func (s *Service) RecordDecision(ctx context.Context, req *decisionv1.RecordDecisionRequest) (*decisionv1.RecordDecisionResponse, error) {
 	who, k, err := author(ctx, req.GetCommandId(), req.GetText(), req.GetAuthorParticipantId())
 	if err != nil {
 		return nil, err
 	}
+	f, err := s.decisionOptional(0, decisionFields{req.GetTitle(), req.GetContext(), req.GetConsequences(), req.GetSupersedes()})
+	if err != nil {
+		return nil, err
+	}
 	ak := map[kind]decisionv1.AuthorKind{kindHuman: decisionv1.AuthorKind_AUTHOR_KIND_HUMAN, kindAgent: decisionv1.AuthorKind_AUTHOR_KIND_AGENT}[k]
 	d, dup, err := create(ctx, s, s.decisions, &decisionv1.Decision{CommandId: req.GetCommandId(), Text: req.GetText(),
-		AuthorParticipantId: req.GetAuthorParticipantId(), AuthorKind: ak, SessionId: req.GetSessionId(), Time: timestamppb.Now()},
+		AuthorParticipantId: req.GetAuthorParticipantId(), AuthorKind: ak, SessionId: req.GetSessionId(), Time: timestamppb.Now(),
+		Title: f.title, Context: f.context, Consequences: f.consequences, Supersedes: f.supersedes},
 		func(a, b *decisionv1.Decision) bool {
-			return a.GetText() == b.GetText() && a.GetAuthorParticipantId() == b.GetAuthorParticipantId() && a.GetSessionId() == b.GetSessionId()
+			return a.GetText() == b.GetText() && a.GetAuthorParticipantId() == b.GetAuthorParticipantId() && a.GetSessionId() == b.GetSessionId() &&
+				sameFields(a, b)
 		}, req.GetText(), who)
 	if err != nil {
 		return nil, err
 	}
-	return &decisionv1.RecordDecisionResponse{Decision: d, Duplicate: dup}, nil
+	return &decisionv1.RecordDecisionResponse{Decision: s.withSupersededBy(ctx, who, []*decisionv1.Decision{d})[0], Duplicate: dup}, nil
 }
 
 // ChangeDecision changes a staged decision for a participant of its session.
@@ -470,17 +546,22 @@ func (s *Service) ChangeDecision(ctx context.Context, req *decisionv1.ChangeDeci
 	if err != nil {
 		return nil, err
 	}
+	f, err := s.decisionOptional(req.GetId(), decisionFields{req.GetTitle(), req.GetContext(), req.GetConsequences(), req.GetSupersedes()})
+	if err != nil {
+		return nil, err
+	}
 	ak := map[kind]decisionv1.AuthorKind{kindHuman: decisionv1.AuthorKind_AUTHOR_KIND_HUMAN, kindAgent: decisionv1.AuthorKind_AUTHOR_KIND_AGENT}[k]
 	d, dup, err := edit(ctx, s, s.decisions, who, req.GetId(), req.GetSessionId(), req.GetCommandId(),
-		digest("change", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId(), req.GetText()),
+		digest("change", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId(), req.GetText(), f.title, f.context, f.consequences, f.supersedes),
 		func(d *decisionv1.Decision) *decisionv1.Decision {
 			d.Text, d.AuthorParticipantId, d.AuthorKind, d.Time = req.GetText(), req.GetAuthorParticipantId(), ak, timestamppb.Now()
+			d.Title, d.Context, d.Consequences, d.Supersedes = f.title, f.context, f.consequences, f.supersedes
 			return d
 		})
 	if err != nil {
 		return nil, err
 	}
-	return &decisionv1.ChangeDecisionResponse{Decision: d, Duplicate: dup}, nil
+	return &decisionv1.ChangeDecisionResponse{Decision: s.withSupersededBy(ctx, who, []*decisionv1.Decision{d})[0], Duplicate: dup}, nil
 }
 
 // RemoveDecision removes a staged decision for a participant of its session.
@@ -503,7 +584,8 @@ func (s *Service) ListDecisions(ctx context.Context, req *decisionv1.ListDecisio
 	if err != nil {
 		return nil, err
 	}
-	return &decisionv1.ListDecisionsResponse{Decisions: s.decisions.list(req.GetAfterId(), req.GetSessionId(), req.GetLimit(), s.readerOf(ctx, who))}, nil
+	ds := s.decisions.list(req.GetAfterId(), req.GetSessionId(), req.GetLimit(), s.readerOf(ctx, who))
+	return &decisionv1.ListDecisionsResponse{Decisions: s.withSupersededBy(ctx, who, ds)}, nil
 }
 
 // AddNote adds a note of the participant of the access token.
