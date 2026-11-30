@@ -361,7 +361,7 @@ type Rule struct {
 // officeTool matches the title of a call of an office tool, as harnesses name MCP tools: the
 // server name "office", a separator and the tool name, for example "mcp__office__utterance_say"
 // or "office_utterance_say".
-var officeTool = regexp.MustCompile(`(?i)(^|[^a-z0-9])office[_\W]+(meeting|utterance|signal|hand|minutes|stage|slides|decision|note|task|session)_[a-z_]+|(^|[^a-z0-9])office[_\W]+whoami`)
+var officeTool = regexp.MustCompile(`(?i)(^|[^a-z0-9])office[_\W]+(meeting|utterance|signal|hand|minutes|stage|slides|document|decision|note|task|session)_[a-z_]+|(^|[^a-z0-9])office[_\W]+whoami`)
 
 // allows reports whether a tool call with this title and kind is allowed. The default rule
 // allows the office tools only, and never a tool that executes, edits, deletes or moves.

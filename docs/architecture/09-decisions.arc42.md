@@ -174,7 +174,7 @@ that tells the new harness what it missed, and a cron job can start the run agai
 :::decision
 id: dec-agent-task-mode
 title: An agent runs one task without a session, driven over ACP
-status: proposed
+status: accepted
 date: 2026-11-30
 addresses: qg-usability, con-turn-based-agents
 :::
@@ -703,7 +703,7 @@ service that all sessions depend on).
 :::decision
 id: dec-utterance-correction
 title: A correction is a new event with an author
-status: proposed
+status: accepted
 date: 2026-11-30
 addresses: risk-agent-rewrites-speech, risk-retraction-leak, qg-confidentiality
 :::
@@ -1618,6 +1618,89 @@ title: Team agents: one shared identity without a shared key
 status: accepted
 date: 2026-11-25
 addresses: qg-usability, qg-confidentiality, risk-shared-agent-definition, risk-team-agent-key
+:::
+```
+
+## The hub ships agent templates that a tenant admin assigns
+
+**Context:** Nearly every tenant needs the same two agents: one that takes the notes of a meeting
+and one that looks up what the tenant already knows. Today a tenant admin creates an empty team
+agent and a member writes its definition from scratch (`dec-team-agents`). Every tenant repeats the
+work, and a poor first role makes a poor first meeting. **Decision:** The hub ships a small set of
+agent templates with each release: a note taker, an archivist and a curator. A template is a definition of the
+schema of a team agent, with a name, a display name and a one-line summary. Every member can list
+the templates. A tenant admin assigns a template when they create a team agent: Tenants creates the
+agent and writes the definition of the template as the definition of that agent in the repository
+of the tenant. From then on it is a file of the tenant like any other: members change it with Git,
+the push rules protect it from agents, and a change reaches the agent launcher only after a new
+confirmation. The template and the agent are not linked afterwards. A template holds only what the
+schema allows, so it names no command, no address and no credential, and the archivist reads
+through the tools that the office offers to every agent. Tenants checks every template against the
+schema when the hub starts, so a hub never ships a definition that it would refuse. The hub does
+not create agents by itself: assigning is an act of a tenant admin. **Consequences:** A new tenant
+has a working note taker, archivist and curator with one command each. A new release can ship better templates,
+but it never changes the agents that tenants already have; a tenant that wants the newer text
+copies it by hand. A template is a role text, so its quality is found by use, not by a test. The
+hub writes the definition itself, so the file is the work of the hub, not of the tenant admin.
+**Rejected:** every new tenant gets the agents automatically (it takes away the choice, and the IDs
+are never reused); the client ships the templates (the version would depend on the computer of the
+tenant admin, and the write would need a push with the key of that admin); a template that stays
+linked to its agent (a release would change an agent that a tenant adapted, which breaks the
+confirmation of the agent launcher); a catalogue that tenants publish to each other (a larger
+scope, and a trust question for every tenant).
+
+```arc42
+:::decision
+id: dec-agent-templates
+title: The hub ships agent templates that a tenant admin assigns
+status: accepted
+date: 2026-11-30
+addresses: qg-usability
+:::
+```
+
+## The knowledge space follows established methods, and agents name them
+
+**Context:** The wiki of a tenant is new, so its structure can still change. Agents write and keep
+it, and a team needs an agreed shape for what they write: how big a note is, how notes relate, and
+who may change what. A method that agents already know saves long instructions, because a role can
+name it. The methods compared were the Zettelkasten method (Niklas Luhmann), Evergreen notes (Andy
+Matuschak), Maps of Content (Nick Milo, Linking Your Thinking), the LLM wiki pattern (Andrej Karpathy), Building a
+Second Brain with PARA (Tiago Forte) and Diátaxis. **Decision:** The wiki combines four of them.
+The LLM wiki pattern (Andrej Karpathy) gives the operations ingest, query and lint (`concept-wiki`). Evergreen notes
+give the shape of a page: one idea, a title that states the claim, own words, and links that say
+why they exist. Maps of Content give the structure: every page belongs to at least one map, and a
+map lists broader and narrower pages. Progressive summarization (Tiago Forte) gives the curator a
+way to distill a page into a summary and a status. Five relations connect knowledge: derived from
+(a page or note cites its source), related to (a link with a reason), broader and narrower (a map
+and its pages), supersedes (a decision replaces an earlier one) and contradicts or is outdated
+(lint finds it). Three roles share the work and meet at the wiki. The note taker works inside a
+session and uses only what was said there. It corrects transcription errors and writes sources:
+minutes, decisions, tasks and literature notes (Sönke Ahrens), each atomic and self-contained.
+These are released sources and never change afterwards. The archivist researches for a running
+session. It only reads, so a session stays free of writes by anyone but its note taker. The
+curator works outside a session, on one task that a person or a schedule starts. It turns sources
+into evergreen pages and maps, links them, distills them and lints the wiki. Pages are documents,
+so the curator can keep changing them, while sources stay as they were released. A role names a
+method instead of explaining it. **Consequences:** Roles stay short and agents bring what they
+know about the named methods. A method can be misread, so a name that agents may not know gets a
+one-line gloss. Notes do not carry links to pages, because the note taker does not read the wiki
+and a released note cannot change; the curator makes the links. Lint can check a part of the
+rules: orphans, pages outside every map, broken links and pages without a source. The quality of a
+claim as a title cannot be checked by a machine. **Rejected:** the Zettelkasten method alone (it
+has no overview of topics, and a team needs pages about things such as customers); PARA (it sorts
+by the actionability for one person, and a shared knowledge space has no single owner of priorities);
+Diátaxis (it is a scheme for software documentation); letting the note taker read and link the wiki
+(a session would then depend on the state of the wiki, and a released note could not stay as it
+was).
+
+```arc42
+:::decision
+id: dec-knowledge-method
+title: The knowledge space follows established methods, and agents name them
+status: accepted
+date: 2026-11-30
+addresses: qg-usability
 :::
 ```
 

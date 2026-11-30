@@ -359,7 +359,9 @@ Creates, lists and removes tenants; only a system admin may. Creating a tenant g
 repository and names its first tenant admin. The same interface manages the team agents of a
 tenant (`dec-team-agents`): a tenant admin creates and removes a team agent, and every member
 lists the team agents of the tenant. These calls name the tenant. The definition is a file and is
-changed like every file of the tenant. The same interface sets, shows and removes the theme of a
+changed like every file of the tenant. Every member also lists the agent templates that the hub
+ships, and a tenant admin may assign one when they create a team agent: the hub then writes the
+definition of the template for the new agent (`dec-agent-templates`). The same interface sets, shows and removes the theme of a
 tenant (`dec-tenant-theme`): a tenant admin uploads one archive that holds a map of design tokens
 with typed values and the font files, and every member shows the theme. The hub checks the archive
 at every upload and rejects a theme that fails a check. The commands are idempotent.
@@ -1242,7 +1244,9 @@ tasks and slides live only in the git repository of the tenant and are visible o
 Only a system admin creates, lists and removes tenants. Tenants does not keep the tenant records or
 the memberships: Identity owns them and Tenants asks Identity through the tenant roster. Creating
 a tenant also creates its repository (`if-archive-storage`). Tenants owns the schema of the definition of a team agent
-(`dec-team-agents`). A definition is a file of the tenant that names its schema and its version: the
+(`dec-team-agents`) and the agent templates that the hub ships (`dec-agent-templates`): it checks
+every template against the schema when the hub starts, and it writes the definition of a template
+into the repository of the tenant when an admin assigns it. A definition is a file of the tenant that names its schema and its version: the
 role, the wake strategy and the tools the agent may use, never a secret and never anything that
 depends on one computer or one hub. It is configuration, not an artifact. Members change it with Git like every
 file, and Tenants checks it like the owner of any schema (`if-tenants-check`). The wiki does not

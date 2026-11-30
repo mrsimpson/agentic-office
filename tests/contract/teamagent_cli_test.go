@@ -64,6 +64,32 @@ func TestTeamAgentCLI(t *testing.T) {
 	ada.fails(1, "already_exists", "team-agent", "create", "bob")
 }
 
+// A tenant admin assigns the shipped templates with the CLI. The note taker and the archivist are
+// there for every tenant, and the definition lands in the repository of the tenant.
+func TestTeamAgentTemplateCLI(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	ada, bob := m.user("ada", "Ada", "human"), m.user("bob", "Bob", "human")
+
+	out, errOut, code := bob.run("team-agent", "templates")
+	if code != 0 || !strings.Contains(out, "note-taker\t") || !strings.Contains(out, "archivist\t") {
+		t.Fatalf("templates: %d %q %q", code, out, errOut)
+	}
+	bob.fails(1, "permission_denied", "team-agent", "create", "notes", "--template", "note-taker")
+	ada.fails(1, "invalid_argument", "team-agent", "create", "notes", "--template", "nothing")
+	created := ada.ok("team-agent", "create", "notes", "--template", "note-taker")
+	if created["agentId"] != "notes" || created["template"] != "note-taker" || created["definitionVersion"] == "" {
+		t.Fatalf("create with a template: %v", created)
+	}
+	if v := definitionVersion(t, bob.actorOf(t), "notes"); v != created["definitionVersion"] {
+		t.Fatalf("the written version is %v, the file is at %v", created["definitionVersion"], v)
+	}
+	out, _, _ = bob.run("team-agent", "list")
+	if !strings.Contains(out, "notes\tNote taker") {
+		t.Fatalf("list: %q", out)
+	}
+}
+
 // A member starts a team agent. The agent runs with the role of its definition, writes as the team
 // agent, and its harness gets a token and never the key of the agent launcher. Another member who
 // starts the same agent in the same session is told "already joined".

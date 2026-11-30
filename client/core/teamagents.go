@@ -20,13 +20,26 @@ const (
 	definitionSchema = "office.agent.v1"
 )
 
-// CreateTeamAgent creates a team agent in the tenant of the client. Only a tenant admin may.
-func (c *hubClient) CreateTeamAgent(ctx context.Context, agentID, displayName string) error {
-	req := &tenantv1.CreateTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: c.cfg.Tenant, AgentId: agentID, DisplayName: displayName}
-	return retry(ctx, func() error {
-		_, err := c.tenants.CreateTeamAgent(ctx, req)
+// CreateTeamAgent creates a team agent in the tenant of the client. Only a tenant admin may. With a
+// template, the hub also writes the definition and the call returns its version.
+func (c *hubClient) CreateTeamAgent(ctx context.Context, agentID, displayName, template string) (string, error) {
+	req := &tenantv1.CreateTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: c.cfg.Tenant, AgentId: agentID, DisplayName: displayName, Template: template}
+	var res *tenantv1.CreateTeamAgentResponse
+	err := retry(ctx, func() (err error) {
+		res, err = c.tenants.CreateTeamAgent(ctx, req)
 		return err
 	})
+	return res.GetDefinitionVersion(), err
+}
+
+// ListAgentTemplates returns the agent templates that the hub ships.
+func (c *hubClient) ListAgentTemplates(ctx context.Context) ([]*tenantv1.AgentTemplate, error) {
+	var res *tenantv1.ListAgentTemplatesResponse
+	err := retry(ctx, func() (err error) {
+		res, err = c.tenants.ListAgentTemplates(ctx, &tenantv1.ListAgentTemplatesRequest{})
+		return err
+	})
+	return res.GetTemplates(), err
 }
 
 // RemoveTeamAgent ends a team agent of the tenant of the client. Only a tenant admin may.

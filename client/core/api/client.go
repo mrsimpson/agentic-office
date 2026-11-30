@@ -165,7 +165,11 @@ type Client interface {
 	ListTenants(ctx context.Context) ([]*tenantv1.Tenant, error)
 	// CreateTeamAgent, RemoveTeamAgent and ListTeamAgents manage the team agents of the tenant of
 	// the client (dec-team-agents). A tenant admin creates and removes, every member lists.
-	CreateTeamAgent(ctx context.Context, agentID, displayName string) error
+	// CreateTeamAgent with a template also writes the definition of the template for the agent
+	// (dec-agent-templates) and returns its version; template and displayName may be empty, but
+	// not both displayName and template. ListAgentTemplates returns the templates that the hub ships.
+	CreateTeamAgent(ctx context.Context, agentID, displayName, template string) (definitionVersion string, err error)
+	ListAgentTemplates(ctx context.Context) ([]*tenantv1.AgentTemplate, error)
 	RemoveTeamAgent(ctx context.Context, agentID string) error
 	ListTeamAgents(ctx context.Context) ([]*tenantv1.TeamAgent, error)
 	// SetTenantTheme sends the theme archive (a zip) of the tenant of the client; the hub checks it

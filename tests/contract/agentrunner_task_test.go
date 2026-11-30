@@ -238,3 +238,20 @@ func TestAgentTaskTeamAgent(t *testing.T) {
 		t.Errorf("the author of the page: %q (version %s)", author, version)
 	}
 }
+
+// The default permission rule allows every office tool, the tools for documents included: a
+// researcher reads the wiki and a curator writes its pages without an --allow option.
+func TestAgentTaskDefaultRuleAllowsDocumentTools(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	bob := m.user("bob", "Bob", "human")
+	errOut, code, _ := bob.agentTask(t, "--role", "You curate the wiki.",
+		"--task", `Write the page. please call document_create {"path":"documents/default-rule.md","content":"# Default rule\n"}`)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, errOut)
+	}
+	files := contracttest.Git(t, m.srv.ArchiveDir(), "ls-tree", "-r", "--name-only", "main")
+	if !strings.Contains(files, "documents/default-rule.md") {
+		t.Errorf("the page was not written with the default rule:\n%s\n%s", files, errOut)
+	}
+}

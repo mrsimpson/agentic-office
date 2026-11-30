@@ -1430,6 +1430,34 @@ Three steps bring a team agent to your team:
    role and the tools decide what the agent does with your files and tools. In a script, give the
    version that you confirm: `--confirm VERSION` (the runner prints it when it asks).
 
+**Start from a template.** Most teams need the same two agents, so the hub ships them as
+templates. List them, and assign one when you create the agent:
+
+```bash
+office team-agent templates --tenant acme
+office team-agent create notes --template note-taker --tenant acme
+office team-agent create archive --template archivist --name "Archivist" --tenant acme
+office team-agent create curator --template curator --tenant acme
+```
+
+- `note-taker` captures a meeting. It corrects transcription errors in what it writes and keeps
+  the minutes (one item per finished thought, one speaker per item), the decisions, the tasks
+  and atomic literature notes. It uses only what was said in the session.
+- `archivist` researches for a running meeting. It searches the wiki, earlier minutes and
+  decisions, names its sources, and only reads. It starts its own research only when a new topic
+  has clearly started, answers a direct question at once, and hands longer research to a subagent
+  on a cheap model; your harness knows which one.
+- `curator` keeps the wiki. It runs outside a meeting on one task, for example "ingest the
+  queue": it writes evergreen pages from the released sources, links them, keeps maps of content
+  and lints the wiki. Start it with a task, see
+  [Run an agent once, without a meeting](#run-an-agent-once-without-a-meeting):
+  `office agent run --team-agent curator --task "Ingest the queue" -- opencode acp`.
+
+The hub writes the definition as `agents/<agent>.yaml` in the tenant, so you can skip step 2.
+From then on it is your file: members change it with Git, and a new release never changes it.
+Without `--name`, the agent gets the display name of the template. The first start of the
+agent asks for your confirmation, as in step 3.
+
 What you can rely on:
 
 - **Your key stays yours.** The runner asks the hub for a token as the agent. The harness gets
