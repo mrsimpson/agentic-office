@@ -27,8 +27,9 @@ type agentTemplate struct {
 
 // templateInfo holds what is not in the definition itself: the display name and the summary.
 var templateInfo = map[string]struct{ displayName, summary string }{
-	"note-taker": {"Note taker", "Keeps the minutes, decisions, tasks and notes of a meeting."},
+	"note-taker": {"Note taker", "Captures a meeting: minutes, decisions, tasks and literature notes."},
 	"archivist":  {"Archivist", "Looks up the wiki, earlier minutes and decisions during a meeting."},
+	"curator":    {"Curator", "Keeps the wiki: ingests released sources, links and lints pages. Runs outside a meeting."},
 }
 
 // loadTemplates reads and checks the shipped templates, ordered by name.

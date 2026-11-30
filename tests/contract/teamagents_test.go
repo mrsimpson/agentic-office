@@ -421,8 +421,8 @@ func TestAgentTemplatesAssignedToTeamAgents(t *testing.T) {
 			t.Fatalf("template %s is incomplete: %v", tpl.GetName(), tpl)
 		}
 	}
-	if byName["note-taker"] == nil || byName["archivist"] == nil {
-		t.Fatalf("want a note taker and an archivist, got %v", res.GetTemplates())
+	if byName["note-taker"] == nil || byName["archivist"] == nil || byName["curator"] == nil {
+		t.Fatalf("want a note taker, an archivist and a curator, got %v", res.GetTemplates())
 	}
 
 	create := func(a *contracttest.Actor, id, name, template string) (*tenantv1.CreateTeamAgentResponse, error) {

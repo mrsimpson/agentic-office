@@ -1410,16 +1410,19 @@ templates. List them, and assign one when you create the agent:
 office team-agent templates --tenant acme
 office team-agent create notes --template note-taker --tenant acme
 office team-agent create archive --template archivist --name "Archivist" --tenant acme
+office team-agent create curator --template curator --tenant acme
 ```
 
-- `note-taker` keeps the minutes, the decisions, the tasks and the notes of a meeting. It writes
-  one minute item for every finished thought, and one item never holds the words of two speakers.
-  It stays silent unless someone asks what was decided.
-- `archivist` looks up the wiki pages, earlier minutes, decisions and tasks, and brings them
-  into the meeting when someone asks or when a decision touches an earlier one. It names the
-  page where it found the answer, and it only reads. It starts its own research only when a new topic has clearly
-  started, and it answers a direct question at once. It hands longer research to a subagent and
-  tells it to use a cheap model; your harness knows which one.
+- `note-taker` captures a meeting. It corrects transcription errors in what it writes and keeps
+  the minutes (one item per finished thought, one speaker per item), the decisions, the tasks
+  and atomic literature notes. It uses only what was said in the session.
+- `archivist` researches for a running meeting. It searches the wiki, earlier minutes and
+  decisions, names its sources, and only reads. It starts its own research only when a new topic
+  has clearly started, answers a direct question at once, and hands longer research to a subagent
+  on a cheap model; your harness knows which one.
+- `curator` keeps the wiki. It runs outside a meeting on one task, for example "ingest the
+  queue": it writes evergreen pages from the released sources, links them, keeps maps of content
+  and lints the wiki.
 
 The hub writes the definition as `agents/<agent>.yaml` in the tenant, so you can skip step 2.
 From then on it is your file: members change it with Git, and a new release never changes it.
