@@ -863,3 +863,85 @@ func area2string(area map[string]any) string {
 	}
 	return b.String()
 }
+
+// TestCLIGuestCommands: a human member invites, admits and removes a guest with the office CLI. The
+// guest acts through the guest commands.
+func TestCLIGuestCommands(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	ada := m.user("ada", "Ada", "human")
+	bot := m.user("bot", "Bot", "agent")
+	sid := newSession()
+	adaLog := ada.join(sid).LogPath
+	bot.join(sid)
+	ctx := testCtx(t)
+
+	// Only a human member invites. The link goes to stdout, alone.
+	bot.fails(1, "permission_denied", "meeting", "invite", "--session", sid)
+	out, errOut, code := ada.run("meeting", "invite", "--session", sid)
+	prefix := m.srv.URL + "/guest/" + url.PathEscape(sid) + "?code="
+	if code != 0 || !strings.HasPrefix(out, prefix) || strings.Count(out, "\n") != 1 || !strings.Contains(errOut, "one guest") {
+		t.Fatalf("meeting invite: exit %d, %q, %q", code, out, errOut)
+	}
+	inv := ada.ok("meeting", "invite", "--session", sid)
+	link, _ := inv["url"].(string)
+	if !strings.HasPrefix(link, prefix) || inv["expiresAt"] == nil || link == strings.TrimSpace(out) {
+		t.Fatalf("meeting invite --json: %v", inv)
+	}
+
+	// The guest opens the link and waits.
+	res, err := m.srv.Anonymous(t).Identity.ExchangeInvitation(ctx, &identityv1.ExchangeInvitationRequest{Code: strings.TrimPrefix(link, prefix), DisplayName: "Grace"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &guest{t: t, Clients: m.srv.AsGuest(t, res.GetAccessToken()), sid: sid, id: res.GetParticipantId(), token: res.GetAccessToken()}
+	g.wait().state(guestWaiting)
+
+	// The member admits by the ID of the guest.
+	ada.fails(2, "usage", "meeting", "admit", "--session", sid)
+	ada.fails(2, "usage", "meeting", "admit", "Grace", "--session", sid)
+	ada.fails(1, "not_found", "meeting", "admit", "guest:nobody", "--session", sid)
+	bot.fails(1, "permission_denied", "meeting", "admit", g.id, "--session", sid)
+	if v := ada.ok("meeting", "admit", g.id, "--session", sid); v["guestId"] != g.id || v["admitted"] != true {
+		t.Fatalf("meeting admit: %v", v)
+	}
+	g.state(guestAdmitted)
+	joined := g.join()
+	if _, err := g.say("thank you"); err != nil {
+		t.Fatal(err)
+	}
+	// The local log of ada shows the guest with the mark and the admitting member.
+	var join *sessionstreamv1.Event
+	deadline := time.Now().Add(patience)
+	for join == nil && time.Now().Before(deadline) {
+		for _, l := range readLog(t, adaLog) {
+			if l.ev.GetId() == joined.GetResult().GetEventId() {
+				join = l.ev
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if j := join.GetParticipantJoined(); !j.GetGuest() || j.GetAdmittedBy() != "ada" || j.GetDisplayName() != "Grace" {
+		t.Fatalf("join of the guest in the local log of ada: %v", join)
+	}
+
+	// The member removes the guest.
+	bot.fails(1, "permission_denied", "meeting", "remove", g.id, "--session", sid)
+	removed := ada.ok("meeting", "remove", g.id, "--session", sid)
+	ev, _ := removed["event"].(map[string]any)
+	if removed["removed"] != true || ev["type"] != "participant.left" || ev["actorParticipantId"] != "ada" {
+		t.Fatalf("meeting remove: %v", removed)
+	}
+	g.state(guestRemoved)
+	_, err = g.say("hello?")
+	wantCode(t, "utterance of the removed guest", err, connect.CodePermissionDenied)
+
+	// A guest who waits is sent away without an event.
+	other := newGuest(t, m.srv, ada.actorOf(t), sid, "Mallory").wait()
+	other.state(guestWaiting)
+	out, _, code = ada.run("meeting", "remove", other.id, "--session", sid)
+	if code != 0 || !strings.Contains(out, "sent "+other.id+" away") {
+		t.Fatalf("meeting remove of a waiting guest: exit %d, %q", code, out)
+	}
+	other.state(guestSentAway)
+}

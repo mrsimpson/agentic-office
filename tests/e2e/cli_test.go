@@ -125,7 +125,7 @@ func TestTwoCLIParticipants(t *testing.T) {
 	}
 	// The stage of the session, opened with the link from the CLI, shows the slides, the raised
 	// hand and the minutes, and then the end of the session.
-	stage := openStage(t, srv, office(ada, "stage", "link")["url"].(string))
+	stage := openStage(t, srv, office(ada, "stage", "link", "--read-only")["url"].(string))
 	stage.waitFor(t, "slides, hand and the minutes as a tab on the stage", `<iframe`, `data-artifact="slides/1"`,
 		`data-participant="bot"`, `data-artifact="minutes"`)
 	// The minutes are an artifact: focusing them shows their text.

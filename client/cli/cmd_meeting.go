@@ -131,7 +131,7 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&eo.VoicePrint, "voice-print", "", "voice print file (env OFFICE_VOICE_PRINT, default <data dir>/voiceprint.json, if it is there)")
 	fs.BoolVar(&eo.Debug, "debug", false, "report the measurements of the voice print for every sentence (env OFFICE_EARS_DEBUG)")
 	fs.BoolVar(&eo.NoVoicePrint, "no-voice-print", false, "ignore the voice print: the ears then need a headset")
-	noBrowser := fs.Bool("no-browser", false, "do not open the stage in the browser (it opens only when stderr is a terminal)")
+	noBrowser := fs.Bool("no-browser", false, "do not open the stage in the browser (it opens only when a person is at the terminal)")
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("usage: office meeting join <session> [--name N] [--foreground] [--no-browser] [--mic | --wav FILE] " +
@@ -167,32 +167,19 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		// The stage link is a convenience: a failure to create it never stops the join.
-		stageURL := ""
-		if sl, err := c.StageLink(e.ctx, j.SessionID); err != nil {
-			e.progress(fmt.Sprintf("no stage link: %v", err))
-		} else {
-			stageURL = e.withPortalAddress(sl.GetUrl(), j.SessionID)
-		}
 		if e.json {
-			out := map[string]any{"sessionId": j.SessionID, "participantId": j.ParticipantID, "logPath": j.Paths.Log,
-				"replicatorPid": rep.pid, "event": eventJSON(j.Result.GetEvent()), "duplicate": j.Result.GetDuplicate()}
-			if stageURL != "" {
-				out["stageUrl"] = stageURL
-			}
-			e.printJSON(out)
+			e.printJSON(map[string]any{"sessionId": j.SessionID, "participantId": j.ParticipantID, "logPath": j.Paths.Log,
+				"replicatorPid": rep.pid, "event": eventJSON(j.Result.GetEvent()), "duplicate": j.Result.GetDuplicate()})
 		} else {
 			// Stdout stays the path of the log, so that LOG=$(office meeting join ...) works.
 			fmt.Fprintln(e.stdout, j.Paths.Log)
-			if stageURL != "" {
-				fmt.Fprintf(e.stderr, "stage: %s\n", stageURL)
-			}
 		}
-		// Opening the stage is a convenience too: a failure only says so.
-		if stageURL != "" && !*noBrowser && e.interactive() {
-			if err := openBrowser(stageURL); err != nil {
-				e.progress(fmt.Sprintf("could not open the stage in the browser: %v", err))
-			}
+		// When a person is at the terminal, the stage opens in the browser with the identity of
+		// the participant (dec-stage-input). The link works once, so join does not print it: the
+		// browser takes it. The stage is a convenience: a failure never stops the join. Agents,
+		// scripts and pipes get no link; "office stage link" makes one.
+		if !*noBrowser && e.interactive() {
+			e.openStage(c, j.SessionID)
 		}
 		if !*fg && !ears {
 			return nil
@@ -201,6 +188,22 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 			return runEarsGateway(e, c, j, eo, rep)
 		}
 		return rep.wait(e.ctx)
+	}
+}
+
+// openStage opens the stage of a session in the browser, with the identity of the participant. A
+// participant without a key of its own, a team agent with a token, gets the read-only stage. If
+// the browser does not open, the link is printed instead: it is still unused.
+func (e *env) openStage(c coreapi.Client, sessionID string) {
+	sl, err := c.StageLink(e.ctx, sessionID, c.KeyID() == "")
+	if err != nil {
+		e.progress(fmt.Sprintf("no stage link: %v", err))
+		return
+	}
+	link := e.withPortalAddress(sl.GetUrl(), sessionID)
+	if err := openBrowser(link); err != nil {
+		e.progress(fmt.Sprintf("could not open the stage in the browser: %v", err))
+		fmt.Fprintf(e.stderr, "stage: %s\n", link)
 	}
 }
 

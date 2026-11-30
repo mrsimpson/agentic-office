@@ -277,7 +277,7 @@ func TestQualitySpeech(t *testing.T) {
 	v := m.office(botEnv, "meeting", "join", m.sid)
 	m.t.Cleanup(func() { killPID(int(v["replicatorPid"].(float64))) })
 	bot := watchLog(t, v["logPath"].(string))
-	stage := openStageEvents(t, m.srv, m.office(append(botEnv, "OFFICE_SESSION="+m.sid), "stage", "link")["url"].(string))
+	stage := openStageEvents(t, m.srv, m.office(append(botEnv, "OFFICE_SESSION="+m.sid), "stage", "link", "--read-only")["url"].(string))
 
 	t.Logf("Ada speaks %d sentences, %v of audio", len(want), audioLen.Round(time.Second))
 

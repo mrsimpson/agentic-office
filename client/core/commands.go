@@ -344,15 +344,51 @@ func (c *hubClient) ObjectToRelease(ctx context.Context, sessionID string) (*ses
 	})
 }
 
-// StageLink creates a read-only link to the stage of a session.
-func (c *hubClient) StageLink(ctx context.Context, sessionID string) (*identityv1.CreateStageLinkResponse, error) {
+// StageLink creates a link to the stage of a session: with the identity of the participant, or
+// read-only (dec-stage-input).
+func (c *hubClient) StageLink(ctx context.Context, sessionID string, readOnly bool) (*identityv1.CreateStageLinkResponse, error) {
 	cmdID := coreapi.NewCommandID()
 	var res *identityv1.CreateStageLinkResponse
 	err := retry(ctx, func() (err error) {
-		res, err = c.identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{CommandId: cmdID, SessionId: sessionID, ReadOnly: true})
+		res, err = c.identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{CommandId: cmdID, SessionId: sessionID, ReadOnly: readOnly})
 		return err
 	})
 	return res, err
+}
+
+// InviteGuest asks the meeting session for an invitation link for one guest (dec-guest-access).
+func (c *hubClient) InviteGuest(ctx context.Context, sessionID string) (*sessioncommandsv1.InviteGuestResponse, error) {
+	pid, err := c.ParticipantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cmdID := coreapi.NewCommandID()
+	var res *sessioncommandsv1.InviteGuestResponse
+	err = retry(ctx, func() (err error) {
+		res, err = c.commands.InviteGuest(ctx, &sessioncommandsv1.InviteGuestRequest{SessionId: sessionID, CommandId: cmdID, ParticipantId: pid})
+		return err
+	})
+	return res, err
+}
+
+// AdmitGuest admits a guest who waits in the waiting room.
+func (c *hubClient) AdmitGuest(ctx context.Context, sessionID, guestID string) error {
+	pid, err := c.ParticipantID(ctx)
+	if err != nil {
+		return err
+	}
+	return retry(ctx, func() error {
+		_, err := c.commands.AdmitGuest(ctx, &sessioncommandsv1.AdmitGuestRequest{SessionId: sessionID, ParticipantId: pid, GuestId: guestID})
+		return err
+	})
+}
+
+// RemoveGuest sends a waiting guest away or removes an admitted one.
+func (c *hubClient) RemoveGuest(ctx context.Context, sessionID, guestID string) (*sessioncommandsv1.CommandResult, error) {
+	return c.command(ctx, func(pid, id string) (*sessioncommandsv1.CommandResult, error) {
+		r, err := c.commands.RemoveGuest(ctx, &sessioncommandsv1.RemoveGuestRequest{SessionId: sessionID, CommandId: id, ParticipantId: pid, GuestId: guestID})
+		return r.GetResult(), err
+	})
 }
 
 // CreateUser registers a user with a first key. Only a system admin may call it.

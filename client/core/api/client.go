@@ -134,7 +134,18 @@ type Client interface {
 	// that the session holds.
 	Import(ctx context.Context, sessionID string, conv *Conversation) (*Imported, error)
 
-	StageLink(ctx context.Context, sessionID string) (*identityv1.CreateStageLinkResponse, error)
+	// StageLink creates a link to the stage of a session (dec-stage-input). By default the link
+	// carries the identity of the participant: it works once, and its page can send typed remarks.
+	// With readOnly, the link carries no identity and its page cannot act.
+	StageLink(ctx context.Context, sessionID string, readOnly bool) (*identityv1.CreateStageLinkResponse, error)
+	// InviteGuest returns an invitation link for one guest of the session (dec-guest-access).
+	// Only a human member who is in the session may invite, admit and remove.
+	InviteGuest(ctx context.Context, sessionID string) (*sessioncommandsv1.InviteGuestResponse, error)
+	// AdmitGuest admits a guest who waits, by the ID that the stage of the member shows.
+	AdmitGuest(ctx context.Context, sessionID, guestID string) error
+	// RemoveGuest sends a waiting guest away or removes an admitted one. The result is set when
+	// the guest was in the session: the participant.left event.
+	RemoveGuest(ctx context.Context, sessionID, guestID string) (*sessioncommandsv1.CommandResult, error)
 	// CreateUser registers a user with a first key (if-user-api). Only a system admin may call it.
 	CreateUser(ctx context.Context, req *userv1.CreateUserRequest) (*userv1.CreateUserResponse, error)
 	// AddKey adds a key to a user: for itself, or for anyone as a system admin.

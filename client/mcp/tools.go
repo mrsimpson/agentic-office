@@ -257,7 +257,8 @@ func (s *Server) addTools(srv *sdk.Server) {
 			if err != nil {
 				return nil, err
 			}
-			res, err := c.StageLink(ctx, sid)
+			// The tool gives the read-only link: it is for people without a client.
+			res, err := c.StageLink(ctx, sid, true)
 			if err != nil {
 				return nil, err
 			}

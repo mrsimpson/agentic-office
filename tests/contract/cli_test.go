@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -18,6 +19,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"golang.org/x/net/html"
 
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 	"github.com/mrsimpson/agentic-office/hub/identity/api/auth"
@@ -121,7 +124,6 @@ type joined struct {
 	ReplicatorPID int             `json:"replicatorPid"`
 	Duplicate     bool            `json:"duplicate"`
 	Event         json.RawMessage `json:"event"`
-	StageURL      string          `json:"stageUrl"`
 }
 
 // join joins with --json. The replicator is killed when the test ends.
@@ -299,7 +301,9 @@ func TestCLIKeysAndAdmin(t *testing.T) {
 	nokey.fails(1, "no_key", "whoami")
 }
 
-func TestCLIJoinPrintsStageLink(t *testing.T) {
+// TestCLIStageLink: the stage link carries the identity by default and is read-only on request
+// (dec-stage-input). A join without a person at the terminal opens no browser and prints no link.
+func TestCLIStageLink(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
@@ -312,19 +316,99 @@ func TestCLIJoinPrintsStageLink(t *testing.T) {
 	if strings.Count(out, "\n") != 1 || strings.Contains(out, "/stage/") {
 		t.Fatalf("stdout must stay the path of the log, got %q", out)
 	}
-	if !strings.Contains(errOut, "stage: ") || !strings.Contains(errOut, "/stage/") || !strings.Contains(errOut, "token=") {
-		t.Fatalf("join must print the stage link on stderr, got %q", errOut)
+	if strings.Contains(errOut, "/stage/") {
+		t.Fatalf("join without a terminal must print no stage link, got %q", errOut)
 	}
-	if j := ada.join(sid); !strings.Contains(j.StageURL, "/stage/") {
-		t.Fatalf("join --json must have the stage link as stageUrl, got %q", j.StageURL)
+	if v := ada.ok("meeting", "join", sid); v["stageUrl"] != nil {
+		t.Fatalf("join --json must not carry a stage link, got %v", v)
 	}
-	// The link carries the address of the portal page of the session, and no credential for it.
+
+	// By default the link carries the identity: a code, and the address of the portal page of the
+	// session without a credential for it.
 	link, _, code := ada.run("stage", "link")
 	if code != 0 || !strings.Contains(link, "portal=%2Fportal%2Ft%2F") || !strings.Contains(link, "%2Fs%2F"+url.QueryEscape(sid)) {
 		t.Fatalf("stage link must carry the portal address, got %q (exit %d)", link, code)
 	}
-	if strings.Count(link, "token=") != 1 || strings.Contains(link, "opl_") {
-		t.Fatalf("stage link must carry no portal credential, got %q", link)
+	if strings.Count(link, "code=") != 1 || strings.Contains(link, "token=") || strings.Contains(link, "opl_") {
+		t.Fatalf("stage link must carry a code and no token or portal credential, got %q", link)
+	}
+	// The browser that opens it gets the page of ada with the message box, and the link to the portal.
+	page := openStagePage(t, m.srv, strings.TrimSpace(link))
+	if page.form() == nil || len(findAll(page.doc, withAttr("id", "portal"))) != 1 {
+		t.Fatalf("the stage link of the CLI does not open a page with a message box and the portal link")
+	}
+	if status, body := page.say("typed on the stage", coreapi.NewCommandID()); status != http.StatusNoContent {
+		t.Fatalf("message on the stage: status %d: %s", status, body)
+	}
+
+	// On request the link is read-only: a token, a page without a message box.
+	ro := ada.ok("stage", "link", "--read-only")
+	roLink, _ := ro["url"].(string)
+	if ro["readOnly"] != true || strings.Count(roLink, "token=") != 1 || strings.Contains(roLink, "code=") || !strings.Contains(roLink, "portal=") {
+		t.Fatalf("stage link --read-only: %v", ro)
+	}
+	if res, body := get(t, m.srv, roLink); res.StatusCode != http.StatusOK || len(findAll(parseDoc(t, body), withAttr("id", "say"))) != 0 {
+		t.Fatalf("read-only stage link: status %d, want a page without a message box", res.StatusCode)
+	}
+	if v := ada.ok("stage", "link"); v["readOnly"] != false || !strings.Contains(v["url"].(string), "code=") {
+		t.Fatalf("stage link --json: %v", v)
+	}
+}
+
+// TestCLIJoinOpensTheStage: when a person is at the terminal, join opens the stage in the browser
+// with the identity of the member, and does not print the link. The test runs the build with the
+// stand-in for the terminal and puts its own opener first in PATH.
+func TestCLIJoinOpensTheStage(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	ada := m.user("ada", "Ada", "human")
+	sid := newSession()
+	bin := t.TempDir()
+	opened := filepath.Join(bin, "opened")
+	// The opener of the desktop: xdg-open on Linux, open on macOS.
+	script := "#!/bin/sh\nprintf '%s\\n' \"$1\" >> '" + opened + "'\n"
+	for _, name := range []string{"xdg-open", "open"} {
+		if err := contracttest.WriteExecutable(filepath.Join(bin, name), []byte(script)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := append(append([]string{}, ada.env...), "OFFICE_FAKE_TERMINAL=1", "OFFICE_NO_UPDATE_CHECK=1", "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	join := func(args ...string) (string, string) {
+		t.Helper()
+		out, errOut, code := contracttest.Run(t, "office-fakerelease", env, append([]string{"meeting", "join", sid}, args...)...)
+		if code != 0 {
+			t.Fatalf("join %v: exit %d: %s", args, code, errOut)
+		}
+		return out, errOut
+	}
+	readOpened := func() []string {
+		b, _ := os.ReadFile(opened)
+		return strings.Fields(string(b))
+	}
+
+	if _, errOut := join("--no-browser"); len(readOpened()) != 0 || strings.Contains(errOut, "/stage/") {
+		t.Fatalf("join --no-browser opened %v and printed %q", readOpened(), errOut)
+	}
+	out, errOut := join()
+	if strings.Contains(out, "/stage/") || strings.Contains(errOut, "/stage/") {
+		t.Fatalf("join printed the stage link: %q, %q", out, errOut)
+	}
+	var links []string
+	deadline := time.Now().Add(patience)
+	for links = readOpened(); len(links) == 0 && time.Now().Before(deadline); links = readOpened() {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if len(links) != 1 || !strings.Contains(links[0], "/stage/") || !strings.Contains(links[0], "code=") || strings.Contains(links[0], "token=") {
+		t.Fatalf("join opened %v, want one stage link with a code", links)
+	}
+	// What the browser gets: the stage of ada with the message box.
+	page := openStagePage(t, m.srv, links[0])
+	f := page.form()
+	if f == nil {
+		t.Fatal("the stage that join opened has no message box")
+	}
+	if me := findAll(f, func(n *html.Node) bool { return attrHas(n, "data-me") }); len(me) != 1 || text(me[0]) != "Ada" {
+		t.Errorf("the message box does not name Ada")
 	}
 }
 

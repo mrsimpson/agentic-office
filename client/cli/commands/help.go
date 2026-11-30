@@ -325,12 +325,14 @@ is printed for it; a problem (hub away, commits of your own in main, no access) 
 meeting and is written once to the output of the replicator. In any other directory join does
 nothing extra.
 
-Join also creates a read-only stage link (see "office help stage link") and prints it to stderr
-as "stage: <url>", so stdout stays the path of the log. With --json the join object has it as
-"stageUrl". If the link cannot be created, join still succeeds and says so on stderr.
+When a person is at the terminal (stderr is one), join also opens the stage of the session in
+your default browser. The stage opens with your identity: its page has a message box, and what
+you type there is a typed remark of yours in the meeting. The link works once, so join does not
+print it; it prints it only if the browser does not open. If the link cannot be created, join
+still succeeds and says so on stderr. Agents, scripts and pipes never open a browser and get no
+link: use "office stage link". Use --no-browser to keep the browser closed.
 
-When stderr is a terminal, join also opens the stage link in your default browser. Agents,
-scripts and pipes never open one. Use --no-browser to keep it closed.`,
+A session ends when its last human member leaves ("office help meeting leave").`,
 		Examples: []string{`LOG=$(office meeting join weekly)   # prints the path of the local log`,
 			"office meeting join weekly --mic --language english", "office meeting join weekly --foreground &"}},
 	{Name: "meeting log", Group: groupMeeting, Summary: "print the path of the local log",
@@ -370,6 +372,39 @@ keep a session open. A session is never opened again; meet again in a new sessio
 		Examples: []string{"office meeting pause"}},
 	{Name: "meeting resume", Group: groupMeeting, Summary: "resume your transcription",
 		Usage: "meeting resume", Details: "The counterpart of \"meeting pause\".", Examples: []string{"office meeting resume"}},
+	{Name: "meeting invite", Group: groupMeeting, Summary: "create an invitation link for one guest",
+		Usage: "meeting invite",
+		Details: `Prints an invitation link for one guest: a person who takes part in this one session and
+is no member of your tenant. Only a human member who is in the running session can invite.
+
+The link names the session and holds a code that works once. It lives until the session ends, at
+most 24 hours. Whoever opens it first can ask to join, under a name they give, and then waits in
+the waiting room. Nobody enters without you: your stage lists who waits under "Needs attention",
+with the ID of the guest. Admit with "office meeting admit <guest ID>" or send away with "office
+meeting remove <guest ID>".
+
+A guest speaks and types in the session and reads it on the stage. A guest reads no artifact of
+your tenant: an artifact that someone shows is a placeholder with its path for the guest, unless
+this session created it. Mind what you and your agents say and show while a guest is in the
+session. The session ends when its last human member leaves, so a guest never stays alone.
+--json prints {"url", "expiresAt"}.`,
+		Examples: []string{"office meeting invite", "office meeting invite --session weekly"}},
+	{Name: "meeting admit", Group: groupMeeting, Summary: "admit a guest who waits to join",
+		Usage: "meeting admit <guest ID>",
+		Details: `Admits a guest from the waiting room of the session. The guest ID starts with "guest:"; your
+stage shows it next to the name that the guest gave. Only a human member who is in the session
+can admit. The join of the guest then names you as the member who admitted them, and everyone
+sees that on the stage. A guest who was sent away or removed needs a new invitation. --json
+prints {"guestId", "admitted"}.`,
+		Examples: []string{"office meeting admit guest:k3J9x2Lq0aZp"}},
+	{Name: "meeting remove", Group: groupMeeting, Summary: "send a waiting guest away, or remove a guest from the meeting",
+		Usage: "meeting remove <guest ID>",
+		Details: `Sends a guest away who waits, or removes a guest who was admitted. It works at once: the hub
+refuses every later call of the guest, and the stage of the guest stops. If the guest was in the
+session, the log gets participant.left for the guest with you as the actor. Only a human member
+who is in the session can remove. --json prints {"guestId", "removed"} and, if the guest was in
+the session, "event" and "duplicate".`,
+		Examples: []string{"office meeting remove guest:k3J9x2Lq0aZp"}},
 	{Name: "meeting end", Group: groupMeeting, Summary: "end the meeting for everyone",
 		Usage: "meeting end [--release]",
 		Details: `Stores the running minutes as the minutes of the session and writes session.ended. Use
@@ -538,15 +573,27 @@ read. It shows what your key may see: your tenants, the members of a tenant to i
 admins, and the users and keys, tenants and system admins to system admins, who also register
 and revoke keys there. Every page asks the hub with your rights.`,
 		Examples: []string{"office portal link", "office portal link --open", `office portal link --tenant ""   # the start page`}},
-	{Name: "stage link", Group: groupStage, Summary: "create a read-only link to the stage of a session",
-		Usage: "stage link",
-		Details: `Prints https://<hub>/stage/<session>?token=... for one session. The link is read only and
-lives 24 hours (hub flag -stage-link-ttl).
+	{Name: "stage link", Group: groupStage, Summary: "create a link to the stage of a session",
+		Usage: "stage link [--read-only]",
+		Details: `Prints a link to the stage of one session.
+
+By default the link carries your identity: https://<hub>/stage/<session>?code=... The code works
+once and for a few minutes. The browser that opens it first gets the stage with a message box:
+what is typed there is a typed remark of yours in the meeting. The address is useless afterwards,
+also when it shows on a shared screen. The opened stage stays usable for 24 hours (hub flag
+-stage-link-ttl). Open the link yourself; do not hand it on. "office meeting join" opens the same
+stage in your browser by itself.
+
+--read-only prints https://<hub>/stage/<session>?token=... instead: a link without an identity,
+for a screen or for people without a client. Its page has no message box and cannot send
+anything. It lives 24 hours and can be opened many times. A team agent that runs with a token gets
+only this link.
+
 The link also carries the address of the portal page of the session in your tenant (parameter
 "portal"); the stage shows it as "Open in portal". It has no credential: the portal asks you
-to sign in with "office portal link". Open it in a browser and share that window in your
-meeting tool. The stage belongs to the tenant of the user who creates the link.`,
-		Examples: []string{"office stage link --session weekly"}},
+to sign in with "office portal link". The stage belongs to the tenant of the user who creates the
+link. --json prints {"url", "expiresAt", "readOnly"}.`,
+		Examples: []string{"office stage link --session weekly", "office stage link --read-only --session weekly"}},
 	{Name: "slides render", Group: groupStage, Summary: "render a slide deck and print its ID",
 		Usage: "slides render <deck.json | deck.md>",
 		Details: `The hub renders the deck into one self-contained HTML document for a screen share and prints
