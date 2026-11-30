@@ -999,7 +999,7 @@ far too much. Humans want to delete such a session, or cut it off at a chosen se
 session only grows and is signed (`dec-merkle-log`). **Decision:** A trim and a delete are recorded
 in the log, like every other change of a session. Readers apply them; the log itself stays as it
 was. Both can be undone. They apply to an ended session that is not released, and they never end a
-session. Humans who took part and tenant admins may do them; agents may not. What the session
+session. Members who took part and tenant admins may do them; agents and guests may not. What the session
 already staged or released stays as it is. **Consequences:** The log, its signatures and the
 restore from peers stay valid. The cut-off sentences stay in the session log, which only the
 participants, the importer and the tenant admins read (`concept-session-release`); the tenant never
@@ -1361,7 +1361,7 @@ sign a challenge without more work. **Decision:** One web portal for every user 
 CLI. The link works once and expires after a few minutes. The portal swaps it for an access token
 of the key, which the page cannot read. Every page calls the interfaces of the hub with this token, so the portal has
 exactly the rights of the key. The portal reads only, except the administration of keys by system
-admins and the release of a session by a human who took part (`concept-session-release`). Writing
+admins and the release of a session by a member who took part (`concept-session-release`). Writing
 content stays with the CLI, MCP and Git (`dec-artifact-sync`). The stage stays separate: it is
 opened by a link without login, for one session, for a screen share. The meeting session lists the
 sessions that a caller may see through an interface of its own (`if-session-list`).
@@ -1818,5 +1818,69 @@ title: A tenant chooses its look, with a checked theme bundle
 status: accepted
 date: 2026-11-29
 addresses: qg-usability, qg-confidentiality
+:::
+```
+
+## A guest takes part in one session without a membership
+
+**Context:** People from outside an organisation should take part in a meeting. They are no
+members of the tenant and must read nothing of it. A call of a session needs a membership today,
+and the only access without one is the stage link, which cannot act. **Decision:** A guest is a
+participant of exactly one session. A member who has joined the running session asks Identity for
+an invitation link (`if-auth-api`); the link names the session and its tenant. The guest opens it
+once, gives a display name, and gets an access token that is bound to this session. The join event
+marks the participant as a guest, so everyone sees it. The token ends with the session, and a
+member who took part can revoke it earlier. In the session, a guest is a normal participant: they
+read the session from their join on, speak, type, correct, raise a hand, set the focus, and create
+and change the staged artifacts of the session, the minutes too. A guest never releases, objects,
+trims, deletes or restores a session; these are for members who took part
+(`concept-session-release`). A guest reads and writes nothing outside the session: no archive
+read, Git access, artifact stream, wiki, tenant API, session list, other session, and no change to
+an artifact that is already released. The stage shows a guest the content of the staged artifacts
+of the session only; an artifact of the tenant that someone focuses shows as a placeholder
+without content. **Consequences:** No registration of keys and no membership for a guest. The
+token check tells the other parts that the caller is a guest of one session, and each part
+refuses what a guest may not do. A guest hears and reads everything that is said in the session, so
+members and their agents decide what the session contains (`risk-guest-in-session`). The link is
+the credential until the guest opens it (`risk-guest-link`). **Rejected:** a guest role in a
+tenant (every part that checks a membership would need a second kind of member, and a role in the
+tenant reaches the released artifacts and the wiki); a registered user with a key (a key is
+registered by hand when we meet the person, `concept-identity`); stubs for everything that is not
+a record (the guest hears it anyway). OPEN: whether the guest sees the path of a focused tenant
+artifact; the lifetime of an invitation before it is opened.
+
+```arc42
+:::decision
+id: dec-guest-access
+title: A guest takes part in one session without a membership
+status: proposed
+date: 2026-11-30
+addresses: qg-confidentiality, qg-usability, risk-guest-in-session, risk-guest-link
+:::
+```
+
+## The stage lets a participant with an identity type text
+
+**Context:** The stage is read-only and its link carries no identity, so a person without a client
+cannot say anything, and a guest has no client at all. Typing is easier than speaking for many
+people. **Decision:** A participant opens the stage with an identity: a member through the portal,
+a guest through the invitation link (`dec-guest-access`). The same swap as in the portal gives the
+page an access token that the page cannot read (`dec-web-portal`). The page then has a message box
+that sends a text utterance as that participant, like any typed remark
+(`concept-participant-model`). The stage link without an identity stays read-only and shows no
+box. **Consequences:** The stage calls the session commands. The log gets no new event type, and
+the hub checks the rights as for any caller. A page with an identity is not made for the shared
+screen, because its address is no secret that the link could carry. **Rejected:** a message box on
+the stage link (no author, and everyone who sees the link could write); a separate chat page (a
+second view of one session). OPEN: how a member reaches the stage with an identity, for example
+from the portal page of a running session.
+
+```arc42
+:::decision
+id: dec-stage-input
+title: The stage lets a participant with an identity type text
+status: proposed
+date: 2026-11-30
+addresses: qg-usability
 :::
 ```

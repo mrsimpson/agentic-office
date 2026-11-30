@@ -4,8 +4,9 @@
 
 There are only **participants**. Each participant has an identity, a kind (human or agent)
 and roles, for example moderator, minute taker or stage control. Rights depend on roles, not on
-the kind. The kind stays visible for two reasons: the stage marks agents as agents, and only speech
-needs consent to be recorded.
+the kind. A guest is a human participant who is no member of the tenant (`dec-guest-access`): in
+the session the roles are the same, outside it a guest has no rights. The kind stays visible for two
+reasons: the stage marks agents as agents, and only speech needs consent to be recorded.
 
 An utterance is an utterance, whatever its channel. Human speech is voice. Typed remarks and an
 agent's contributions are text. Later, speech output will voice text utterances, and the model stays the same.
@@ -203,12 +204,19 @@ different keys. The hub always has at least one system admin, named by the opera
 start, and every tenant has at least one tenant admin.
 
 **Who reads a session.** A session is read by everyone who ever joined it, by the participant who
-imported it, by the tenant admins of its tenant, and by a stage link of exactly this session. For
+imported it, by the tenant admins of its tenant, by a stage link of exactly this session, and by a guest of
+this session while it runs (`dec-guest-access`). For
 every other member of the tenant the session does not exist. This holds for its events, its tree
 heads and proofs, its activities and the list of sessions. A participant who joins a running
 session reads its history from its join on. The records and other artifacts of a session are read by
 every member of the tenant once they are released; until then, only the readers of the session
 read them (`concept-session-release`).
+
+**Guests.** A guest is no member of any tenant. A member who took part invites a guest to one
+running session, and the guest gets an access token that is bound to this session and ends with
+it (`dec-guest-access`). Inside the session a guest is a normal participant. Outside it, a guest
+reads and writes nothing of the tenant, and the hub answers them as it answers a caller who is no
+member. A guest never releases or deletes a session.
 
 **Rules for changes.** Identity is the only writer of users, keys, memberships and system admins.
 It refuses a change when the caller may not make it, when the tenant or user does not exist, or
@@ -408,7 +416,7 @@ staged artifact works.
 - The portal shows that view to humans; agents use their clone and their own tools.
 
 **Example.** During a session, an agent added a note about a new price. The session ends, and a
-human who took part releases its minutes and the note. The agent that claimed the ingest in the
+member who took part releases its minutes and the note. The agent that claimed the ingest in the
 session ingests both: it updates the page about the customer, adds the price to the page about
 pricing, links both pages, and cites the minutes and the note. Later, a human searches for "price"
 in the portal. The search finds the pricing page, its backlinks lead to the customer page, and its
@@ -489,7 +497,7 @@ names and when; an author who fears that a name says too much chooses a neutral 
    another length.
 3. During the grace period, a speaker can still mark a sentence off the record. That mark reaches no
    local copy of the log and no agent, so the speaker also corrects the staged artifacts or asks
-   their authors. Any human who took part may release, or object; an objection holds the session
+   their authors. Any member who took part may release, or object; an objection holds the session
    until a human releases it.
 4. Before every release of a session with humans, the meeting session searches the staged files
    for word-for-word quotes of sentences off the record; it searches because it holds the
@@ -508,7 +516,7 @@ names and when; an author who fears that a name says too much chooses a neutral 
 A session is never opened again; a later meeting is a new session (`dec-session-end-milestone`).
 
 **Who releases.** Release and objection are commands of the meeting session. It accepts them only
-from a human who took part, also in an imported session (`dec-session-import`). An agent never
+from a human member who took part, also in an imported session (`dec-session-import`). An agent never
 releases or objects. An assistant that works with the key of a human counts as that human, so it
 acts only when its human tells it to. The humans of a session are trusted: one of them may release
 early or lift an objection.
@@ -539,7 +547,7 @@ minutes in the portal and releases; the hub finds no quote of Ben's sentence. Th
 note move into the artifact repository in one commit with Ada as its author. The agent that claimed
 the ingest in the meeting updates the pricing page and cites both records.
 
-OPEN: who releases when no human who took part is available, for example tenant admins as a
+OPEN: who releases when no member who took part is available, for example tenant admins as a
 fallback or a quorum of the humans (#194).
 
 ```arc42

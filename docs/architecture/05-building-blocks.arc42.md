@@ -155,7 +155,7 @@ flowchart LR
 
 ### Session commands
 
-The synchronous way to act in a session: join and leave, say something, correct the text of a sentence or mark a
+The synchronous way to act in a session, for members and for the guest of the session (`dec-guest-access`): join and leave, say something, correct the text of a sentence or mark a
 sentence off the record, pause, raise a hand, update the minutes, focus an artifact, end the session. Each
 successful call creates exactly one event in the log, and each call carries an ID created by the
 client, so a repeated call has no extra effect and a client may always repeat after a drop.
@@ -166,15 +166,15 @@ utterance that is off the record, for an event that is no utterance, and after t
 session. A mark off the record that comes later hides the original and its corrections.
 
 The same interface carries the release of an ended session (`concept-session-release`): release
-and object. Only a human who took part in the session may call them, also after leaving; an agent
-is refused. A release is refused while the staged files quote sentences off the record; the
+and object. Only a human member who took part in the session may call them, also after leaving; an agent
+or a guest is refused. A release is refused while the staged files quote sentences off the record; the
 refusal names the places, never the sentences, and carries a token over the quotes it found. A
 human must confirm the quotes found, with the token of the refusal; the release goes through only
 if a new search finds the same quotes. An ended session takes only the events that
 `dec-session-end-milestone` names.
 
 An ended session that is not released also takes the trim, the delete and the restore
-(`dec-session-trim-delete`), from every human who took part and from every tenant admin.
+(`dec-session-trim-delete`), from every member who took part and from every tenant admin.
 
 The interface also tells the readers of a session (`concept-multi-tenancy`) its release: the
 status and deadline, the staged files, whether the caller may release or object now, and, once
@@ -317,7 +317,7 @@ Proves who a caller is: the client signs a challenge from the hub with its priva
 short-lived access token that is bound to its key. The answer names the participant and the
 display name of the participant, which the client uses as the author of commits
 (`dec-artifact-sync`). The interface also creates the read-only links
-for the stage and the one-time links of the portal (`dec-web-portal`). A member of a tenant can also ask for a token as a team agent of that tenant; the request names the
+for the stage, the one-time links of the portal (`dec-web-portal`) and the invitation links for a guest of a session (`dec-guest-access`): a member who took part creates and revokes them, and the answer to an opened link is a token that is bound to one session. A member of a tenant can also ask for a token as a team agent of that tenant; the request names the
 confirmed version of its definition (`concept-identity`). The calls of the meeting session, the records, the tasks and the slides name a
 tenant, and Identity checks that the caller is a member of it. The auth and user APIs name
 no tenant, because they work across tenants.
@@ -556,7 +556,7 @@ minutes are in the wiki (they are not before the release of the session), which 
 them, and what the session produced. A short action bar holds the release and the objection, and a
 menu with trim and delete. The release view shows its readers the release
 (`concept-session-release`): the status, the deadline, the staged artifacts and the artifacts that
-the release kept back. There, a human who took part releases, confirms quotes off the record,
+the release kept back. There, a member who took part releases, confirms quotes off the record,
 objects, and discards a kept artifact. A refusal because of quotes stands above the views, so no
 view hides it.
 
@@ -601,11 +601,13 @@ page follows the session through a stream of its regions. The minutes come first
 the artifacts of the session. Next to them, one block lists what needs a human (raised hands and
 replies that an agent gave only in its own chat) and takes no space when nothing does. A feed shows
 what the bots say and do. The transcript is a closed drawer with the last sentence, there to check
-the transcription. The page is read-only: it has no message box and no button that changes the
-session. It can also read one artifact of the session at a time, for the own focus of the
+the transcription. Opened by a stage link, the page is read-only: it has no message box and no button that changes the
+session. Opened with an identity, as a member or as a guest, it has a message box that sends a typed
+remark as that participant (`dec-stage-input`). It can also read one artifact of the session at a time, for the own focus of the
 browser; that read changes nothing in the session. The page has the look of the tenant of its
 stage link and shows the display name of that tenant; the stage reads both through
-`if-tenant-theme`. The style sheet and the fonts of a theme come at addresses that need no token
+`if-tenant-theme`. For a guest, it shows the content of the staged artifacts of the session only
+(`dec-guest-access`). The style sheet and the fonts of a theme come at addresses that need no token
 and name no tenant (`dec-tenant-theme`). A page without a tenant, such as an error page, and a page
 of a tenant without a theme have the built-in neutral look.
 
@@ -1189,8 +1191,8 @@ belongs to one tenant (`dec-team-agents`); Identity creates it when the tenant a
 issues a token as the agent to every member of that tenant. It has no key unless a tenant admin
 registers one for it, for a run without a human: it then authenticates as any user does and works in
 its tenant as a member who is no tenant admin. Its token carries the version of the definition that the member confirmed. Identity issues short-lived access tokens and
-creates read-only links for the stage. The token check tells the other parts of the hub who the
-caller is, whether they are a system admin and which tenants they belong to with which role. For
+creates read-only links for the stage and invitation links for guests. The token check tells the other parts of the hub who the
+caller is, whether they are a system admin and which tenants they belong to with which role, or that they are the guest of one session (`dec-guest-access`). For
 a token as a team agent, it also names the agent launcher and the version of the definition, and it tells that the participant is an agent, so that other parts can refuse what no agent may do.
 
 ```arc42

@@ -642,7 +642,7 @@ sequenceDiagram
 
 ## A human releases a session
 
-A session with humans has ended and waits for its release. A human who took part reads the staged
+A session with humans has ended and waits for its release. A member who took part reads the staged
 artifacts in the portal and releases. The meeting session finds a word-for-word quote of a
 sentence off the record in a staged file and refuses the release. The human reads the places and
 confirms the quotes (`if-session-commands`). The meeting session logs the release, and the archive
@@ -653,7 +653,7 @@ moves the area into the artifact repository in one commit with the human as its 
 :::runtime-scenario
 id: rs-human-releases
 title: A human releases a session
-trigger: A human who took part releases an ended session
+trigger: A member who took part releases an ended session
 involves: bb-portal, bb-session-service, bb-archive, bb-office-hub
 :::
 ```

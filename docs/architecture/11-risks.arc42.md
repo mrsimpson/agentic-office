@@ -338,3 +338,31 @@ severity: high
 mitigation: The key is a secret of the release pipeline and never passes through a chat or an agent session; the pipeline refuses to publish a release without it; the client carries a list of keys, so a second key can prepare a rotation (dec-client-update)
 :::
 ```
+
+## A guest hears everything that is said in the session
+
+A guest is a normal participant in the session (`dec-guest-access`). They read what members say
+and what agents write, also what an agent knows from the tenant. Text from a guest reaches the
+agents too, and it can carry instructions for an agent.
+
+```arc42
+:::risk
+id: risk-guest-in-session
+title: A guest hears everything that is said in the session
+severity: medium
+mitigation: The join event marks a guest, and the stage shows it, so everyone knows who listens; the guest reads no artifact of the tenant, only what the session stages; the token ends with the session; release, deletion and every access outside the session stay with members; agents treat text from a guest as they treat any text from outside
+:::
+```
+
+## An invitation link reaches the wrong person
+
+Whoever opens the invitation link first becomes the guest.
+
+```arc42
+:::risk
+id: risk-guest-link
+title: An invitation link reaches the wrong person
+severity: low
+mitigation: The link works once; the token ends with the session; a member who took part sees every guest in the session and revokes the token; the link names one session and no tenant data (dec-guest-access)
+:::
+```

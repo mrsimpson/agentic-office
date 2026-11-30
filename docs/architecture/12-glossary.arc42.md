@@ -561,7 +561,7 @@ Who may read a session (`concept-multi-tenancy`).
 :::glossary-term
 id: term-session-reader
 title: Reader of a session
-definition: Everyone who ever joined the session, the participant who imported it, the tenant admins of its tenant, and a stage link of the session
+definition: Everyone who ever joined the session, the participant who imported it, the tenant admins of its tenant, and a stage link of the session; a guest reads only while the session runs
 :::
 ```
 
@@ -597,7 +597,7 @@ How the artifacts of a session reach every member (`concept-session-release`).
 :::glossary-term
 id: term-release
 title: Release
-definition: The step that moves the staging area of a session into the artifact repository in one commit, by a human who took part or by the hub when the grace period ends
+definition: The step that moves the staging area of a session into the artifact repository in one commit, by a member who took part or by the hub when the grace period ends
 :::
 ```
 
@@ -682,5 +682,29 @@ The key pair behind the signature of a release (`dec-client-update`).
 id: term-release-key
 title: Release key
 definition: An ed25519 key pair; the pipeline keeps the private key as a secret and signs the release manifest, and the client carries the public key and checks the signature
+:::
+```
+
+## Guest
+
+A human who takes part in one session and is no member of the tenant (`dec-guest-access`).
+
+```arc42
+:::glossary-term
+id: term-guest
+title: Guest
+definition: A human participant of one session who is no member of the tenant; a guest has the rights of a participant inside the session and no right outside it
+:::
+```
+
+## Invitation link
+
+The link that lets one guest into one session (`dec-guest-access`).
+
+```arc42
+:::glossary-term
+id: term-invitation-link
+title: Invitation link
+definition: A link that a member who took part creates for one guest of one running session; opened once, it gives an access token that ends with the session
 :::
 ```
