@@ -63,7 +63,8 @@ Guidance for agents working in this repository.
   forwarding packages. When you change something, change every user of it and remove the old form.
   Stored data is different: when a change makes stored data unreadable or unusable (for example a
   new session schema), ship a migration for it in the same change, so old data stays usable. Remove
-  the migration code when every store has run it (`dec-session-schema`).
+  the migration code when the maintainer says that no store needs it any more
+  (`dec-session-schema`, proposed).
 - Do not change accepted architecture decisions on your own. If the code shows that the
   architecture is wrong or incomplete, open an issue with the label `architecture`.
 

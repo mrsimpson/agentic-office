@@ -906,22 +906,27 @@ addresses: risk-forged-copy, qg-confidentiality
 depends on the version of the session contract. A client with another version could compute
 other leaves and reject a correct copy. Every change of the schema leaves sessions of the old
 schema behind. If the hub only reads them, they cannot be deleted, trimmed or corrected any more,
-and old code for old schemas piles up. **Decision:** A session belongs to exactly one schema, the
-version of the session contract it was started with. The session records its schema. A running
-session never changes its schema, and a hub with another schema does not continue it. An ended
-session moves to the schema of the hub by a migration: the hub checks the log with the signature
-and the leaves of the old schema, appends one event that names the old schema and its root hash,
-and signs every later head with the new schema. Every change of the schema comes with its
-migration, so a stored session is always one step away from the schema of the hub. A migration
-does not rewrite events, and the hub keeps no code that reads or writes an old schema once the
-migration has run. Verifiers check a session with its own schema; a verifier follows the
-migration event across the change. **Consequences:** Copies and archived sessions stay
-verifiable after an update of the contract, and old sessions stay fully usable. An update of the
-hub ends the use of running sessions of the old schema for writing; they migrate after their
-end. Every schema change costs a migration and its test. **Rejected:** a leaf format that is
-independent of the contract (more work now, not needed yet); commands of the old schema on old
-sessions (the hub would keep every schema it ever had); a one-off rewrite of old logs (it breaks
-the signed chain and the copies of peers).
+and code for old schemas piles up. **Decision:** A running session has one schema, the version of
+the session contract it was started with, and never changes it. The session records its schema. A
+hub with another schema does not continue a running session of an older schema. An ended session
+of an older schema moves to the schema of the hub by a migration: the hub appends one event that
+names the old schema and the size of the log, and signs every later head with the new schema. The
+migration does not rewrite events. It needs the leaf of every stored event to stay the same, so a
+change of the schema keeps the leaves of stored events; a change that cannot keep them carries the
+leaf hashes of the old events. Every change of the schema ships its migration. A session is
+verified with the schema of each stretch of its log: a verifier follows the migration event from
+the old head to the new one. **Consequences:** Copies and archived sessions stay verifiable after
+an update of the contract, and old sessions stay deletable, trimmable and open for minutes. An
+update of the hub ends the use of running sessions of the old schema for writing. Every change of
+the schema costs a migration and its test. The migration event is a new event, so it belongs to a
+schema revision itself. Each migration writes one event and one archive commit per ended session.
+OPEN: who ends a running session of the old schema after an update, and how events that only
+peers hold are taken over. OPEN: whether a released session takes a migration event. OPEN: when a
+migration runs (when the session is loaded, or once over the whole archive) and when its code may
+be removed. OPEN: how a peer that holds the old head verifies the step to the new head.
+**Rejected:** a leaf format that is independent of the contract (more work now, not needed yet);
+commands of the old schema on old sessions (the hub would keep every schema it ever had); a
+one-off rewrite of old logs (it breaks the signed chain and the copies of peers).
 
 ```arc42
 :::decision
