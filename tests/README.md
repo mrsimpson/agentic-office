@@ -43,8 +43,12 @@ through its interfaces:
   sees for an artifact of the tenant. A helper opens the stage as a browser does, with a cookie
   jar. `TestCLIJoinOpensTheStage` runs the build `office-fakerelease`, which can take a pipe for a
   terminal, with its own opener first in `PATH`. `tests/e2e/guest_test.go` follows one meeting with
-  a guest from the invitation to the end, with the real CLI, replicators and stage; the guest acts
-  through the guest commands, because the client has no guest mode yet.
+  a guest from the invitation to the end, with the real CLI, replicators and stage.
+  `guest_page_test.go` opens the invitation link as a browser does: the form for the name, the
+  waiting room, the way to the stage and the one command with a client code.
+  `TestCLIGuestJoins` runs `office meeting join <link>` as a guest without a key.
+  `TestGuestSpeaksWithTheClient` (end-to-end, slow, needs the VAD model) runs the ears of a guest
+  with the stand-in for Whisper.
 - `tests/contract/stub_example_test.go` shows a test against a stub service.
 - `tests/contract/mcp_test.go` starts `office mcp` and talks to it over stdio with the MCP Go SDK
   client: every tool and its result, the log path that receives the events of all participants,

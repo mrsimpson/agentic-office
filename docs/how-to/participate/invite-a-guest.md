@@ -17,14 +17,24 @@ The command prints an invitation link. Send it to one person.
 
 - The link is for this one session.
 - It works once. For a second guest, run the command again.
-- It works until the session ends, at most 24 hours.
+- It works for 24 hours at most. After the session ended it lets nobody in.
+
+The guest needs only a browser. [Join a meeting as a guest](join-as-a-guest.md) is the page for
+the guest; send it along.
 
 ## Admit
 
-The guest opens the link and gives a name. Then the guest waits. Nobody enters without you.
+The guest opens the link in a browser and gives a name. Then the guest waits. Nobody enters
+without you.
 
-Your stage shows who waits, under **Needs attention**: the name that the guest gave and the ID of
-the guest, which starts with `guest:`. `office meeting join` opens your stage in the browser.
+List who waits:
+
+```sh
+office meeting guests --session weekly
+```
+
+Each line has the ID of the guest, which starts with `guest:`, and the name that the guest gave.
+Your stage shows the same under **Needs attention**.
 
 Check the name. Then admit the guest by the ID:
 
@@ -37,6 +47,10 @@ Or send the guest away:
 ```sh
 office meeting remove guest:k3J9x2Lq0aZp --session weekly
 ```
+
+After the admission, the page of the guest shows the meeting. The guest continues there without
+you: the guest types in the browser, or copies one command from the page and speaks with the
+`office` client. The guest needs no second invitation and no second admission for the client.
 
 After the guest joined, everyone sees on the stage that this participant is a guest, and that you
 admitted them.
@@ -78,15 +92,10 @@ or without agents. After the end, the guest can do nothing in the session.
 `office meeting leave` tells you when your leave ended the session. See
 [Read the log and act from a shell](read-the-log.md).
 
-## How the guest joins
-
-The guest needs a client that speaks to the guest interface of the hub. The `office` client does
-not have this guest mode yet: see
-[issue 379](https://github.com/mrsimpson/agentic-office/issues/379). Until then, a guest cannot
-join with `office meeting join`.
-
 ## Find out more
 
 - `office meeting invite --help`, `office meeting admit --help` and `office meeting remove --help`
   explain the commands.
+- `office meeting guests --help` explains the list of the waiting room.
+- [Join a meeting as a guest](join-as-a-guest.md) is the same way from the side of the guest.
 - [Show the stage](show-the-stage.md) explains the stage and its links.
