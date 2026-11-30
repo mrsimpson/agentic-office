@@ -12,10 +12,11 @@ import "crypto/ed25519"
 const repository = "mrsimpson/agentic-office"
 
 // pinnedKeys are the public keys that may sign a release, as base64 of the 32 bytes. More than one
-// key allows a rotation: a client that carries both accepts a release that either signed.
-// OPEN: the production key pair does not exist yet (issue #342). Until it does, the list is empty
-// and "office update" refuses with ErrNoKeys.
-var pinnedKeys = []string{}
+// key allows a rotation: a client that carries both accepts a release that either signed. The
+// private key of the first entry is the secret RELEASE_SIGNING_KEY of the release pipeline.
+var pinnedKeys = []string{
+	"87WyfXigqrT1YtZJNfgq25GEji22/xalottEuCS86oI=",
+}
 
 func source() (base string, keys []ed25519.PublicKey, insecure bool) {
 	return "https://github.com/" + repository + "/releases", decodeKeys(pinnedKeys), false

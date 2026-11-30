@@ -1026,7 +1026,7 @@ Releases that were made before the first signed one cannot update themselves; th
 install. The hint is a request that the participant did not ask for: the release host sees the
 address of the computer. OPEN: what happens after the private key is lost or stolen: clients that
 carry only that key must be installed by hand once; a second key in the list prepares a rotation.
-OPEN: the production key pair and the secret of the pipeline do not exist yet (#342). **Rejected:**
+**Rejected:**
 the checksum file alone (no protection against a replaced release); signing each archive (it does not
 tie an archive to its tag, so an old signed archive passes for a new release); the GitHub API for
 discovery (a rate limit and a token for something that two static files answer); an update that runs

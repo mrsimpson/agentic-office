@@ -500,17 +500,21 @@ func TestUpdateWithoutAKeyInstallsNothing(t *testing.T) {
 	}
 }
 
-// The real client carries no key until the maintainer makes the key pair (issue #342), and it has
-// no hook for another host: the variables of the test build do nothing.
-func TestOfficeUpdateRefusesWithoutAPinnedKey(t *testing.T) {
+// The real client has a fixed release host and a fixed key list: the variables of the test build
+// do nothing. The proxy points to a closed port, so the test never reaches the real host.
+func TestOfficeUpdateIgnoresTheVariablesOfTheTestBuild(t *testing.T) {
 	t.Parallel()
 	r := newRelease(t)
 	r.publish("v1.3.0", publication{})
 	env := []string{"OFFICE_RELEASE_URL=" + r.srv.URL, "OFFICE_RELEASE_KEYS=" + r.pub, "OFFICE_RELEASE_VERSION=v1.2.0",
+		"HTTPS_PROXY=http://127.0.0.1:1", "https_proxy=http://127.0.0.1:1",
 		"XDG_CONFIG_HOME=" + t.TempDir(), "OFFICE_RUNTIME_DIR=" + t.TempDir()}
-	_, errs, code := contracttest.Run(t, "office", env, "update", "--yes")
-	if code == 0 || !strings.Contains(errs, "no release key") {
-		t.Errorf("exit %d: %s", code, errs)
+	_, errs, code := contracttest.Run(t, "office", env, "update", "--check")
+	if code == 0 {
+		t.Errorf("the real client reached a release: %s", errs)
+	}
+	if strings.Contains(errs, "no release key") {
+		t.Errorf("the real client has no key pinned: %s", errs)
 	}
 	if n := r.requests(); n != 0 {
 		t.Errorf("the real client asked the fake host %d times", n)
