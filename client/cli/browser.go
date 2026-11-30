@@ -6,15 +6,13 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
-
-	"golang.org/x/term"
 )
 
 // interactive reports whether a person is at the terminal: stderr, where join prints the stage
 // link, is a terminal. Agents, scripts and tests have none, so they never open a browser.
 func (e *env) interactive() bool {
 	f, ok := e.stderr.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
+	return ok && isTerminal(f)
 }
 
 // openBrowser opens a web address in the default browser of the desktop. It starts the opener

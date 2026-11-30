@@ -309,3 +309,17 @@ severity: low
 mitigation: Accepted until a measurement with a large tenant shows the need; the view can be rebuilt from the archive at any time, so it can move to other storage without a change of the wiki interface
 :::
 ```
+
+## The private release key leaks or is lost
+
+Whoever holds the private release key can publish a client that every updating client installs. If
+the key is lost, no new release can be signed that the clients accept.
+
+```arc42
+:::risk
+id: risk-release-key
+title: Release key leaks or is lost
+severity: high
+mitigation: The key is a secret of the release pipeline and never passes through a chat or an agent session; the pipeline refuses to publish a release without it; the client carries a list of keys, so a second key can prepare a rotation (dec-client-update)
+:::
+```

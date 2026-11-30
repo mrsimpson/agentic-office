@@ -660,3 +660,27 @@ title: Hint
 definition: A remark in the answer to a write or a push, such as a link that leads nowhere; the write is accepted all the same
 :::
 ```
+
+## Release manifest
+
+The one file of a release that the pipeline signs (`dec-client-update`).
+
+```arc42
+:::glossary-term
+id: term-release-manifest
+title: Release manifest
+definition: A small file of a client release with its tag and the SHA-256 of every archive, signed by the release pipeline; the client installs nothing that it does not name
+:::
+```
+
+## Release key
+
+The key pair behind the signature of a release (`dec-client-update`).
+
+```arc42
+:::glossary-term
+id: term-release-key
+title: Release key
+definition: An ed25519 key pair; the pipeline keeps the private key as a secret and signs the release manifest, and the client carries the public key and checks the signature
+:::
+```

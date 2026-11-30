@@ -1196,6 +1196,59 @@ sequenceDiagram
     Note over bb_agent_runner: leaves out the agent's own utterance
 ```
 
+## A participant updates the client
+
+A participant runs `office update`, or sees the line that says a newer release exists. The CLI asks
+the updater for a plan. The updater loads the manifest of the latest release and its signature from
+the release host and checks the signature against the public keys that the client carries. Only a
+manifest that passes is believed: it names the tag and the checksum of the archive for this system.
+The CLI shows the running version, the new version, the checksum and the page of the release notes,
+and asks the participant. After a yes, the updater loads the archive from the release host,
+compares its checksum with the signed one, unpacks the one file of the archive, runs it with the
+command `version` and requires the tag in the answer. Then it keeps the old binary as a way back and
+replaces it. On every failure the old binary stays. A client that is no release build, a downgrade
+and a call without a terminal need an explicit flag.
+
+The hint follows the same path without the second half: at most once a day, in the background, and
+silent on every failure.
+
+```arc42
+:::runtime-scenario
+id: rs-client-update
+title: A participant updates the client
+trigger: A participant runs office update
+involves: bb-cli, bb-updater, bb-participant-client
+:::
+```
+
+```arc42
+:::diagram
+id: seq-client-update
+notation: mermaid-sequence
+scenario: rs-client-update
+aliases: actor_human=actor-human, bb_cli=bb-cli, bb_updater=bb-updater
+:::
+```
+
+```mermaid
+sequenceDiagram
+    participant actor_human as Human
+    participant bb_cli as office CLI
+    participant bb_updater as Client updater
+    actor_human->>bb_cli: office update
+    bb_cli->>bb_updater: plan
+    Note over bb_updater: loads the manifest and its signature from the release host
+    bb_updater->>bb_updater: check the signature against the pinned keys
+    bb_updater-->>bb_cli: plan (tag, checksum, notes page)
+    bb_cli->>actor_human: show the plan, ask
+    actor_human-->>bb_cli: yes
+    bb_cli->>bb_updater: apply
+    Note over bb_updater: loads the archive of the tag from the release host
+    bb_updater->>bb_updater: compare the checksum, unpack, run "version"
+    bb_updater->>bb_updater: keep the old binary, replace it
+    bb_updater-->>bb_cli: new version installed
+```
+
 ## System admin creates a tenant and the tenant admin adds a member
 
 A system admin creates a tenant and names an active user as its first tenant admin. Tenants checks

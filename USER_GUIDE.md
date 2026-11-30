@@ -74,6 +74,35 @@ Put the folder on your `PATH`, or call the programs with their full path. Notes:
 - The hub also exists as a container image, `ghcr.io/mrsimpson/agentic-office/office-hub`
   (see [Run a hub](#2-run-a-hub)).
 
+#### Update the client
+
+From the first signed release on, the client updates itself:
+
+```sh
+office update --check   # look only: says what an update would do
+office update           # shows the plan, asks, then installs
+```
+
+The release pipeline signs a manifest with the tag and the SHA-256 of every client archive. The
+client carries the public key and installs nothing that the signature does not cover. It checks
+the archive against the signed checksum before it unpacks it, runs the new binary with `version`
+and requires the new tag, and then replaces itself. The old binary stays next to it as
+`office.old`: copy it back to go back. The command never uses `sudo`; if the folder of the binary is
+not yours, it stops and changes nothing.
+
+- It refuses a client that you built yourself (the version is `dev` or a Git description) unless
+  you add `--force`, a downgrade unless you name the release (`--version v1.2.0`), and a call
+  without a terminal unless you add `--yes`.
+- On a terminal, other short commands print one line when a newer release exists. The client
+  checks at most once a day, only a signed manifest counts, and every failure is silent. The check
+  asks GitHub, which sees your address. Set `OFFICE_NO_UPDATE_CHECK=1` to switch it off. It never
+  installs anything by itself.
+- Releases from before the signing cannot update themselves. Install the first signed release
+  by hand as above, and use `office update` from then on.
+- Client processes that run during the update (the replicator, `office mcp`, `office agent run`)
+  keep the old version until you restart them. Update between meetings.
+- The hub is not updated by this command.
+
 ### Built yourself
 
 You need Go 1.27 or newer, `make`, `git`, `cmake` and a C/C++ compiler.

@@ -972,6 +972,31 @@ a lock on the log file, so there is at most one per session and participant. Aft
 cuts an incomplete last line and resumes after the last complete line; after a network drop it
 reconnects with a backoff. You do not need to run it yourself.`,
 		Examples: []string{"office replicator run --session weekly --participant ada --log ./ada.jsonl"}},
+	{Name: "update", Group: groupInternal, Summary: "replace this client by the newest release",
+		Usage: "update [--check] [--yes] [--version TAG] [--force]",
+		Details: `Loads the signed manifest of the latest release from GitHub and checks its signature with the
+public keys that this client carries. Only then does it believe the version and the checksum in the
+manifest. It shows what it would do and asks. After your yes it loads the archive for this system,
+compares its SHA-256 with the signed checksum before it unpacks anything, runs the new binary with
+"version" and requires the tag, and replaces this binary. The old binary stays next to it with the
+suffix .old: copy it back to go back. The command never asks for more rights than you have. If the
+directory of the binary is not writable for you, it stops and changes nothing.
+
+It refuses a client that is no release build (the version is "dev" or a Git description) unless
+you add --force, a downgrade unless you name the release with --version, and a call without a
+terminal unless you add --yes. --check only looks and changes nothing: it exits with 0 either way.
+
+Releases made before releases were signed cannot be installed with this command. Install one by
+hand (see the user guide), then use "office update" from there on.
+
+On a terminal, other short commands print one line when a newer release exists. They check the
+network at most once a day, believe only a signed manifest and stay silent when anything fails.
+Set OFFICE_NO_UPDATE_CHECK=1 to stop the check. The command never installs by itself.
+
+--json prints {"current", "target", "action", "updateAvailable", "installed", "asset", "sha256",
+"notes", "executable"} and, after an installation, "previous". The action is "update",
+"downgrade", "up-to-date" or "ahead".`,
+		Examples: []string{"office update --check", "office update", "office update --yes", "office update --version v1.2.0 --yes"}},
 	{Name: "version", Group: groupInternal, Summary: "print the version",
 		Usage: "version", Details: "Prints the version of this build.", Examples: []string{"office version"}},
 	{Name: "help", Group: groupInternal, Summary: "print this help, the help of a command or a topic",

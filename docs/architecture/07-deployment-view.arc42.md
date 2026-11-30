@@ -59,7 +59,8 @@ type: environment
 The laptop of a human with a headset or with a voice print. It runs the CLI, the log replicator and the ears with local
 Whisper. The client comes as a ready binary for Linux and macOS. It chooses its speech model by
 the spoken language and by whether its build can use a GPU, downloads it once, on first use, and
-checks it (`dec-model-download`). OPEN: minimum hardware for real-time Whisper with the large
+checks it (`dec-model-download`). It replaces its own binary by a newer release on request, after it has
+checked the signature of the release (`dec-client-update`). OPEN: minimum hardware for real-time Whisper with the large
 models.
 
 ```arc42
@@ -68,7 +69,7 @@ id: dn-participant-laptop
 title: Participant computer
 type: device
 parent: env-mvp
-hosts: bb-cli, bb-client-core, bb-replicator, bb-sync, bb-ears, bb-skills
+hosts: bb-cli, bb-client-core, bb-replicator, bb-sync, bb-updater, bb-ears, bb-skills
 :::
 ```
 

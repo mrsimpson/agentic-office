@@ -8,6 +8,12 @@
 # It also builds the office client and the hub for linux/amd64, linux/arm64 and darwin/arm64
 # (Apple silicon; the client with Metal) and attaches them to the GitHub release of the tag, with
 # a SHA-256 file for each archive. The client downloads its Whisper models on the first join with --mic or --wav.
+#
+# The release job also signs a manifest (the tag and the SHA-256 of every client archive) with the
+# ed25519 key in the secret RELEASE_SIGNING_KEY and attaches it as release-manifest.json and
+# release-manifest.json.sig. "office update" installs only what that signature covers
+# (dec-client-update). The job stops if the secret is missing, so no release is published unsigned.
+# A pull request that changes this workflow runs the same script with a key made for the run.
 name: Release
 
 on:
@@ -16,7 +22,7 @@ on:
   workflow_dispatch:
   # A pull request that changes this workflow builds the client binaries, but publishes nothing.
   pull_request:
-    paths: ['.github/workflows/release.yml']
+    paths: ['.github/workflows/release.yml', 'scripts/release-manifest.sh']
 
 permissions:
   contents: read
@@ -165,6 +171,29 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Runs the signing script with a throwaway key and checks the signature with a second tool path,
+  # so a change of this workflow or of the script cannot break the signing unseen.
+  signing-check:
+    name: signing script
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign a manifest with a throwaway key and verify it
+        run: |
+          d="$RUNNER_TEMP/signing-check"
+          mkdir -p "$d/dist"
+          echo client > "$d/dist/office-linux-amd64.tar.gz"
+          echo hub > "$d/dist/office-hub-linux-amd64.tar.gz"
+          (umask 077 && openssl genpkey -algorithm ed25519 -out "$d/key.pem")
+          openssl pkey -in "$d/key.pem" -pubout -out "$d/pub.pem"
+          scripts/release-manifest.sh v0.0.0 "$d/dist" "$d/key.pem"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$d/pub.pem" \
+            -in "$d/dist/release-manifest.json" -sigfile "$d/dist/release-manifest.json.sig"
+          cat "$d/dist/release-manifest.json"
+          grep -q 'office-linux-amd64.tar.gz' "$d/dist/release-manifest.json"
+          ! grep -q 'office-hub' "$d/dist/release-manifest.json"
+
   github-release:
     name: GitHub release
     needs: [client, publish]
@@ -178,6 +207,22 @@ jobs:
           path: dist
           pattern: client-*
           merge-multiple: true
+      - name: Sign the manifest of the release
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # No key, no release: a release without a signature cannot be updated to, and it must
+          # not go out by mistake. The key lives in a private file of the runner for this step.
+          if [ -z "$RELEASE_SIGNING_KEY" ]; then
+            echo "::error::The secret RELEASE_SIGNING_KEY is not set. The release is not published unsigned."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/release-signing-key.pem"
+          (umask 077 && printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key")
+          scripts/release-manifest.sh "$TAG" dist "$key"
+          rm -f "$key"
+          cat dist/release-manifest.json
       - name: Create the release or add the files to it
         env:
           GH_TOKEN: ${{ github.token }}

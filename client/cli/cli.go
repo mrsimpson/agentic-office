@@ -137,6 +137,7 @@ func init() {
 		"sync follow":               cmdSyncFollow,
 		"sync init":                 cmdSyncInit,
 		"sync credential":           cmdSyncCredential,
+		"update":                    cmdUpdate,
 	}
 	checkHelp()
 }
@@ -251,7 +252,12 @@ func RunContext(ctx context.Context, args []string, stdin io.Reader, stdout, std
 		}
 		e.cfg = c.Config(e.cfg)
 	}
-	return e.fail(runCmd(pos))
+	showHint := e.startHint(name)
+	code := e.fail(runCmd(pos))
+	if code == commands.ExitOK {
+		showHint()
+	}
+	return code
 }
 
 func isHelpFlag(a string) bool { return a == "-h" || a == "--help" || a == "-help" }
@@ -360,7 +366,8 @@ func printFlags(w io.Writer, fl []*flag.Flag) {
 
 // ownsConnection are the commands that resolve the connection themselves, because they show or
 // change the files that it comes from.
-var ownsConnection = map[string]bool{"config show": true, "hub add": true, "hub list": true, "hub remove": true}
+var ownsConnection = map[string]bool{"config show": true, "hub add": true, "hub list": true, "hub remove": true,
+	"update": true}
 
 // connectionFlagNames are the flags of the connection, in the order of connectionFlags.
 var connectionFlagNames = []string{"hub", "ca-cert", "tenant", "key", "hub-profile"}
