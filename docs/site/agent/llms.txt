@@ -20,6 +20,8 @@ To set up the office for a human and their agents, read the setup guide first an
 
 ## Optional
 
+- [The skill office-assistant](https://github.com/mrsimpson/agentic-office/tree/main/skills/office-assistant): conventions for an assistant that works for a human; install it with `npx skills add mrsimpson/agentic-office --skill office-assistant`
+
 - [Architecture]({{site}}/architecture/): building blocks, decisions and quality goals (arc42)
 - [For developers]({{site}}/developers/build-and-test/): build, test and contribute
 - [Source code](https://github.com/mrsimpson/agentic-office): repository and releases

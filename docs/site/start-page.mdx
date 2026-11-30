@@ -6,19 +6,36 @@ hero:
   title: Agentic Office
   tagline: A headless office for teams of humans and agents.
   actions:
+    - text: Let an agent run it for you
+      link: {{base}}/how-to/let-an-agent-run-the-office/
+      icon: rocket
     - text: Try it on one computer
       link: {{base}}/tutorials/first-meeting-on-one-computer/
-      icon: right-arrow
-    - text: Read the how-to guides
-      link: {{base}}/how-to/
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
+
+<Aside type="tip" title="The short path: make an agent your front office">
+Give your coding agent the skill that we ship. It operates the office command line for you: it
+connects to a hub, sets up your tenant and your agents, and runs meetings. You stay in charge: it
+never touches your keys, and you confirm the certificate of the hub yourself.
+
+```sh
+npx skills add mrsimpson/agentic-office --skill office-assistant
+```
+
+Then tell your agent: *Set up the agentic office for me.*
+[How it works]({{base}}/how-to/let-an-agent-run-the-office/).
+</Aside>
 
 {{intro}}
 
 <CardGrid>
+  <Card title="Let an agent do it" icon="star">
+    Install one skill and your agent sets up and runs the office for you.
+    [Start here]({{base}}/how-to/let-an-agent-run-the-office/).
+  </Card>
   <Card title="Tutorial" icon="rocket">
     Start a hub and three participants on one computer, and see a meeting from start to end.
     [Try it]({{base}}/tutorials/first-meeting-on-one-computer/).
