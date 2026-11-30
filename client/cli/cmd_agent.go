@@ -44,6 +44,13 @@ type AgentOptions struct {
 	// TokenCheck is how often the runner of a team agent renews the token file of the agent. It
 	// has no effect for a personal agent.
 	TokenCheck time.Duration
+	// MCP are more MCP servers for the harness (agent.mcp). They come from the configuration of the
+	// launcher only, never from the definition of a team agent (dec-agent-mcp-servers).
+	MCP []MCPServer
+	// Startup is a command (no shell) that the runner runs once in the working directory before it
+	// starts the harness (agent.startup). It comes from the configuration of the launcher only.
+	Startup        []string
+	StartupTimeout time.Duration
 }
 
 // The wake strategies of --wake.
@@ -259,7 +266,12 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		threshold, _ := s[keyThreshold].Value.(float64)
 		timeout, _ := s[keyTimeout].Value.(time.Duration)
 		check, _ := s[keyTokenCheck].Value.(time.Duration)
-		return RunAgent(e.ctx, AgentOptions{Config: agentCfg, Session: session, Task: taskText, Role: r, Harness: harness,
+		startupTimeout, _ := s[keyStartupTO].Value.(time.Duration)
+		servers, err := mcpServers(s, lookupEnv)
+		if err != nil {
+			return err
+		}
+		return RunAgent(e.ctx, AgentOptions{MCP: servers, Startup: s.list(keyStartup), StartupTimeout: startupTimeout, Config: agentCfg, Session: session, Task: taskText, Role: r, Harness: harness,
 			Allow: s.list(keyAllow), AlsoAllow: teamAllow, Cwd: s.str(keyCwd), Office: office, Version: Version, Stderr: e.stderr,
 			Wake: s.str(keyStrategy), DecideCommand: s.str(keyCommand), DecideURL: s.str(keyURL),
 			DecideModel: s.str(keyModel), DecideKey: key, DecideThreshold: threshold, DecideTimeout: timeout, TokenCheck: check})

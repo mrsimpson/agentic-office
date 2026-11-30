@@ -58,6 +58,14 @@ type Options struct {
 	// TokenCheck is how often the runner of a team agent renews the token file of the agent. Zero:
 	// 20 seconds.
 	TokenCheck time.Duration
+	// MCP are more MCP servers for the harness, next to the office (dec-agent-mcp-servers). The
+	// name "office" is reserved.
+	MCP []MCPServer
+	// Startup is a command (no shell) that the runner runs once, in Cwd, before it starts the
+	// harness. A failure or a timeout is a warning. Empty: no command.
+	Startup []string
+	// StartupTimeout ends Startup. Zero: 2 minutes.
+	StartupTimeout time.Duration
 	// Stderr receives the log of the runner and the stderr of the harness. Nil: os.Stderr.
 	Stderr io.Writer
 	// Dial dials the office hub (if-client-core).
@@ -102,6 +110,10 @@ func Run(ctx context.Context, o Options) error {
 			return err
 		}
 	}
+	extra, err := mcpServers(o.MCP)
+	if err != nil {
+		return err
+	}
 	wake, err := newWakeStrategy(o.Wake, logf)
 	if err != nil {
 		return err
@@ -117,6 +129,7 @@ func Run(ctx context.Context, o Options) error {
 
 	// The skills injector (dec-skills): the harness finds the skills when it starts.
 	injectSkills(o.Cwd, logf)
+	runStartup(ctx, o, logf)
 	// The harness of a team agent gets the token of the agent in a file and never the key of the
 	// agent launcher (dec-team-agents).
 	officeEnv := []acp.EnvVariable{absEnv(coreapi.EnvHub, cfg.Hub), absEnv(coreapi.EnvCACert, cfg.CACert),
@@ -133,7 +146,7 @@ func Run(ctx context.Context, o Options) error {
 	r := &runner{o: o, wake: wake, m: m, logf: logf, self: m.joined.ParticipantID,
 		start: m.joined.Result.GetEvent().GetId(), names: map[string]participant{},
 		office: acp.McpServerStdio{Name: "office", Command: o.Office, Args: []string{"mcp", "--session", o.Session},
-			Env: officeEnv}}
+			Env: officeEnv}, extra: extra}
 	if err := r.startHarness(ctx); err != nil {
 		return err
 	}
@@ -169,7 +182,7 @@ func (r *runner) startHarness(ctx context.Context) error {
 		r.rep.set(activity{working: true, tool: shortToolName(title, kind)})
 	})
 	r.h = h
-	if err := h.Open(ctx, r.o.Cwd, r.office, r.o.Version); err != nil {
+	if err := h.Open(ctx, r.o.Cwd, append([]acp.McpServer{{Stdio: &r.office}}, r.extra...), r.o.Version); err != nil {
 		h.Stop()
 		r.logf("harness stopped")
 		return err
@@ -312,10 +325,12 @@ type runner struct {
 	logf func(string, ...any)
 	// office is the MCP server that every harness of this run gets.
 	office acp.McpServerStdio
-	self   string // participant ID of the agent
-	start  uint32 // the join event of the agent; what came before is history
-	names  map[string]participant
-	d      delivery
+	// extra are the other MCP servers of this run; every harness gets them too.
+	extra []acp.McpServer
+	self  string // participant ID of the agent
+	start uint32 // the join event of the agent; what came before is history
+	names map[string]participant
+	d     delivery
 	// The check of the model of the wake strategy (dec-wake-check-per-utterance). At most one
 	// runs at a time.
 	checkDue bool // an utterance or a turn.end waits for a check

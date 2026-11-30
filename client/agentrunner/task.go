@@ -48,6 +48,10 @@ func runTask(ctx context.Context, o Options) error {
 			return err
 		}
 	}
+	extra, err := mcpServers(o.MCP)
+	if err != nil {
+		return err
+	}
 
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -64,6 +68,7 @@ func runTask(ctx context.Context, o Options) error {
 	logf("running one task as %s; no session", self)
 
 	injectSkills(o.Cwd, logf)
+	runStartup(ctx, o, logf)
 	officeEnv := []acp.EnvVariable{absEnv(coreapi.EnvHub, cfg.Hub), absEnv(coreapi.EnvCACert, cfg.CACert),
 		absEnv(coreapi.EnvRuntimeDir, cfg.RuntimeDir), absEnv(coreapi.EnvTenant, cfg.Tenant),
 		absEnv(envSession, "")}
@@ -88,7 +93,7 @@ func runTask(ctx context.Context, o Options) error {
 		h.Stop()
 		logf("harness stopped")
 	}()
-	if err := h.Open(ctx, o.Cwd, office, o.Version); err != nil {
+	if err := h.Open(ctx, o.Cwd, append([]acp.McpServer{{Stdio: &office}}, extra...), o.Version); err != nil {
 		return err
 	}
 	logf("sending the task")

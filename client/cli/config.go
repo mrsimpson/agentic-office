@@ -82,8 +82,24 @@ type agentFile struct {
 	Allow    []string `yaml:"allow"`
 	Cwd      string   `yaml:"cwd" office:"path"`
 	// TokenCheck is how often the runner of a team agent renews the token of the agent.
-	TokenCheck string   `yaml:"token-check" office:"duration"`
-	Wake       wakeFile `yaml:"wake"`
+	TokenCheck string `yaml:"token-check" office:"duration"`
+	// MCP are more MCP servers for the harness, by name, in the form of mcp.json (mcp.go).
+	MCP map[string]mcpFile `yaml:"mcp"`
+	// Startup is a command that the runner runs once before it starts the harness.
+	Startup        []string `yaml:"startup"`
+	StartupTimeout string   `yaml:"startup-timeout" office:"duration"`
+	Wake           wakeFile `yaml:"wake"`
+}
+
+// mcpFile is one entry of the mapping agent.mcp: an MCP server for the harness, with the field
+// names of mcp.json. A local server has a command; a remote server has a URL.
+type mcpFile struct {
+	Type    string            `yaml:"type"`
+	Command string            `yaml:"command"`
+	Args    []string          `yaml:"args"`
+	Env     map[string]string `yaml:"env"`
+	URL     string            `yaml:"url"`
+	Headers map[string]string `yaml:"headers"`
 }
 
 // wakeFile is the mapping agent.wake: the wake strategy and its model.
@@ -125,6 +141,9 @@ const (
 	keyAllow      = "agent.allow"
 	keyCwd        = "agent.cwd"
 	keyTokenCheck = "agent.token-check"
+	keyMCP        = "agent.mcp"
+	keyStartup    = "agent.startup"
+	keyStartupTO  = "agent.startup-timeout"
 	keyStrategy   = "agent.wake.strategy"
 	keyCommand    = "agent.wake.command"
 	keyURL        = "agent.wake.url"
@@ -152,6 +171,7 @@ var configDefaults = map[string]any{
 	keyThreshold:  0.5,
 	keyTimeout:    10 * time.Second,
 	keyTokenCheck: 20 * time.Second,
+	keyStartupTO:  2 * time.Minute,
 	keyKeyEnv:     EnvDecideKey,
 }
 
@@ -324,6 +344,14 @@ func walkConfig(n *yaml.Node, t reflect.Type, prefix, root string, out map[strin
 		}
 		switch f.Type.Kind() {
 		case reflect.Map:
+			if f.Type.Elem().Kind() == reflect.String {
+				m, err := walkTexts(v, key, where)
+				if err != nil {
+					return err
+				}
+				out[key] = m
+				break
+			}
 			if err := walkProfiles(v, f.Type.Elem(), key, root, where, out); err != nil {
 				return err
 			}
@@ -392,6 +420,28 @@ func walkProfiles(n *yaml.Node, t reflect.Type, prefix, root, where string, out 
 	return nil
 }
 
+// walkTexts checks a mapping of free names to texts, such as env or headers of an MCP server.
+func walkTexts(n *yaml.Node, key, where string) (map[string]string, error) {
+	m := map[string]string{}
+	if n.Kind == yaml.ScalarNode && n.Tag == "!!null" {
+		return m, nil
+	}
+	if n.Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("%s: want a mapping of names to texts", where)
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k, v := n.Content[i], n.Content[i+1]
+		if k.Value == "" {
+			return nil, fmt.Errorf("line %d, key %s: a name must not be empty", k.Line, key)
+		}
+		if v.Kind != yaml.ScalarNode || v.Tag != "!!str" {
+			return nil, fmt.Errorf("line %d, key %s.%s: want a text (put numbers in quotes)", k.Line, key, k.Value)
+		}
+		m[k.Value] = v.Value
+	}
+	return m, nil
+}
+
 // schemaField returns the field of the struct t with the YAML name name.
 func schemaField(t reflect.Type, name string) (reflect.StructField, bool) {
 	for i := 0; i < t.NumField(); i++ {
@@ -435,7 +485,12 @@ func (l layer) check() error {
 	if v, ok := l.values[keyThreshold].(float64); ok && (v <= 0 || v > 1) {
 		return fmt.Errorf("key %s: must be above 0 and at most 1", keyThreshold)
 	}
-	for _, k := range []string{keyTimeout, keyTokenCheck} {
+	for k := range l.values {
+		if name, ok := strings.CutPrefix(k, keyMCP+"."); ok && strings.EqualFold(strings.SplitN(name, ".", 2)[0], reservedMCPName) {
+			return fmt.Errorf("key %s: the name %q is reserved for the MCP server of the office", k, reservedMCPName)
+		}
+	}
+	for _, k := range []string{keyTimeout, keyTokenCheck, keyStartupTO} {
 		if v, ok := l.values[k].(string); ok {
 			d, err := time.ParseDuration(v)
 			if err != nil || d <= 0 {
