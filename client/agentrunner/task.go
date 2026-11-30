@@ -72,6 +72,8 @@ func runTask(ctx context.Context, o Options) error {
 		if err != nil {
 			return err
 		}
+		// The renewal goroutine removes the file too, but the run may end before it does.
+		defer func() { _ = os.Remove(tokenFile) }()
 		officeEnv = append(officeEnv, absEnv(coreapi.EnvTokenFile, tokenFile))
 	} else {
 		officeEnv = append(officeEnv, absEnv(coreapi.EnvKey, cfg.KeyFile))
