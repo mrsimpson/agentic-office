@@ -14,7 +14,8 @@
 //     allowed, calls it with TEXT; `please run "CMD"` asks for permission for a shell command
 //     (kind execute) and never runs it; `please reply "TEXT"` streams TEXT as the agent's reply
 //     in its chat; `please always reply "TEXT"` streams TEXT at the end of this and every later
-//     prompt; `please wait DURATION` sleeps, so the agent is busy; `please hold` records
+//     prompt; `please call TOOL {JSON}` asks for permission for the office tool TOOL and, if
+//     allowed, calls it with the JSON object as its arguments; `please wait DURATION` sleeps, so the agent is busy; `please hold` records
 //     "hold" and waits until the file ACP_DOUBLE_RELEASE exists; `please crash` records "crash"
 //     and exits at once, without an answer, as a harness does when its model service fails. If the
 //     file ACP_DOUBLE_CRASH_MARKER is set, it crashes only when that file does not exist, and
@@ -227,7 +228,7 @@ func (d *double) handle(m message) {
 	}
 }
 
-var instruction = regexp.MustCompile(`please (say|run|reply|always reply) "([^"]*)"|please wait ([0-9a-z.]+)|please (hold|crash)`)
+var instruction = regexp.MustCompile(`please (say|run|reply|always reply) "([^"]*)"|please wait ([0-9a-z.]+)|please (hold|crash)|please call ([a-z_]+) (\{[^\n]*\})`)
 
 func (d *double) prompt(m message) {
 	var p struct {
@@ -257,6 +258,13 @@ func (d *double) prompt(m message) {
 		switch {
 		case in[1] == "say":
 			d.tool(n, "mcp__office__utterance_say", "other", map[string]any{"text": in[2]})
+		case in[5] != "":
+			var args map[string]any
+			if err := json.Unmarshal([]byte(in[6]), &args); err != nil {
+				d.record(map[string]any{"kind": "bad_call", "text": in[6], "error": err.Error()})
+				continue
+			}
+			d.tool(n, "mcp__office__"+in[5], "other", args)
 		case in[1] == "run":
 			d.tool(n, "Run "+in[2], "execute", map[string]any{"command": in[2]})
 		case in[1] == "always reply":
