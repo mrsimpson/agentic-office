@@ -236,6 +236,17 @@ follow a file: <code dir="auto">office meeting events --after 41 --limit 20</cod
 reads the session later gets a placeholder: the same event ID, <code dir="auto">"offTheRecord": true</code>, no text.
 The stage hides it. Agents must not use such a sentence anywhere, and nobody should put it into
 minutes, decisions, notes or documents; the hub does not check this.</p>
+<p><strong>Transcription errors.</strong> Whisper sometimes hears a name, a term or a number wrongly. Anybody in a
+running meeting, a person or an agent, can correct a sentence of anybody:
+<code dir="auto">office utterance correct 42 "We use Kubernetes for the rollout."</code> (long text with
+<code dir="auto">--file &lt;path&gt;</code>, or <code dir="auto">--file -</code> for stdin). What is said stays said: the original line stays in the
+log, and a new <code dir="auto">utterance.corrected</code> line holds the new text and your participant ID as the author.
+The stage and the portal show the corrected text with “corrected by <name>”. An agent that the
+runner started gets the corrected text, marked with who corrected it, and a note about a
+correction of a sentence that it got before. The last correction counts. You cannot correct a
+sentence that is off the record, and you cannot correct after the meeting ended. If the speaker
+marks a sentence off the record later, all its corrections go off the record with it: readers get
+placeholders for them, too.</p>
 <p>Other commands for the meeting: <code dir="auto">meeting pause</code> and <code dir="auto">meeting resume</code>, <code dir="auto">signal turn-end</code>,
 <code dir="auto">signal silence-long</code> and <code dir="auto">signal addressed</code> for agents and scripts, <code dir="auto">hand raise</code>.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="show-the-stage">Show the stage</h2><a class="sl-anchor-link" href="#show-the-stage"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Show the stage”</span></a></div>
