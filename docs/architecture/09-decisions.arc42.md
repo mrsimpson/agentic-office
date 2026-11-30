@@ -174,7 +174,7 @@ that tells the new harness what it missed, and a cron job can start the run agai
 :::decision
 id: dec-agent-task-mode
 title: An agent runs one task without a session, driven over ACP
-status: proposed
+status: accepted
 date: 2026-11-30
 addresses: qg-usability, con-turn-based-agents
 :::
@@ -703,7 +703,7 @@ service that all sessions depend on).
 :::decision
 id: dec-utterance-correction
 title: A correction is a new event with an author
-status: proposed
+status: accepted
 date: 2026-11-30
 addresses: risk-agent-rewrites-speech, risk-retraction-leak, qg-confidentiality
 :::
@@ -1653,7 +1653,7 @@ scope, and a trust question for every tenant).
 :::decision
 id: dec-agent-templates
 title: The hub ships agent templates that a tenant admin assigns
-status: proposed
+status: accepted
 date: 2026-11-30
 addresses: qg-usability
 :::
@@ -1698,7 +1698,7 @@ was).
 :::decision
 id: dec-knowledge-method
 title: The knowledge space follows established methods, and agents name them
-status: proposed
+status: accepted
 date: 2026-11-30
 addresses: qg-usability
 :::
