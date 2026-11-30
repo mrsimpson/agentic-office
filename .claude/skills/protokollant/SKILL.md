@@ -53,10 +53,11 @@ mit dem Ende werden aus dem laufenden Protokoll die gespeicherten Minutes, und d
 Oliver.
 
 **Decision** (`office-web decision record --session S`). Sie hält eine **Leitlinie** fest, keine
-einzelne Entscheidung. Die Regeln stehen im nächsten Abschnitt. Der Hub kennt neuerdings die Felder
-`--title`, `--context` und `--consequences` (Vorlage `<records>`, Michael Nygard). Nutze sie nur,
-wenn `office-web team-agent templates` ohne Fehler antwortet: Dann ist der Hub neu genug. Bis dahin
-steht alles im Text.
+einzelne Entscheidung. Die Regeln stehen im nächsten Abschnitt. Schreibe sie nach Michael Nygard
+(Vorlage `<records>`): `--title` ist ein kurzer Name, der Text ist die Entscheidung in einem Satz,
+`--context` nennt Grund und Quelle, `--consequences` nennt die Folgen. Ändern kannst du sie mit
+`decision change` und musst dann alle Teile erneut angeben. Ist `office-web` älter als der Hub,
+baue es neu (`go build ./client`, siehe Makefile).
 
 Tags: `architektur`, `stage`, `portal`, `cli`, `hub`, `multi-tenant`, `import`,
 `wiki`, `agenten`, `release`, `sprache-ears`, `testing`, `betrieb`, `produkt`, `prozess`. Ein Tag
@@ -87,8 +88,8 @@ Schreibe eine Decision nur, wenn alle vier Fragen mit Ja zu beantworten sind:
    bevor du schreibst.
 4. **Quelle in Olivers Worten?** Du kannst Datum und kurzen Wortlaut nennen.
 
-Aufbau in einem Absatz: `Leitlinie: <ein Satz>. Grund: <ein Satz>. Quelle: Oliver, <Datum>`, dazu
-wenn vorhanden der `dec-`Verweis der Architektur. Steht eine Entscheidung schon als `dec-` in
+Der Kontext nennt den Grund und die Quelle (`Oliver, <Datum>`, kurzer Wortlaut), dazu wenn
+vorhanden den `dec-`Verweis der Architektur. Steht eine Entscheidung schon als `dec-` in
 Kapitel 9 der Architektur, ist sie nur dann eine Decision im Office, wenn sie diese Leitlinie
 ausdrückt. Im Zweifel schreibst du eine Note, die den Grund festhält.
 
