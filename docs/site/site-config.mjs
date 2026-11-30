@@ -60,6 +60,7 @@ export const nav = [
           `${participate}/speak-in-a-meeting`,
           `${participate}/read-the-log`,
           `${participate}/show-the-stage`,
+          `${participate}/invite-a-guest`,
           `${participate}/slides`,
           `${participate}/decisions-notes-tasks`,
           `${participate}/documents`,

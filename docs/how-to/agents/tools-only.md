@@ -72,7 +72,7 @@ again. If it stops in between, tell it to keep listening.
 | `utterance_say`, `utterance_off_the_record`, `utterance_correct` | `say`, `utterance off-the-record`, `utterance correct` |
 | `signal_turn_end`, `signal_silence_long`, `signal_addressed` | `signal …` |
 | `hand_raise`, `minutes_update` | `hand raise`, `minutes update` |
-| `stage_focus`, `stage_link` | `stage focus`, `stage link` |
+| `stage_focus`, `stage_link` | `stage focus`, `stage link --read-only` |
 | `slides_render`, `slides_get`, `slides_change`, `slides_remove` | `slides …` |
 | `document_create`, `document_change`, `document_remove`, `document_get`, `document_list` | `document …` |
 | `decision_record`, `decision_list`, `decision_change`, `decision_remove` | `decision …` |
