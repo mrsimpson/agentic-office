@@ -28,8 +28,12 @@ import (
 type Options struct {
 	// Config is the configuration of the agent (its key, the hub, the runtime directory).
 	Config coreapi.Config
-	// Session is the session to take part in.
+	// Session is the session to take part in. Empty with a Task: the run has no session.
 	Session string
+	// Task is the one task of a run without a session (dec-agent-task-mode). With a Task the
+	// runner joins no session, follows no log and uses no wake strategy; it sends one prompt and
+	// stops after the turn. Session and Task exclude each other.
+	Task string
 	// Role is the role of the agent in the meeting, in plain words. It may be empty.
 	Role string
 	// Harness is the command of the agent harness and its arguments, for example
@@ -54,6 +58,14 @@ type Options struct {
 	// TokenCheck is how often the runner of a team agent renews the token file of the agent. Zero:
 	// 20 seconds.
 	TokenCheck time.Duration
+	// MCP are more MCP servers for the harness, next to the office (dec-agent-mcp-servers). The
+	// name "office" is reserved.
+	MCP []MCPServer
+	// Startup is a command (no shell) that the runner runs once, in Cwd, before it starts the
+	// harness. A failure or a timeout is a warning. Empty: no command.
+	Startup []string
+	// StartupTimeout ends Startup. Zero: 2 minutes.
+	StartupTimeout time.Duration
 	// Stderr receives the log of the runner and the stderr of the harness. Nil: os.Stderr.
 	Stderr io.Writer
 	// Dial dials the office hub (if-client-core).
@@ -62,14 +74,19 @@ type Options struct {
 	NewReplicator control.New
 }
 
-// Run keeps the agent in the session until the session ends, the agent leaves, the harness
+// Run keeps the agent in the session, or with a Task runs the task once, until the session ends, the agent leaves, the harness
 // stops or ctx ends. It stops the harness before it returns. The end of ctx is no error.
 func Run(ctx context.Context, o Options) error {
-	if o.Session == "" {
-		return errors.New("no session")
-	}
 	if len(o.Harness) == 0 {
 		return errors.New("no harness command")
+	}
+	switch {
+	case o.Task != "" && o.Session != "":
+		return errors.New("a task and a session exclude each other")
+	case o.Task != "":
+		return runTask(ctx, o)
+	case o.Session == "":
+		return errors.New("no session")
 	}
 	if o.Stderr == nil {
 		o.Stderr = os.Stderr
@@ -93,6 +110,10 @@ func Run(ctx context.Context, o Options) error {
 			return err
 		}
 	}
+	extra, err := mcpServers(o.MCP)
+	if err != nil {
+		return err
+	}
 	wake, err := newWakeStrategy(o.Wake, logf)
 	if err != nil {
 		return err
@@ -108,12 +129,13 @@ func Run(ctx context.Context, o Options) error {
 
 	// The skills injector (dec-skills): the harness finds the skills when it starts.
 	injectSkills(o.Cwd, logf)
+	runStartup(ctx, o, logf)
 	// The harness of a team agent gets the token of the agent in a file and never the key of the
 	// agent launcher (dec-team-agents).
 	officeEnv := []acp.EnvVariable{absEnv(coreapi.EnvHub, cfg.Hub), absEnv(coreapi.EnvCACert, cfg.CACert),
 		absEnv(coreapi.EnvRuntimeDir, cfg.RuntimeDir), absEnv(coreapi.EnvTenant, cfg.Tenant)}
 	if cfg.TeamAgent != "" {
-		tokenFile, err := keepTokenFile(ctx, cancel, m, cfg, o.TokenCheck, logf)
+		tokenFile, err := keepTokenFile(ctx, cancel, m.client, cfg, tokenFileName(m.joined.SessionID), o.TokenCheck, logf)
 		if err != nil {
 			return err
 		}
@@ -124,7 +146,7 @@ func Run(ctx context.Context, o Options) error {
 	r := &runner{o: o, wake: wake, m: m, logf: logf, self: m.joined.ParticipantID,
 		start: m.joined.Result.GetEvent().GetId(), names: map[string]participant{},
 		office: acp.McpServerStdio{Name: "office", Command: o.Office, Args: []string{"mcp", "--session", o.Session},
-			Env: officeEnv}}
+			Env: officeEnv}, extra: extra}
 	if err := r.startHarness(ctx); err != nil {
 		return err
 	}
@@ -160,7 +182,7 @@ func (r *runner) startHarness(ctx context.Context) error {
 		r.rep.set(activity{working: true, tool: shortToolName(title, kind)})
 	})
 	r.h = h
-	if err := h.Open(ctx, r.o.Cwd, r.office, r.o.Version); err != nil {
+	if err := h.Open(ctx, r.o.Cwd, append([]acp.McpServer{{Stdio: &r.office}}, r.extra...), r.o.Version); err != nil {
 		h.Stop()
 		r.logf("harness stopped")
 		return err
@@ -240,7 +262,7 @@ func absConfig(cfg coreapi.Config) (coreapi.Config, error) {
 // the harness has the token of the agent and not the key of the agent launcher (dec-team-agents).
 // When the hub refuses a new token for good (the team agent was removed, the agent launcher left
 // the tenant or lost the key), keepTokenFile cancels ctx with this reason and the run ends.
-func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, m *meeting, cfg coreapi.Config, every time.Duration, logf func(string, ...any)) (string, error) {
+func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, c coreapi.Client, cfg coreapi.Config, name string, every time.Duration, logf func(string, ...any)) (string, error) {
 	if every <= 0 {
 		every = 20 * time.Second
 	}
@@ -248,8 +270,8 @@ func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, m *meeti
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	file := filepath.Join(dir, cfg.TeamAgent+"-"+tokenFileName(m.joined.SessionID)+".json")
-	if err := m.client.WriteTokenFile(ctx, file); err != nil {
+	file := filepath.Join(dir, cfg.TeamAgent+"-"+name+".json")
+	if err := c.WriteTokenFile(ctx, file); err != nil {
 		return "", err
 	}
 	go func() {
@@ -261,7 +283,7 @@ func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, m *meeti
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				err := m.client.WriteTokenFile(ctx, file)
+				err := c.WriteTokenFile(ctx, file)
 				if err == nil || ctx.Err() != nil {
 					continue
 				}
@@ -303,10 +325,12 @@ type runner struct {
 	logf func(string, ...any)
 	// office is the MCP server that every harness of this run gets.
 	office acp.McpServerStdio
-	self   string // participant ID of the agent
-	start  uint32 // the join event of the agent; what came before is history
-	names  map[string]participant
-	d      delivery
+	// extra are the other MCP servers of this run; every harness gets them too.
+	extra []acp.McpServer
+	self  string // participant ID of the agent
+	start uint32 // the join event of the agent; what came before is history
+	names map[string]participant
+	d     delivery
 	// The check of the model of the wake strategy (dec-wake-check-per-utterance). At most one
 	// runs at a time.
 	checkDue bool // an utterance or a turn.end waits for a check

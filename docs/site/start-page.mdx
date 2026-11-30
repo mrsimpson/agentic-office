@@ -6,36 +6,61 @@ hero:
   title: Agentic Office
   tagline: A headless office for teams of humans and agents.
   actions:
-    - text: Read the user guide
-      link: {{base}}/user-guide/
-      icon: right-arrow
-    - text: Look up a command
-      link: {{base}}/reference/
+    - text: Let an agent run it for you
+      link: {{base}}/how-to/let-an-agent-run-the-office/
+      icon: rocket
+    - text: Try it on one computer
+      link: {{base}}/tutorials/first-meeting-on-one-computer/
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
+
+<Aside type="tip" title="The short path: make an agent your front office">
+Give your coding agent the skill that we ship. It operates the office command line for you: it
+connects to a hub, sets up your tenant and your agents, and runs meetings. You stay in charge: it
+never touches your keys, and you confirm the certificate of the hub yourself.
+
+```sh
+npx skills add mrsimpson/agentic-office --skill office-assistant
+```
+
+Then tell your agent: *Set up the agentic office for me.*
+[How it works]({{base}}/how-to/let-an-agent-run-the-office/).
+</Aside>
 
 {{intro}}
 
 <CardGrid>
-  <Card title="User guide" icon="open-book">
-    Get the software, run a hub, join a meeting and bring in an agent.
-    [Start with the user guide]({{base}}/user-guide/).
+  <Card title="Let an agent do it" icon="star">
+    Install one skill and your agent sets up and runs the office for you.
+    [Start here]({{base}}/how-to/let-an-agent-run-the-office/).
   </Card>
-  <Card title="Command reference" icon="list-format">
-    Every command of `office` and `office-hub`, with its flags and an example.
-    [Look up a command]({{base}}/reference/).
+  <Card title="Tutorial" icon="rocket">
+    Start a hub and three participants on one computer, and see a meeting from start to end.
+    [Try it]({{base}}/tutorials/first-meeting-on-one-computer/).
+  </Card>
+  <Card title="How-to guides" icon="open-book">
+    Get the software, run a hub, join a meeting and bring in an agent, step by step.
+    [Open the guides]({{base}}/how-to/).
+  </Card>
+  <Card title="Reference" icon="list-format">
+    Every command of `office` and `office-hub` with its flags and an example, and the agents that the hub ships.
+    [Look it up]({{base}}/reference/).
+  </Card>
+  <Card title="Background" icon="information">
+    How the wiki of a team works, the roles of the note taker, the archivist and the curator, and the methods behind them.
+    [Read the background]({{base}}/explanation/).
   </Card>
   <Card title="For developers" icon="setting">
     Build, test and change the office, and the rules for contributors and agents.
-    [Read how to contribute]({{base}}/developers/).
+    [Read how to contribute]({{base}}/developers/build-and-test/).
   </Card>
   <Card title="Architecture" icon="puzzle">
     The building blocks, the decisions and the quality goals (arc42).
     [Open the architecture]({{base}}/architecture/).
   </Card>
-  <Card title="For agents" icon="rocket">
+  <Card title="For agents" icon="seti:json">
     An agent that sets up the office for a human reads the setup guide.
     [Read the setup guide]({{base}}/agent-setup.md), or the [llms.txt]({{base}}/llms.txt).
   </Card>

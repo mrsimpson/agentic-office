@@ -65,6 +65,14 @@ Guidance for agents working in this repository.
 - Do not change accepted architecture decisions on your own. If the code shows that the
   architecture is wrong or incomplete, open an issue with the label `architecture`.
 
+## User documentation
+
+- User-facing documentation follows Diátaxis: `docs/tutorials/`, `docs/how-to/`, `docs/explanation/`,
+  and a reference that the build makes from the programs. Read the skill `docs-diataxis`
+  (`.claude/skills/docs-diataxis`) before you write or change a page. `docs/site/README.md` says
+  how the site is built.
+- A fact lives in one place. Link to it; do not copy it.
+
 ## Architecture documentation
 
 - The architecture lives in `docs/architecture/` as arc42 chapters (`*.arc42.md`).

@@ -73,6 +73,14 @@ func (m commandsMux) MarkOffTheRecord(ctx context.Context, req *commandsapi.Mark
 	return rt.sessions.MarkOffTheRecord(ctx, req)
 }
 
+func (m commandsMux) CorrectUtterance(ctx context.Context, req *commandsapi.CorrectUtteranceRequest) (*commandsapi.CorrectUtteranceResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.CorrectUtterance(ctx, req)
+}
+
 func (m commandsMux) SubmitSignal(ctx context.Context, req *commandsapi.SubmitSignalRequest) (*commandsapi.SubmitSignalResponse, error) {
 	rt, err := m.forCall(ctx)
 	if err != nil {

@@ -400,3 +400,123 @@ func mustNewKey(t *testing.T) ed25519.PrivateKey {
 	}
 	return k
 }
+
+// A tenant admin assigns a shipped template when they create a team agent (dec-agent-templates).
+// The hub writes the definition into the repository of the tenant, and the agent can be started
+// with it at once. Every member lists the templates.
+func TestAgentTemplatesAssignedToTeamAgents(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	ada := srv.Participant(t, "ada", "Ada", human) // tenant admin of acme
+	bob := srv.Participant(t, "bob", "Bob", human) // member
+
+	res, err := bob.Tenant.ListAgentTemplates(testCtx(t), &tenantv1.ListAgentTemplatesRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]*tenantv1.AgentTemplate{}
+	for _, tpl := range res.GetTemplates() {
+		byName[tpl.GetName()] = tpl
+		if !strings.HasPrefix(tpl.GetDefinition(), "schema: office.agent.v1\n") || tpl.GetDisplayName() == "" || tpl.GetSummary() == "" {
+			t.Fatalf("template %s is incomplete: %v", tpl.GetName(), tpl)
+		}
+	}
+	if byName["note-taker"] == nil || byName["archivist"] == nil || byName["curator"] == nil {
+		t.Fatalf("want a note taker, an archivist and a curator, got %v", res.GetTemplates())
+	}
+
+	create := func(a *contracttest.Actor, id, name, template string) (*tenantv1.CreateTeamAgentResponse, error) {
+		return a.Tenant.CreateTeamAgent(testCtx(t), &tenantv1.CreateTeamAgentRequest{CommandId: coreapi.NewCommandID(),
+			TenantId: "acme", AgentId: id, DisplayName: name, Template: template})
+	}
+	_, err = create(bob, "notes", "", "note-taker")
+	wantCode(t, "assign as a member", err, connect.CodePermissionDenied)
+	_, err = create(ada, "notes", "", "no-such-template")
+	wantCode(t, "an unknown template", err, connect.CodeInvalidArgument)
+	_, err = create(ada, "notes", "", "")
+	wantCode(t, "neither a name nor a template", err, connect.CodeInvalidArgument)
+
+	// The failed calls did not take the ID.
+	made, err := create(ada, "notes", "", "note-taker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := create(ada, "archive", "The archive", "archivist"); err != nil {
+		t.Fatal(err)
+	}
+	as, err := bob.Tenant.ListTeamAgents(testCtx(t), &tenantv1.ListTeamAgentsRequest{TenantId: "acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]string{}
+	for _, a := range as.GetAgents() {
+		names[a.GetAgentId()] = a.GetDisplayName()
+	}
+	if names["notes"] != byName["note-taker"].GetDisplayName() || names["archive"] != "The archive" {
+		t.Fatalf("display names: %v", names)
+	}
+
+	file, err := bob.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/notes.yaml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(file.GetFile().GetContent()) != byName["note-taker"].GetDefinition() || made.GetDefinitionVersion() != file.GetFile().GetVersion() {
+		t.Fatalf("the definition of the agent is not the template: version %q, file %q", made.GetDefinitionVersion(), file.GetFile().GetVersion())
+	}
+	if _, err := issueAgentToken(t, bob, "acme", "notes", made.GetDefinitionVersion()); err != nil {
+		t.Fatalf("start the agent with the version that the hub wrote: %v", err)
+	}
+}
+
+// The roles of the shipped templates name the methods of the knowledge space (dec-knowledge-method)
+// and the author of each, so that an agent can tell exactly which method is meant. A rewrite of a
+// role may not drop an anchor or its author without changing this test.
+func TestAgentTemplatesNameTheirSemanticAnchors(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	bob := srv.Participant(t, "bob", "Bob", human)
+	res, err := bob.Tenant.ListAgentTemplates(testCtx(t), &tenantv1.ListAgentTemplatesRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	definitions := map[string]string{}
+	for _, tpl := range res.GetTemplates() {
+		definitions[tpl.GetName()] = tpl.GetDefinition()
+	}
+	// Each entry is an anchor or the name of its author, exactly as the role writes it.
+	want := map[string][]string{
+		"note-taker": {
+			"Sönke Ahrens", "literature notes",
+			"Evergreen notes", "Andy Matuschak",
+			"W3C PROV-O",
+			"Michael Nygard", "ADR",
+		},
+		"archivist": {
+			"Map of Content", "Nick Milo",
+			"Evergreen notes", "Andy Matuschak",
+			"LLM Wiki", "Andrej Karpathy",
+		},
+		"curator": {
+			"LLM Wiki", "Andrej Karpathy",
+			"Sönke Ahrens", "literature notes",
+			"Evergreen notes", "Andy Matuschak",
+			"W3C PROV-O",
+			"Map of Content", "Nick Milo",
+			"W3C SKOS",
+			"Michael Nygard", "ADR",
+			"Progressive Summarization", "Tiago Forte",
+		},
+	}
+	for name, terms := range want {
+		def, ok := definitions[name]
+		if !ok {
+			t.Errorf("template %s is not shipped", name)
+			continue
+		}
+		for _, term := range terms {
+			if !strings.Contains(def, term) {
+				t.Errorf("the role of the template %s does not name %q", name, term)
+			}
+		}
+	}
+}

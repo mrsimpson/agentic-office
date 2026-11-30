@@ -2,7 +2,7 @@
 // replicator ("office replicator run", started by "office meeting join"), the ears
 // ("office meeting join --mic" or "--wav"), the MCP server ("office mcp", client/mcp) and the
 // agent runner ("office agent run", client/agentrunner). See
-// client/cli, "office help" and USER_GUIDE.md.
+// client/cli, "office help" and docs/how-to/.
 //
 // The ears link whisper.cpp through cgo; build with "make build" (see README.md).
 package main
@@ -21,21 +21,23 @@ import (
 	"github.com/mrsimpson/agentic-office/client/core"
 	"github.com/mrsimpson/agentic-office/client/ears"
 	"github.com/mrsimpson/agentic-office/client/mcp"
+	"github.com/mrsimpson/agentic-office/client/update"
 )
 
 func main() {
 	cli.Dial = core.Dial
 	cli.NewReplicator = replicator.New
 	cli.NewSync = artifactsync.New
+	cli.NewUpdater = update.New
 	cli.RunMCP = func(ctx context.Context, o cli.MCPOptions) error {
 		s := &mcp.Server{Config: o.Config, Session: o.Session, Version: o.Version, Stderr: o.Stderr,
 			Dial: core.Dial, NewReplicator: replicator.New, NewSync: artifactsync.New}
 		return s.Run(ctx, io.NopCloser(o.Stdin), nopWriteCloser{o.Stdout})
 	}
 	cli.RunAgent = func(ctx context.Context, o cli.AgentOptions) error {
-		return agentrunner.Run(ctx, agentrunner.Options{Config: o.Config, Session: o.Session, Role: o.Role,
+		return agentrunner.Run(ctx, agentrunner.Options{Config: o.Config, Session: o.Session, Task: o.Task, Role: o.Role,
 			Harness: o.Harness, Allow: o.Allow, AlsoAllow: o.AlsoAllow, Cwd: o.Cwd, Office: o.Office, Version: o.Version, Stderr: o.Stderr,
-			TokenCheck: o.TokenCheck, Dial: core.Dial, NewReplicator: replicator.New,
+			TokenCheck: o.TokenCheck, MCP: runnerServers(o.MCP), Startup: o.Startup, StartupTimeout: o.StartupTimeout, Dial: core.Dial, NewReplicator: replicator.New,
 			Wake: agentrunner.Wake{Strategy: o.Wake, Command: o.DecideCommand, URL: o.DecideURL, Model: o.DecideModel,
 				APIKey: o.DecideKey, Threshold: o.DecideThreshold, Timeout: o.DecideTimeout}})
 	}
@@ -98,6 +100,15 @@ func earsConfig(o cli.EarsOptions) ears.Config {
 	return ears.Config{Mic: o.Mic, WAV: o.WAV, Model: o.Model, Fast: o.Fast, VADModel: o.VADModel, Language: o.Language,
 		Threads: o.Threads, EndSilence: o.EndSilence, TurnSilence: o.TurnSilence, Vocabulary: o.Vocabulary, Context: o.Context,
 		VoicePrint: o.VoicePrint, NoVoicePrint: o.NoVoicePrint, Debug: o.Debug}
+}
+
+// runnerServers hands the extra MCP servers of the configuration to the runner.
+func runnerServers(in []cli.MCPServer) []agentrunner.MCPServer {
+	out := make([]agentrunner.MCPServer, len(in))
+	for i, s := range in {
+		out[i] = agentrunner.MCPServer(s)
+	}
+	return out
 }
 
 type nopWriteCloser struct{ io.Writer }

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 
 	"connectrpc.com/connect/v2"
@@ -110,6 +112,105 @@ func TestSessionList(t *testing.T) {
 	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)
 	ada, bob, carl = srv.WithKey(t, ada.Key), srv.WithKey(t, bob.Key), srv.WithKey(t, carl.Key)
 	check("after a restart")
+}
+
+// TestSessionListLastMessage: the list names the time of the last utterance.final event, as the
+// hub recorded it. A session without a message has none; events that are no message do not move
+// it; an imported session shows the hub time, not the original time of its utterances; an
+// extension of the import moves it to the time of its last utterance.
+func TestSessionListLastMessage(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	bob := srv.Participant(t, "bob", "Bob", human)
+	ctx := testCtx(t)
+	// lastUtterance is the hub time of the last utterance.final event of the session.
+	lastUtterance := func(a *contracttest.Actor, sid string) *timestamppb.Timestamp {
+		t.Helper()
+		res, err := a.Stream.GetEvents(ctx, &sessionstreamv1.GetEventsRequest{SessionId: sid, Limit: 1000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var last *timestamppb.Timestamp
+		for _, ev := range res.GetEvents() {
+			if ev.GetUtteranceFinal() != nil {
+				last = ev.GetTime()
+			}
+		}
+		return last
+	}
+	say := func(sid, text string) {
+		t.Helper()
+		if _, err := bob.Commands.SubmitUtterance(ctx, &sessioncommandsv1.SubmitUtteranceRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+			ParticipantId: "bob", Text: text, Modality: sessionstreamv1.Modality_MODALITY_TEXT}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A live session: no message, then two.
+	live := "live-" + coreapi.NewCommandID()
+	joinAs(t, bob, live)
+	if _, byID := listSessions(t, bob); byID[live].GetLastMessageAt() != nil {
+		t.Errorf("session without a message: lastMessageAt %v, want none", byID[live].GetLastMessageAt())
+	}
+	say(live, "One.")
+	say(live, "Two.")
+	want := lastUtterance(bob, live)
+	if want == nil {
+		t.Fatal("the log has no utterance")
+	}
+	if _, byID := listSessions(t, bob); !byID[live].GetLastMessageAt().AsTime().Equal(want.AsTime()) {
+		t.Errorf("live session: lastMessageAt %v, want %v", byID[live].GetLastMessageAt(), want)
+	}
+	// Ending the session adds an event after the last message; the time stays.
+	if _, err := bob.Commands.EndSession(ctx, &sessioncommandsv1.EndSessionRequest{SessionId: live, CommandId: coreapi.NewCommandID(),
+		ParticipantId: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, byID := listSessions(t, bob); !byID[live].GetLastMessageAt().AsTime().Equal(want.AsTime()) ||
+		!byID[live].GetEndedAt().AsTime().After(byID[live].GetLastMessageAt().AsTime()) {
+		t.Errorf("ended session: lastMessageAt %v, endedAt %v, want lastMessageAt %v", byID[live].GetLastMessageAt(), byID[live].GetEndedAt(), want)
+	}
+
+	// An imported session: the hub time of the last utterance, not its original time.
+	im := newImporter(t, srv, "importer")
+	spoken := time.Date(2026, 11, 20, 16, 0, 0, 0, time.UTC)
+	hello, reply := utt("ada", "Hello."), utt("claude", "Hi, Ada.")
+	hello.Time = timestamppb.New(spoken)
+	reply.Time = timestamppb.New(spoken.Add(time.Minute))
+	im.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(),
+		Utterances: []*sessionimportv1.ImportedUtterance{hello, reply}, Complete: true})
+	got := func() *timestamppb.Timestamp {
+		t.Helper()
+		_, byID := listSessions(t, im.a)
+		return byID[im.sid].GetLastMessageAt()
+	}
+	first := got()
+	if first == nil || !first.AsTime().Equal(lastUtterance(im.a, im.sid).AsTime()) || first.AsTime().Equal(spoken.Add(time.Minute)) {
+		t.Fatalf("imported session: lastMessageAt %v, want the hub time %v, not %v", first, lastUtterance(im.a, im.sid), spoken.Add(time.Minute))
+	}
+
+	// An extended import moves it to the hub time of the new last utterance.
+	im.ok(&sessionimportv1.ImportConversationRequest{Base: baseOf(hello, reply), Utterances: []*sessionimportv1.ImportedUtterance{utt("ada", "Thanks.")}})
+	second := got()
+	if second == nil || second.AsTime().Before(first.AsTime()) || !second.AsTime().Equal(lastUtterance(im.a, im.sid).AsTime()) {
+		t.Errorf("extended import: lastMessageAt %v, want %v (not before %v)", second, lastUtterance(im.a, im.sid), first)
+	}
+	// An imported session with no utterance has none.
+	empty := newImporter(t, srv, "empty")
+	empty.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(), Complete: true})
+	if _, byID := listSessions(t, empty.a); byID[empty.sid] == nil || byID[empty.sid].GetLastMessageAt() != nil {
+		t.Errorf("import without utterances: %v, want no lastMessageAt", byID[empty.sid])
+	}
+
+	// A restart: the ended session comes from the archive and keeps its time.
+	if code, err := srv.Stop(10 * time.Second); err != nil || code != 0 {
+		t.Fatalf("stop the hub: exit %d, %v", code, err)
+	}
+	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)
+	bob = srv.WithKey(t, bob.Key)
+	if _, byID := listSessions(t, bob); !byID[live].GetLastMessageAt().AsTime().Equal(want.AsTime()) {
+		t.Errorf("after a restart: lastMessageAt %v, want %v", byID[live].GetLastMessageAt(), want)
+	}
 }
 
 // TestSessionStreamRights: everyone who ever joined a session, the participant who imported it,

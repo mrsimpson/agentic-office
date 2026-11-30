@@ -49,7 +49,7 @@ if [ "$1" = update-ref ] && [ "$mine" = yes ] && [ -d %[2]q ]; then
 fi
 exec %[3]q "$@"
 `, tenant, filepath.Join(dir, "armed"), real)
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
+	if err := WriteExecutable(filepath.Join(dir, "git"), []byte(script)); err != nil {
 		t.Fatal(err)
 	}
 	return &GitRace{Env: []string{"PATH=" + dir + string(os.PathListSeparator) + os.Getenv("PATH")}, dir: dir}

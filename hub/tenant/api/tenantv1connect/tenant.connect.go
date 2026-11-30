@@ -87,6 +87,9 @@ const (
 	// TenantServiceRemoveTeamAgentProcedure is the procedure name of the TenantService's
 	// RemoveTeamAgent RPC.
 	TenantServiceRemoveTeamAgentProcedure = "/office.tenant.v1.TenantService/RemoveTeamAgent"
+	// TenantServiceListAgentTemplatesProcedure is the procedure name of the TenantService's
+	// ListAgentTemplates RPC.
+	TenantServiceListAgentTemplatesProcedure = "/office.tenant.v1.TenantService/ListAgentTemplates"
 	// TenantServiceListTeamAgentsProcedure is the procedure name of the TenantService's ListTeamAgents
 	// RPC.
 	TenantServiceListTeamAgentsProcedure = "/office.tenant.v1.TenantService/ListTeamAgents"
@@ -137,6 +140,13 @@ var (
 			Procedure:  TenantServiceRemoveTeamAgentProcedure,
 		}
 	})
+	tenantServiceListAgentTemplatesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     api.File_office_tenant_v1_tenant_proto.Services().ByName("TenantService").Methods().ByName("ListAgentTemplates"),
+			Procedure:  TenantServiceListAgentTemplatesProcedure,
+		}
+	})
 	tenantServiceListTeamAgentsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -178,11 +188,17 @@ type TenantServiceClient interface {
 	ListTenants(context.Context, *api.ListTenantsRequest) (*api.ListTenantsResponse, error)
 	// CreateTeamAgent creates a team agent in a tenant. Only a tenant admin of the tenant may. The
 	// agent_id is a participant ID, so it is unique in the whole hub and never used again; a taken
-	// ID fails with already_exists. The agent has no definition yet: a member writes the file.
+	// ID fails with already_exists. Without a template the agent has no definition yet: a member
+	// writes the file. With a template, the hub also writes the definition of the template as the
+	// definition of the agent in the repository of the tenant; from then on it is a file of the
+	// tenant like any other.
 	CreateTeamAgent(context.Context, *api.CreateTeamAgentRequest) (*api.CreateTeamAgentResponse, error)
 	// RemoveTeamAgent ends a team agent and keeps its record. Its tokens stop working at once.
 	// Only a tenant admin of the tenant may.
 	RemoveTeamAgent(context.Context, *api.RemoveTeamAgentRequest) (*api.RemoveTeamAgentResponse, error)
+	// ListAgentTemplates returns the agent templates that the hub ships. Every member may. The
+	// templates are the same for every tenant.
+	ListAgentTemplates(context.Context, *api.ListAgentTemplatesRequest) (*api.ListAgentTemplatesResponse, error)
 	// ListTeamAgents returns the team agents of a tenant, also the removed ones. Every member may.
 	ListTeamAgents(context.Context, *api.ListTeamAgentsRequest) (*api.ListTeamAgentsResponse, error)
 	// SetTenantTheme checks the theme bundle and stores it; it replaces the earlier theme of the
@@ -213,11 +229,17 @@ type TenantServiceHandler interface {
 	ListTenants(context.Context, *api.ListTenantsRequest) (*api.ListTenantsResponse, error)
 	// CreateTeamAgent creates a team agent in a tenant. Only a tenant admin of the tenant may. The
 	// agent_id is a participant ID, so it is unique in the whole hub and never used again; a taken
-	// ID fails with already_exists. The agent has no definition yet: a member writes the file.
+	// ID fails with already_exists. Without a template the agent has no definition yet: a member
+	// writes the file. With a template, the hub also writes the definition of the template as the
+	// definition of the agent in the repository of the tenant; from then on it is a file of the
+	// tenant like any other.
 	CreateTeamAgent(context.Context, *api.CreateTeamAgentRequest) (*api.CreateTeamAgentResponse, error)
 	// RemoveTeamAgent ends a team agent and keeps its record. Its tokens stop working at once.
 	// Only a tenant admin of the tenant may.
 	RemoveTeamAgent(context.Context, *api.RemoveTeamAgentRequest) (*api.RemoveTeamAgentResponse, error)
+	// ListAgentTemplates returns the agent templates that the hub ships. Every member may. The
+	// templates are the same for every tenant.
+	ListAgentTemplates(context.Context, *api.ListAgentTemplatesRequest) (*api.ListAgentTemplatesResponse, error)
 	// ListTeamAgents returns the team agents of a tenant, also the removed ones. Every member may.
 	ListTeamAgents(context.Context, *api.ListTeamAgentsRequest) (*api.ListTeamAgentsResponse, error)
 	// SetTenantTheme checks the theme bundle and stores it; it replaces the earlier theme of the
@@ -241,6 +263,7 @@ func RegisterTenantServiceHandler(server *connect.Server, svc TenantServiceHandl
 		connect.Method{Spec: tenantServiceListTenantsSpec(), Handler: adapter.listTenants},
 		connect.Method{Spec: tenantServiceCreateTeamAgentSpec(), Handler: adapter.createTeamAgent},
 		connect.Method{Spec: tenantServiceRemoveTeamAgentSpec(), Handler: adapter.removeTeamAgent},
+		connect.Method{Spec: tenantServiceListAgentTemplatesSpec(), Handler: adapter.listAgentTemplates},
 		connect.Method{Spec: tenantServiceListTeamAgentsSpec(), Handler: adapter.listTeamAgents},
 		connect.Method{Spec: tenantServiceSetTenantThemeSpec(), Handler: adapter.setTenantTheme},
 		connect.Method{Spec: tenantServiceGetTenantThemeSpec(), Handler: adapter.getTenantTheme},
@@ -269,6 +292,10 @@ func (UnimplementedTenantServiceHandler) CreateTeamAgent(context.Context, *api.C
 
 func (UnimplementedTenantServiceHandler) RemoveTeamAgent(context.Context, *api.RemoveTeamAgentRequest) (*api.RemoveTeamAgentResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "office.tenant.v1.TenantService.RemoveTeamAgent is not implemented")
+}
+
+func (UnimplementedTenantServiceHandler) ListAgentTemplates(context.Context, *api.ListAgentTemplatesRequest) (*api.ListAgentTemplatesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "office.tenant.v1.TenantService.ListAgentTemplates is not implemented")
 }
 
 func (UnimplementedTenantServiceHandler) ListTeamAgents(context.Context, *api.ListTeamAgentsRequest) (*api.ListTeamAgentsResponse, error) {
@@ -326,6 +353,14 @@ func (c *tenantServiceClient) CreateTeamAgent(ctx context.Context, req *api.Crea
 func (c *tenantServiceClient) RemoveTeamAgent(ctx context.Context, req *api.RemoveTeamAgentRequest) (*api.RemoveTeamAgentResponse, error) {
 	var res api.RemoveTeamAgentResponse
 	if err := c.client.CallUnary(ctx, tenantServiceRemoveTeamAgentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *tenantServiceClient) ListAgentTemplates(ctx context.Context, req *api.ListAgentTemplatesRequest) (*api.ListAgentTemplatesResponse, error) {
+	var res api.ListAgentTemplatesResponse
+	if err := c.client.CallUnary(ctx, tenantServiceListAgentTemplatesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -419,6 +454,18 @@ func (h tenantServiceHandler) removeTeamAgent(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.RemoveTeamAgent(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h tenantServiceHandler) listAgentTemplates(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req api.ListAgentTemplatesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAgentTemplates(ctx, &req)
 	if err != nil {
 		return err
 	}

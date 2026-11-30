@@ -68,7 +68,7 @@
 </div></section>
 <section class="view" data-view="decisions" aria-label="Decisions and tasks">{{template "session-nav" (.Nav "decisions")}}
 <h2>Decisions</h2>
-{{if .Decisions}}<ol class="records">{{range .Decisions}}<li data-decision="{{.Id}}"><div class="prose">{{.Text}}</div><small>{{.Author}}, {{.Time}} UTC</small></li>{{end}}</ol>{{else}}<p class="empty" data-empty="decisions">No decisions.</p>{{end}}
+{{if .Decisions}}<ol class="records">{{range .Decisions}}<li data-decision="{{.Id}}">{{if .Title}}<h3 data-decision-title>{{.Title}}</h3>{{end}}<div class="prose">{{.Text}}</div>{{if .Context}}<h4>Context</h4><div class="prose" data-decision-context>{{.Context}}</div>{{end}}{{if .Consequences}}<h4>Consequences</h4><div class="prose" data-decision-consequences>{{.Consequences}}</div>{{end}}{{if .Supersedes}}<p data-decision-supersedes>Replaces {{range $i, $n := .Supersedes}}{{if $i}}, {{end}}decision {{$n}}{{end}}.</p>{{end}}{{if .SupersededBy}}<p data-decision-superseded-by>Replaced by {{range $i, $n := .SupersededBy}}{{if $i}}, {{end}}decision {{$n}}{{end}}.</p>{{end}}<small>{{.Author}}, {{.Time}} UTC</small></li>{{end}}</ol>{{else}}<p class="empty" data-empty="decisions">No decisions.</p>{{end}}
 <h2>Tasks</h2>
 {{if .Tasks}}<div class="db-table" data-mobile-variant="list"><table class="tasks"><thead class="db-table-head"><tr class="db-table-row"><th class="db-table-header-cell">Task</th><th class="db-table-header-cell">Status</th><th class="db-table-header-cell">Assignee</th></tr></thead>
 <tbody class="db-table-body">{{range .Tasks}}<tr class="db-table-row" data-task="{{.Ref}}"><td class="db-table-data-cell" data-header="Task"><div class="cell">{{.Title}}</div></td><td class="db-table-data-cell" data-header="Status"><div class="cell">{{.Status}}</div></td><td class="db-table-data-cell" data-header="Assignee"><div class="cell">{{.Assignee}}</div></td></tr>{{end}}</tbody></table></div>{{else}}<p class="empty" data-empty="tasks">No tasks.</p>{{end}}
@@ -79,7 +79,7 @@
 </section>
 <section class="view" data-view="transcript" aria-label="Transcript">{{template "session-nav" (.Nav "transcript")}}
 <h2>Transcript</h2>
-{{if .Lines}}<ol class="transcript">{{range .Lines}}<li data-utterance="{{.EventId}}" data-participant="{{.SpeakerId}}"><time>{{.Time}}</time><span class="speaker{{if .Agent}} agent{{end}}">{{.Speaker}}</span><span class="text">{{.Text}}</span>{{if .Corrected}}<small class="corrected">(corrected)</small>{{end}}</li>{{end}}</ol>{{else}}<p class="empty" data-empty="transcript">Nothing was said.</p>{{end}}
+{{if .Lines}}<ol class="transcript">{{range .Lines}}<li data-utterance="{{.EventId}}" data-participant="{{.SpeakerId}}"><time>{{.Time}}</time><span class="speaker{{if .Agent}} agent{{end}}">{{.Speaker}}</span><span class="text">{{.Text}}</span>{{if .Corrected}}<small class="corrected">(corrected by {{.CorrectedBy}})</small>{{end}}</li>{{end}}</ol>{{else}}<p class="empty" data-empty="transcript">Nothing was said.</p>{{end}}
 </section>
 <section class="view" data-view="release" aria-label="Release">{{template "session-nav" (.Nav "release")}}
 {{template "release" .Release}}

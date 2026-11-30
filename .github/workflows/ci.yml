@@ -70,7 +70,6 @@ jobs:
             # programs, whose help makes the command reference. Keep in step with docs.yml.
             docs:
               - 'docs/**'
-              - 'USER_GUIDE.md'
               - 'README.md'
               - 'AGENTS.md'
               - 'tests/README.md'

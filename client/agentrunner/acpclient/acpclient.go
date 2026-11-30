@@ -4,7 +4,7 @@
 //
 // It starts the harness command in its own process group and talks JSON-RPC with it over its
 // standard input and output (github.com/coder/acp-go-sdk, protocol version 1). It offers no file
-// system and no terminal. It opens one ACP session with the MCP server it is given, sends prompts
+// system and no terminal. It opens one ACP session with the MCP servers it is given, sends prompts
 // and waits for the end of each turn. It reports the reply text and the tool calls of each turn.
 // It answers the permission requests of the harness by a Rule: by default the office tools only,
 // and never a tool of kind execute, edit, delete or move; with patterns of the user, exactly the
@@ -78,8 +78,10 @@ func (h *Harness) OnToolCall(f func(title string, kind acp.ToolKind)) {
 	h.cl.mu.Unlock()
 }
 
-// Open negotiates the protocol and opens one ACP session with the given MCP server.
-func (h *Harness) Open(ctx context.Context, cwd string, office acp.McpServerStdio, version string) error {
+// Open negotiates the protocol and opens one ACP session with the given MCP servers. A server
+// that needs a transport which the harness does not offer (HTTP or SSE, by the capabilities that
+// it announces) is left out with a warning in the log, and the session opens without it.
+func (h *Harness) Open(ctx context.Context, cwd string, servers []acp.McpServer, version string) error {
 	ini, err := h.call(ctx, func(ctx context.Context) (any, error) {
 		return h.conn.Initialize(ctx, acp.InitializeRequest{
 			ProtocolVersion:    acp.ProtocolVersionNumber,
@@ -99,8 +101,9 @@ func (h *Harness) Open(ctx context.Context, cwd string, office acp.McpServerStdi
 		name = ir.AgentInfo.Name + " " + ir.AgentInfo.Version
 	}
 	h.logf("ACP harness %s, protocol version %d", name, ir.ProtocolVersion)
+	servers = h.usable(servers, ir.AgentCapabilities.McpCapabilities)
 	ns, err := h.call(ctx, func(ctx context.Context) (any, error) {
-		return h.conn.NewSession(ctx, acp.NewSessionRequest{Cwd: cwd, McpServers: []acp.McpServer{{Stdio: &office}}})
+		return h.conn.NewSession(ctx, acp.NewSessionRequest{Cwd: cwd, McpServers: servers})
 	})
 	if err != nil {
 		if len(ir.AuthMethods) > 0 {
@@ -111,6 +114,22 @@ func (h *Harness) Open(ctx context.Context, cwd string, office acp.McpServerStdi
 	h.sid = ns.(acp.NewSessionResponse).SessionId
 	h.logf("ACP session %s", h.sid)
 	return nil
+}
+
+// usable returns the servers that the harness can use, by its MCP capabilities.
+func (h *Harness) usable(servers []acp.McpServer, c acp.McpCapabilities) []acp.McpServer {
+	out := make([]acp.McpServer, 0, len(servers))
+	for _, s := range servers {
+		switch {
+		case s.Http != nil && !c.Http:
+			h.logf("WARNING: the harness does not support MCP servers over HTTP; leaving out %q", s.Http.Name)
+		case s.Sse != nil && !c.Sse:
+			h.logf("WARNING: the harness does not support MCP servers over SSE; leaving out %q", s.Sse.Name)
+		default:
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // Turn is the end of one turn of the agent.
@@ -361,7 +380,7 @@ type Rule struct {
 // officeTool matches the title of a call of an office tool, as harnesses name MCP tools: the
 // server name "office", a separator and the tool name, for example "mcp__office__utterance_say"
 // or "office_utterance_say".
-var officeTool = regexp.MustCompile(`(?i)(^|[^a-z0-9])office[_\W]+(meeting|utterance|signal|hand|minutes|stage|slides|decision|note|task|session)_[a-z_]+|(^|[^a-z0-9])office[_\W]+whoami`)
+var officeTool = regexp.MustCompile(`(?i)(^|[^a-z0-9])office[_\W]+(meeting|utterance|signal|hand|minutes|stage|slides|document|decision|note|task|session)_[a-z_]+|(^|[^a-z0-9])office[_\W]+whoami`)
 
 // allows reports whether a tool call with this title and kind is allowed. The default rule
 // allows the office tools only, and never a tool that executes, edits, deletes or moves.

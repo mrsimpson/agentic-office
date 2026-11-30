@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Try the agentic office on one computer with the published container images.
-# See USER_GUIDE.md. Works with Docker, Podman and Apple's `container` (macOS).
+# See docs/tutorials/first-meeting-on-one-computer.md. Works with Docker, Podman and Apple's `container` (macOS).
 #
 #   scripts/try-local.sh up                         start a hub with the tenant "trial" and three participants: root (system admin), ada (human, tenant admin), bot (agent)
 #   scripts/try-local.sh as <name> <office args>    run the office CLI as a participant, for example: as bot meeting join weekly
@@ -41,7 +41,7 @@ if [ -z "$RT" ]; then
     if command -v "$c" >/dev/null 2>&1; then RT=$c; break; fi
   done
 fi
-[ -n "$RT" ] || die "no container runtime found; install Docker, Podman or Apple's container (see USER_GUIDE.md)"
+[ -n "$RT" ] || die "no container runtime found; install Docker, Podman or Apple's container (see docs/how-to/get-the-software.md)"
 command -v "$RT" >/dev/null 2>&1 || die "$RT is not installed"
 
 # Apple's container finds other containers by <name>.<dns domain> on its default network.
@@ -90,7 +90,7 @@ Add these lines to ~/.config/container/config.toml and restart the service:
   [dns]
   domain = \"test\"
   container system stop && container system start
-See USER_GUIDE.md."
+See docs/tutorials/first-meeting-on-one-computer.md."
   fi
   say "runtime $RT, images $VERSION, hub https://localhost:$PORT (inside: https://$HUB_HOST:8740)"
   [ "$RT" = container ] || "$RT" network create "$NETWORK" >/dev/null 2>&1 || true

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.8](https://github.com/mrsimpson/agentic-office/compare/v0.4.7...v0.4.8) (2026-11-30)
+
+
+### Bug fixes
+
+* **ci:** check out the signing script in the release job ([#346](https://github.com/mrsimpson/agentic-office/issues/346)) ([da77bd8](https://github.com/mrsimpson/agentic-office/commit/da77bd89bda9529ccffd553377b9df20b74a2abb))
+
+## [0.4.7](https://github.com/mrsimpson/agentic-office/compare/v0.4.6...v0.4.7) (2026-11-30)
+
+
+### Features
+
+* **client:** add office update with signed release manifests ([#343](https://github.com/mrsimpson/agentic-office/issues/343)) ([38be38a](https://github.com/mrsimpson/agentic-office/commit/38be38a271e693bdf2de1219b4273ba734908a72))
+* **client:** pin the production release key ([#344](https://github.com/mrsimpson/agentic-office/issues/344)) ([7e6a075](https://github.com/mrsimpson/agentic-office/commit/7e6a0751f8a188415b73291c1ab09878fca9ee87))
+* **session:** list returns the time of the last message ([#339](https://github.com/mrsimpson/agentic-office/issues/339)) ([6290e12](https://github.com/mrsimpson/agentic-office/commit/6290e1205716d81e16ff670366a72df1ca3f1ad7)), closes [#338](https://github.com/mrsimpson/agentic-office/issues/338)
+
 ## [0.4.6](https://github.com/mrsimpson/agentic-office/compare/v0.4.5...v0.4.6) (2026-11-29)
 
 

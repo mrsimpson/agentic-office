@@ -158,8 +158,8 @@ func Overview() string {
 		b.WriteString("\n" + g + ":\n")
 		b.WriteString(CommandList(hs))
 	}
-	b.WriteString("\nThe user guide (USER_GUIDE.md in the repository) shows how to set up a hub, join a\n")
-	b.WriteString("meeting and bring in an agent.\n")
+	b.WriteString("\nThe how-to guides (https://mrsimpson.github.io/agentic-office/how-to/, or docs/how-to/ in the repository) show\n")
+	b.WriteString("how to set up a hub, join a meeting and bring in an agent.\n")
 	b.WriteString("\nExit codes: 0 success, 1 error, 2 usage error. \"office help json\" describes --json.\n")
 	return b.String()
 }
@@ -351,7 +351,7 @@ and {"ended":true}.`,
 		Details: `Reads the events after the event ID N (default 0) from the hub, in the line format of the local
 log. Event IDs grow by one without gaps. Use it to fill a gap in a copy, or poll it when you
 cannot follow a file. A sentence that is off the record comes as a placeholder: the same ID,
-"offTheRecord": true, no text. --json prints {"events": [...], "more": bool}.`,
+"offTheRecord": true, no text. The same holds for the utterance.corrected lines of that sentence. --json prints {"events": [...], "more": bool}.`,
 		Examples: []string{"office meeting events --session design-review --after 41 --limit 20",
 			`office meeting events --session design-review | jq -c 'select(.type == "utterance.final")'`}},
 	{Name: "meeting leave", Group: groupMeeting, Summary: "leave the meeting",
@@ -389,6 +389,17 @@ agents that wait for the end of a turn wake up.`,
 new utterance.off_the_record line. Everyone who reads the session later gets a placeholder
 instead of the text, and the stage hides it. Agents must not use such a sentence anywhere.`,
 		Examples: []string{"office utterance off-the-record 42", "office utterance off-the-record --last"}},
+	{Name: "utterance correct", Group: groupMeeting, Summary: "correct a transcription error of a sentence",
+		Usage: "utterance correct <event-id> (<text> | --file <path>)",
+		Details: `Replaces the text of a sentence of any participant in a running meeting, for example a name, a
+term or a number that Whisper heard wrongly. Give the event ID of the sentence and its complete
+corrected text; --file reads the text from a file (- for stdin). What is said stays said: the log
+gets a new utterance.corrected line with your participant ID as the author, and the original line
+stays. The stage and the portal show the corrected text and who corrected it, and agents get it
+marked as corrected. The last correction counts. A sentence that is off the record cannot be
+corrected, and marking it off the record later hides all its corrections too. After the end of the
+meeting nobody can correct. Correct only a transcription error, never what a person meant.`,
+		Examples: []string{`office utterance correct 42 "We use Kubernetes for the rollout."`, "office utterance correct 42 --file fixed.txt"}},
 	{Name: "signal turn-end", Group: groupMeeting, Summary: "tell the meeting that a turn has ended",
 		Usage:    "signal turn-end [--participant P]",
 		Details:  "With --mic the ears send turn.end for you. After typed text, send it yourself. --participant defaults to you.",
@@ -511,14 +522,14 @@ are in focus until another artifact gets the focus. The hub does not check that 
 exists; the stage shows a note for an unknown ID.`,
 		Examples: []string{"office stage focus slides/42", "office stage focus documents/plan.md", "office stage focus minutes"}},
 	{Name: "portal link", Group: groupStage, Summary: "print a link that opens the portal in a browser",
-		Usage: "portal link",
+		Usage: "portal link [--open]",
 		Details: `Every user gets a link. It opens the portal at the tenant you work in (--tenant or
-OFFICE_TENANT), or at its start page with --tenant "". The link works once and expires after a
-few minutes. The portal then keeps you signed in for one hour in a cookie that scripts cannot
+OFFICE_TENANT), or at its start page with --tenant "". With --open the command also opens the
+link in your default browser. The link works once and expires after a few minutes. The portal then keeps you signed in for one hour in a cookie that scripts cannot
 read. It shows what your key may see: your tenants, the members of a tenant to its tenant
 admins, and the users and keys, tenants and system admins to system admins, who also register
 and revoke keys there. Every page asks the hub with your rights.`,
-		Examples: []string{"office portal link", `office portal link --tenant ""   # the start page`}},
+		Examples: []string{"office portal link", "office portal link --open", `office portal link --tenant ""   # the start page`}},
 	{Name: "stage link", Group: groupStage, Summary: "create a read-only link to the stage of a session",
 		Usage: "stage link",
 		Details: `Prints https://<hub>/stage/<session>?token=... for one session. The link is read only and
@@ -686,20 +697,31 @@ name and a fresh access token of your key, but only for the hub of this connecti
 
 	// Decisions, notes, minutes and tasks.
 	{Name: "decision record", Group: groupRecords, Summary: "record a decision",
-		Usage: "decision record <text> | --file F [--session S]",
-		Details: `The decision gets the author and kind from your key. It is linked to a session only with an
+		Usage: "decision record <text> | --file F [--title T] [--context C | --context-file F] [--consequences C | --consequences-file F] [--supersedes ID[,ID...]] [--session S]",
+		Details: `<text> is the decision itself: one clear sentence. The other parts of an Architecture Decision
+Record (after Michael Nygard) are optional: --title is a short name on one line (up to 120
+characters), --context is the reason (Markdown, up to 10000 characters), --consequences is what
+follows (Markdown, up to 10000 characters), and --supersedes names the earlier, released decisions
+that this one replaces (up to 20 IDs; repeat the flag or separate the IDs by commas). Use
+--context-file and --consequences-file (- for stdin) for long texts. There is no status: every
+recorded decision counts as accepted, and a decision is superseded when a later one lists it.
+The decision gets the author and kind from your key. It is linked to a session only with an
 explicit --session, and only a participant of the session may name it. A decision of a session
 that is not released waits in the staging area of the session until the release; until then every
 participant may change or remove it (decision change, decision remove). Never put a sentence that
 is off the record into a record; the hub does not check this. --json prints {"decision": ...,
 "duplicate": ...}.`,
-		Examples: []string{`office decision record "We ship on Friday."`, "office decision record --session weekly --file decision.md"}},
+		Examples: []string{`office decision record "We ship on Friday."`, "office decision record --session weekly --file decision.md",
+			`office decision record --title "Release day" --context "Monday releases collided with the audit." --consequences "Hotfixes wait until Friday." --supersedes 7 "We ship on Friday."`}},
 	{Name: "decision list", Group: groupRecords, Summary: "list recorded decisions",
 		Usage: "decision list [--after N] [--limit N] [--session S]",
 		Details: `Oldest first, after the record ID N, at most --limit records (default 100, at most 1000). To
 read the next page, pass the ID of the last record. A staged record shows "(staged)" to the
 participants of its session and to tenant admins; everyone else sees only its ID and that it waits
-for the release of its session (in --json: "stub": true). --json prints {"decisions": [...]}.`,
+for the release of its session (in --json: "stub": true). A line shows the title before the text,
+"[replaces #3]" for the decisions that it supersedes and "[replaced by #9]" for the later
+decisions that supersede it ("supersededBy" in --json; the hub derives it and never stores it).
+--json prints {"decisions": [...]}, with title, context, consequences and supersedes if set.`,
 		Examples: []string{"office decision list --after 10 --limit 20"}},
 	{Name: "note add", Group: groupRecords, Summary: "add a note",
 		Usage: "note add <text> | --file F [--tag T]... [--session S]",
@@ -723,9 +745,11 @@ read its minutes. --json prints {"minutes": ...}.`,
 		Details:  "Paging as for \"decision list\". --json prints {\"minutes\": [...]}.",
 		Examples: []string{"office minutes list"}},
 	{Name: "decision change", Group: groupRecords, Summary: "change a staged decision before the release",
-		Usage: "decision change <id> <text> | --file F --session S",
+		Usage: "decision change <id> <text> | --file F [--title T] [--context C | --context-file F] [--consequences C | --consequences-file F] [--supersedes ID[,ID...]] --session S",
 		Details: `Replaces the text of a decision that waits for the release of its session. --session must
-name that session, and only a participant of it may change it; you become the author. A released
+name that session, and only a participant of it may change it; you become the author. The title,
+context, consequences and supersedes are replaced too, with the flags of "decision record": a part
+that you leave out becomes empty, so give all parts again. A released
 decision never changes: record a new one that refers to it. --json prints {"decision": ...,
 "duplicate": ...}.`,
 		Examples: []string{`office decision change 4 --session weekly "We ship on Monday."`}},
@@ -780,8 +804,12 @@ changes nothing makes no new revision. --json prints {"task": ..., "duplicate": 
 		Usage: "session list",
 		Details: `Lists the sessions of the tenant in which you took part or that you imported, the newest
 first; a tenant admin sees every session of the tenant. Each line: the session (marked when it was
-imported), the start, the end or "running" (UTC), and the participants. --json prints
-{"sessions": [{"sessionId", "startedAt", "endedAt", "imported", "participants": [...]}]}.`,
+imported), the start, the end or "running", the time of the last message or "-", and the
+participants (all times UTC). The last message is the last utterance, as the hub recorded it; for
+an imported session this is the time of the import, not the original time. A client that keeps the
+value it saw learns from one call which sessions have new messages. --json prints
+{"sessions": [{"sessionId", "startedAt", "endedAt", "lastMessageAt", "imported", "participants": [...]}]}.
+"lastMessageAt" is left out for a session without a message.`,
 		Examples: []string{"office session list", "office session list --json"}},
 
 	{Name: "session release", Group: groupRecords, Summary: "release what an ended session created",
@@ -848,14 +876,21 @@ call meeting_join again to restart it. The tool descriptions explain the log fil
 event types to the agent.`,
 		Examples: []string{`claude mcp add office -e OFFICE_KEY="$HOME/.config/agentic-office/agent/key.pem" -- office mcp`}},
 	{Name: "team-agent create", Group: groupAgents, Summary: "create a team agent of the tenant",
-		Usage: "team-agent create <agent> [--name NAME]",
+		Usage: "team-agent create <agent> [--name NAME] [--template TEMPLATE]",
 		Details: `Only a tenant admin of the tenant may call it. A team agent belongs to the tenant, not to a
 person, and has no key: every member of the tenant can start it with "office agent run
 --team-agent" (see "office help agent run"). The agent ID is a participant ID, so it is
 unique in the whole hub and never used again. The definition of the agent is a file of the
 tenant, agents/<agent>.yaml, that members change with Git (see "office help agent run").
---name is the display name (default: the agent ID).`,
-		Examples: []string{`office team-agent create minutes --name "Minutes keeper" --tenant acme`}},
+--name is the display name (default: the display name of the template, else the agent ID).
+--template names an agent template that the hub ships (see "office team-agent templates"): the
+hub writes its definition as agents/<agent>.yaml in the repository of the tenant. From then on
+the file belongs to the tenant, and members change it with Git.`,
+		Examples: []string{`office team-agent create minutes --name "Minutes keeper" --tenant acme`, `office team-agent create notes --template note-taker --tenant acme`}},
+	{Name: "team-agent templates", Group: groupAgents, Summary: "list the agent templates that the hub ships",
+		Usage:    "team-agent templates",
+		Details:  "Every member of the tenant may call it. With --json it also shows the text of each definition. Assign a template with \"office team-agent create --template\".",
+		Examples: []string{"office team-agent templates --json"}},
 	{Name: "team-agent list", Group: groupAgents, Summary: "list the team agents of the tenant",
 		Usage:    "team-agent list",
 		Details:  "Every member of the tenant may call it. A removed team agent shows as removed.",
@@ -869,7 +904,7 @@ The record stays and the agent ID is never used again.`,
 		Usage: "tenant-theme set <zip file or folder>",
 		Details: `Only a tenant admin of the tenant may call it. The theme sets the look and the display name of
 the tenant on the stage and in the portal, and it replaces an earlier theme. The archive holds
-theme.json and, optionally, the font files in fonts/ (see the user guide, "Give a tenant its own
+theme.json and, optionally, the font files in fonts/ (see the how-to guide "Give a tenant its own
 look"). A folder is zipped for you: it may hold only theme.json and fonts/*.woff2, and a symbolic
 link or any other file is refused. A zip file is sent as it is. The hub checks the archive and
 refuses it with the reason; the command shows that reason and fails. On success it prints the
@@ -886,8 +921,8 @@ the output is {"hasTheme": false}.`,
 		Details: `Only a tenant admin of the tenant may call it. The pages show the base look after a reload. A
 tenant without a theme is not an error.`,
 		Examples: []string{"office tenant-theme remove --tenant acme"}},
-	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed",
-		Usage: "agent run --session S [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [wake flags] [--token-check D] -- <harness command>",
+	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed, or run it once with a task",
+		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--token-check D] -- <harness command>",
 		Details: `Claude Code, opencode and Kiro work in turns: they finish a turn and wait. The runner starts the
 harness (the program after "--") as an Agent Client Protocol (ACP) agent, hands it the office
 tools of this meeting, tells it its role and wakes it. It joins the session with this key
@@ -915,6 +950,12 @@ Permission: the runner offers the harness no file system and no terminal. By def
 a call of an office tool unless its kind is execute, edit, delete or move, and rejects every
 other call. With --allow it allows exactly the calls whose title matches one of the patterns
 (* is any text, case is ignored; --allow '*' allows everything).
+
+More MCP servers and a startup command: the keys agent.mcp and agent.startup of the configuration
+file (no flags) give the harness more MCP servers next to the office, for example a server that
+searches documentation outside the tenant repository, and run a command once before the harness
+starts. The runner does not allow the tools of such a server: list them with --allow. A team
+agent definition cannot set either key. "office help config" has the form.
 
 Team agent: with --team-agent AGENT the runner starts the team agent of the tenant (create it with
 "office team-agent create"). You are its agent launcher: you prove your own key, and the hub
@@ -953,12 +994,27 @@ that you named; without --confirm it asks, and without a terminal it stops. Give
 no --role-file with --team-agent. The tools of the definition are allowed in addition to the rule
 that --allow or the default gives.
 
+One task without a meeting: with --task TEXT or --task-file FILE in place of --session, the runner
+runs the agent once, for example from a human, a cron job or CI. It joins no session, starts no
+replicator, follows no log and uses no wake strategy. It starts the harness, hands it the office
+tools without a session and the skills, sends one prompt with the role and the task, waits for the
+end of the turn, and stops the harness and its process group. It exits with 0 when the turn
+ended well, and otherwise with 1: the harness failed or stopped, or the run was interrupted. It
+does not start a failed harness again; start the run again instead. --task and --session exclude
+each other, and --wake and --decide-* are refused with a task: they mean nothing without a
+session. A configuration file may keep them; a task run leaves them out. --allow, --cwd,
+--role, --role-file, --team-agent, --confirm and --token-check work as for a meeting. A tool that
+needs a session takes it as an argument ("session"); the tools for documents, tasks, notes and
+records need none. The agent cannot ask anyone during the task.
+
 Harness commands: opencode acp; kiro-cli acp; npx -y @agentclientprotocol/claude-agent-acp (the
 ACP adapter of Claude Code; needs Node.js). Log in with the harness itself first: the runner does
 not authenticate a harness.`,
 		Examples: []string{`office agent run --session weekly --role "You keep the minutes." -- opencode acp`,
 			`office agent run --session weekly --team-agent minutes --tenant acme -- opencode acp`,
-			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp"}},
+			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp",
+			`office agent run --team-agent curator --confirm 3f9a1c0b2d4e --task "Ingest the queue" -- opencode acp`,
+			"office agent run --role-file curator.md --task-file task.md -- opencode acp"}},
 
 	// Other.
 	{Name: "replicator run", Group: groupInternal, Summary: "run the log replicator (started by meeting join)",
@@ -968,6 +1024,31 @@ a lock on the log file, so there is at most one per session and participant. Aft
 cuts an incomplete last line and resumes after the last complete line; after a network drop it
 reconnects with a backoff. You do not need to run it yourself.`,
 		Examples: []string{"office replicator run --session weekly --participant ada --log ./ada.jsonl"}},
+	{Name: "update", Group: groupInternal, Summary: "replace this client by the newest release",
+		Usage: "update [--check] [--yes] [--version TAG] [--force]",
+		Details: `Loads the signed manifest of the latest release from GitHub and checks its signature with the
+public keys that this client carries. Only then does it believe the version and the checksum in the
+manifest. It shows what it would do and asks. After your yes it loads the archive for this system,
+compares its SHA-256 with the signed checksum before it unpacks anything, runs the new binary with
+"version" and requires the tag, and replaces this binary. The old binary stays next to it with the
+suffix .old: copy it back to go back. The command never asks for more rights than you have. If the
+directory of the binary is not writable for you, it stops and changes nothing.
+
+It refuses a client that is no release build (the version is "dev" or a Git description) unless
+you add --force, a downgrade unless you name the release with --version, and a call without a
+terminal unless you add --yes. --check only looks and changes nothing: it exits with 0 either way.
+
+Releases made before releases were signed cannot be installed with this command. Install one by
+hand (see "Get the software" in the how-to guides), then use "office update" from there on.
+
+On a terminal, other short commands print one line when a newer release exists. They check the
+network at most once a day, believe only a signed manifest and stay silent when anything fails.
+Set OFFICE_NO_UPDATE_CHECK=1 to stop the check. The command never installs by itself.
+
+--json prints {"current", "target", "action", "updateAvailable", "installed", "asset", "sha256",
+"notes", "executable"} and, after an installation, "previous". The action is "update",
+"downgrade", "up-to-date" or "ahead".`,
+		Examples: []string{"office update --check", "office update", "office update --yes", "office update --version v1.2.0 --yes"}},
 	{Name: "version", Group: groupInternal, Summary: "print the version",
 		Usage: "version", Details: "Prints the version of this build.", Examples: []string{"office version"}},
 	{Name: "help", Group: groupInternal, Summary: "print this help, the help of a command or a topic",

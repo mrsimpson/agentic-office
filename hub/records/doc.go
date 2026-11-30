@@ -57,6 +57,24 @@
 //     PermissionDenied. The hub sets author_kind (human or agent) from the token. A stage link
 //     cannot read or write records. Any member may write records and read the released ones; rights by
 //     role are open (#14, #15, #22).
+//   - Decisions have the sections of an Architecture Decision Record after Michael Nygard: the
+//     text is the decision (required, one clear sentence), and the optional fields title (one line,
+//     up to check.MaxDecisionTitle characters), context and consequences (Markdown, up to
+//     check.MaxDecisionContext and check.MaxDecisionConsequences characters) and supersedes (up
+//     to check.MaxSupersedes IDs of earlier decisions) add the rest. The fields are additive: a
+//     file without them, as an older hub wrote it, is valid and unchanged, and a file leaves out
+//     a field that is not set. No status is stored. Every recorded decision counts as accepted
+//     and a released decision never changes. That a decision is superseded is derived: the
+//     responses of the decision interface set superseded_by to the IDs of the decisions that
+//     list it in supersedes among those the caller may read; the part never stores it, and the
+//     check refuses a file that does.
+//     The rules of the fields (check.DecisionProblems) exist once, in the check: a title is one
+//     line, and supersedes holds IDs above 0 and below the ID of the decision, without repeats.
+//     The check sees one file, so only the part checks that each ID names a released decision
+//     (InvalidArgument otherwise). A staged decision cannot be replaced, because it may still
+//     change or go away; a staged decision may replace a released one. A change replaces text and
+//     all optional fields: a field that is left out becomes empty. A stub shows none of the
+//     fields. A repeated command with other content in any of these fields is AlreadyExists.
 //   - Staged records (concept-session-release, dec-staging-repository). A write that names a
 //     session is routed by the meeting session (if-session-release, UseSessions): only a
 //     participant may name a session (else PermissionDenied, also for a session that does not

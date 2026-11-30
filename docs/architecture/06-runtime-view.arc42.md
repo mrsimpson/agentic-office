@@ -1127,6 +1127,51 @@ sequenceDiagram
     bb_session->>bb_records: store the minutes
 ```
 
+## An agent runs one task without a meeting
+
+A human, a cron job or a CI job starts the runner for a team agent, for example a curator of the
+wiki, and gives it one task and no session (`dec-agent-task-mode`). The runner reads the
+definition, checks the confirmed version and gets a token as the agent, as for a meeting. It joins
+no session and starts no replicator. It hands the harness the skills, opens one ACP session with
+the office tools without a session, and sends one prompt with the role and the task. The agent
+reads and writes with the office tools and with Git; what it writes names the agent, the agent
+launcher and the confirmed version. A tool that needs a session takes it as an argument. When the
+turn has ended, the runner stops the harness and its process group and ends with success. If the
+turn fails or the harness stops, the runner ends with an error and does not start the harness again.
+
+```arc42
+:::runtime-scenario
+id: rs-agent-task
+title: An agent runs one task without a meeting
+trigger: A human, a cron job or a CI job starts the runner with a task and no session
+involves: bb-agent-runner, bb-client-core, bb-mcp, bb-identity, bb-participant-client, bb-office-hub
+:::
+```
+
+```arc42
+:::diagram
+id: seq-agent-task
+notation: mermaid-sequence
+scenario: rs-agent-task
+aliases: bb_agent_runner=bb-agent-runner, bb_client_core=bb-client-core, bb_identity=bb-identity, bb_mcp=bb-mcp
+:::
+```
+
+```mermaid
+sequenceDiagram
+    participant bb_agent_runner as Agent runner
+    participant bb_client_core as Client core
+    participant bb_identity as Identity
+    participant bb_mcp as MCP server
+    bb_agent_runner->>bb_client_core: start team agent curator with a task, definition confirmed
+    bb_client_core->>bb_identity: token as the agent, launcher and version named
+    bb_identity-->>bb_client_core: token for the agent
+    bb_agent_runner->>bb_mcp: start the office tools without a session
+    bb_agent_runner->>bb_agent_runner: one prompt with role and task, wait for the end of the turn
+    bb_mcp->>bb_client_core: tool calls of the agent as the agent
+    bb_agent_runner->>bb_agent_runner: stop the harness and its process group, end with success or error
+```
+
 ## The agent runner checks after each utterance whether to wake an agent
 
 An agent takes part through the agent runner (`dec-agent-runner-acp`). The runner joined the
@@ -1194,6 +1239,59 @@ sequenceDiagram
     actor_agent-->>bb_agent_runner: end of turn
     bb_session-->>bb_replicator: final utterance of the agent
     Note over bb_agent_runner: leaves out the agent's own utterance
+```
+
+## A participant updates the client
+
+A participant runs `office update`, or sees the line that says a newer release exists. The CLI asks
+the updater for a plan. The updater loads the manifest of the latest release and its signature from
+the release host and checks the signature against the public keys that the client carries. Only a
+manifest that passes is believed: it names the tag and the checksum of the archive for this system.
+The CLI shows the running version, the new version, the checksum and the page of the release notes,
+and asks the participant. After a yes, the updater loads the archive from the release host,
+compares its checksum with the signed one, unpacks the one file of the archive, runs it with the
+command `version` and requires the tag in the answer. Then it keeps the old binary as a way back and
+replaces it. On every failure the old binary stays. A client that is no release build, a downgrade
+and a call without a terminal need an explicit flag.
+
+The hint follows the same path without the second half: at most once a day, in the background, and
+silent on every failure.
+
+```arc42
+:::runtime-scenario
+id: rs-client-update
+title: A participant updates the client
+trigger: A participant runs office update
+involves: bb-cli, bb-updater, bb-participant-client
+:::
+```
+
+```arc42
+:::diagram
+id: seq-client-update
+notation: mermaid-sequence
+scenario: rs-client-update
+aliases: actor_human=actor-human, bb_cli=bb-cli, bb_updater=bb-updater
+:::
+```
+
+```mermaid
+sequenceDiagram
+    participant actor_human as Human
+    participant bb_cli as office CLI
+    participant bb_updater as Client updater
+    actor_human->>bb_cli: office update
+    bb_cli->>bb_updater: plan
+    Note over bb_updater: loads the manifest and its signature from the release host
+    bb_updater->>bb_updater: check the signature against the pinned keys
+    bb_updater-->>bb_cli: plan (tag, checksum, notes page)
+    bb_cli->>actor_human: show the plan, ask
+    actor_human-->>bb_cli: yes
+    bb_cli->>bb_updater: apply
+    Note over bb_updater: loads the archive of the tag from the release host
+    bb_updater->>bb_updater: compare the checksum, unpack, run "version"
+    bb_updater->>bb_updater: keep the old binary, replace it
+    bb_updater-->>bb_cli: new version installed
 ```
 
 ## System admin creates a tenant and the tenant admin adds a member

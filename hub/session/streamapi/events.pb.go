@@ -146,8 +146,8 @@ type Event struct {
 	CommandId string `protobuf:"bytes,5,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
 	// actor_participant_id is the participant whose command created the event.
 	ActorParticipantId string `protobuf:"bytes,6,opt,name=actor_participant_id,json=actorParticipantId,proto3" json:"actor_participant_id,omitempty"`
-	// leaf_hash is set only on a placeholder: an utterance.final that is off the record
-	// (utterance_final.off_the_record is true). It is the leaf hash of the original event in the
+	// leaf_hash is set only on a placeholder: an utterance.final or utterance.corrected that is off
+	// the record (off_the_record is true). It is the leaf hash of the original event in the
 	// Merkle tree of the session log (dec-merkle-log). A verifier uses it instead of hashing the
 	// placeholder, so a copy with placeholders still verifies. It is empty in the log itself and in
 	// every other event. See package merkle for the leaf of an event.
@@ -774,12 +774,21 @@ func (x *UtteranceOffTheRecord) GetUtteranceEventId() uint32 {
 	return 0
 }
 
+// UtteranceCorrected replaces the text of an utterance for every reader (dec-utterance-correction).
+// The utterance.final event keeps the heard text in the log. actor_participant_id of the event is
+// the author of the correction: a person or an agent, never the speaker by default. The last
+// correction of an utterance counts.
 type UtteranceCorrected struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	UtteranceEventId uint32                 `protobuf:"varint,1,opt,name=utterance_event_id,json=utteranceEventId,proto3" json:"utterance_event_id,omitempty"`
-	Text             string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// utterance_event_id is the ID of the utterance.final event that the text replaces.
+	UtteranceEventId uint32 `protobuf:"varint,1,opt,name=utterance_event_id,json=utteranceEventId,proto3" json:"utterance_event_id,omitempty"`
+	Text             string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	// off_the_record is true if the utterance was marked off the record. The event is then a
+	// placeholder: it keeps its ID, but the text is empty, like the placeholder of the utterance
+	// (dec-off-the-record).
+	OffTheRecord  bool `protobuf:"varint,3,opt,name=off_the_record,json=offTheRecord,proto3" json:"off_the_record,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UtteranceCorrected) Reset() {
@@ -824,6 +833,13 @@ func (x *UtteranceCorrected) GetText() string {
 		return x.Text
 	}
 	return ""
+}
+
+func (x *UtteranceCorrected) GetOffTheRecord() bool {
+	if x != nil {
+		return x.OffTheRecord
+	}
+	return false
 }
 
 type TurnEnd struct {
@@ -1973,10 +1989,11 @@ const file_office_sessionstream_v1_events_proto_rawDesc = "" +
 	"\roriginal_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\foriginalTime\x12\x18\n" +
 	"\aoverlap\x18\a \x01(\bR\aoverlap\"E\n" +
 	"\x15UtteranceOffTheRecord\x12,\n" +
-	"\x12utterance_event_id\x18\x01 \x01(\rR\x10utteranceEventId\"V\n" +
+	"\x12utterance_event_id\x18\x01 \x01(\rR\x10utteranceEventId\"|\n" +
 	"\x12UtteranceCorrected\x12,\n" +
 	"\x12utterance_event_id\x18\x01 \x01(\rR\x10utteranceEventId\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"0\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12$\n" +
+	"\x0eoff_the_record\x18\x03 \x01(\bR\foffTheRecord\"0\n" +
 	"\aTurnEnd\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\"D\n" +
 	"\vSilenceLong\x125\n" +

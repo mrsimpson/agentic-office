@@ -155,10 +155,15 @@ flowchart LR
 
 ### Session commands
 
-The synchronous way to act in a session: join and leave, say something or mark a sentence off the
-record, pause, raise a hand, update the minutes, focus an artifact, end the session. Each
+The synchronous way to act in a session: join and leave, say something, correct the text of a sentence or mark a
+sentence off the record, pause, raise a hand, update the minutes, focus an artifact, end the session. Each
 successful call creates exactly one event in the log, and each call carries an ID created by the
 client, so a repeated call has no extra effect and a client may always repeat after a drop.
+
+A correction (`dec-utterance-correction`) is open to every participant of a running session, human
+or agent. It adds an event with the author and keeps the original. The hub refuses it for an
+utterance that is off the record, for an event that is no utterance, and after the end of the
+session. A mark off the record that comes later hides the original and its corrections.
 
 The same interface carries the release of an ended session (`concept-session-release`): release
 and object. Only a human who took part in the session may call them, also after leaving; an agent
@@ -354,7 +359,9 @@ Creates, lists and removes tenants; only a system admin may. Creating a tenant g
 repository and names its first tenant admin. The same interface manages the team agents of a
 tenant (`dec-team-agents`): a tenant admin creates and removes a team agent, and every member
 lists the team agents of the tenant. These calls name the tenant. The definition is a file and is
-changed like every file of the tenant. The same interface sets, shows and removes the theme of a
+changed like every file of the tenant. Every member also lists the agent templates that the hub
+ships, and a tenant admin may assign one when they create a team agent: the hub then writes the
+definition of the template for the new agent (`dec-agent-templates`). The same interface sets, shows and removes the theme of a
 tenant (`dec-tenant-theme`): a tenant admin uploads one archive that holds a map of design tokens
 with typed values and the font files, and every member shows the theme. The hub checks the archive
 at every upload and rejects a theme that fails a check. The commands are idempotent.
@@ -378,6 +385,15 @@ author and whether the author is a human or an agent. Commands are idempotent
 (`concept-session-release`); a released decision never changes. A list pages by number, so a reader
 who follows it learns of a record that is released after newer ones from the archive changes
 (`if-artifact-changes`).
+
+A decision has the sections of an Architecture Decision Record after Michael Nygard. Its text is the
+decision itself, in one sentence. A title, a context (the reason), consequences and the earlier
+decisions that it replaces are optional additions; a decision without them stays valid and readers
+that do not know them ignore them. The hub stores no status: every recorded decision counts as
+accepted, and a released decision never changes. That a decision is superseded follows from a later
+decision that replaces it; the hub works this out when it answers and never stores it. A decision
+may replace only a released decision that is older than itself, and the hub refuses any other
+reference. The records check holds the rules of the fields once, for the records part and for a push.
 
 ```arc42
 :::interface
@@ -1228,7 +1244,9 @@ tasks and slides live only in the git repository of the tenant and are visible o
 Only a system admin creates, lists and removes tenants. Tenants does not keep the tenant records or
 the memberships: Identity owns them and Tenants asks Identity through the tenant roster. Creating
 a tenant also creates its repository (`if-archive-storage`). Tenants owns the schema of the definition of a team agent
-(`dec-team-agents`). A definition is a file of the tenant that names its schema and its version: the
+(`dec-team-agents`) and the agent templates that the hub ships (`dec-agent-templates`): it checks
+every template against the schema when the hub starts, and it writes the definition of a template
+into the repository of the tenant when an admin assigns it. A definition is a file of the tenant that names its schema and its version: the
 role, the wake strategy and the tools the agent may use, never a secret and never anything that
 depends on one computer or one hub. It is configuration, not an artifact. Members change it with Git like every
 file, and Tenants checks it like the owner of any schema (`if-tenants-check`). The wiki does not
@@ -1320,7 +1338,7 @@ id: bb-participant-client-whitebox
 view: building-block
 notation: mermaid
 roots: bb-participant-client
-aliases: bb_participant_client=bb-participant-client, bb_agent_runner=bb-agent-runner, bb_cli=bb-cli, bb_client_core=bb-client-core, bb_ears=bb-ears, bb_mcp=bb-mcp, bb_replicator=bb-replicator, bb_sync=bb-sync
+aliases: bb_participant_client=bb-participant-client, bb_agent_runner=bb-agent-runner, bb_cli=bb-cli, bb_client_core=bb-client-core, bb_ears=bb-ears, bb_mcp=bb-mcp, bb_replicator=bb-replicator, bb_sync=bb-sync, bb_updater=bb-updater
 :::
 ```
 
@@ -1334,6 +1352,7 @@ flowchart LR
         bb_mcp[MCP server]
         bb_replicator[Log replicator]
         bb_sync[Artifact sync]
+        bb_updater[Client updater]
     end
     bb_agent_runner -->|if-client-core| bb_client_core
     bb_agent_runner -->|if-replication| bb_replicator
@@ -1347,6 +1366,7 @@ flowchart LR
     bb_mcp -->|if-replication| bb_replicator
     bb_mcp -->|if-sync| bb_sync
     bb_cli -->|if-sync| bb_sync
+    bb_cli -->|if-update| bb_updater
     bb_sync -->|if-client-core| bb_client_core
 ```
 
@@ -1535,7 +1555,9 @@ decisions, minutes, notes and tasks. A tenant admin also sets, shows and removes
 tenant (`dec-tenant-theme`): the CLI sends a zip archive as it is, or zips a folder that holds
 only a theme description and font files, and shows the refusals of the hub unchanged. The hub makes
 all checks. It sets up, updates and follows the local clone of a tenant
-(`dec-artifact-sync`) but runs no other Git command: commits and pushes are plain Git. With a microphone, the terminal shows the user's own
+(`dec-artifact-sync`) but runs no other Git command: commits and pushes are plain Git. It updates the
+client itself on request (`dec-client-update`) and, at most once a day, points to a newer release with one
+line on a terminal. With a microphone, the terminal shows the user's own
 utterances with their status and lets the user pause and mark a sentence off the record.
 
 The CLI reads the configuration files of the client (`concept-client-configuration`), merges them
@@ -1548,7 +1570,7 @@ id: bb-cli
 title: office CLI
 technology: Go, single binary
 parent: bb-participant-client
-requires: if-client-core, if-replication, if-local-log, if-session-commands, if-session-stream, if-slides-api, if-auth-api, if-user-api, if-sync, if-portal-web
+requires: if-client-core, if-replication, if-local-log, if-session-commands, if-session-stream, if-slides-api, if-auth-api, if-user-api, if-sync, if-update, if-portal-web
 implements: concept-read-file-write-tools, concept-client-configuration
 path: client/cli
 :::
@@ -1591,8 +1613,10 @@ session and one agent, it:
 - joins the session as the agent and runs the log replicator in its own process, so it follows
   the local log of the agent;
 - hands the harness the office memory skill (`if-office-memory-skill`, `dec-skills`);
+- runs the startup command of the agent launcher, if there is one, before it starts the harness
+  (`dec-agent-mcp-servers`);
 - starts the agent harness, opens one ACP session, hands it the office tools as an MCP server with
-  the key of the agent, and sends a first prompt with the role of the agent, the meeting, how the
+  the key of the agent, together with the more MCP servers that the agent launcher configured, and sends a first prompt with the role of the agent, the meeting, how the
   agent takes part in the conversation unless its role says otherwise, and what only the runner
   knows: the session that everything from the meeting must name, and that tasks are not held;
 - decides with one wake strategy, chosen by the user at start, when to wake the agent
@@ -1602,10 +1626,19 @@ session and one agent, it:
 - when it wakes the agent, sends data only: what others said since its last delivery, with when
   and who said it and whether that participant is a human or an agent, and the hint of the ears
   that another voice may be in an utterance (`dec-overlap-hint`), but not the agent's
-  own utterances or sentences off the record; nothing is lost and nothing is sent twice;
+  own utterances or sentences off the record; a corrected sentence comes with its corrected text,
+  marked with the author, and a correction of a sentence that the agent got before comes with the
+  next delivery (`dec-utterance-correction`); nothing is lost and nothing is sent twice;
 - reports what the agent is doing, so the stage can show it (`if-session-activity`): working
   and the short name of the tool it calls, waiting, or that its reply reached nobody;
 - after the session ends, sends a last prompt and stops the harness.
+
+The runner has a second mode for an agent that works outside a meeting, for example a curator of
+the wiki (`dec-agent-task-mode`). The user gives one task and no session. The runner then joins no
+session, runs no replicator, follows no log and uses no wake strategy. It gets the token as above,
+hands the harness the skills, opens one ACP session with the office tools without a session,
+sends one prompt with the role and the task, and stops the harness after the end of the turn. It
+does not restart the harness. A failed turn or a harness that stops is an error of the run.
 
 The runner never speaks for the agent and judges nothing itself: the agent decides whether it is
 addressed and acts through the office tools. Whatever the harness writes as a reply is only
@@ -1699,6 +1732,45 @@ title: Sync control
 provider: bb-sync
 protocol: In-process Go call
 path: client/sync/control
+:::
+```
+
+### Client updater
+
+Replaces the client by the newest release (`dec-client-update`). It trusts one thing: the signature
+of the release manifest, which the release pipeline makes with a private key that never leaves the
+pipeline and which the client checks against the public keys that it carries. The manifest names the
+tag and the checksum of every archive of the release. Nothing is installed before the signature, the
+checksum of the archive and a self-check of the new binary have passed. The old binary stays beside
+the new one as a way back. The updater never asks for more rights than the user has.
+
+It also answers a passive question for the CLI: is there a newer release? It asks the network at most
+once a day, believes only a signed manifest, and stays silent on every failure.
+
+```arc42
+:::building-block
+id: bb-updater
+title: Client updater
+technology: Go (standard library only)
+parent: bb-participant-client
+implements: concept-module-boundaries
+path: client/update
+:::
+```
+
+#### Client update
+
+The in-process interface to plan an update, to apply it and to ask for a hint. The CLI shows the plan
+to the user and applies it only after the user agreed. The signed manifest of a release is part of
+this contract: it is the one file that ties a tag to its archives.
+
+```arc42
+:::interface
+id: if-update
+title: Client update
+provider: bb-updater
+protocol: In-process Go call
+path: client/update/control
 :::
 ```
 

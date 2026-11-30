@@ -17,6 +17,21 @@ mitigation: The interfaces hide the text for every later reader (dec-off-the-rec
 :::
 ```
 
+## An agent rewrites what people said
+
+Any participant can correct any utterance (`dec-utterance-correction`). An agent that is wrong, or
+that cleans too much, changes what readers and other agents see: a corrected sentence can read
+like something the speaker said word for word.
+
+```arc42
+:::risk
+id: risk-agent-rewrites-speech
+title: An agent rewrites what people said
+severity: medium
+mitigation: The original stays in the log and every correction names its author, so readers show who corrected; the runner marks corrected lines for agents and tells them to correct only a transcription error they are sure of (dec-utterance-correction)
+:::
+```
+
 ## Legal uncertainty about listening in
 
 Consent, retention and how to handle people without a client are not settled yet.
@@ -307,5 +322,19 @@ id: risk-wiki-memory
 title: The wiki view grows with the tenant
 severity: low
 mitigation: Accepted until a measurement with a large tenant shows the need; the view can be rebuilt from the archive at any time, so it can move to other storage without a change of the wiki interface
+:::
+```
+
+## The private release key leaks or is lost
+
+Whoever holds the private release key can publish a client that every updating client installs. If
+the key is lost, no new release can be signed that the clients accept.
+
+```arc42
+:::risk
+id: risk-release-key
+title: Release key leaks or is lost
+severity: high
+mitigation: The key is a secret of the release pipeline and never passes through a chat or an agent session; the pipeline refuses to publish a release without it; the client carries a list of keys, so a second key can prepare a rotation (dec-client-update)
 :::
 ```

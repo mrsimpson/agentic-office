@@ -603,8 +603,15 @@ func TestPortalSessionView(t *testing.T) {
 		}
 		return res.GetResult().GetEvent().GetId()
 	}
-	say("We start with the budget.")
+	first := say("We start with the bugget.")
 	secret := say("The secret number is 42.")
+	for _, id := range []uint32{first, secret} {
+		// The last correction counts; the correction of a sentence off the record is hidden with it.
+		if _, err := bob.Commands.CorrectUtterance(ctx, &sessioncommandsv1.CorrectUtteranceRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+			ParticipantId: "bob", UtteranceEventId: id, Text: map[bool]string{true: "We start with the budget.", false: "The secret number is 43."}[id == first]}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := bob.Commands.MarkOffTheRecord(ctx, &sessioncommandsv1.MarkOffTheRecordRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "bob", UtteranceEventId: secret}); err != nil {
 		t.Fatal(err)
@@ -634,12 +641,13 @@ func TestPortalSessionView(t *testing.T) {
 	}
 
 	// Ended, with records.
-	if _, err := bob.Decision.RecordDecision(ctx, &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(), Text: "We cut **travel**.",
-		AuthorParticipantId: "bob", SessionId: sid}); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := bob.Decision.RecordDecision(ctx, &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(), Text: "Another session.",
 		AuthorParticipantId: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bob.Decision.RecordDecision(ctx, &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(), Text: "We cut **travel**.",
+		AuthorParticipantId: "bob", SessionId: sid, Title: "Budget cut", Context: "Costs are *too high*.", Consequences: "No trips.",
+		Supersedes: []uint32{1}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := bob.Note.AddNote(ctx, &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: "Ask the *bank*.", AuthorParticipantId: "bob",
@@ -671,13 +679,17 @@ func TestPortalSessionView(t *testing.T) {
 	if d := findAll(doc, withAttr("data-decision", "")); len(d) != 1 || !strings.Contains(text(d[0]), "We cut travel.") ||
 		len(findAll(d[0], byTag("strong"))) != 1 {
 		t.Errorf("decisions of the session: %d\n%s", len(d), all)
+	} else if got := text(d[0]); !strings.Contains(got, "Budget cut") || !strings.Contains(got, "Costs are too high.") ||
+		!strings.Contains(got, "No trips.") || !strings.Contains(got, "Replaces decision 1") {
+		t.Errorf("sections of the decision: %q", got)
 	}
 	if n := findAll(doc, withAttr("data-note", "")); len(n) != 1 || !strings.Contains(text(n[0]), "Ask the bank.") || len(findAll(n[0], byTag("em"))) != 1 ||
 		len(findAll(n[0], withAttr("data-tag", ""))) != 1 || !strings.Contains(text(n[0]), "bank") || !strings.Contains(all, "Send the numbers") {
 		t.Errorf("notes and tasks: %q", all)
 	}
 	lines := findAll(doc, withAttr("data-utterance", ""))
-	if len(lines) != 1 || !strings.Contains(text(lines[0]), "We start with the budget.") || strings.Contains(body, "secret number") {
+	if len(lines) != 1 || !strings.Contains(text(lines[0]), "We start with the budget.") || !strings.Contains(text(lines[0]), "corrected by Bob") ||
+		strings.Contains(body, "bugget") || strings.Contains(body, "secret number") || strings.Contains(body, "is 43") {
 		t.Errorf("transcript: %d lines\n%s", len(lines), all)
 	}
 

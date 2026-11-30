@@ -1,7 +1,7 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import starlightLinksValidator from "starlight-links-validator";
-import { architecturePath, base, origin, repository } from "./site-config.mjs";
+import { architecturePath, base, nav, origin, repository } from "./site-config.mjs";
 
 export default defineConfig({
   site: origin,
@@ -13,9 +13,7 @@ export default defineConfig({
         "A headless office for teams of humans and agents: user guide, command reference, developer documentation and architecture.",
       social: [{ icon: "github", label: "GitHub", href: repository }],
       sidebar: [
-        { label: "User guide", items: [{ autogenerate: { directory: "user-guide" } }] },
-        { label: "Command reference", items: [{ autogenerate: { directory: "reference" } }] },
-        { label: "For developers", items: [{ autogenerate: { directory: "developers" } }] },
+        ...nav,
         // Not a Starlight page: the output of "arc42 build", added after the site build.
         { label: "Architecture", link: `/${architecturePath}/`, attrs: { target: "_blank", rel: "noopener" } },
       ],

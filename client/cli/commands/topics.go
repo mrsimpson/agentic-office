@@ -43,6 +43,8 @@ else ~/.config on Linux and ~/Library/Application Support on macOS.
   --session       OFFICE_SESSION       agent.session  the only session this participant joined on this machine
                                                       (the file key counts only for "agent run")
   --json          OFFICE_JSON=1                       off
+                  OFFICE_NO_UPDATE_CHECK              unset; set to anything to stop the hint that a newer
+                                                      release exists ("office help update")
 
 An environment variable that is set but empty means: no tenant (OFFICE_TENANT=), the system
 roots (OFFICE_CA_CERT=) or no hub profile (OFFICE_HUB_PROFILE=). An empty OFFICE_HUB or
@@ -69,6 +71,9 @@ Configuration files (YAML, strict)
   agent.allow             --allow                      the office tools only
   agent.cwd               --cwd                        the current directory
   agent.token-check       --token-check                20s
+  agent.mcp               (none)                       none
+  agent.startup           (none)                       none
+  agent.startup-timeout   (none)                       2m
   agent.wake.strategy     --wake                       turn-end
   agent.wake.command      --decide-cmd                 none
   agent.wake.url          --decide-url                 none
@@ -82,6 +87,16 @@ Configuration files (YAML, strict)
   so how soon it notices that the team agent was removed. Usually there is no reason to change
   it. It has no effect for a personal agent.
 
+  agent.mcp lists more MCP servers for the harness, by name, in the form of mcp.json: a local
+  server has command, args and env; a remote server has type (http or sse), url and headers. A
+  value of exactly ${NAME} in env or headers is read from the environment of the runner and
+  must be set. The name office is reserved. A remote server is left out, with a warning, when
+  the harness cannot use it. The tools of such a server are rejected until you allow them with
+  agent.allow or --allow. agent.startup is a command (a list, no shell) that the runner runs
+  once in the working directory before it starts the harness; a failure or a timeout
+  (agent.startup-timeout) is a warning. Both come from your files only: a team agent
+  definition cannot set them.
+
   Example of a project file:
 
     hub-profile: acme                   # a profile of the user file
@@ -90,6 +105,12 @@ Configuration files (YAML, strict)
       harness: [opencode, acp]          # used when there is no command after --
       role-file: roles/minutes.md       # relative to the current directory
       allow: ["office_*"]
+      mcp:
+        knowledge:
+          command: npx
+          args: ["-y", "@codemcp/knowledge@2.2.26"]
+          env: {KNOWLEDGE_SUBDIR: /home/ada/agent-docs/.knowledge}
+      startup: [npx, -y, "@codemcp/knowledge@2.2.26", refresh]
       wake:
         strategy: decision-model
         url: https://api.typesafe.ai/v1/systemone

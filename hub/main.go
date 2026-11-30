@@ -194,7 +194,7 @@ usage:
 
 The hub orders the meetings, keeps the archive and serves the stage. It speaks only TLS and needs
 an access token for every call. Run it once per team, on a computer that all participants can
-reach on one port (default 8740). The user guide shows the whole setup.
+reach on one port (default 8740). The how-to guides show the whole setup.
 
 First start: the hub needs a signing key and the first system admin, who runs the hub.
   office-hub keygen ~/office-hub/signing.key

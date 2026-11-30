@@ -60,7 +60,7 @@ const LogHelp = `How to read the log file:
   tail -n +1 -f "$LOG" | grep --line-buffered '"type":"turn.end"\|"type":"addressed"'
   or read it again from time to time and keep the last id you handled:
   jq -c 'select(.id > 41 and (.type == "utterance.final" or .type == "addressed"))' "$LOG"
-- Event types: utterance.final (someone said or typed a sentence), utterance.off_the_record (the speaker marked a sentence off the record: never use or repeat that sentence, not in minutes, decisions or notes; the original line stays in your file), turn.end (a speaker finished; a good moment to answer), addressed (someone named a participant; check addressed.participantId), silence.long, hand.raised, minutes.updated, artifact.created and artifact.changed (someone wrote an artifact), artifact.focused, participant.joined, participant.left, participant.paused, participant.resumed, session.ended (the last line; the file is complete), session.imported and import.completed (the session was imported from another tool, see session_import; its speakers are not registered participants and the hub cannot check what they said).
+- Event types: utterance.final (someone said or typed a sentence), utterance.off_the_record (the speaker marked a sentence off the record: never use or repeat that sentence, not in minutes, decisions or notes; the original line stays in your file), utterance.corrected (someone corrected the text of the sentence with the ID utteranceEventId; the new text replaces the heard text, the actor is the author of the correction, the last one counts, and the original line stays in your file; if the sentence went off the record, no correction may be used either), turn.end (a speaker finished; a good moment to answer), addressed (someone named a participant; check addressed.participantId), silence.long, hand.raised, minutes.updated, artifact.created and artifact.changed (someone wrote an artifact), artifact.focused, participant.joined, participant.left, participant.paused, participant.resumed, session.ended (the last line; the file is complete), session.imported and import.completed (the session was imported from another tool, see session_import; its speakers are not registered participants and the hub cannot check what they said).
 - Usually filter for turn.end and addressed, and read the utterance.final lines before them for the context.
 - IDs have no gaps. If you see a gap (43 after 41), read the missing events with meeting_events (after 41). meeting_events also works without the file, if you poll it with your last id.`
 
@@ -117,6 +117,10 @@ var UtteranceSay = &sdk.Tool{Name: "utterance_say", Title: "Say something", Anno
 // UtteranceOffTheRecord is the tool utterance_off_the_record.
 var UtteranceOffTheRecord = &sdk.Tool{Name: "utterance_off_the_record", Title: "Mark a sentence off the record", Annotations: Additive,
 	Description: `Mark one of your own sentences off the record. What is said stays said: this adds an utterance.off_the_record line that points to the sentence. Readers who read the session later get only a placeholder without its text, and nobody may use the sentence in minutes, decisions or notes. You cannot undo it. Give eventId, or last=true for your newest sentence. Returns {"event", "duplicate"}.`}
+
+// UtteranceCorrect is the tool utterance_correct.
+var UtteranceCorrect = &sdk.Tool{Name: "utterance_correct", Title: "Correct a transcription error", Annotations: Additive,
+	Description: `Correct the text of a sentence of any participant, for example a name, a term or a number that the ears heard wrongly. Use it only when you are sure of the right words, and never to change what a person meant or how they put it. What is said stays said: this adds an utterance.corrected line with the new text and your participant ID as the author; the original line stays in the log. Readers show the corrected text and who corrected it. The last correction counts. It fails for a sentence that is off the record, after session.ended, and for an eventId that is not an utterance.final line. Give eventId (the id of the utterance.final line) and the complete corrected text of the sentence. Returns {"event", "duplicate"}.`}
 
 // SignalTurnEnd is the tool signal_turn_end.
 var SignalTurnEnd = &sdk.Tool{Name: "signal_turn_end", Title: "Signal the end of a turn", Annotations: Additive,
@@ -184,11 +188,11 @@ var SlidesGet = &sdk.Tool{Name: "slides_get", Title: "Get a slide deck", Annotat
 
 // DecisionRecord is the tool decision_record.
 var DecisionRecord = &sdk.Tool{Name: "decision_record", Title: "Record a decision", Annotations: Additive,
-	Description: `Record a decision of the team, for example "We ship on Friday.", with you as its author. Never put a sentence that is off the record into a decision. Give session to link it to a meeting; only a participant may. A decision of a meeting waits for the release of the session: until then the participants can change or remove it (decision_change, decision_remove). Returns {"decision", "duplicate"}.`}
+	Description: `Record a decision of the team, with you as its author. text is the decision in one clear sentence, for example "We ship on Friday."; give the reason in context and the effects in consequences (Markdown), a short name in title, and the IDs of earlier decisions that this one replaces in supersedes. Only the text is required. The hub never stores a status: every recorded decision counts as accepted, and a decision is superseded when a later one lists it in supersedes (decision_list shows supersededBy). Never put a sentence that is off the record into a decision. Give session to link it to a meeting; only a participant may. A decision of a meeting waits for the release of the session: until then the participants can change or remove it (decision_change, decision_remove). Returns {"decision", "duplicate"}.`}
 
 // DecisionList is the tool decision_list.
 var DecisionList = &sdk.Tool{Name: "decision_list", Title: "List decisions", Annotations: ReadOnly,
-	Description: `List the recorded decisions, oldest first. Page with afterId (the last ID you have). A decision that waits for the release of its session has "staged": true; if you did not take part in that session you see only its id and "stub": true. Returns {"decisions": […]}.`}
+	Description: `List the recorded decisions, oldest first. Page with afterId (the last ID you have). A decision has optional title, context, consequences and supersedes (IDs of earlier decisions it replaces); supersededBy lists the IDs of the later decisions that replace it. A decision that waits for the release of its session has "staged": true; if you did not take part in that session you see only its id and "stub": true. Returns {"decisions": […]}.`}
 
 // NoteAdd is the tool note_add.
 var NoteAdd = &sdk.Tool{Name: "note_add", Title: "Add a note", Annotations: Additive,
@@ -200,7 +204,7 @@ var NoteList = &sdk.Tool{Name: "note_list", Title: "List notes", Annotations: Re
 
 // DecisionChange is the tool decision_change.
 var DecisionChange = &sdk.Tool{Name: "decision_change", Title: "Change a staged decision", Annotations: Additive,
-	Description: `Replace the text of a decision that waits for the release of its session. session must be the session of the decision, and you must have taken part in it; you become the author. A released decision never changes: record a new one that refers to it. Never put a sentence that is off the record into it. Returns {"decision", "duplicate"}.`}
+	Description: `Replace the text, title, context, consequences and supersedes of a decision that waits for the release of its session; a part that you leave empty is cleared, so send all parts again. session must be the session of the decision, and you must have taken part in it; you become the author. A released decision never changes: record a new one that refers to it. Never put a sentence that is off the record into it. Returns {"decision", "duplicate"}.`}
 
 // DecisionRemove is the tool decision_remove.
 var DecisionRemove = &sdk.Tool{Name: "decision_remove", Title: "Remove a staged decision", Annotations: Destructive,
@@ -252,7 +256,7 @@ var SessionImport = &sdk.Tool{Name: "session_import", Title: "Import a conversat
 
 // MeetingEvents is the tool meeting_events.
 var MeetingEvents = &sdk.Tool{Name: "meeting_events", Title: "Read events after a cursor", Annotations: ReadOnly,
-	Description: `Read the events of a session after a cursor from the server: {"events": […], "more": bool}. Event IDs grow by one without gaps. Use this when you see a gap in the IDs of your log (for example 43 after 41: read with after 41), or poll it with your last ID if you cannot follow a file. An utterance with "offTheRecord": true is a placeholder: its speaker marked it off the record. Do not use or repeat such a sentence anywhere, not in minutes, decisions or notes. After session.ended, which is the last line of your file, the hub can still add a few events that only meeting_events returns: release.objected and session.released (a human held or released what the session created; an empty actor is the hub), notices about artifacts, and, until the release, utterance.off_the_record.`}
+	Description: `Read the events of a session after a cursor from the server: {"events": […], "more": bool}. Event IDs grow by one without gaps. Use this when you see a gap in the IDs of your log (for example 43 after 41: read with after 41), or poll it with your last ID if you cannot follow a file. An utterance, or a utterance.corrected line, with "offTheRecord": true is a placeholder: its speaker marked the sentence off the record. Do not use or repeat such a sentence anywhere, not in minutes, decisions or notes. After session.ended, which is the last line of your file, the hub can still add a few events that only meeting_events returns: release.objected and session.released (a human held or released what the session created; an empty actor is the hub), notices about artifacts, and, until the release, utterance.off_the_record.`}
 
 // Whoami is the tool whoami.
 var Whoami = &sdk.Tool{Name: "whoami", Title: "Who am I", Annotations: ReadOnly,
@@ -291,6 +295,13 @@ type SayIn struct {
 type OffTheRecordIn struct {
 	EventID uint32 `json:"eventId,omitempty" jsonschema:"Event ID (the id of its utterance.final line) of your own sentence to mark off the record."`
 	Last    bool   `json:"last,omitempty" jsonschema:"Mark off the record your newest sentence that is not off the record yet, read from the local log. Use either eventId or last."`
+	Session string `json:"session,omitempty" jsonschema:"Session ID. Default: the session given when the server was started, else the only session you joined from this machine."`
+}
+
+// CorrectIn is the input of a tool.
+type CorrectIn struct {
+	EventID uint32 `json:"eventId" jsonschema:"Event ID (the id of its utterance.final line) of the sentence to correct."`
+	Text    string `json:"text" jsonschema:"The complete corrected text of the sentence. It replaces the heard text."`
 	Session string `json:"session,omitempty" jsonschema:"Session ID. Default: the session given when the server was started, else the only session you joined from this machine."`
 }
 
@@ -388,10 +399,25 @@ type FileIn struct {
 	Path string `json:"path,omitempty" jsonschema:"document_get: the path, for example \"documents/plan.md\". document_list: the directory (default \"documents\")."`
 }
 
-// RecordIn is the input of a tool.
-type RecordIn struct {
-	Text    string `json:"text" jsonschema:"The text. Never include a sentence that is off the record."`
-	Session string `json:"session,omitempty" jsonschema:"Link the record to this session. Default: no session (unlike the session commands)."`
+// DecisionRecordIn is the input of the tool decision_record.
+type DecisionRecordIn struct {
+	Text         string   `json:"text" jsonschema:"The decision, one clear sentence, for example \"We ship on Friday.\". Never include a sentence that is off the record."`
+	Title        string   `json:"title,omitempty" jsonschema:"A short name of the decision on one line (up to 120 characters)."`
+	Context      string   `json:"context,omitempty" jsonschema:"Why the team decided this: the situation and the options, in Markdown (up to 10000 characters)."`
+	Consequences string   `json:"consequences,omitempty" jsonschema:"What follows from the decision, in Markdown (up to 10000 characters)."`
+	Supersedes   []uint32 `json:"supersedes,omitempty" jsonschema:"IDs of earlier, released decisions that this decision replaces (up to 20)."`
+	Session      string   `json:"session,omitempty" jsonschema:"Link the decision to this session. Default: no session (unlike the session commands)."`
+}
+
+// DecisionChangeIn is the input of the tool decision_change.
+type DecisionChangeIn struct {
+	ID           uint32   `json:"id" jsonschema:"The ID of the decision."`
+	Text         string   `json:"text" jsonschema:"The new decision, one clear sentence. Never include a sentence that is off the record."`
+	Title        string   `json:"title,omitempty" jsonschema:"The new title; empty clears it."`
+	Context      string   `json:"context,omitempty" jsonschema:"The new context; empty clears it."`
+	Consequences string   `json:"consequences,omitempty" jsonschema:"The new consequences; empty clears them."`
+	Supersedes   []uint32 `json:"supersedes,omitempty" jsonschema:"The new IDs of the released decisions that this one replaces; empty clears them."`
+	Session      string   `json:"session" jsonschema:"The session of the decision."`
 }
 
 // NoteIn is the input of the tool note_add.

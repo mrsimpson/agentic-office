@@ -198,6 +198,7 @@ type utteranceView struct {
 	Text         string
 	OriginalTime time.Time // when an imported utterance was said; zero for live ones
 	Corrected    bool
+	CorrectedBy  *participantView // who made the last correction; set with Corrected
 	offTheRecord bool
 }
 
@@ -261,11 +262,12 @@ func (v *view) apply(ev *sessionstreamv1.Event) {
 		v.lowerHand(u.Speaker.ID)
 	case *sessionstreamv1.Event_UtteranceOffTheRecord:
 		if u := v.byEvent[p.UtteranceOffTheRecord.GetUtteranceEventId()]; u != nil {
-			u.offTheRecord = true
+			// The mark hides the original and its corrections (dec-utterance-correction).
+			u.offTheRecord, u.Text, u.Corrected, u.CorrectedBy = true, "", false, nil
 		}
 	case *sessionstreamv1.Event_UtteranceCorrected:
-		if u := v.byEvent[p.UtteranceCorrected.GetUtteranceEventId()]; u != nil {
-			u.Text, u.Corrected = p.UtteranceCorrected.GetText(), true
+		if u := v.byEvent[p.UtteranceCorrected.GetUtteranceEventId()]; u != nil && !u.offTheRecord && !p.UtteranceCorrected.GetOffTheRecord() {
+			u.Text, u.Corrected, u.CorrectedBy = p.UtteranceCorrected.GetText(), true, v.participant(ev.GetActorParticipantId())
 		}
 	case *sessionstreamv1.Event_HandRaised:
 		pt := v.participant(p.HandRaised.GetParticipantId())

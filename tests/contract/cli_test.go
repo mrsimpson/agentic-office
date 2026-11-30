@@ -411,6 +411,19 @@ func TestCLICommandsAppearInLog(t *testing.T) {
 	do(bot, events.TurnEnd, "signal", "turn-end", "--participant", "ada")
 	do(bot, events.SilenceLong, "signal", "silence-long", "--duration", "12s")
 	do(bot, events.Addressed, "signal", "addressed", "--participant", "ada", "--utterance", strconv.Itoa(int(adaUtt.GetId())))
+	// A correction names its author; the text may come from stdin. The last one counts.
+	corr := do(bot, events.UtteranceCorrected, "utterance", "correct", strconv.Itoa(int(adaUtt.GetId())), "Hello", "bot!")
+	if c := corr.GetUtteranceCorrected(); c.GetUtteranceEventId() != adaUtt.GetId() || c.GetText() != "Hello bot!" || corr.GetActorParticipantId() != "bot" {
+		t.Fatalf("utterance correct: %v", corr)
+	}
+	cout, cerr, ccode := contracttest.RunStdin(t, "office", bot.env, strings.NewReader("Hello, bot.\n"),
+		"utterance", "correct", strconv.Itoa(int(adaUtt.GetId())), "--file", "-", "--json")
+	if ccode != 0 || !strings.Contains(cout, "Hello, bot.") {
+		t.Fatalf("utterance correct from stdin: exit %d: %s %s", ccode, cout, cerr)
+	}
+	bot.fails(2, "usage", "utterance", "correct", strconv.Itoa(int(adaUtt.GetId())))
+	bot.fails(2, "usage", "utterance", "correct", "x", "text")
+	bot.fails(1, "not_found", "utterance", "correct", "1", "not an utterance")
 	ret := do(bot, events.UtteranceOffTheRecord, "utterance", "off-the-record", strconv.Itoa(int(utt.GetId())))
 	if ret.GetUtteranceOffTheRecord().GetUtteranceEventId() != utt.GetId() {
 		t.Fatalf("mark off the record points to %d, want %d", ret.GetUtteranceOffTheRecord().GetUtteranceEventId(), utt.GetId())

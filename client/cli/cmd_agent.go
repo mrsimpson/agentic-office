@@ -16,6 +16,9 @@ import (
 type AgentOptions struct {
 	Config  coreapi.Config
 	Session string
+	// Task is the one task of a run without a session (dec-agent-task-mode). Session and Task
+	// exclude each other; with a Task, the wake strategy and its model are unused.
+	Task    string
 	Role    string
 	Harness []string // the harness command and its arguments
 	Allow   []string // patterns of tool calls to allow; empty: the office tools only
@@ -41,6 +44,13 @@ type AgentOptions struct {
 	// TokenCheck is how often the runner of a team agent renews the token file of the agent. It
 	// has no effect for a personal agent.
 	TokenCheck time.Duration
+	// MCP are more MCP servers for the harness (agent.mcp). They come from the configuration of the
+	// launcher only, never from the definition of a team agent (dec-agent-mcp-servers).
+	MCP []MCPServer
+	// Startup is a command (no shell) that the runner runs once in the working directory before it
+	// starts the harness (agent.startup). It comes from the configuration of the launcher only.
+	Startup        []string
+	StartupTimeout time.Duration
 }
 
 // The wake strategies of --wake.
@@ -99,11 +109,15 @@ func (s settings) name(key string) string {
 	return key + " (" + st.Source.String() + ")"
 }
 
+// wakeFlags are the flags of "office agent run" that mean nothing without a session.
+var wakeFlags = []string{"wake", "decide-cmd", "decide-url", "decide-model", "decide-threshold", "decide-timeout"}
+
 // cmdAgentRun runs the agent runner: office agent run --session S [--role T | --role-file F]
 // [--allow PATTERN]... [--cwd DIR] [--wake turn-end|llm|decision-model]
 // [--decide-cmd CMD | --decide-url URL --decide-model M] [--decide-threshold P]
 // [--decide-timeout D] [--token-check D] -- <harness command>. Every option can also come from a
-// configuration file (concept-client-configuration).
+// configuration file (concept-client-configuration). With --task or --task-file instead of
+// --session, it runs one task without a session (dec-agent-task-mode).
 func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 	role := fs.String("role", "", "the role of the agent, in plain words (agent.role)")
 	roleFile := fs.String("role-file", "", "read the role from this file (agent.role-file)")
@@ -119,10 +133,19 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 	tokenCheck := fs.Duration("token-check", 20*time.Second, "with a team agent: how often the runner renews the token of the agent, and so how soon it notices that the team agent was removed; usually there is no reason to change it (agent.token-check)")
 	teamAgent := fs.String("team-agent", "", "run the team agent of this tenant with this ID: its role, tools and wake strategy come from its definition, and the agent writes as the team agent (see office help team-agent run)")
 	confirm := fs.String("confirm", "", "with --team-agent: the version of the definition that you confirm, so that the runner does not ask")
+	task := fs.String("task", "", "run this one task without a session: the agent gets the role and the task, ends its turn, and the runner stops (see office help agent run)")
+	taskFile := fs.String("task-file", "", "read the task from this file; like --task")
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		taskMode := set["task"] || set["task-file"]
 		switch {
+		case set["task"] && set["task-file"]:
+			return usagef("give --task or --task-file, not both")
+		case taskMode && set["session"]:
+			return usagef("--task and --session exclude each other: a run with a task has no session")
+		case taskMode && anySet(set, wakeFlags):
+			return usagef("%s does not go with --task: a run without a session has no wake strategy", flagList(set, wakeFlags))
 		case set["role"] && set["role-file"]:
 			return usagef("give --role or --role-file, not both")
 		case set["decide-cmd"] && set["decide-url"]:
@@ -202,16 +225,23 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		if len(args) > 0 {
 			s.apply(layer{src: source{Kind: sourceFlag, From: "the command after --"}, values: map[string]any{keyHarness: args}})
 		}
-		if err := checkWake(s); err != nil {
+		// Without a session, the wake strategy and the session of a configuration file or of the
+		// definition of a team agent mean nothing and are left out.
+		session, taskText := s.str(keySession), ""
+		if taskMode {
+			session = ""
+			if taskText, err = readTask(*task, *taskFile, set["task-file"]); err != nil {
+				return err
+			}
+		} else if err := checkWake(s); err != nil {
 			return err
 		}
 		harness := s.list(keyHarness)
 		if len(harness) == 0 {
-			return usagef("no harness command: office agent run --session S -- <harness command>, or set agent.harness in a configuration file")
+			return usagef("no harness command: office agent run --session S -- <harness command> (or --task T), or set agent.harness in a configuration file")
 		}
-		session := s.str(keySession)
-		if session == "" {
-			return usagef("no session: pass --session, set %s or set agent.session in a configuration file", EnvSession)
+		if session == "" && !taskMode {
+			return usagef("no session: pass --session, set %s or set agent.session in a configuration file; or run one task with --task or --task-file", EnvSession)
 		}
 		r := s.str(keyRole)
 		if f := s.str(keyRoleFile); f != "" {
@@ -236,11 +266,52 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		threshold, _ := s[keyThreshold].Value.(float64)
 		timeout, _ := s[keyTimeout].Value.(time.Duration)
 		check, _ := s[keyTokenCheck].Value.(time.Duration)
-		return RunAgent(e.ctx, AgentOptions{Config: agentCfg, Session: session, Role: r, Harness: harness,
+		startupTimeout, _ := s[keyStartupTO].Value.(time.Duration)
+		servers, err := mcpServers(s, lookupEnv)
+		if err != nil {
+			return err
+		}
+		return RunAgent(e.ctx, AgentOptions{MCP: servers, Startup: s.list(keyStartup), StartupTimeout: startupTimeout, Config: agentCfg, Session: session, Task: taskText, Role: r, Harness: harness,
 			Allow: s.list(keyAllow), AlsoAllow: teamAllow, Cwd: s.str(keyCwd), Office: office, Version: Version, Stderr: e.stderr,
 			Wake: s.str(keyStrategy), DecideCommand: s.str(keyCommand), DecideURL: s.str(keyURL),
 			DecideModel: s.str(keyModel), DecideKey: key, DecideThreshold: threshold, DecideTimeout: timeout, TokenCheck: check})
 	}
+}
+
+// readTask returns the text of the task from --task or --task-file. The task must not be empty.
+func readTask(task, file string, fromFile bool) (string, error) {
+	if fromFile {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return "", usagef("task file: %v", err)
+		}
+		task = string(b)
+	}
+	if strings.TrimSpace(task) == "" {
+		return "", usagef("the task is empty: give the text of the task with --task or in the file of --task-file")
+	}
+	return task, nil
+}
+
+// anySet reports whether one of the flags was given.
+func anySet(set map[string]bool, flags []string) bool {
+	for _, f := range flags {
+		if set[f] {
+			return true
+		}
+	}
+	return false
+}
+
+// flagList names the flags among flags that were given.
+func flagList(set map[string]bool, flags []string) string {
+	var out []string
+	for _, f := range flags {
+		if set[f] {
+			out = append(out, "--"+f)
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // checkWake checks that the settings of the model fit the wake strategy. A setting that does

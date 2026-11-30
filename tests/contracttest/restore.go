@@ -37,7 +37,7 @@ if [ "$1" = commit-tree ] && [ -e %[1]q ]; then
 fi
 exec %[2]q "$@"
 `, flag, real)
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
+	if err := WriteExecutable(filepath.Join(dir, "git"), []byte(script)); err != nil {
 		t.Fatal(err)
 	}
 	return &GitGate{Env: []string{"PATH=" + dir + string(os.PathListSeparator) + os.Getenv("PATH")}, flag: flag}

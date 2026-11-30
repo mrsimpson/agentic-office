@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"text/tabwriter"
 )
@@ -105,6 +106,17 @@ func showValue(v any) string {
 			q[i] = fmt.Sprintf("%q", s)
 		}
 		return "[" + strings.Join(q, ", ") + "]"
+	case map[string]string:
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		q := make([]string, len(keys))
+		for i, k := range keys {
+			q[i] = fmt.Sprintf("%s: %q", k, x[k])
+		}
+		return "{" + strings.Join(q, ", ") + "}"
 	}
 	return fmt.Sprint(configValue(v))
 }

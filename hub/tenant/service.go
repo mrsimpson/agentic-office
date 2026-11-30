@@ -18,6 +18,8 @@ package tenant
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"sync"
 
 	"connectrpc.com/connect/v2"
@@ -29,6 +31,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/identity/tokencheck"
 	tenantv1 "github.com/mrsimpson/agentic-office/hub/tenant/api"
 	"github.com/mrsimpson/agentic-office/hub/tenant/api/tenantv1connect"
+	"github.com/mrsimpson/agentic-office/hub/tenant/check"
 )
 
 // Service implements TenantService (if-tenant-api).
@@ -39,7 +42,8 @@ type Service struct {
 	mu       sync.Mutex
 	commands map[string]command
 
-	themes themes
+	themes    themes
+	templates []agentTemplate
 }
 
 type command struct {
@@ -54,6 +58,10 @@ var _ tenantv1connect.TenantServiceHandler = (*Service)(nil)
 // The Service is also the reader of the themes (theme.Reader, if-tenant-theme).
 func New(ctx context.Context, r roster.Roster, repos storage.Archives) (*Service, error) {
 	s := &Service{roster: r, repos: repos, commands: map[string]command{}}
+	var err error
+	if s.templates, err = loadTemplates(); err != nil {
+		return nil, err
+	}
 	if err := s.loadThemes(ctx); err != nil {
 		return nil, err
 	}
@@ -161,13 +169,63 @@ func (s *Service) CreateTeamAgent(ctx context.Context, req *tenantv1.CreateTeamA
 	if err := member(ctx, req.GetTenantId(), true); err != nil {
 		return nil, err
 	}
-	res, err := s.run(req.GetCommandId(), req, &tenantv1.CreateTeamAgentResponse{}, func() error {
-		return s.roster.CreateTeamAgent(ctx, req.GetTenantId(), req.GetAgentId(), req.GetDisplayName())
+	var tpl *agentTemplate
+	display := req.GetDisplayName()
+	if name := req.GetTemplate(); name != "" {
+		i := slices.IndexFunc(s.templates, func(t agentTemplate) bool { return t.name == name })
+		if i < 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("no agent template %q", name))
+		}
+		tpl = &s.templates[i]
+		if display == "" {
+			display = tpl.displayName
+		}
+	}
+	res := &tenantv1.CreateTeamAgentResponse{}
+	out, err := s.run(req.GetCommandId(), req, res, func() error {
+		if err := s.roster.CreateTeamAgent(ctx, req.GetTenantId(), req.GetAgentId(), display); err != nil {
+			return err
+		}
+		if tpl == nil {
+			return nil
+		}
+		// The agent ID is new, so no definition of it exists yet. The hub writes the file itself,
+		// as the hub, because the push rules protect a definition against agents.
+		repo, err := s.repos.Tenant(req.GetTenantId())
+		if err != nil {
+			return connect.NewError(connect.CodeInternal, err.Error())
+		}
+		path := check.FilePath(req.GetAgentId())
+		_, err = repo.Commit(ctx, storage.Change{
+			Message: "feat(agents): assign the template " + tpl.name + " to " + req.GetAgentId(),
+			Files:   []storage.File{{Path: path, Data: tpl.definition, Base: storage.NoFile}},
+		})
+		if err != nil {
+			return connect.NewError(connect.CodeInternal, "the team agent exists, but its definition was not written: "+err.Error())
+		}
+		files, err := repo.Read(ctx, path)
+		if err != nil || len(files) != 1 {
+			return connect.NewError(connect.CodeInternal, "read the definition that was written")
+		}
+		res.DefinitionVersion = files[0].Version
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return res.(*tenantv1.CreateTeamAgentResponse), nil
+	return out.(*tenantv1.CreateTeamAgentResponse), nil
+}
+
+func (s *Service) ListAgentTemplates(ctx context.Context, _ *tenantv1.ListAgentTemplatesRequest) (*tenantv1.ListAgentTemplatesResponse, error) {
+	if c, _ := tokencheck.CallerFrom(ctx); c.ParticipantID == "" {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in first")
+	}
+	res := &tenantv1.ListAgentTemplatesResponse{}
+	for _, t := range s.templates {
+		res.Templates = append(res.Templates, &tenantv1.AgentTemplate{
+			Name: t.name, DisplayName: t.displayName, Summary: t.summary, Definition: string(t.definition)})
+	}
+	return res, nil
 }
 
 func (s *Service) RemoveTeamAgent(ctx context.Context, req *tenantv1.RemoveTeamAgentRequest) (*tenantv1.RemoveTeamAgentResponse, error) {
