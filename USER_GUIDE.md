@@ -1416,7 +1416,11 @@ office team-agent create archive --template archivist --name "Archivist" --tenan
   silent unless someone asks what was decided.
 - `archivist` looks up the wiki pages, earlier minutes, decisions and tasks, and brings them
   into the meeting when someone asks or when a decision touches an earlier one. It names the
-  page where it found the answer, and it only reads.
+  page where it found the answer, and it only reads. It starts its own research only when a new
+  topic has clearly started, and it answers a direct question at once. It hands longer research to
+  a subagent and asks for the cheapest model that your harness offers. The definition cannot name
+  a model, because models stay on your computer: if your harness lets you set the model of
+  subagents, set a cheap one there.
 
 The hub writes the definition as `agents/<agent>.yaml` in the tenant, so you can skip step 2.
 From then on it is your file: members change it with Git, and a new release never changes it.
