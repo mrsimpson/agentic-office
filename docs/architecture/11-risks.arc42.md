@@ -350,7 +350,7 @@ agents too, and it can carry instructions for an agent.
 id: risk-guest-in-session
 title: A guest hears everything that is said in the session
 severity: medium
-mitigation: The join event marks a guest, and the stage shows it, so everyone knows who listens; the guest reads no artifact of the tenant, only what the session stages; the token ends with the session; release, deletion and every access outside the session stay with members; agents treat text from a guest as they treat any text from outside
+mitigation: The join event marks a guest, and the stage shows it, so everyone knows who listens; the guest reads no artifact of the tenant, only what the session stages; the meeting session refuses a guest after the end of the session; release, deletion and every access outside the session stay with members; agents treat text from a guest as they treat any text from outside
 :::
 ```
 
@@ -363,6 +363,6 @@ Whoever opens the invitation link first becomes the guest.
 id: risk-guest-link
 title: An invitation link reaches the wrong person
 severity: low
-mitigation: The link works once; the token ends with the session; a member who took part sees every guest in the session and revokes the token; the link names one session and no tenant data (dec-guest-access)
+mitigation: The link works once and expires after a few minutes if nobody opens it; the meeting session refuses the guest after the end; a member who took part sees every guest in the session and revokes the token; the link names one session and no tenant data (dec-guest-access)
 :::
 ```

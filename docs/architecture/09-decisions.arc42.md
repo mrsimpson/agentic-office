@@ -1827,10 +1827,13 @@ addresses: qg-usability, qg-confidentiality
 members of the tenant and must read nothing of it. A call of a session needs a membership today,
 and the only access without one is the stage link, which cannot act. **Decision:** A guest is a
 participant of exactly one session. A member who has joined the running session asks Identity for
-an invitation link (`if-auth-api`); the link names the session and its tenant. The guest opens it
-once, gives a display name, and gets an access token that is bound to this session. The join event
-marks the participant as a guest, so everyone sees it. The token ends with the session, and a
-member who took part can revoke it earlier. In the session, a guest is a normal participant: they
+an invitation link, with the CLI or the portal (`if-auth-api`); the link names the session and its
+tenant. As with the link of the portal (`dec-web-portal`), the code works once and expires after a few minutes if
+nobody opens it. The guest opens it, gives a display name, and gets an access token that is bound to this
+session and that the page cannot read. The token has a lifetime limit and the page renews it for as long as
+the invitation stands. The join event marks the participant as a guest, so everyone sees it. The meeting session refuses
+every call of a guest after the end of the session; Identity cannot know the end, because the meeting
+session depends on Identity. A member who took part can revoke the invitation earlier. In the session, a guest is a normal participant: they
 read the session from their join on, speak, type, correct, raise a hand, set the focus, and create
 and change the staged artifacts of the session, the minutes too. A guest never releases, objects,
 trims, deletes or restores a session; these are for members who took part
@@ -1846,8 +1849,10 @@ the credential until the guest opens it (`risk-guest-link`). **Rejected:** a gue
 tenant (every part that checks a membership would need a second kind of member, and a role in the
 tenant reaches the released artifacts and the wiki); a registered user with a key (a key is
 registered by hand when we meet the person, `concept-identity`); stubs for everything that is not
-a record (the guest hears it anyway). OPEN: whether the guest sees the path of a focused tenant
-artifact; the lifetime of an invitation before it is opened.
+a record (the guest hears it anyway). OPEN: the event of a focus carries the path of the artifact, and the hub does not check that
+the artifact exists; whether the stream hides the path of an artifact that is not staged in the
+session from a guest, as it hides a sentence off the record; the lifetime limit of the token of a
+guest.
 
 ```arc42
 :::decision

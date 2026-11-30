@@ -705,6 +705,6 @@ The link that lets one guest into one session (`dec-guest-access`).
 :::glossary-term
 id: term-invitation-link
 title: Invitation link
-definition: A link that a member who took part creates for one guest of one running session; opened once, it gives an access token that ends with the session
+definition: A link that a member who took part creates for one guest of one running session; opened once, it gives an access token that the meeting session accepts only while the session runs
 :::
 ```

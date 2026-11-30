@@ -213,8 +213,8 @@ every member of the tenant once they are released; until then, only the readers 
 read them (`concept-session-release`).
 
 **Guests.** A guest is no member of any tenant. A member who took part invites a guest to one
-running session, and the guest gets an access token that is bound to this session and ends with
-it (`dec-guest-access`). Inside the session a guest is a normal participant. Outside it, a guest
+running session, and the guest gets an access token that is bound to this session; the meeting
+session accepts it only while the session runs (`dec-guest-access`). Inside the session a guest is a normal participant. Outside it, a guest
 reads and writes nothing of the tenant, and the hub answers them as it answers a caller who is no
 member. A guest never releases or deletes a session.
 

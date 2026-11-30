@@ -1552,7 +1552,7 @@ path: client/core/api
 ### office CLI
 
 The main access for humans and for agents with a shell. It joins a meeting and starts the
-replication (and the follow of the local clone, when it was started in a set-up directory), runs the agent runner, imports conversations, and covers slides, the stage,
+replication (and the follow of the local clone, when it was started in a set-up directory), runs the agent runner, invites a guest to the running session, imports conversations, and covers slides, the stage,
 decisions, minutes, notes and tasks. A tenant admin also sets, shows and removes the theme of the
 tenant (`dec-tenant-theme`): the CLI sends a zip archive as it is, or zips a folder that holds
 only a theme description and font files, and shows the refusals of the hub unchanged. The hub makes
