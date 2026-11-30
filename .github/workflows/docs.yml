@@ -16,7 +16,6 @@ on:
     # Keep in step with the filter "docs" in ci.yml.
     paths:
       - 'docs/**'
-      - 'USER_GUIDE.md'
       - 'README.md'
       - 'AGENTS.md'
       - 'tests/README.md'

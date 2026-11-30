@@ -1,17 +1,20 @@
 // Fills src/content/docs from the files of the repository. The pages are build output: nothing
 // they hold is committed. A fact lives in one file; the site reads it at build time.
 //
-//   USER_GUIDE.md   -> user-guide/   one page per chapter, with the anchors of the guide
-//   README.md, tests/README.md, AGENTS.md -> developers/
+//   docs/tutorials/, docs/how-to/, docs/explanation/, docs/developers/ -> one page per file
+//   tests/README.md, AGENTS.md -> developers/
 //   office help, office-hub -h -> reference/   the real help of the built programs
+//   hub/tenant/templates/*.yaml -> reference/agent-templates   the roles that the hub ships
 //
-// Links between these files work on GitHub and on the site: this script rewrites them for the site.
+// The sidebar (nav in site-config.mjs) names every page; a page that it does not name, or a name
+// without a page, fails the build. Links between these files work on GitHub and on the site: this
+// script rewrites them for the site.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import GithubSlugger from "github-slugger";
-import { agentFiles, architecturePath, base, branch, origin, repository } from "../site-config.mjs";
+import { agentFiles, architecturePath, base, branch, nav, origin, repository } from "../site-config.mjs";
 
 const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.resolve(siteDir, "../..");
@@ -93,8 +96,8 @@ function pageUrl(dir) {
   return `${base}/${dir}${dir ? "/" : ""}`;
 }
 
-/** The file of a page: a section index is a folder with an index, any other page is one file. */
-const sectionIndexes = new Set(["user-guide", "developers", "reference"]);
+/** The file of a page: the page of a folder is its index, any other page is one file. */
+const sectionIndexes = new Set(["reference"]);
 function fileOf(dir) {
   return sectionIndexes.has(dir) ? `${dir}/index.md` : `${dir}.md`;
 }
@@ -103,42 +106,20 @@ function readSource(repoPath) {
   return readFileSync(path.join(root, repoPath), "utf8");
 }
 
-/** Splits USER_GUIDE.md: the part before the first chapter and one page per "## " chapter. */
-function splitUserGuide(text) {
-  const pages = [];
-  let current = { dir: "user-guide", title: "User guide", lines: [], chapter: null };
-  pages.push(current);
-  let first = true;
-  eachLine(text, (line, inFence) => {
-    const h = inFence ? null : headingOf(line);
-    if (h && h.level === 1 && first) {
-      first = false;
-      current.h1 = line;
-      return;
-    }
-    if (h && h.level === 2) {
-      const title = plainHeading(h.text);
-      current = { dir: `user-guide/${slugify(title)}`, title, lines: [], chapter: line };
-      pages.push(current);
-      return;
-    }
-    current.lines.push(line);
-  });
-  return pages;
-}
-
 function singlePage(text, dir, title) {
   const lines = [];
   let first = true;
+  let h1 = null;
   eachLine(text, (line, inFence) => {
     const h = inFence ? null : headingOf(line);
     if (h && h.level === 1 && first) {
       first = false;
+      h1 = line;
       return;
     }
     lines.push(line);
   });
-  return [{ dir, title, lines, chapter: null }];
+  return [{ dir, title, lines, chapter: null, h1 }];
 }
 
 /** Anchors of a source file as GitHub computes them, with the page that shows each heading. */
@@ -168,10 +149,30 @@ function register(repoPath, text, pages) {
   sources.set(repoPath, { pages, anchors: collectAnchors(text, pages) });
 }
 
-const userGuide = readSource("USER_GUIDE.md");
-register("USER_GUIDE.md", userGuide, splitUserGuide(userGuide));
-const readme = readSource("README.md");
-register("README.md", readme, singlePage(readme, "developers", "Build and test"));
+/** The Markdown files below a folder of docs/, as paths relative to docs/. */
+function markdownFiles(dir) {
+  const out = [];
+  for (const entry of readdirSync(path.join(root, "docs", dir), { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...markdownFiles(rel));
+    else if (entry.name.endsWith(".md")) out.push(rel);
+  }
+  return out;
+}
+
+// One Markdown file is one page. The first heading is its title; index.md is the page of its folder.
+for (const section of ["tutorials", "how-to", "explanation", "developers"]) {
+  for (const rel of markdownFiles(section)) {
+    const repoPath = `docs/${rel}`;
+    const text = readSource(repoPath);
+    const title = text.split("\n").find((l) => /^# /.test(l));
+    if (!title) fail(`${repoPath}: the file needs a title ("# ...") in its first heading`);
+    const noExt = rel.replace(/\.md$/, "");
+    const dir = noExt.endsWith("/index") ? noExt.slice(0, -"/index".length) : noExt;
+    if (dir !== noExt) sectionIndexes.add(dir);
+    register(repoPath, text, singlePage(text, dir, plainHeading(title.slice(2).trim())));
+  }
+}
 const testsReadme = readSource("tests/README.md");
 register("tests/README.md", testsReadme, singlePage(testsReadme, "developers/testing", "How the office is tested"));
 const agents = readSource("AGENTS.md");
@@ -206,6 +207,11 @@ function rewriteLinks(page, fromFile) {
       const [file, anchor] = target.split("#");
       const repoPath = file === "" ? fromFile : path.posix.normalize(path.posix.join(dir, file));
       if (repoPath.startsWith("..")) fail(`${fromFile}: link ${target} leaves the repository`);
+      // The reference is made at build time, so a link to it has no file to check.
+      if (repoPath === "docs/reference" || repoPath.startsWith("docs/reference/")) {
+        const name = repoPath.replace(/^docs\/reference\/?/, "").replace(/(^|\/)index\.md$/, "").replace(/\.md$/, "");
+        return `](${pageUrl(name ? `reference/${name}` : "reference")}${anchor ? `#${anchor}` : ""})`;
+      }
       if (!existsSync(path.join(root, repoPath))) fail(`${fromFile}: link ${target} points to a missing file`);
       const onSite = siteTarget(repoPath, anchor);
       if (onSite) {
@@ -215,15 +221,6 @@ function rewriteLinks(page, fromFile) {
       }
       return `](${githubUrl(repoPath, anchor)})`;
     });
-  }).join("\n");
-}
-
-/** Chapter pages: "###" becomes "##", so the table of contents of a page starts at its top level. */
-function demote(text) {
-  return eachLine(text, (line, inFence) => {
-    if (inFence) return line;
-    const h = headingOf(line);
-    return h && h.level > 2 ? line.slice(1) : line;
   }).join("\n");
 }
 
@@ -250,18 +247,11 @@ rmSync(contentDir, { recursive: true, force: true });
 
 const editUrl = (repoPath) => `${repository}/edit/${branch}/${repoPath}`;
 for (const [repoPath, source] of sources) {
-  const isGuide = repoPath === "USER_GUIDE.md";
-  source.pages.forEach((page, index) => {
-    let body = rewriteLinks(page, repoPath);
-    if (isGuide) body = demote(body);
+  for (const page of source.pages) {
+    const body = rewriteLinks(page, repoPath);
     checkAnchors(repoPath, page, body);
-    const developers = page.dir.startsWith("developers");
-    const order = isGuide ? index : developers ? { developers: 0, "developers/testing": 1, "developers/contributing": 2 }[page.dir] : undefined;
-    write(
-      fileOf(page.dir),
-      frontmatter({ title: page.title, editUrl: editUrl(repoPath), order }) + trimBlank(body),
-    );
-  });
+    write(fileOf(page.dir), frontmatter({ title: page.title, editUrl: editUrl(repoPath) }) + trimBlank(body));
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -270,6 +260,7 @@ for (const [repoPath, source] of sources) {
 
 {
   // The first paragraph of the README says what the office is.
+  const readme = readSource("README.md");
   const intro = readme.split("\n").slice(2).join("\n").split(/\n\s*\n/)[0].replace(/\n/g, " ");
   if (!/office/i.test(intro)) fail("the first paragraph of README.md changed: check the start page");
   const template = readFileSync(path.join(siteDir, "start-page.mdx"), "utf8");
@@ -371,6 +362,34 @@ function parseOverview(help) {
       trimBlank(["The hub has flags and two small commands. The text is the output of `office-hub -h`.", "", codeBlock(hub)].join("\n")),
   );
 
+  // The roles that the hub ships: the text of the template files, with the names that the hub shows.
+  {
+    const dir = path.join(root, "hub/tenant/templates");
+    const info = new Map(
+      [...readSource("hub/tenant/templates.go").matchAll(/"([a-z-]+)":\s*\{"([^"]+)",\s*"([^"]+)"\}/g)].map((m) => [m[1], { display: m[2], summary: m[3] }]),
+    );
+    const files = readdirSync(dir).filter((f) => f.endsWith(".yaml")).sort();
+    if (files.length === 0) fail("hub/tenant/templates holds no template");
+    const lines = [
+      "The hub ships these agent definitions with every release. A tenant admin assigns one with",
+      "`office team-agent create <agent> --template <name>`; the hub then writes the text as the",
+      "definition of the new agent. From then on the file belongs to the tenant. The text below is",
+      "the text of the template files of this release.",
+      "",
+      `[Agent templates](${pageUrl("explanation/agent-templates")}) explains what a template is, and`,
+      `[The three roles around the wiki](${pageUrl("explanation/three-roles-around-the-wiki")}) explains how the roles work together.`,
+      "",
+    ];
+    for (const file of files) {
+      const name = file.replace(/\.yaml$/, "");
+      const meta = info.get(name);
+      if (!meta) fail(`hub/tenant/templates.go has no display name and summary for the template ${name}`);
+      const text = readFileSync(path.join(dir, file), "utf8").replace(/\s+$/, "");
+      lines.push(`## ${name}`, "", `**${meta.display}.** ${meta.summary}`, "", "```yaml", text, "```", "");
+    }
+    write("reference/agent-templates.md", frontmatter({ title: "Agent templates", order: groups.length + 3 }) + trimBlank(lines.join("\n")));
+  }
+
   write(
     "reference/index.md",
     frontmatter({ title: "Command reference", order: 0 }) +
@@ -397,6 +416,10 @@ function parseOverview(help) {
           "",
           `- [office-hub](${pageUrl("reference/office-hub")}): the flags of the hub and how to start it`,
           "",
+          "## The agents that the hub ships",
+          "",
+          `- [Agent templates](${pageUrl("reference/agent-templates")}): the roles of the note taker, the archivist and the curator`,
+          "",
           "## Overview as the program prints it",
           "",
           codeBlock(overview),
@@ -404,4 +427,30 @@ function parseOverview(help) {
       ),
   );
   console.log(`docs: ${commandCount} commands in ${groups.length} groups, ${topics.length} topics`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The sidebar names every page
+// ---------------------------------------------------------------------------------------------
+
+{
+  const named = new Set();
+  const autogenerated = [];
+  (function walk(items) {
+    for (const item of items) {
+      if (typeof item === "string") named.add(item);
+      else if (item.slug) named.add(item.slug);
+      else if (item.items) walk(item.items);
+      else if (item.autogenerate) autogenerated.push(item.autogenerate.directory);
+    }
+  })(nav);
+  const pages = new Set();
+  for (const source of sources.values()) for (const page of source.pages) pages.add(page.dir);
+  for (const slug of named) if (!pages.has(slug)) fail(`site-config.mjs: the sidebar names ${slug}, which is no page`);
+  for (const page of pages) {
+    if (!named.has(page)) fail(`site-config.mjs: the page ${page} is not in the sidebar (add it to nav)`);
+  }
+  for (const dir of autogenerated) {
+    if (!existsSync(path.join(contentDir, dir))) fail(`site-config.mjs: the sidebar generates ${dir}, which has no pages`);
+  }
 }
