@@ -216,8 +216,7 @@ read them (`concept-session-release`).
 running session, and the guest gets an access token that is bound to this session; the meeting
 session accepts it only while the session runs (`dec-guest-access`). Inside the session a guest is a normal participant. Outside it, a guest
 reads and writes nothing of the tenant, and the hub answers them as it answers a caller who is no
-member. A guest never releases or deletes a session. When the last member leaves a session with a guest,
-the session ends.
+member. A guest never releases or deletes a session.
 
 **Rules for changes.** Identity is the only writer of users, keys, memberships and system admins.
 It refuses a change when the caller may not make it, when the tenant or user does not exist, or
@@ -495,7 +494,8 @@ names and when; an author who fears that a name says too much chooses a neutral 
    to the staging area. A meeting without minutes works the same way.
 2. The session ends. If no human took part, the hub releases at once. Otherwise the human who ends
    it can release in the same step, or a **grace period** starts: 24 hours unless the tenant sets
-   another length.
+   another length. A session that the hub ends because its last human member left
+   (`dec-end-with-last-member`) always starts the grace period.
 3. During the grace period, a speaker can still mark a sentence off the record. That mark reaches no
    local copy of the log and no agent, so the speaker also corrects the staged artifacts or asks
    their authors. Any member who took part may release, or object; an objection holds the session

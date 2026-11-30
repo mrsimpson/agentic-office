@@ -1833,12 +1833,9 @@ hours after the invitation. The guest may open it at any time, but the meeting s
 join of a guest only while at least one member is in the session; before that, the page of the guest
 waits. The guest opens it, gives a display name, and gets an access token that is bound to this
 session and that the page cannot read. The token lives at most 12 hours, and the page renews it for as long as
-the invitation stands. The join event marks the participant as a guest, so everyone sees it. When the last member leaves a session that has a guest, the meeting
-session ends the session itself, as the end by a participant does (`dec-session-end-milestone`);
-no human releases in the same step, so the grace period of the release starts
-(`concept-session-release`). A member whose connection drops without a leave still counts as in the
-session. The meeting session refuses
-every call of a guest after the end of the session; Identity cannot know the end, because the meeting
+the invitation stands. The join event marks the participant as a guest, so everyone sees it. The meeting session refuses
+every call of a guest after the end of the session, and the session ends when its last member
+leaves (`dec-end-with-last-member`); Identity cannot know the end, because the meeting
 session depends on Identity. A member who took part can revoke the invitation earlier. In the session, a guest is a normal participant: they
 read the session from their join on, speak, type, correct, raise a hand, set the focus, and create
 and change the staged artifacts of the session, the minutes too. A guest never releases, objects,
@@ -1894,5 +1891,32 @@ title: The stage lets a participant with an identity type text
 status: proposed
 date: 2026-11-30
 addresses: qg-usability
+:::
+```
+
+## A session ends when its last human member leaves
+
+**Context:** A session ends only when a participant ends it. If everyone leaves without ending it,
+the session stays open, and a guest or an agent can stay in a meeting that nobody of the tenant
+attends. **Decision:** When a human member leaves a session and no other human member is in it, the
+meeting session ends the session itself, as the end by a participant does
+(`dec-session-end-milestone`). A session in which no human member ever leaves does not end by this
+rule: a session of agents only stays open, and so does an imported one. No human releases in the
+same step, so the grace period of the release starts (`concept-session-release`). A member whose
+connection drops without a leave counts as in the session. Guests and agents never count; the
+session ends whatever they do. **Consequences:** A guest cannot stay in a meeting that no member
+attends (`dec-guest-access`). A session is never opened again, so a last member who leaves by
+mistake ends the session; a later meeting is a new session. **Rejected:** a delay before the end
+(a second rule that depends on time; add it if members lose meetings by a short leave); the end when
+nobody is left at all (an agent would keep a session open for ever); the end by a rule for sessions
+with a guest only (two kinds of sessions that end differently).
+
+```arc42
+:::decision
+id: dec-end-with-last-member
+title: A session ends when its last human member leaves
+status: proposed
+date: 2026-11-30
+addresses: qg-confidentiality, qg-usability
 :::
 ```
