@@ -1127,6 +1127,51 @@ sequenceDiagram
     bb_session->>bb_records: store the minutes
 ```
 
+## An agent runs one task without a meeting
+
+A human, a cron job or a CI job starts the runner for a team agent, for example a curator of the
+wiki, and gives it one task and no session (`dec-agent-task-mode`). The runner reads the
+definition, checks the confirmed version and gets a token as the agent, as for a meeting. It joins
+no session and starts no replicator. It hands the harness the skills, opens one ACP session with
+the office tools without a session, and sends one prompt with the role and the task. The agent
+reads and writes with the office tools and with Git; what it writes names the agent, the agent
+launcher and the confirmed version. A tool that needs a session takes it as an argument. When the
+turn has ended, the runner stops the harness and its process group and ends with success. If the
+turn fails or the harness stops, the runner ends with an error and does not start the harness again.
+
+```arc42
+:::runtime-scenario
+id: rs-agent-task
+title: An agent runs one task without a meeting
+trigger: A human, a cron job or a CI job starts the runner with a task and no session
+involves: bb-agent-runner, bb-client-core, bb-mcp, bb-identity, bb-participant-client, bb-office-hub
+:::
+```
+
+```arc42
+:::diagram
+id: seq-agent-task
+notation: mermaid-sequence
+scenario: rs-agent-task
+aliases: bb_agent_runner=bb-agent-runner, bb_client_core=bb-client-core, bb_identity=bb-identity, bb_mcp=bb-mcp
+:::
+```
+
+```mermaid
+sequenceDiagram
+    participant bb_agent_runner as Agent runner
+    participant bb_client_core as Client core
+    participant bb_identity as Identity
+    participant bb_mcp as MCP server
+    bb_agent_runner->>bb_client_core: start team agent curator with a task, definition confirmed
+    bb_client_core->>bb_identity: token as the agent, launcher and version named
+    bb_identity-->>bb_client_core: token for the agent
+    bb_agent_runner->>bb_mcp: start the office tools without a session
+    bb_agent_runner->>bb_agent_runner: one prompt with role and task, wait for the end of the turn
+    bb_mcp->>bb_client_core: tool calls of the agent as the agent
+    bb_agent_runner->>bb_agent_runner: stop the harness and its process group, end with success or error
+```
+
 ## The agent runner checks after each utterance whether to wake an agent
 
 An agent takes part through the agent runner (`dec-agent-runner-acp`). The runner joined the

@@ -61,4 +61,14 @@
 //     harness that fails before any turn ended well is a setup error and ends the run at once.
 //   - It stops after the agent's own participant.left, when ctx ends or when the harness stops
 //     for good (an error, after the restarts). Then it stops the harness.
+//
+// One task without a session (task.go, dec-agent-task-mode): with Options.Task in place of a
+// session, the runner joins no session, starts no replicator, follows no log and uses no wake
+// strategy, and Wake is unused. It gets its token as above (a team agent: a token file that it
+// keeps fresh under a name of its own), injects the skills, starts the harness and opens one ACP
+// session with the MCP server "office" started as "mcp" without a session (OFFICE_SESSION empty).
+// It sends one prompt with the role and the task and no instructions for a meeting, waits for the
+// end of the turn and stops the harness and its process group. A turn with another stop reason
+// than end_turn, an interrupted run and a harness that stops are errors; it never restarts the
+// harness. Task and Session exclude each other.
 package agentrunner
