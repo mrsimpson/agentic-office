@@ -35,7 +35,7 @@ func main() {
 		return s.Run(ctx, io.NopCloser(o.Stdin), nopWriteCloser{o.Stdout})
 	}
 	cli.RunAgent = func(ctx context.Context, o cli.AgentOptions) error {
-		return agentrunner.Run(ctx, agentrunner.Options{Config: o.Config, Session: o.Session, Role: o.Role,
+		return agentrunner.Run(ctx, agentrunner.Options{Config: o.Config, Session: o.Session, Task: o.Task, Role: o.Role,
 			Harness: o.Harness, Allow: o.Allow, AlsoAllow: o.AlsoAllow, Cwd: o.Cwd, Office: o.Office, Version: o.Version, Stderr: o.Stderr,
 			TokenCheck: o.TokenCheck, Dial: core.Dial, NewReplicator: replicator.New,
 			Wake: agentrunner.Wake{Strategy: o.Wake, Command: o.DecideCommand, URL: o.DecideURL, Model: o.DecideModel,
