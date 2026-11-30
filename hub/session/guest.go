@@ -263,8 +263,10 @@ func (s *Service) lockMember(ctx context.Context, sid, pid string) (*state, erro
 		return nil, err
 	}
 	err = func() error {
-		if err := st.checkSchema(); err != nil {
-			return err
+		// The waiting room belongs to a running session of the schema of this hub: a session of an
+		// older schema is ended by its first write (dec-session-schema).
+		if st.schema != sessionstreamv1.Schema {
+			return precondition("the session has the older schema \"" + st.schema + "\" and takes no guests; start a new session")
 		}
 		if err := st.checkRestored(); err != nil {
 			return err
@@ -449,8 +451,10 @@ func (g *Guests) WaitForAdmission(ctx context.Context, req *guestcommandsv1.Wait
 	}
 	err = func() error {
 		defer st.mu.Unlock()
-		if err := st.checkSchema(); err != nil {
-			return err
+		// The waiting room belongs to a running session of the schema of this hub: a session of an
+		// older schema is ended by its first write (dec-session-schema).
+		if st.schema != sessionstreamv1.Schema {
+			return precondition("the session has the older schema \"" + st.schema + "\" and takes no guests; start a new session")
 		}
 		if st.ended {
 			return precondition("the session has ended")

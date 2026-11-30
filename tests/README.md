@@ -150,7 +150,14 @@ through its interfaces:
   `merkle` rejects a head of another schema; the hub rejects an offered copy of another schema.
   To get a stored session of another schema, the test stops the hub, signs the stored tree head
   again with the hub's signing key file but with another schema, and commits it to the archive.
-  After the restart the session is readable but not continued.
+  After the restart the session is readable but not continued, because no migration leads from
+  its schema to the one of the hub.
+- `tests/contract/migration_test.go` checks the migration of a session of an older schema
+  (`dec-session-schema`) with the stored sessions of the schema guard: the first write migrates an
+  ended session with one `session.migrated` event per step, a read does not; delete, restore and
+  trim work after it; the copy verifies; a peer with the old tree head follows the step; nothing
+  migrates twice. A session that still has participants in it is ended by the hub first, after
+  the copy of a peer was taken; a session without participants in it migrates and goes on.
   `tests/e2e/restore_test.go` does the same with two CLI participants and their replicators:
   the hub restores 4 events from the archive, a replicator fills in 5 to 7, and both local logs,
   the hub and the archive end with every event exactly once.
@@ -195,3 +202,36 @@ through its interfaces:
 - The programs that a test starts never see the `OFFICE_*` variables of your shell or your cloud
   session (`contracttest.Environ`), so a configured hub, tenant or key cannot change a test. A test
   sets the variables it needs itself.
+
+## Schema guard
+
+`tests/contract/schema_guard_test.go` keeps stored data usable across changes of a contract
+(`dec-session-schema`). It fails when a stored form changes without a new schema, and when this
+code no longer reads the stored data of an older schema. Its files lie in
+`tests/contract/testdata/schema/<schema>/`:
+
+- `contract.txt` is the recorded stored form of a schema: the messages, fields, JSON names and
+  enum values, and for the session also the dotted type of every event. Comments do not count.
+- `log.jsonl` and `tree-head.yaml` are a stored session of a session schema, written by a hub of
+  that schema.
+
+The guard covers the session schema and the schemas of the records (decision, minutes, note).
+
+When `TestSchemaGuardSessionContract` or `TestSchemaGuardRecordContracts` fails, you changed a
+stored form. Do this in the same change:
+
+1. Give the contract a new schema: the next revision of the session schema, or the next version
+   of the record schema. Never change the `contract.txt` of an existing schema.
+2. Ship the migration from the old schema to the new one, one step per schema: for the session
+   a step in `sessionstreamv1.Migrations`. `migration_test.go` then runs it on the stored session
+   of every older schema.
+3. Record the new schema: run `make build`, then
+   `OFFICE_BIN_DIR=bin OFFICE_UPDATE_SCHEMA=1 go test -count=1 -run TestSchemaGuard ./tests/contract/`.
+   It writes the `contract.txt` of the current schemas and the stored session of the current
+   session schema. Keep the files of the old schemas as they are.
+
+When `TestSchemaGuardStoredSessions` fails, this code no longer reads a stored session of an older
+schema, computes other leaves for it, or has no migration for it. Keep the old form readable, or
+let the migration read it.
+Do not change the stored session of an old schema. `firstSessionRevision` in the test is the oldest
+schema a store may still hold; only the maintainer raises it.

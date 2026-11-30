@@ -177,6 +177,7 @@ type Event struct {
 	//	*Event_SessionRestored
 	//	*Event_SessionImported
 	//	*Event_ImportCompleted
+	//	*Event_SessionMigrated
 	Payload       isEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -475,6 +476,15 @@ func (x *Event) GetImportCompleted() *ImportCompleted {
 	return nil
 }
 
+func (x *Event) GetSessionMigrated() *SessionMigrated {
+	if x != nil {
+		if x, ok := x.Payload.(*Event_SessionMigrated); ok {
+			return x.SessionMigrated
+		}
+	}
+	return nil
+}
+
 type isEvent_Payload interface {
 	isEvent_Payload()
 }
@@ -579,6 +589,11 @@ type Event_ImportCompleted struct {
 	ImportCompleted *ImportCompleted `protobuf:"bytes,51,opt,name=import_completed,json=importCompleted,proto3,oneof"` // "import.completed"
 }
 
+type Event_SessionMigrated struct {
+	// Migration to a newer schema (dec-session-schema)
+	SessionMigrated *SessionMigrated `protobuf:"bytes,52,opt,name=session_migrated,json=sessionMigrated,proto3,oneof"` // "session.migrated"
+}
+
 func (*Event_UtteranceFinal) isEvent_Payload() {}
 
 func (*Event_UtteranceOffTheRecord) isEvent_Payload() {}
@@ -624,6 +639,8 @@ func (*Event_SessionRestored) isEvent_Payload() {}
 func (*Event_SessionImported) isEvent_Payload() {}
 
 func (*Event_ImportCompleted) isEvent_Payload() {}
+
+func (*Event_SessionMigrated) isEvent_Payload() {}
 
 type UtteranceFinal struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1736,6 +1753,66 @@ func (x *ImportCompleted) GetUtterances() uint32 {
 	return 0
 }
 
+// SessionMigrated moves a session that nobody follows to a newer schema (dec-session-schema): an
+// ended session, or one without a participant in it. The hub appends
+// it; the event has no actor. The events before it stay as they are: a migration never rewrites
+// an event, and the leaves of the events before it do not change. The hub signs every tree head
+// after this event with schema. A session that is several schemas behind gets one event per step.
+type SessionMigrated struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// from_tree_head is the tree head of the log right before this event, signed by the hub with
+	// the schema that the session had until then. Its tree_size is the ID of this event minus 1.
+	FromTreeHead *SignedTreeHead `protobuf:"bytes,1,opt,name=from_tree_head,json=fromTreeHead,proto3" json:"from_tree_head,omitempty"`
+	// schema is the schema of the session from this event on.
+	Schema        string `protobuf:"bytes,2,opt,name=schema,proto3" json:"schema,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionMigrated) Reset() {
+	*x = SessionMigrated{}
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionMigrated) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionMigrated) ProtoMessage() {}
+
+func (x *SessionMigrated) ProtoReflect() protoreflect.Message {
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionMigrated.ProtoReflect.Descriptor instead.
+func (*SessionMigrated) Descriptor() ([]byte, []int) {
+	return file_office_sessionstream_v1_events_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SessionMigrated) GetFromTreeHead() *SignedTreeHead {
+	if x != nil {
+		return x.FromTreeHead
+	}
+	return nil
+}
+
+func (x *SessionMigrated) GetSchema() string {
+	if x != nil {
+		return x.Schema
+	}
+	return ""
+}
+
 // SignedTreeHead is the head of the Merkle tree over the events of a session (dec-merkle-log), in
 // the style of RFC 9162 (Certificate Transparency). The leaves are the events 1 to tree_size, in
 // order of their IDs. The hub signs it with its own Ed25519 key. Package merkle has the exact bytes
@@ -1744,9 +1821,10 @@ type SignedTreeHead struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// schema is the schema of the session (dec-session-schema): the version of the session contract
-	// the session was started with, for example "office.sessionstream.v1/2". A session keeps its schema
-	// for its whole life. A hub with another schema does not continue the session, and a verifier
-	// checks the session only with its own schema. The Go constant is Schema in this package.
+	// the session was started with, for example "office.sessionstream.v1/2". A running session keeps
+	// its schema while a participant is in it. A hub with a newer schema migrates the session once
+	// nobody follows it (SessionMigrated), and the heads after the migration carry the new schema. A verifier checks
+	// a head only with its own schema. The Go constant is Schema in this package.
 	Schema string `protobuf:"bytes,6,opt,name=schema,proto3" json:"schema,omitempty"`
 	// tree_size is the number of events in the tree. The last event in the tree has this ID.
 	TreeSize uint32 `protobuf:"varint,2,opt,name=tree_size,json=treeSize,proto3" json:"tree_size,omitempty"`
@@ -1764,7 +1842,7 @@ type SignedTreeHead struct {
 
 func (x *SignedTreeHead) Reset() {
 	*x = SignedTreeHead{}
-	mi := &file_office_sessionstream_v1_events_proto_msgTypes[21]
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1776,7 +1854,7 @@ func (x *SignedTreeHead) String() string {
 func (*SignedTreeHead) ProtoMessage() {}
 
 func (x *SignedTreeHead) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessionstream_v1_events_proto_msgTypes[21]
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1789,7 +1867,7 @@ func (x *SignedTreeHead) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignedTreeHead.ProtoReflect.Descriptor instead.
 func (*SignedTreeHead) Descriptor() ([]byte, []int) {
-	return file_office_sessionstream_v1_events_proto_rawDescGZIP(), []int{21}
+	return file_office_sessionstream_v1_events_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SignedTreeHead) GetSessionId() string {
@@ -1849,7 +1927,7 @@ type SessionTrimmed struct {
 
 func (x *SessionTrimmed) Reset() {
 	*x = SessionTrimmed{}
-	mi := &file_office_sessionstream_v1_events_proto_msgTypes[22]
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1861,7 +1939,7 @@ func (x *SessionTrimmed) String() string {
 func (*SessionTrimmed) ProtoMessage() {}
 
 func (x *SessionTrimmed) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessionstream_v1_events_proto_msgTypes[22]
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1874,7 +1952,7 @@ func (x *SessionTrimmed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionTrimmed.ProtoReflect.Descriptor instead.
 func (*SessionTrimmed) Descriptor() ([]byte, []int) {
-	return file_office_sessionstream_v1_events_proto_rawDescGZIP(), []int{22}
+	return file_office_sessionstream_v1_events_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SessionTrimmed) GetLastEventId() uint32 {
@@ -1895,7 +1973,7 @@ type SessionDeleted struct {
 
 func (x *SessionDeleted) Reset() {
 	*x = SessionDeleted{}
-	mi := &file_office_sessionstream_v1_events_proto_msgTypes[23]
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1907,7 +1985,7 @@ func (x *SessionDeleted) String() string {
 func (*SessionDeleted) ProtoMessage() {}
 
 func (x *SessionDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessionstream_v1_events_proto_msgTypes[23]
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1920,7 +1998,7 @@ func (x *SessionDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionDeleted.ProtoReflect.Descriptor instead.
 func (*SessionDeleted) Descriptor() ([]byte, []int) {
-	return file_office_sessionstream_v1_events_proto_rawDescGZIP(), []int{23}
+	return file_office_sessionstream_v1_events_proto_rawDescGZIP(), []int{24}
 }
 
 // SessionRestored removes the mark of session.deleted (dec-session-trim-delete).
@@ -1932,7 +2010,7 @@ type SessionRestored struct {
 
 func (x *SessionRestored) Reset() {
 	*x = SessionRestored{}
-	mi := &file_office_sessionstream_v1_events_proto_msgTypes[24]
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1944,7 +2022,7 @@ func (x *SessionRestored) String() string {
 func (*SessionRestored) ProtoMessage() {}
 
 func (x *SessionRestored) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessionstream_v1_events_proto_msgTypes[24]
+	mi := &file_office_sessionstream_v1_events_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1957,14 +2035,14 @@ func (x *SessionRestored) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRestored.ProtoReflect.Descriptor instead.
 func (*SessionRestored) Descriptor() ([]byte, []int) {
-	return file_office_sessionstream_v1_events_proto_rawDescGZIP(), []int{24}
+	return file_office_sessionstream_v1_events_proto_rawDescGZIP(), []int{25}
 }
 
 var File_office_sessionstream_v1_events_proto protoreflect.FileDescriptor
 
 const file_office_sessionstream_v1_events_proto_rawDesc = "" +
 	"\n" +
-	"$office/sessionstream/v1/events.proto\x12\x17office.sessionstream.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\x11\n" +
+	"$office/sessionstream/v1/events.proto\x12\x17office.sessionstream.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf2\x11\n" +
 	"\x05Event\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1999,7 +2077,8 @@ const file_office_sessionstream_v1_events_proto_rawDesc = "" +
 	"\x0fsession_deleted\x180 \x01(\v2'.office.sessionstream.v1.SessionDeletedH\x00R\x0esessionDeleted\x12U\n" +
 	"\x10session_restored\x181 \x01(\v2(.office.sessionstream.v1.SessionRestoredH\x00R\x0fsessionRestored\x12U\n" +
 	"\x10session_imported\x182 \x01(\v2(.office.sessionstream.v1.SessionImportedH\x00R\x0fsessionImported\x12U\n" +
-	"\x10import_completed\x183 \x01(\v2(.office.sessionstream.v1.ImportCompletedH\x00R\x0fimportCompletedB\t\n" +
+	"\x10import_completed\x183 \x01(\v2(.office.sessionstream.v1.ImportCompletedH\x00R\x0fimportCompleted\x12U\n" +
+	"\x10session_migrated\x184 \x01(\v2(.office.sessionstream.v1.SessionMigratedH\x00R\x0fsessionMigratedB\t\n" +
 	"\apayload\"\xce\x02\n" +
 	"\x0eUtteranceFinal\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x12\x12\n" +
@@ -2065,7 +2144,10 @@ const file_office_sessionstream_v1_events_proto_rawDesc = "" +
 	"\x0fImportCompleted\x12\x1e\n" +
 	"\n" +
 	"utterances\x18\x01 \x01(\rR\n" +
-	"utterances\"\xbe\x01\n" +
+	"utterances\"x\n" +
+	"\x0fSessionMigrated\x12M\n" +
+	"\x0efrom_tree_head\x18\x01 \x01(\v2'.office.sessionstream.v1.SignedTreeHeadR\ffromTreeHead\x12\x16\n" +
+	"\x06schema\x18\x02 \x01(\tR\x06schema\"\xbe\x01\n" +
 	"\x0eSignedTreeHead\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
@@ -2101,7 +2183,7 @@ func file_office_sessionstream_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_office_sessionstream_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_office_sessionstream_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_office_sessionstream_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_office_sessionstream_v1_events_proto_goTypes = []any{
 	(ParticipantKind)(0),          // 0: office.sessionstream.v1.ParticipantKind
 	(Modality)(0),                 // 1: office.sessionstream.v1.Modality
@@ -2126,15 +2208,16 @@ var file_office_sessionstream_v1_events_proto_goTypes = []any{
 	(*ReleaseObjected)(nil),       // 20: office.sessionstream.v1.ReleaseObjected
 	(*SessionReleased)(nil),       // 21: office.sessionstream.v1.SessionReleased
 	(*ImportCompleted)(nil),       // 22: office.sessionstream.v1.ImportCompleted
-	(*SignedTreeHead)(nil),        // 23: office.sessionstream.v1.SignedTreeHead
-	(*SessionTrimmed)(nil),        // 24: office.sessionstream.v1.SessionTrimmed
-	(*SessionDeleted)(nil),        // 25: office.sessionstream.v1.SessionDeleted
-	(*SessionRestored)(nil),       // 26: office.sessionstream.v1.SessionRestored
-	(*timestamppb.Timestamp)(nil), // 27: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 28: google.protobuf.Duration
+	(*SessionMigrated)(nil),       // 23: office.sessionstream.v1.SessionMigrated
+	(*SignedTreeHead)(nil),        // 24: office.sessionstream.v1.SignedTreeHead
+	(*SessionTrimmed)(nil),        // 25: office.sessionstream.v1.SessionTrimmed
+	(*SessionDeleted)(nil),        // 26: office.sessionstream.v1.SessionDeleted
+	(*SessionRestored)(nil),       // 27: office.sessionstream.v1.SessionRestored
+	(*timestamppb.Timestamp)(nil), // 28: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 29: google.protobuf.Duration
 }
 var file_office_sessionstream_v1_events_proto_depIdxs = []int32{
-	27, // 0: office.sessionstream.v1.Event.time:type_name -> google.protobuf.Timestamp
+	28, // 0: office.sessionstream.v1.Event.time:type_name -> google.protobuf.Timestamp
 	3,  // 1: office.sessionstream.v1.Event.utterance_final:type_name -> office.sessionstream.v1.UtteranceFinal
 	4,  // 2: office.sessionstream.v1.Event.utterance_off_the_record:type_name -> office.sessionstream.v1.UtteranceOffTheRecord
 	5,  // 3: office.sessionstream.v1.Event.utterance_corrected:type_name -> office.sessionstream.v1.UtteranceCorrected
@@ -2153,23 +2236,25 @@ var file_office_sessionstream_v1_events_proto_depIdxs = []int32{
 	18, // 16: office.sessionstream.v1.Event.session_ended:type_name -> office.sessionstream.v1.SessionEnded
 	20, // 17: office.sessionstream.v1.Event.release_objected:type_name -> office.sessionstream.v1.ReleaseObjected
 	21, // 18: office.sessionstream.v1.Event.session_released:type_name -> office.sessionstream.v1.SessionReleased
-	24, // 19: office.sessionstream.v1.Event.session_trimmed:type_name -> office.sessionstream.v1.SessionTrimmed
-	25, // 20: office.sessionstream.v1.Event.session_deleted:type_name -> office.sessionstream.v1.SessionDeleted
-	26, // 21: office.sessionstream.v1.Event.session_restored:type_name -> office.sessionstream.v1.SessionRestored
+	25, // 19: office.sessionstream.v1.Event.session_trimmed:type_name -> office.sessionstream.v1.SessionTrimmed
+	26, // 20: office.sessionstream.v1.Event.session_deleted:type_name -> office.sessionstream.v1.SessionDeleted
+	27, // 21: office.sessionstream.v1.Event.session_restored:type_name -> office.sessionstream.v1.SessionRestored
 	19, // 22: office.sessionstream.v1.Event.session_imported:type_name -> office.sessionstream.v1.SessionImported
 	22, // 23: office.sessionstream.v1.Event.import_completed:type_name -> office.sessionstream.v1.ImportCompleted
-	1,  // 24: office.sessionstream.v1.UtteranceFinal.modality:type_name -> office.sessionstream.v1.Modality
-	27, // 25: office.sessionstream.v1.UtteranceFinal.transcribed_at:type_name -> google.protobuf.Timestamp
-	27, // 26: office.sessionstream.v1.UtteranceFinal.original_time:type_name -> google.protobuf.Timestamp
-	28, // 27: office.sessionstream.v1.SilenceLong.duration:type_name -> google.protobuf.Duration
-	0,  // 28: office.sessionstream.v1.ParticipantJoined.kind:type_name -> office.sessionstream.v1.ParticipantKind
-	23, // 29: office.sessionstream.v1.SessionEnded.tree_head:type_name -> office.sessionstream.v1.SignedTreeHead
-	0,  // 30: office.sessionstream.v1.SessionImported.importer_kind:type_name -> office.sessionstream.v1.ParticipantKind
-	31, // [31:31] is the sub-list for method output_type
-	31, // [31:31] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	23, // 24: office.sessionstream.v1.Event.session_migrated:type_name -> office.sessionstream.v1.SessionMigrated
+	1,  // 25: office.sessionstream.v1.UtteranceFinal.modality:type_name -> office.sessionstream.v1.Modality
+	28, // 26: office.sessionstream.v1.UtteranceFinal.transcribed_at:type_name -> google.protobuf.Timestamp
+	28, // 27: office.sessionstream.v1.UtteranceFinal.original_time:type_name -> google.protobuf.Timestamp
+	29, // 28: office.sessionstream.v1.SilenceLong.duration:type_name -> google.protobuf.Duration
+	0,  // 29: office.sessionstream.v1.ParticipantJoined.kind:type_name -> office.sessionstream.v1.ParticipantKind
+	24, // 30: office.sessionstream.v1.SessionEnded.tree_head:type_name -> office.sessionstream.v1.SignedTreeHead
+	0,  // 31: office.sessionstream.v1.SessionImported.importer_kind:type_name -> office.sessionstream.v1.ParticipantKind
+	24, // 32: office.sessionstream.v1.SessionMigrated.from_tree_head:type_name -> office.sessionstream.v1.SignedTreeHead
+	33, // [33:33] is the sub-list for method output_type
+	33, // [33:33] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_office_sessionstream_v1_events_proto_init() }
@@ -2201,6 +2286,7 @@ func file_office_sessionstream_v1_events_proto_init() {
 		(*Event_SessionRestored)(nil),
 		(*Event_SessionImported)(nil),
 		(*Event_ImportCompleted)(nil),
+		(*Event_SessionMigrated)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -2208,7 +2294,7 @@ func file_office_sessionstream_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_office_sessionstream_v1_events_proto_rawDesc), len(file_office_sessionstream_v1_events_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   25,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

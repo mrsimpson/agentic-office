@@ -227,7 +227,7 @@ func (s *Service) releaseDue(ctx context.Context, sid string) error {
 		st.mu.Unlock()
 		return nil
 	case !st.released:
-		if err := st.checkSchema(); err != nil {
+		if err := s.migrate(ctx, sid, st); err != nil {
 			st.mu.Unlock()
 			s.rel.opts.Logf("release: session %q: %v", sid, err)
 			return nil

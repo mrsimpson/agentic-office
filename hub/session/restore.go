@@ -192,10 +192,14 @@ func (s *Service) restore(ctx context.Context) error {
 			continue
 		}
 		if st.schema != sessionstreamv1.Schema {
-			// Readable, but this hub does not continue it (dec-session-schema): no wait for peers.
-			s.logf("restore: session %q: %s", sid, schemaMismatch(st.schema))
 			other++
+		}
+		if st.schema != sessionstreamv1.Schema && !sessionstreamv1.MigratesToSchema(st.schema) {
+			// Readable, but this hub never writes to it (dec-session-schema): no wait for peers.
+			s.logf("restore: session %q: %s", sid, schemaMismatch(st.schema))
 		} else if !st.ended && !complete && a.opts.RestoreWait > 0 {
+			// Also a session of an older schema: its peers fill in, then the hub ends it with
+			// the first write and migrates it (migrate).
 			st.restoring, st.restoreUntil = true, until
 			waiting++
 		}
@@ -282,9 +286,10 @@ func (s *Service) restoreInto(st *state, name string, logData, headData []byte) 
 }
 
 // verifyStored checks a stored log against its stored tree head. A log of the schema of the hub
-// verifies with merkle.VerifyEvents. A log of another schema is checked with the signature of its
-// head and the leaves this hub computes: the hub serves it only if its leaves give the signed root
-// hash, so every head and proof the hub signs for it later is right.
+// verifies with merkle.VerifyEvents, its migrations included. A log of another schema is checked
+// with the signature of its head and the leaves this hub computes: the hub serves and migrates it
+// only if its leaves give the signed root hash, so every head and proof the hub signs for it
+// later is right.
 func (s *Service) verifyStored(evs []*sessionstreamv1.Event, head *sessionstreamv1.SignedTreeHead) error {
 	key := s.key.Public().(ed25519.PublicKey)
 	if head.GetSchema() == sessionstreamv1.Schema {
@@ -339,11 +344,6 @@ func (s *Service) OfferLog(ctx context.Context, req *sessioncommandsv1.OfferLogR
 	if err := merkle.VerifyTreeHeadSignature(head, s.key.Public().(ed25519.PublicKey)); err != nil {
 		return nil, invalid("tree_head: " + err.Error())
 	}
-	// A copy of another schema does not continue a session of this hub (dec-session-schema).
-	if head.GetSchema() != sessionstreamv1.Schema {
-		return nil, precondition("the copy has schema \"" + head.GetSchema() + "\"; this hub has schema \"" +
-			sessionstreamv1.Schema + "\" and does not continue a session of another schema")
-	}
 	m, after := int(head.GetTreeSize()), int(req.GetAfterEventId())
 	if after > m {
 		return nil, invalid("after_event_id is beyond tree_head.tree_size")
@@ -357,8 +357,16 @@ func (s *Service) OfferLog(ctx context.Context, req *sessioncommandsv1.OfferLogR
 		return nil, err
 	}
 	defer st.mu.Unlock()
-	if err := st.checkSchema(); err != nil {
-		return nil, err
+	// A copy has the schema of its session (dec-session-schema). A copy of an older schema is
+	// taken only while the hub restores a session of that schema, so that the events that only
+	// peers hold are not lost; the session migrates with the next write. A session whose stored
+	// log does not verify takes the schema of the first copy that the hub can migrate.
+	if st.broken != "" && len(st.leaves) == 0 && sessionstreamv1.MigratesToSchema(head.GetSchema()) {
+		st.schema = head.GetSchema()
+	}
+	if head.GetSchema() != st.schema || (st.schema != sessionstreamv1.Schema && !st.restoring) {
+		return nil, precondition("the copy has schema \"" + head.GetSchema() + "\", the session has schema \"" + st.schema +
+			"\"; this hub has schema \"" + sessionstreamv1.Schema + "\" and takes a copy of an older schema only while it restores the session")
 	}
 	n := len(st.leaves)
 	if after > n {
