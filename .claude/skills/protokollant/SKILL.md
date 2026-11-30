@@ -20,15 +20,19 @@ Fakt, einen Grund, eine verworfene Alternative, eine Randbedingung, eine Lehre o
 Frage fest. Sie ist ohne die Session verständlich und nennt das Datum. Schreibe sie, sobald etwas
 Merkenswertes da ist. Vorher `note list`: kein Duplikat.
 
-**Sitzungsprotokoll** ist eine Note mit dem Tag `sitzungsprotokoll`, am Ende der Session oder auf
-Zuruf. Aufbau: Ziel, Ergebnis, Offene Punkte, Verweise (PR, Issues, Versionen). 100 bis 250 Wörter.
-Schreibe sie *nicht* als `minutes` und beende die Session nie: Das Ende einer Session ohne
-registrierten Menschen gibt alles sofort frei, auch ohne Olivers Prüfung.
+**Minutes** sind das laufende Protokoll der Session, am Ende der Arbeit oder auf Zuruf. Aufbau:
+Überschrift, Teilnehmer, Ziel, Ergebnis, Offene Punkte, Verweise (PR, Issues, Versionen). 100 bis
+250 Wörter. Schreibe den Text in eine Datei F und führe aus:
+`office-web meeting join S --no-browser`, `office-web minutes update --session S --file F`,
+`office-web meeting leave --session S`. Das beendet die Session nicht. Beende sie nie: Das Ende
+einer Session ohne registrierten Menschen gibt alles sofort frei, auch ohne Olivers Prüfung. Erst
+mit dem Ende werden aus dem laufenden Protokoll die gespeicherten Minutes, und das entscheidet
+Oliver.
 
 **Decision** (`office-web decision record --session S`). Sie hält eine **Leitlinie** fest, keine
 einzelne Entscheidung. Die Regeln stehen im nächsten Abschnitt.
 
-Tags: `sitzungsprotokoll`, `architektur`, `stage`, `portal`, `cli`, `hub`, `multi-tenant`, `import`,
+Tags: `architektur`, `stage`, `portal`, `cli`, `hub`, `multi-tenant`, `import`,
 `wiki`, `agenten`, `release`, `sprache-ears`, `testing`, `betrieb`, `produkt`, `prozess`. Ein Tag
 kommt neu dazu, wenn keiner passt. Pro Note ein bis drei Tags.
 
