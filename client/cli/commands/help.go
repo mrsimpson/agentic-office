@@ -511,14 +511,14 @@ are in focus until another artifact gets the focus. The hub does not check that 
 exists; the stage shows a note for an unknown ID.`,
 		Examples: []string{"office stage focus slides/42", "office stage focus documents/plan.md", "office stage focus minutes"}},
 	{Name: "portal link", Group: groupStage, Summary: "print a link that opens the portal in a browser",
-		Usage: "portal link",
+		Usage: "portal link [--open]",
 		Details: `Every user gets a link. It opens the portal at the tenant you work in (--tenant or
-OFFICE_TENANT), or at its start page with --tenant "". The link works once and expires after a
-few minutes. The portal then keeps you signed in for one hour in a cookie that scripts cannot
+OFFICE_TENANT), or at its start page with --tenant "". With --open the command also opens the
+link in your default browser. The link works once and expires after a few minutes. The portal then keeps you signed in for one hour in a cookie that scripts cannot
 read. It shows what your key may see: your tenants, the members of a tenant to its tenant
 admins, and the users and keys, tenants and system admins to system admins, who also register
 and revoke keys there. Every page asks the hub with your rights.`,
-		Examples: []string{"office portal link", `office portal link --tenant ""   # the start page`}},
+		Examples: []string{"office portal link", "office portal link --open", `office portal link --tenant ""   # the start page`}},
 	{Name: "stage link", Group: groupStage, Summary: "create a read-only link to the stage of a session",
 		Usage: "stage link",
 		Details: `Prints https://<hub>/stage/<session>?token=... for one session. The link is read only and
