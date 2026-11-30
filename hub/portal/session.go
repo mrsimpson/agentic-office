@@ -150,6 +150,10 @@ type recordView struct {
 	Time   string
 	Text   template.HTML
 	Tags   []string // only notes have tags
+	// Only decisions have the rest: the optional sections of an Architecture Decision Record.
+	Title                    string
+	Context, Consequences    template.HTML
+	Supersedes, SupersededBy []uint32
 }
 
 type taskView struct {
@@ -238,7 +242,9 @@ func (h *Handler) sessionPage(w http.ResponseWriter, r *http.Request, c *backend
 	}
 	for _, d := range decisions {
 		v.Decisions = append(v.Decisions, recordView{Id: d.GetId(), Author: d.GetAuthorParticipantId(),
-			Time: d.GetTime().AsTime().UTC().Format(timeLayout), Text: markdownHTML(d.GetText())})
+			Time: d.GetTime().AsTime().UTC().Format(timeLayout), Text: markdownHTML(d.GetText()),
+			Title: d.GetTitle(), Context: markdownHTML(d.GetContext()), Consequences: markdownHTML(d.GetConsequences()),
+			Supersedes: d.GetSupersedes(), SupersededBy: d.GetSupersededBy()})
 	}
 	notes, err := listAll(func(after uint32) ([]*notev1.Note, error) {
 		res, err := notev1connect.NewNoteServiceClient(cc).ListNotes(ctx, &notev1.ListNotesRequest{AfterId: after, SessionId: sid, Limit: 100})

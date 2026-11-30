@@ -591,12 +591,13 @@ func (c *hubClient) ListFiles(ctx context.Context, dir string) ([]*archivev1.Fil
 }
 
 // RecordDecision records a decision. The author is the caller. sessionID may be empty.
-func (c *hubClient) RecordDecision(ctx context.Context, text, sessionID string) (*decisionv1.RecordDecisionResponse, error) {
+func (c *hubClient) RecordDecision(ctx context.Context, text, sessionID string, d coreapi.DecisionSections) (*decisionv1.RecordDecisionResponse, error) {
 	pid, err := c.ParticipantID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	req := &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(), Text: text, AuthorParticipantId: pid, SessionId: sessionID}
+	req := &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(), Text: text, AuthorParticipantId: pid, SessionId: sessionID,
+		Title: d.Title, Context: d.Context, Consequences: d.Consequences, Supersedes: d.Supersedes}
 	var res *decisionv1.RecordDecisionResponse
 	err = retry(ctx, func() (err error) {
 		res, err = c.decision.RecordDecision(ctx, req)
@@ -653,12 +654,13 @@ func (c *hubClient) GetMinutes(ctx context.Context, sessionID string) (*minutesv
 }
 
 // ChangeDecision changes a staged decision before the release of its session. The author is the caller.
-func (c *hubClient) ChangeDecision(ctx context.Context, id uint32, sessionID, text string) (*decisionv1.ChangeDecisionResponse, error) {
+func (c *hubClient) ChangeDecision(ctx context.Context, id uint32, sessionID, text string, d coreapi.DecisionSections) (*decisionv1.ChangeDecisionResponse, error) {
 	pid, err := c.ParticipantID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	req := &decisionv1.ChangeDecisionRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: sessionID, Text: text, AuthorParticipantId: pid}
+	req := &decisionv1.ChangeDecisionRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: sessionID, Text: text, AuthorParticipantId: pid,
+		Title: d.Title, Context: d.Context, Consequences: d.Consequences, Supersedes: d.Supersedes}
 	var res *decisionv1.ChangeDecisionResponse
 	err = retry(ctx, func() (err error) {
 		res, err = c.decision.ChangeDecision(ctx, req)

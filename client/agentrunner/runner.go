@@ -28,8 +28,12 @@ import (
 type Options struct {
 	// Config is the configuration of the agent (its key, the hub, the runtime directory).
 	Config coreapi.Config
-	// Session is the session to take part in.
+	// Session is the session to take part in. Empty with a Task: the run has no session.
 	Session string
+	// Task is the one task of a run without a session (dec-agent-task-mode). With a Task the
+	// runner joins no session, follows no log and uses no wake strategy; it sends one prompt and
+	// stops after the turn. Session and Task exclude each other.
+	Task string
 	// Role is the role of the agent in the meeting, in plain words. It may be empty.
 	Role string
 	// Harness is the command of the agent harness and its arguments, for example
@@ -62,14 +66,19 @@ type Options struct {
 	NewReplicator control.New
 }
 
-// Run keeps the agent in the session until the session ends, the agent leaves, the harness
+// Run keeps the agent in the session, or with a Task runs the task once, until the session ends, the agent leaves, the harness
 // stops or ctx ends. It stops the harness before it returns. The end of ctx is no error.
 func Run(ctx context.Context, o Options) error {
-	if o.Session == "" {
-		return errors.New("no session")
-	}
 	if len(o.Harness) == 0 {
 		return errors.New("no harness command")
+	}
+	switch {
+	case o.Task != "" && o.Session != "":
+		return errors.New("a task and a session exclude each other")
+	case o.Task != "":
+		return runTask(ctx, o)
+	case o.Session == "":
+		return errors.New("no session")
 	}
 	if o.Stderr == nil {
 		o.Stderr = os.Stderr
@@ -113,7 +122,7 @@ func Run(ctx context.Context, o Options) error {
 	officeEnv := []acp.EnvVariable{absEnv(coreapi.EnvHub, cfg.Hub), absEnv(coreapi.EnvCACert, cfg.CACert),
 		absEnv(coreapi.EnvRuntimeDir, cfg.RuntimeDir), absEnv(coreapi.EnvTenant, cfg.Tenant)}
 	if cfg.TeamAgent != "" {
-		tokenFile, err := keepTokenFile(ctx, cancel, m, cfg, o.TokenCheck, logf)
+		tokenFile, err := keepTokenFile(ctx, cancel, m.client, cfg, tokenFileName(m.joined.SessionID), o.TokenCheck, logf)
 		if err != nil {
 			return err
 		}
@@ -240,7 +249,7 @@ func absConfig(cfg coreapi.Config) (coreapi.Config, error) {
 // the harness has the token of the agent and not the key of the agent launcher (dec-team-agents).
 // When the hub refuses a new token for good (the team agent was removed, the agent launcher left
 // the tenant or lost the key), keepTokenFile cancels ctx with this reason and the run ends.
-func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, m *meeting, cfg coreapi.Config, every time.Duration, logf func(string, ...any)) (string, error) {
+func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, c coreapi.Client, cfg coreapi.Config, name string, every time.Duration, logf func(string, ...any)) (string, error) {
 	if every <= 0 {
 		every = 20 * time.Second
 	}
@@ -248,8 +257,8 @@ func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, m *meeti
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	file := filepath.Join(dir, cfg.TeamAgent+"-"+tokenFileName(m.joined.SessionID)+".json")
-	if err := m.client.WriteTokenFile(ctx, file); err != nil {
+	file := filepath.Join(dir, cfg.TeamAgent+"-"+name+".json")
+	if err := c.WriteTokenFile(ctx, file); err != nil {
 		return "", err
 	}
 	go func() {
@@ -261,7 +270,7 @@ func keepTokenFile(ctx context.Context, cancel context.CancelCauseFunc, m *meeti
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				err := m.client.WriteTokenFile(ctx, file)
+				err := c.WriteTokenFile(ctx, file)
 				if err == nil || ctx.Err() != nil {
 					continue
 				}

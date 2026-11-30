@@ -697,20 +697,31 @@ name and a fresh access token of your key, but only for the hub of this connecti
 
 	// Decisions, notes, minutes and tasks.
 	{Name: "decision record", Group: groupRecords, Summary: "record a decision",
-		Usage: "decision record <text> | --file F [--session S]",
-		Details: `The decision gets the author and kind from your key. It is linked to a session only with an
+		Usage: "decision record <text> | --file F [--title T] [--context C | --context-file F] [--consequences C | --consequences-file F] [--supersedes ID[,ID...]] [--session S]",
+		Details: `<text> is the decision itself: one clear sentence. The other parts of an Architecture Decision
+Record (after Michael Nygard) are optional: --title is a short name on one line (up to 120
+characters), --context is the reason (Markdown, up to 10000 characters), --consequences is what
+follows (Markdown, up to 10000 characters), and --supersedes names the earlier, released decisions
+that this one replaces (up to 20 IDs; repeat the flag or separate the IDs by commas). Use
+--context-file and --consequences-file (- for stdin) for long texts. There is no status: every
+recorded decision counts as accepted, and a decision is superseded when a later one lists it.
+The decision gets the author and kind from your key. It is linked to a session only with an
 explicit --session, and only a participant of the session may name it. A decision of a session
 that is not released waits in the staging area of the session until the release; until then every
 participant may change or remove it (decision change, decision remove). Never put a sentence that
 is off the record into a record; the hub does not check this. --json prints {"decision": ...,
 "duplicate": ...}.`,
-		Examples: []string{`office decision record "We ship on Friday."`, "office decision record --session weekly --file decision.md"}},
+		Examples: []string{`office decision record "We ship on Friday."`, "office decision record --session weekly --file decision.md",
+			`office decision record --title "Release day" --context "Monday releases collided with the audit." --consequences "Hotfixes wait until Friday." --supersedes 7 "We ship on Friday."`}},
 	{Name: "decision list", Group: groupRecords, Summary: "list recorded decisions",
 		Usage: "decision list [--after N] [--limit N] [--session S]",
 		Details: `Oldest first, after the record ID N, at most --limit records (default 100, at most 1000). To
 read the next page, pass the ID of the last record. A staged record shows "(staged)" to the
 participants of its session and to tenant admins; everyone else sees only its ID and that it waits
-for the release of its session (in --json: "stub": true). --json prints {"decisions": [...]}.`,
+for the release of its session (in --json: "stub": true). A line shows the title before the text,
+"[replaces #3]" for the decisions that it supersedes and "[replaced by #9]" for the later
+decisions that supersede it ("supersededBy" in --json; the hub derives it and never stores it).
+--json prints {"decisions": [...]}, with title, context, consequences and supersedes if set.`,
 		Examples: []string{"office decision list --after 10 --limit 20"}},
 	{Name: "note add", Group: groupRecords, Summary: "add a note",
 		Usage: "note add <text> | --file F [--tag T]... [--session S]",
@@ -734,9 +745,11 @@ read its minutes. --json prints {"minutes": ...}.`,
 		Details:  "Paging as for \"decision list\". --json prints {\"minutes\": [...]}.",
 		Examples: []string{"office minutes list"}},
 	{Name: "decision change", Group: groupRecords, Summary: "change a staged decision before the release",
-		Usage: "decision change <id> <text> | --file F --session S",
+		Usage: "decision change <id> <text> | --file F [--title T] [--context C | --context-file F] [--consequences C | --consequences-file F] [--supersedes ID[,ID...]] --session S",
 		Details: `Replaces the text of a decision that waits for the release of its session. --session must
-name that session, and only a participant of it may change it; you become the author. A released
+name that session, and only a participant of it may change it; you become the author. The title,
+context, consequences and supersedes are replaced too, with the flags of "decision record": a part
+that you leave out becomes empty, so give all parts again. A released
 decision never changes: record a new one that refers to it. --json prints {"decision": ...,
 "duplicate": ...}.`,
 		Examples: []string{`office decision change 4 --session weekly "We ship on Monday."`}},
@@ -901,8 +914,8 @@ the output is {"hasTheme": false}.`,
 		Details: `Only a tenant admin of the tenant may call it. The pages show the base look after a reload. A
 tenant without a theme is not an error.`,
 		Examples: []string{"office tenant-theme remove --tenant acme"}},
-	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed",
-		Usage: "agent run --session S [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [wake flags] [--token-check D] -- <harness command>",
+	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed, or run it once with a task",
+		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--token-check D] -- <harness command>",
 		Details: `Claude Code, opencode and Kiro work in turns: they finish a turn and wait. The runner starts the
 harness (the program after "--") as an Agent Client Protocol (ACP) agent, hands it the office
 tools of this meeting, tells it its role and wakes it. It joins the session with this key
@@ -968,12 +981,27 @@ that you named; without --confirm it asks, and without a terminal it stops. Give
 no --role-file with --team-agent. The tools of the definition are allowed in addition to the rule
 that --allow or the default gives.
 
+One task without a meeting: with --task TEXT or --task-file FILE in place of --session, the runner
+runs the agent once, for example from a human, a cron job or CI. It joins no session, starts no
+replicator, follows no log and uses no wake strategy. It starts the harness, hands it the office
+tools without a session and the skills, sends one prompt with the role and the task, waits for the
+end of the turn, and stops the harness and its process group. It exits with 0 when the turn
+ended well, and otherwise with 1: the harness failed or stopped, or the run was interrupted. It
+does not start a failed harness again; start the run again instead. --task and --session exclude
+each other, and --wake and --decide-* are refused with a task: they mean nothing without a
+session. A configuration file may keep them; a task run leaves them out. --allow, --cwd,
+--role, --role-file, --team-agent, --confirm and --token-check work as for a meeting. A tool that
+needs a session takes it as an argument ("session"); the tools for documents, tasks, notes and
+records need none. The agent cannot ask anyone during the task.
+
 Harness commands: opencode acp; kiro-cli acp; npx -y @agentclientprotocol/claude-agent-acp (the
 ACP adapter of Claude Code; needs Node.js). Log in with the harness itself first: the runner does
 not authenticate a harness.`,
 		Examples: []string{`office agent run --session weekly --role "You keep the minutes." -- opencode acp`,
 			`office agent run --session weekly --team-agent minutes --tenant acme -- opencode acp`,
-			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp"}},
+			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp",
+			`office agent run --team-agent curator --confirm 3f9a1c0b2d4e --task "Ingest the queue" -- opencode acp`,
+			"office agent run --role-file curator.md --task-file task.md -- opencode acp"}},
 
 	// Other.
 	{Name: "replicator run", Group: groupInternal, Summary: "run the log replicator (started by meeting join)",

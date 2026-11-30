@@ -61,7 +61,13 @@ from the meeting out of them.
   no other type fits. Give it `tags`, and use the tags that similar notes and pages already use.
   The hub stores it as `notes/NNNNNN.md`, with its author, time, session and tags in the front
   matter.
-- **Decision** (`decision_record`): only what the humans actually decided, in one clear sentence.
+- **Decision** (`decision_record`): only what the humans actually decided. Put the decision in
+  `text`, in one clear sentence. Put the reason in `context` and the effects in `consequences`
+  (Markdown, both optional), and a short name in `title` (one line, optional). To replace an
+  earlier decision, give its ID in `supersedes`; never change a released decision. A decision has
+  no status: every recorded decision counts as accepted, and `decision_list` shows `supersededBy`
+  for a decision that a later one replaces. Only a released decision can be replaced. Record only
+  what the humans said; do not invent a reason or a consequence.
 - **Minutes** (`minutes_update`): only if your role asks for it. Every member reads the minutes
   once a human released them, but only the participants read the meeting. When a sentence goes off the record, take it out of
   the minutes at once.

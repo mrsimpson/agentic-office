@@ -384,6 +384,15 @@ author and whether the author is a human or an agent. Commands are idempotent
 who follows it learns of a record that is released after newer ones from the archive changes
 (`if-artifact-changes`).
 
+A decision has the sections of an Architecture Decision Record after Michael Nygard. Its text is the
+decision itself, in one sentence. A title, a context (the reason), consequences and the earlier
+decisions that it replaces are optional additions; a decision without them stays valid and readers
+that do not know them ignore them. The hub stores no status: every recorded decision counts as
+accepted, and a released decision never changes. That a decision is superseded follows from a later
+decision that replaces it; the hub works this out when it answers and never stores it. A decision
+may replace only a released decision that is older than itself, and the hub refuses any other
+reference. The records check holds the rules of the fields once, for the records part and for a push.
+
 ```arc42
 :::interface
 id: if-decision-api
@@ -1617,6 +1626,13 @@ session and one agent, it:
 - reports what the agent is doing, so the stage can show it (`if-session-activity`): working
   and the short name of the tool it calls, waiting, or that its reply reached nobody;
 - after the session ends, sends a last prompt and stops the harness.
+
+The runner has a second mode for an agent that works outside a meeting, for example a curator of
+the wiki (`dec-agent-task-mode`). The user gives one task and no session. The runner then joins no
+session, runs no replicator, follows no log and uses no wake strategy. It gets the token as above,
+hands the harness the skills, opens one ACP session with the office tools without a session,
+sends one prompt with the role and the task, and stops the harness after the end of the turn. It
+does not restart the harness. A failed turn or a harness that stops is an error of the run.
 
 The runner never speaks for the agent and judges nothing itself: the agent decides whether it is
 addressed and acts through the office tools. Whatever the harness writes as a reply is only
