@@ -1588,9 +1588,9 @@ addresses: qg-usability
 it, and a team needs an agreed shape for what they write: how big a note is, how notes relate, and
 who may change what. A method that agents already know saves long instructions, because a role can
 name it. The methods compared were the Zettelkasten method (Niklas Luhmann), Evergreen notes (Andy
-Matuschak), Maps of Content (Nick Milo, Linking Your Thinking), the LLM wiki pattern, Building a
+Matuschak), Maps of Content (Nick Milo, Linking Your Thinking), the LLM wiki pattern (Andrej Karpathy), Building a
 Second Brain with PARA (Tiago Forte) and Diátaxis. **Decision:** The wiki combines four of them.
-The LLM wiki pattern gives the operations ingest, query and lint (`concept-wiki`). Evergreen notes
+The LLM wiki pattern (Andrej Karpathy) gives the operations ingest, query and lint (`concept-wiki`). Evergreen notes
 give the shape of a page: one idea, a title that states the claim, own words, and links that say
 why they exist. Maps of Content give the structure: every page belongs to at least one map, and a
 map lists broader and narrower pages. Progressive summarization (Tiago Forte) gives the curator a

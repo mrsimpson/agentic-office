@@ -493,10 +493,10 @@ func TestAgentTemplatesNameTheirSemanticAnchors(t *testing.T) {
 		"archivist": {
 			"Map of Content", "Nick Milo",
 			"Evergreen notes", "Andy Matuschak",
-			"LLM Wiki",
+			"LLM Wiki", "Andrej Karpathy",
 		},
 		"curator": {
-			"LLM Wiki",
+			"LLM Wiki", "Andrej Karpathy",
 			"Sönke Ahrens", "literature notes",
 			"Evergreen notes", "Andy Matuschak",
 			"W3C PROV-O",
