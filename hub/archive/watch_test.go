@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,10 +20,30 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/archive/watch"
 )
 
+// testLogf returns a log function for an archive of a test. The archive tells its followers
+// about a commit in the background, also after the test has ended and its directory is gone; a
+// log line of that moment is dropped, because t.Logf panics after the end of the test.
+func testLogf(t *testing.T) func(format string, args ...any) {
+	var mu sync.Mutex
+	done := false
+	t.Cleanup(func() {
+		mu.Lock()
+		defer mu.Unlock()
+		done = true
+	})
+	return func(format string, args ...any) {
+		mu.Lock()
+		defer mu.Unlock()
+		if !done {
+			t.Logf(format, args...)
+		}
+	}
+}
+
 func newWatchFixture(t *testing.T) (watch.Watcher, storage.Archive) {
 	t.Helper()
 	ctx := context.Background()
-	r, err := archive.OpenRepos(ctx, t.TempDir(), archive.Options{Logf: t.Logf})
+	r, err := archive.OpenRepos(ctx, t.TempDir(), archive.Options{Logf: testLogf(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
