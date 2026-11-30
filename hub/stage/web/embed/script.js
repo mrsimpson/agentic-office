@@ -80,6 +80,33 @@
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     });
   }
+  // A guest gets the command that joins with the client: one line to copy, new on request.
+  var client = document.getElementById("client");
+  if (client) {
+    var command = document.getElementById("client-command");
+    var clientError = document.getElementById("client-error");
+    var fresh = document.getElementById("client-new");
+    var copy = document.getElementById("client-copy");
+    fresh.addEventListener("click", function () {
+      fresh.disabled = true;
+      fetch(client.getAttribute("data-client"), { method: "POST", credentials: "same-origin", headers: { "X-Office-Stage": "1" } })
+        .then(function (r) { return r.text().then(function (t) { if (!r.ok) { throw new Error(t || "No command (" + r.status + ")."); } return t; }); })
+        .then(function (t) {
+          command.textContent = t.trim(); command.hidden = false; copy.hidden = false;
+          clientError.hidden = true; fresh.textContent = "New command";
+        })
+        .catch(function (e) {
+          clientError.textContent = e && e.message && e.name !== "TypeError" ? e.message : "No command. Check the connection and try again.";
+          clientError.hidden = false;
+        })
+        .then(function () { fresh.disabled = false; });
+    });
+    copy.addEventListener("click", function () {
+      if (navigator.clipboard) { navigator.clipboard.writeText(command.textContent); }
+      var range = document.createRange(); range.selectNodeContents(command);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    });
+  }
   var es = new EventSource(main.getAttribute("data-events"));
   ["status", "origin", "participants", "artifactlog", "needs", "bots", "lastline"].forEach(function (name) {
     es.addEventListener(name, function (e) { document.getElementById(name).innerHTML = e.data; });

@@ -21,6 +21,19 @@
 //     token. It sends the remark as a text utterance with the token of the page: for a member
 //     through the session commands (TypedRemark), for a guest through the guest commands. The hub
 //     checks the rights as for any caller, so a member who is not in the session gets a refusal.
+//   - The guest page (dec-guest-access, guest.go): the stage answers the address of an invitation
+//     link, /guest/<session>?code=…. The first opening shows a form for the name and does not use
+//     the code. The form swaps the code at Identity for a guest token, which the stage keeps in an
+//     HttpOnly cookie (web.GuestCookieName), and leads to the waiting room. The waiting room reads
+//     the wait stream (/wait, server-sent events "state"): while it is open, the stage holds
+//     WaitForAdmission of the guest commands open, so the guest is in the waiting room. After the
+//     admission the page goes to /enter, which asks the guest commands for a stage link and
+//     redirects to the stage. The stage of a guest shows, next to the message box, a button for
+//     the one command that joins with the client: POST /client-code makes a client code with the
+//     guest commands and answers "office meeting join '<link>' --mic". The post must carry the
+//     header web.StageHeader, which another site cannot send. A guest who types joins in the
+//     browser with the first message, without a microphone; a guest who is in the session already
+//     gets that join back.
 //   - Guests (dec-guest-access): the stage link of a guest comes from the guest commands. The page
 //     of a guest shows the content of an artifact only when it comes from the staging area of the
 //     session; every other artifact, focused or opened for the own focus, is a placeholder with its

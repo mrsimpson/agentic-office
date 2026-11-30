@@ -22,6 +22,9 @@
 // changes an artifact, sets the focus, corrects an utterance, or ends, releases, trims or deletes a
 // session. A guest reads the session on the stage (CreateStageLink).
 //
+// The token of the stage link of a guest (CreateStageLink) calls Join and SubmitUtterance with typed
+// text only: a guest who types in the browser joins there, without a microphone.
+//
 // The meeting session checks the guest in every call. Error codes: a missing or wrong field is
 // invalid_argument; a session that is not the session of the token, a guest who is not admitted
 // yet, who was sent away or who was removed, are permission_denied; every call after the end of
@@ -59,11 +62,17 @@ service GuestCommandsService {
   // MarkOffTheRecord marks an own utterance off the record (dec-off-the-record), while the
   // session runs.
   rpc MarkOffTheRecord(MarkOffTheRecordRequest) returns (MarkOffTheRecordResponse);
-  // CreateStageLink returns a link to the stage of the session for the guest, who must be in the
-  // session. The link holds a code that works once and expires after a few minutes
+  // CreateStageLink returns a link to the stage of the session for the guest, who must be
+  // admitted. The link holds a code that works once and expires after a few minutes
   // (IdentityService.ExchangeStageLink). The page shows the session and has a message box that
   // sends typed remarks as the guest.
   rpc CreateStageLink(CreateStageLinkRequest) returns (CreateStageLinkResponse);
+  // CreateClientCode returns a link with a client code for the admitted guest. The guest gives it
+  // to the client: "office meeting join <url>". The client swaps the code for a token of the same
+  // guest in the same session (IdentityService.ExchangeClientCode), so there is no second
+  // invitation and no second admission. The code works once and expires after a few minutes; a
+  // new call gives a new one. A stage link cannot call it.
+  rpc CreateClientCode(CreateClientCodeRequest) returns (CreateClientCodeResponse);
 }
 
 // Result is the result of a guest command that writes: the ID of its event in the log.
@@ -185,6 +194,17 @@ message MarkOffTheRecordResponse {
 
 message CreateStageLinkRequest {
   string session_id = 1;
+}
+
+message CreateClientCodeRequest {
+  string session_id = 1;
+}
+
+message CreateClientCodeResponse {
+  // url has the form <server>/guest/<session_id>?client=<code>.
+  string url = 1;
+  // expires_at is when the code expires.
+  google.protobuf.Timestamp expires_at = 2;
 }
 
 message CreateStageLinkResponse {

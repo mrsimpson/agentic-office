@@ -364,8 +364,9 @@ func main() {
 		// A page of the stage with an identity sends a typed remark (dec-stage-input); a guest
 		// token opens the guest commands and nothing else (dec-guest-access).
 		MemberStageProcedures: []string{sessioncommandsv1connect.SessionCommandsServiceSubmitUtteranceProcedure},
-		GuestStageProcedures:  []string{guestcommandsv1connect.GuestCommandsServiceSubmitUtteranceProcedure},
-		GuestServices:         []string{guestcommandsv1connect.GuestCommandsServiceName}})
+		GuestStageProcedures: []string{guestcommandsv1connect.GuestCommandsServiceSubmitUtteranceProcedure,
+			guestcommandsv1connect.GuestCommandsServiceJoinProcedure},
+		GuestServices: []string{guestcommandsv1connect.GuestCommandsServiceName}})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -443,7 +444,7 @@ func main() {
 	// The portal asks the interfaces in-process, with the token of the user (dec-web-portal).
 	mux.Handle(portalweb.PathPrefix, portal.New(portal.Options{Hub: connectinprocess.New(cs), Themes: themes}))
 	// The stage subscribes in-process through the token check, with the token of the link.
-	mux.Handle(web.PathPrefix, stage.New(stage.Options{
+	stageHandler := stage.New(stage.Options{
 		Hub:    connectinprocess.New(cs),
 		Themes: themes,
 		StageSession: func(token string) (stage.StageLink, error) {
@@ -461,7 +462,10 @@ func main() {
 				DisplayName: c.DisplayName, Guest: c.GuestSessionID != "", Slides: rt.slides, Artifacts: rt.archiveRead,
 				Staging: rt.stagingWatcher}, nil
 		},
-	}))
+	})
+	mux.Handle(web.PathPrefix, stageHandler)
+	// The stage also answers the invitation links of guests (dec-guest-access).
+	mux.Handle(web.GuestPrefix, stageHandler)
 
 	p := new(http.Protocols)
 	p.SetHTTP1(true)

@@ -22,6 +22,9 @@
 // changes an artifact, sets the focus, corrects an utterance, or ends, releases, trims or deletes a
 // session. A guest reads the session on the stage (CreateStageLink).
 //
+// The token of the stage link of a guest (CreateStageLink) calls Join and SubmitUtterance with typed
+// text only: a guest who types in the browser joins there, without a microphone.
+//
 // The meeting session checks the guest in every call. Error codes: a missing or wrong field is
 // invalid_argument; a session that is not the session of the token, a guest who is not admitted
 // yet, who was sent away or who was removed, are permission_denied; every call after the end of
@@ -82,6 +85,9 @@ const (
 	// GuestCommandsServiceCreateStageLinkProcedure is the procedure name of the GuestCommandsService's
 	// CreateStageLink RPC.
 	GuestCommandsServiceCreateStageLinkProcedure = "/office.guestcommands.v1.GuestCommandsService/CreateStageLink"
+	// GuestCommandsServiceCreateClientCodeProcedure is the procedure name of the GuestCommandsService's
+	// CreateClientCode RPC.
+	GuestCommandsServiceCreateClientCodeProcedure = "/office.guestcommands.v1.GuestCommandsService/CreateClientCode"
 )
 
 var (
@@ -155,6 +161,13 @@ var (
 			Procedure:  GuestCommandsServiceCreateStageLinkProcedure,
 		}
 	})
+	guestCommandsServiceCreateClientCodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     guestapi.File_office_guestcommands_v1_guest_proto.Services().ByName("GuestCommandsService").Methods().ByName("CreateClientCode"),
+			Procedure:  GuestCommandsServiceCreateClientCodeProcedure,
+		}
+	})
 )
 
 // GuestCommandsServiceClient is a client for the office.guestcommands.v1.GuestCommandsService
@@ -181,11 +194,17 @@ type GuestCommandsServiceClient interface {
 	// MarkOffTheRecord marks an own utterance off the record (dec-off-the-record), while the
 	// session runs.
 	MarkOffTheRecord(context.Context, *guestapi.MarkOffTheRecordRequest) (*guestapi.MarkOffTheRecordResponse, error)
-	// CreateStageLink returns a link to the stage of the session for the guest, who must be in the
-	// session. The link holds a code that works once and expires after a few minutes
+	// CreateStageLink returns a link to the stage of the session for the guest, who must be
+	// admitted. The link holds a code that works once and expires after a few minutes
 	// (IdentityService.ExchangeStageLink). The page shows the session and has a message box that
 	// sends typed remarks as the guest.
 	CreateStageLink(context.Context, *guestapi.CreateStageLinkRequest) (*guestapi.CreateStageLinkResponse, error)
+	// CreateClientCode returns a link with a client code for the admitted guest. The guest gives it
+	// to the client: "office meeting join <url>". The client swaps the code for a token of the same
+	// guest in the same session (IdentityService.ExchangeClientCode), so there is no second
+	// invitation and no second admission. The code works once and expires after a few minutes; a
+	// new call gives a new one. A stage link cannot call it.
+	CreateClientCode(context.Context, *guestapi.CreateClientCodeRequest) (*guestapi.CreateClientCodeResponse, error)
 }
 
 // NewGuestCommandsServiceClient constructs a client for the
@@ -240,11 +259,17 @@ type GuestCommandsServiceHandler interface {
 	// MarkOffTheRecord marks an own utterance off the record (dec-off-the-record), while the
 	// session runs.
 	MarkOffTheRecord(context.Context, *guestapi.MarkOffTheRecordRequest) (*guestapi.MarkOffTheRecordResponse, error)
-	// CreateStageLink returns a link to the stage of the session for the guest, who must be in the
-	// session. The link holds a code that works once and expires after a few minutes
+	// CreateStageLink returns a link to the stage of the session for the guest, who must be
+	// admitted. The link holds a code that works once and expires after a few minutes
 	// (IdentityService.ExchangeStageLink). The page shows the session and has a message box that
 	// sends typed remarks as the guest.
 	CreateStageLink(context.Context, *guestapi.CreateStageLinkRequest) (*guestapi.CreateStageLinkResponse, error)
+	// CreateClientCode returns a link with a client code for the admitted guest. The guest gives it
+	// to the client: "office meeting join <url>". The client swaps the code for a token of the same
+	// guest in the same session (IdentityService.ExchangeClientCode), so there is no second
+	// invitation and no second admission. The code works once and expires after a few minutes; a
+	// new call gives a new one. A stage link cannot call it.
+	CreateClientCode(context.Context, *guestapi.CreateClientCodeRequest) (*guestapi.CreateClientCodeResponse, error)
 }
 
 // RegisterGuestCommandsServiceHandler registers svc as the
@@ -262,6 +287,7 @@ func RegisterGuestCommandsServiceHandler(server *connect.Server, svc GuestComman
 		connect.Method{Spec: guestCommandsServiceRaiseHandSpec(), Handler: adapter.raiseHand},
 		connect.Method{Spec: guestCommandsServiceMarkOffTheRecordSpec(), Handler: adapter.markOffTheRecord},
 		connect.Method{Spec: guestCommandsServiceCreateStageLinkSpec(), Handler: adapter.createStageLink},
+		connect.Method{Spec: guestCommandsServiceCreateClientCodeSpec(), Handler: adapter.createClientCode},
 	)
 }
 
@@ -322,6 +348,10 @@ func (UnimplementedGuestCommandsServiceHandler) MarkOffTheRecord(context.Context
 
 func (UnimplementedGuestCommandsServiceHandler) CreateStageLink(context.Context, *guestapi.CreateStageLinkRequest) (*guestapi.CreateStageLinkResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "office.guestcommands.v1.GuestCommandsService.CreateStageLink is not implemented")
+}
+
+func (UnimplementedGuestCommandsServiceHandler) CreateClientCode(context.Context, *guestapi.CreateClientCodeRequest) (*guestapi.CreateClientCodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "office.guestcommands.v1.GuestCommandsService.CreateClientCode is not implemented")
 }
 
 type guestCommandsServiceClient struct {
@@ -403,6 +433,14 @@ func (c *guestCommandsServiceClient) MarkOffTheRecord(ctx context.Context, req *
 func (c *guestCommandsServiceClient) CreateStageLink(ctx context.Context, req *guestapi.CreateStageLinkRequest) (*guestapi.CreateStageLinkResponse, error) {
 	var res guestapi.CreateStageLinkResponse
 	if err := c.client.CallUnary(ctx, guestCommandsServiceCreateStageLinkSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *guestCommandsServiceClient) CreateClientCode(ctx context.Context, req *guestapi.CreateClientCodeRequest) (*guestapi.CreateClientCodeResponse, error) {
+	var res guestapi.CreateClientCodeResponse
+	if err := c.client.CallUnary(ctx, guestCommandsServiceCreateClientCodeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -520,6 +558,18 @@ func (h guestCommandsServiceHandler) createStageLink(ctx context.Context, _ conn
 		return err
 	}
 	res, err := h.svc.CreateStageLink(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h guestCommandsServiceHandler) createClientCode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req guestapi.CreateClientCodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateClientCode(ctx, &req)
 	if err != nil {
 		return err
 	}

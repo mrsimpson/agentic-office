@@ -5,7 +5,7 @@
 // bound to its key. A system admin registers users and keys with the user API (if-user-api).
 //
 // Every call to the office hub, except GetChallenge, ExchangeChallenge and the swaps of the code
-// of a link (ExchangePortalLink, ExchangeStageLink, ExchangeInvitation), carries the token in
+// of a link (ExchangePortalLink, ExchangeStageLink, ExchangeInvitation, ExchangeClientCode), carries the token in
 // the header "Authorization: Bearer <token>". A call without a valid token fails with
 // unauthenticated; the client then authenticates again. A call that the token does not allow fails
 // with permission_denied.
@@ -39,6 +39,11 @@ service IdentityService {
   // allows the guest commands (guest.proto) and nothing else. The code works once. It needs no
   // token.
   rpc ExchangeInvitation(ExchangeInvitationRequest) returns (ExchangeInvitationResponse);
+  // ExchangeClientCode swaps a client code for a guest token (dec-guest-access). An admitted guest
+  // gets the code from the guest commands (CreateClientCode) on the page of the stage and gives it
+  // to the client. The token belongs to the same guest in the same session, so the guest needs no
+  // second invitation and no second admission. The code works once. It needs no token.
+  rpc ExchangeClientCode(ExchangeClientCodeRequest) returns (ExchangeClientCodeResponse);
   // CreatePortalLink creates a link that opens the portal (if-portal-web, dec-web-portal) for the
   // user who calls. The link holds a code that works once and expires after a few minutes. Every
   // user may call it; a stage link may not. It belongs to no tenant: tenant_id only names the page
@@ -162,6 +167,19 @@ message ExchangeInvitationRequest {
   // display_name is the name of the guest in the session: 1 to 64 characters without control
   // characters. The human members of the session see it before they admit the guest.
   string display_name = 2;
+}
+
+message ExchangeClientCodeRequest {
+  string code = 1;
+}
+
+// ExchangeClientCodeResponse has the fields of ExchangeInvitationResponse: the guest is the same.
+message ExchangeClientCodeResponse {
+  string access_token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  string participant_id = 3;
+  string display_name = 4;
+  string session_id = 5;
 }
 
 message ExchangeInvitationResponse {

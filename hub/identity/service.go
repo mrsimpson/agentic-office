@@ -37,8 +37,8 @@ type Options struct {
 	// and the token that the code of a link with an identity gives. Default 24 hours, so that it
 	// carries a meeting of several hours.
 	StageLinkTTL time.Duration
-	// PortalLinkTTL is how long the code of a portal link, and of a stage link with an identity,
-	// can be exchanged. Default 5 minutes.
+	// PortalLinkTTL is how long the code of a portal link, of a stage link with an identity and a
+	// client code of a guest can be exchanged. Default 5 minutes.
 	PortalLinkTTL time.Duration
 	// InvitationTTL is how long the code of an invitation can be exchanged, if its session does not
 	// end before. Default and maximum 24 hours (dec-guest-access).
@@ -93,6 +93,14 @@ const (
 // names a member by keyID, or a guest by guestID and guestName.
 type stageCode struct {
 	keyID              string
+	guestID, guestName string
+	session, tenant    string
+	expires            time.Time
+}
+
+// clientCode is a client code that has not been exchanged yet: it gives a token of a guest who is
+// admitted already.
+type clientCode struct {
 	guestID, guestName string
 	session, tenant    string
 	expires            time.Time
@@ -163,6 +171,7 @@ type Service struct {
 	portalLinks map[[32]byte]portalLink // by the hash of the code
 	stageCodes  map[[32]byte]stageCode  // by the hash of the code
 	invitations map[[32]byte]invitationCode
+	clientCodes map[[32]byte]clientCode
 	tokens      map[[32]byte]*token // by SHA-256 of the token
 	commands    map[string]command
 
@@ -203,7 +212,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	opts.PublicURL = strings.TrimSuffix(opts.PublicURL, "/")
 	s := &Service{opts: opts, st: newState(), files: map[string][]byte{}, keys: map[string]keyRef{},
 		challenges: map[string]challenge{}, portalLinks: map[[32]byte]portalLink{}, stageCodes: map[[32]byte]stageCode{},
-		invitations: map[[32]byte]invitationCode{}, tokens: map[[32]byte]*token{}, commands: map[string]command{},
+		invitations: map[[32]byte]invitationCode{}, clientCodes: map[[32]byte]clientCode{}, tokens: map[[32]byte]*token{}, commands: map[string]command{},
 		stageProcedures: map[string]bool{}, memberStageProcedures: map[string]bool{}, guestStageProcedures: map[string]bool{}}
 	for _, p := range opts.StageProcedures {
 		s.stageProcedures[p] = true
@@ -248,6 +257,7 @@ var publicProcedures = map[string]bool{
 	identityv1connect.IdentityServiceExchangePortalLinkProcedure: true,
 	identityv1connect.IdentityServiceExchangeStageLinkProcedure:  true,
 	identityv1connect.IdentityServiceExchangeInvitationProcedure: true,
+	identityv1connect.IdentityServiceExchangeClientCodeProcedure: true,
 }
 
 // guestProcedure reports whether a guest token may call the procedure: only the procedures of the
@@ -635,6 +645,48 @@ func (s *Service) ExchangeInvitation(_ context.Context, req *identityv1.Exchange
 	t.guestSession, t.guestID, t.guestName = l.session, id, name
 	return &identityv1.ExchangeInvitationResponse{AccessToken: tok, ExpiresAt: timestamppb.New(exp), ParticipantId: id,
 		DisplayName: name, SessionId: l.session}, nil
+}
+
+// ExchangeClientCode implements the RPC: a client code gives a token of the same guest in the same
+// session (dec-guest-access). The code works once.
+func (s *Service) ExchangeClientCode(_ context.Context, req *identityv1.ExchangeClientCodeRequest) (*identityv1.ExchangeClientCodeResponse, error) {
+	if req.GetCode() == "" {
+		return nil, invalid("code is required")
+	}
+	h := sha256.Sum256([]byte(req.GetCode()))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.clientCodes[h]
+	delete(s.clientCodes, h)
+	now := time.Now()
+	if tn := s.st.tenants[l.tenant]; !ok || !now.Before(l.expires) || tn == nil || !tn.active(now) {
+		return nil, unauthenticated("the client code is unknown, used or expired: make a new command on the page of the meeting")
+	}
+	tok, exp := s.newToken("ogt_", "", "", l.tenant, s.opts.GuestTokenTTL)
+	t := s.tokens[sha256.Sum256([]byte(tok))]
+	t.guestSession, t.guestID, t.guestName = l.session, l.guestID, l.guestName
+	return &identityv1.ExchangeClientCodeResponse{AccessToken: tok, ExpiresAt: timestamppb.New(exp), ParticipantId: l.guestID,
+		DisplayName: l.guestName, SessionId: l.session}, nil
+}
+
+// ClientCode implements invitation.Issuer.
+func (i issuer) ClientCode(sessionID, guestID, displayName string) (invitation.Link, error) {
+	if sessionID == "" || !strings.HasPrefix(guestID, invitation.GuestPrefix) {
+		return invitation.Link{}, invalid("session_id and the ID of a guest are required")
+	}
+	s := i.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	for h, l := range s.clientCodes {
+		if !now.Before(l.expires) {
+			delete(s.clientCodes, h)
+		}
+	}
+	code := newCode("occ_")
+	exp := now.Add(s.opts.PortalLinkTTL)
+	s.clientCodes[sha256.Sum256([]byte(code))] = clientCode{guestID: guestID, guestName: displayName, session: sessionID, tenant: i.tenant, expires: exp}
+	return invitation.Link{URL: s.opts.PublicURL + "/guest/" + url.PathEscape(sessionID) + "?" + invitation.ClientCodeParam + "=" + code, ExpiresAt: exp}, nil
 }
 
 // Invitations returns the guest invitation (if-guest-invitation) for the sessions of one tenant.

@@ -337,6 +337,14 @@ func (m guestMux) CreateStageLink(ctx context.Context, req *guestapi.CreateStage
 	return rt.sessions.Guests().CreateStageLink(ctx, req)
 }
 
+func (m guestMux) CreateClientCode(ctx context.Context, req *guestapi.CreateClientCodeRequest) (*guestapi.CreateClientCodeResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().CreateClientCode(ctx, req)
+}
+
 type importMux struct{ *runtimes }
 
 var _ sessionimportv1connect.SessionImportServiceHandler = importMux{}

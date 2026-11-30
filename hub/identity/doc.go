@@ -35,7 +35,10 @@
 //     passes only to the services in Options.GuestServices; the token of the stage link of a guest
 //     only to Options.StageProcedures and Options.GuestStageProcedures. Identity does not know
 //     whether the guest is admitted or the session runs: the meeting session checks that in every
-//     call and refuses every call of a guest after the end.
+//     call and refuses every call of a guest after the end. So a code that is opened after the end
+//     gives a token that opens nothing. For an admitted guest the meeting session also asks for a
+//     client code: ExchangeClientCode swaps it once, within a few minutes, for a token of the same
+//     guest in the same session, for the client of the guest.
 //   - Users, keys and memberships are YAML files in the hub repository (system/users and
 //     system/memberships, through if-archive-storage). Identity is the only writer. Every change
 //     and the loaded repository are checked against the rules of the user API (see user.proto);

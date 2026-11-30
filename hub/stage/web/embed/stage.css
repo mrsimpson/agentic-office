@@ -179,3 +179,10 @@ summary:focus-visible { outline: 2px solid var(--db-brand-origin-default); outli
 body.error main { padding: 2rem; }
 body.error h1 { color: var(--warn); }
 body.error p { font-size: 1.2rem; }
+
+.client { flex: none; display: flex; flex-direction: column; gap: 0.4rem; }
+.client-command { margin: 0; padding: 0.5rem 0.6rem; white-space: pre-wrap; word-break: break-all; font-size: 0.8rem; background: var(--bg); border: 1px solid var(--muted); border-radius: 0.4rem; user-select: all; }
+body.guest main { max-width: 34rem; margin: 3rem auto; padding: 0 1rem; display: flex; flex-direction: column; gap: 0.8rem; }
+.guest-form { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
+.guest-form input[type="text"] { width: 100%; box-sizing: border-box; padding: 0.5rem 0.6rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--muted); border-radius: 0.4rem; }
+.guest-wait #state { font-size: 1.1rem; }

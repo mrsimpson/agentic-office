@@ -537,8 +537,12 @@ func (g *Guests) run(ctx context.Context, sid string, c command, isJoin bool) (*
 func (g *Guests) Join(ctx context.Context, req *guestcommandsv1.JoinRequest) (*guestcommandsv1.JoinResponse, error) {
 	sid := req.GetSessionId()
 	var pid string
-	res, err := g.run(ctx, sid, command{commandID: req.GetCommandId(), types: []string{events.ParticipantJoined},
+	// A guest who types in the browser joins there: the token of the stage link may join.
+	res, err := g.run(ctx, sid, command{commandID: req.GetCommandId(), types: []string{events.ParticipantJoined}, stageInput: true,
 		build: func(_ *state, c Caller) (*sessionstreamv1.Event, error) {
+			if c.StageSessionID != "" && req.GetCaptured() {
+				return nil, connect.NewError(connect.CodePermissionDenied, "a page of the stage joins without a microphone")
+			}
 			e, _, _ := g.s.activity.guest(sid, c.ParticipantID)
 			pid = c.ParticipantID
 			return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_ParticipantJoined{ParticipantJoined: &sessionstreamv1.ParticipantJoined{
@@ -645,36 +649,53 @@ func (g *Guests) MarkOffTheRecord(ctx context.Context, req *guestcommandsv1.Mark
 	return &guestcommandsv1.MarkOffTheRecordResponse{Result: res}, nil
 }
 
-// CreateStageLink returns a stage link for the guest, who must be in the session.
-func (g *Guests) CreateStageLink(ctx context.Context, req *guestcommandsv1.CreateStageLinkRequest) (*guestcommandsv1.CreateStageLinkResponse, error) {
-	s, sid := g.s, req.GetSessionId()
+// admitted returns the admitted guest who makes a call with a guest token, for a link of the guest.
+func (g *Guests) admitted(ctx context.Context, sid string) (Caller, error) {
+	s := g.s
 	c, err := g.caller(ctx, sid)
 	if err != nil {
-		return nil, err
+		return Caller{}, err
 	}
 	if c.StageSessionID != "" {
-		return nil, connect.NewError(connect.CodePermissionDenied, "a stage link cannot create a stage link")
+		return Caller{}, connect.NewError(connect.CodePermissionDenied, "a stage link cannot create a link")
 	}
 	st, err := s.lock(sid)
 	if err != nil {
-		return nil, err
+		return Caller{}, err
 	}
 	defer st.mu.Unlock()
 	if err := s.checkGuest(sid, c, st); err != nil {
-		return nil, err
-	}
-	switch pt := st.participants[c.ParticipantID]; {
-	case pt == nil:
-		return nil, notFound("you have not joined this session")
-	case pt.left:
-		return nil, precondition("you have left the session")
+		return Caller{}, err
 	}
 	if s.inviter == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, "this hub invites no guests")
+		return Caller{}, connect.NewError(connect.CodeUnimplemented, "this hub invites no guests")
 	}
-	l, err := s.inviter.GuestStageLink(sid, c.ParticipantID, c.DisplayName)
+	return c, nil
+}
+
+// CreateStageLink returns a stage link for the admitted guest.
+func (g *Guests) CreateStageLink(ctx context.Context, req *guestcommandsv1.CreateStageLinkRequest) (*guestcommandsv1.CreateStageLinkResponse, error) {
+	c, err := g.admitted(ctx, req.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	l, err := g.s.inviter.GuestStageLink(req.GetSessionId(), c.ParticipantID, c.DisplayName)
 	if err != nil {
 		return nil, err
 	}
 	return &guestcommandsv1.CreateStageLinkResponse{Url: l.URL, ExpiresAt: timestamppb.New(l.ExpiresAt)}, nil
+}
+
+// CreateClientCode returns a link with a client code for the admitted guest: the client of the
+// guest swaps it for a token of the same guest (dec-guest-access).
+func (g *Guests) CreateClientCode(ctx context.Context, req *guestcommandsv1.CreateClientCodeRequest) (*guestcommandsv1.CreateClientCodeResponse, error) {
+	c, err := g.admitted(ctx, req.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	l, err := g.s.inviter.ClientCode(req.GetSessionId(), c.ParticipantID, c.DisplayName)
+	if err != nil {
+		return nil, err
+	}
+	return &guestcommandsv1.CreateClientCodeResponse{Url: l.URL, ExpiresAt: timestamppb.New(l.ExpiresAt)}, nil
 }

@@ -10,6 +10,19 @@
 //	GET /stage/<escaped session>/events                server-sent events for the page
 //	GET /stage/<escaped session>/artifact?path=<path>  the artifact region for one artifact of the
 //	                                                   session, for the own focus of a browser
+//	GET /guest/<escaped session>?code=<code>           the address of an invitation link: a form
+//	                                                   where the guest gives a name
+//	POST /guest/<escaped session>                      the form (fields code, name): swaps the code
+//	                                                   for a guest token in a cookie
+//	                                                   (GuestCookieName) and redirects to the page
+//	GET /guest/<escaped session>                       the waiting room of the guest
+//	GET /guest/<escaped session>/wait                  server-sent events "state": waiting, admitted,
+//	                                                   sent-away, removed, ended or refused
+//	GET /guest/<escaped session>/enter                 for an admitted guest: redirects to the stage
+//	                                                   with a stage link of the guest
+//	POST /guest/<escaped session>/client-code          for an admitted guest: the command that joins
+//	                                                   with the client, as plain text; needs the
+//	                                                   header StageHeader
 //	POST /stage/<escaped session>/say                  a typed remark of the participant of the
 //	                                                   page (form fields text, id, csrf); only with
 //	                                                   the cookie of a link with an identity
@@ -57,6 +70,26 @@ const PathPrefix = "/stage/"
 // SessionPath returns the address of the page of a session. Its event stream, its artifacts and
 // its typed remarks lie below it.
 func SessionPath(session string) string { return PathPrefix + url.PathEscape(session) }
+
+// GuestPrefix is where the stage answers invitation links (dec-guest-access): Identity creates
+// links <public-url>/guest/<session>?code=<code>.
+const GuestPrefix = "/guest/"
+
+// GuestPath returns the address of the guest page of a session. Its wait stream (/wait), its way
+// on to the stage (/enter) and its client code (/client-code) lie below it.
+func GuestPath(session string) string { return GuestPrefix + url.PathEscape(session) }
+
+// GuestCookieName returns the name of the cookie that holds the guest token of a session. The
+// stage sets it below GuestPrefix, HttpOnly, when it swaps the code of an invitation; the page
+// cannot read it.
+func GuestCookieName(session string) string {
+	sum := sha256.Sum256([]byte(session))
+	return "office_guest_" + hex.EncodeToString(sum[:8])
+}
+
+// StageHeader is the request header that the scripts of the pages send with every POST that acts
+// for a guest. Another site cannot send it, so such a request comes from a page of the stage.
+const StageHeader = "X-Office-Stage"
 
 // CookieName returns the name of the cookie that holds the token of a stage link with an identity
 // for a session (dec-stage-input). The stage sets it below PathPrefix, HttpOnly, when it swaps the
@@ -153,6 +186,11 @@ type Templates struct {
 	Regions *template.Template
 	// Script is the one inline script of the page.
 	Script string
+	// GuestPage is the page of an invitation link. With Code it is the form where the guest gives a
+	// name (fields Session, Action, Code, Name, Error); without, it is the waiting room (fields
+	// Session, Wait, Enter, Script). GuestScript is the one inline script of the waiting room.
+	GuestPage   *template.Template
+	GuestScript string
 	// Assets are the static files of the page, served at AssetPrefix.
 	Assets []Asset
 }
@@ -222,6 +260,12 @@ func Load(fsys fs.FS) (*Templates, error) {
 	if t.Script, err = read("script.js"); err != nil {
 		return nil, err
 	}
+	if t.GuestPage, err = parse("guest.html", funcs); err != nil {
+		return nil, err
+	}
+	if t.GuestScript, err = read("guest.js"); err != nil {
+		return nil, err
+	}
 	return t, nil
 }
 
@@ -271,6 +315,20 @@ var Page = embedded.Page
 // in a frame bring their own style blocks (a frame with srcdoc takes the policy of the page).
 var PageCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src " + scriptHash +
 	"; connect-src 'self'; base-uri 'none'; form-action 'none'"
+
+// GuestPage is the page of an invitation link, and GuestScript the script of its waiting room.
+var (
+	GuestPage   = embedded.GuestPage
+	GuestScript = embedded.GuestScript
+)
+
+// GuestCSP is the Content-Security-Policy of the guest page: its form posts to the same origin,
+// and its script, allowed by its hash, reads the wait stream of the same origin.
+var GuestCSP = func() string {
+	h := sha256.Sum256([]byte(GuestScript))
+	return "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'sha256-" +
+		base64.StdEncoding.EncodeToString(h[:]) + "'; connect-src 'self'; base-uri 'none'; form-action 'self'"
+}()
 
 // ErrorCSP is the Content-Security-Policy of the error page.
 const ErrorCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'"

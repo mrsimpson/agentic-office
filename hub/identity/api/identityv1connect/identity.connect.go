@@ -5,7 +5,7 @@
 // bound to its key. A system admin registers users and keys with the user API (if-user-api).
 //
 // Every call to the office hub, except GetChallenge, ExchangeChallenge and the swaps of the code
-// of a link (ExchangePortalLink, ExchangeStageLink, ExchangeInvitation), carries the token in
+// of a link (ExchangePortalLink, ExchangeStageLink, ExchangeInvitation, ExchangeClientCode), carries the token in
 // the header "Authorization: Bearer <token>". A call without a valid token fails with
 // unauthenticated; the client then authenticates again. A call that the token does not allow fails
 // with permission_denied.
@@ -51,6 +51,9 @@ const (
 	// IdentityServiceExchangeInvitationProcedure is the procedure name of the IdentityService's
 	// ExchangeInvitation RPC.
 	IdentityServiceExchangeInvitationProcedure = "/office.identity.v1.IdentityService/ExchangeInvitation"
+	// IdentityServiceExchangeClientCodeProcedure is the procedure name of the IdentityService's
+	// ExchangeClientCode RPC.
+	IdentityServiceExchangeClientCodeProcedure = "/office.identity.v1.IdentityService/ExchangeClientCode"
 	// IdentityServiceCreatePortalLinkProcedure is the procedure name of the IdentityService's
 	// CreatePortalLink RPC.
 	IdentityServiceCreatePortalLinkProcedure = "/office.identity.v1.IdentityService/CreatePortalLink"
@@ -98,6 +101,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     api.File_office_identity_v1_identity_proto.Services().ByName("IdentityService").Methods().ByName("ExchangeInvitation"),
 			Procedure:  IdentityServiceExchangeInvitationProcedure,
+		}
+	})
+	identityServiceExchangeClientCodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     api.File_office_identity_v1_identity_proto.Services().ByName("IdentityService").Methods().ByName("ExchangeClientCode"),
+			Procedure:  IdentityServiceExchangeClientCodeProcedure,
 		}
 	})
 	identityServiceCreatePortalLinkSpec = sync.OnceValue(func() connect.Spec {
@@ -153,6 +163,11 @@ type IdentityServiceClient interface {
 	// allows the guest commands (guest.proto) and nothing else. The code works once. It needs no
 	// token.
 	ExchangeInvitation(context.Context, *api.ExchangeInvitationRequest) (*api.ExchangeInvitationResponse, error)
+	// ExchangeClientCode swaps a client code for a guest token (dec-guest-access). An admitted guest
+	// gets the code from the guest commands (CreateClientCode) on the page of the stage and gives it
+	// to the client. The token belongs to the same guest in the same session, so the guest needs no
+	// second invitation and no second admission. The code works once. It needs no token.
+	ExchangeClientCode(context.Context, *api.ExchangeClientCodeRequest) (*api.ExchangeClientCodeResponse, error)
 	// CreatePortalLink creates a link that opens the portal (if-portal-web, dec-web-portal) for the
 	// user who calls. The link holds a code that works once and expires after a few minutes. Every
 	// user may call it; a stage link may not. It belongs to no tenant: tenant_id only names the page
@@ -204,6 +219,11 @@ type IdentityServiceHandler interface {
 	// allows the guest commands (guest.proto) and nothing else. The code works once. It needs no
 	// token.
 	ExchangeInvitation(context.Context, *api.ExchangeInvitationRequest) (*api.ExchangeInvitationResponse, error)
+	// ExchangeClientCode swaps a client code for a guest token (dec-guest-access). An admitted guest
+	// gets the code from the guest commands (CreateClientCode) on the page of the stage and gives it
+	// to the client. The token belongs to the same guest in the same session, so the guest needs no
+	// second invitation and no second admission. The code works once. It needs no token.
+	ExchangeClientCode(context.Context, *api.ExchangeClientCodeRequest) (*api.ExchangeClientCodeResponse, error)
 	// CreatePortalLink creates a link that opens the portal (if-portal-web, dec-web-portal) for the
 	// user who calls. The link holds a code that works once and expires after a few minutes. Every
 	// user may call it; a stage link may not. It belongs to no tenant: tenant_id only names the page
@@ -236,6 +256,7 @@ func RegisterIdentityServiceHandler(server *connect.Server, svc IdentityServiceH
 		connect.Method{Spec: identityServiceCreateStageLinkSpec(), Handler: adapter.createStageLink},
 		connect.Method{Spec: identityServiceExchangeStageLinkSpec(), Handler: adapter.exchangeStageLink},
 		connect.Method{Spec: identityServiceExchangeInvitationSpec(), Handler: adapter.exchangeInvitation},
+		connect.Method{Spec: identityServiceExchangeClientCodeSpec(), Handler: adapter.exchangeClientCode},
 		connect.Method{Spec: identityServiceCreatePortalLinkSpec(), Handler: adapter.createPortalLink},
 		connect.Method{Spec: identityServiceExchangePortalLinkSpec(), Handler: adapter.exchangePortalLink},
 		connect.Method{Spec: identityServiceWhoAmISpec(), Handler: adapter.whoAmI},
@@ -264,6 +285,10 @@ func (UnimplementedIdentityServiceHandler) ExchangeStageLink(context.Context, *a
 
 func (UnimplementedIdentityServiceHandler) ExchangeInvitation(context.Context, *api.ExchangeInvitationRequest) (*api.ExchangeInvitationResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "office.identity.v1.IdentityService.ExchangeInvitation is not implemented")
+}
+
+func (UnimplementedIdentityServiceHandler) ExchangeClientCode(context.Context, *api.ExchangeClientCodeRequest) (*api.ExchangeClientCodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "office.identity.v1.IdentityService.ExchangeClientCode is not implemented")
 }
 
 func (UnimplementedIdentityServiceHandler) CreatePortalLink(context.Context, *api.CreatePortalLinkRequest) (*api.CreatePortalLinkResponse, error) {
@@ -321,6 +346,14 @@ func (c *identityServiceClient) ExchangeStageLink(ctx context.Context, req *api.
 func (c *identityServiceClient) ExchangeInvitation(ctx context.Context, req *api.ExchangeInvitationRequest) (*api.ExchangeInvitationResponse, error) {
 	var res api.ExchangeInvitationResponse
 	if err := c.client.CallUnary(ctx, identityServiceExchangeInvitationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *identityServiceClient) ExchangeClientCode(ctx context.Context, req *api.ExchangeClientCodeRequest) (*api.ExchangeClientCodeResponse, error) {
+	var res api.ExchangeClientCodeResponse
+	if err := c.client.CallUnary(ctx, identityServiceExchangeClientCodeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -414,6 +447,18 @@ func (h identityServiceHandler) exchangeInvitation(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.ExchangeInvitation(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h identityServiceHandler) exchangeClientCode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req api.ExchangeClientCodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ExchangeClientCode(ctx, &req)
 	if err != nil {
 		return err
 	}

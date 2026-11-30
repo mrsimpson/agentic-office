@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Join {{.Session}} as a guest · Agentic office</title><link rel="stylesheet" href="{{asset "base.css"}}"><link rel="stylesheet" href="{{asset "stage.css"}}"></head>
+<body class="guest"><main>
+<div class="eyebrow">Agentic office</div>
+<h1>Meeting <span id="session">{{.Session}}</span></h1>
+{{if .Code}}<form id="enter" class="guest-form" method="post" action="{{.Action}}">
+<p>You are invited to this meeting as a guest. Give your name. A member of the meeting sees it and lets you in.</p>
+{{with .Error}}<p id="error" class="say-error" role="alert">{{.}}</p>{{end}}
+<label for="name">Your name</label>
+<input id="name" name="name" type="text" maxlength="64" required autofocus autocomplete="name" value="{{.Name}}">
+<input type="hidden" name="code" value="{{.Code}}">
+<button class="db-button" data-variant="brand" type="submit">Ask to join</button>
+<p class="note">The invitation works once. Use this browser until the meeting is over.</p>
+</form>
+{{else}}<div id="waiting" class="guest-wait" data-wait="{{.Wait}}" data-enter="{{.Enter}}" aria-live="polite">
+<p id="state" data-state="connecting">Connecting …</p>
+<p class="note">Keep this page open. It goes on to the meeting by itself when a member lets you in.</p>
+<noscript><p class="note">This page needs JavaScript.</p></noscript>
+</div>
+<script>{{.Script}}</script>
+{{end}}</main></body></html>

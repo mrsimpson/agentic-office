@@ -125,7 +125,10 @@
 //     refusal for every call after the end, also for a repeated command. The join of a guest
 //     carries guest and admitted_by; a guest is no reader of the staging area, never counts as a
 //     human for the release at the end, and reads the session only through the stage link that
-//     CreateStageLink gives, while the session runs and the admission holds. A removal appends
+//     CreateStageLink gives, while the session runs and the admission holds. CreateClientCode gives
+//     an admitted guest a client code, which the client swaps at Identity for a token of the same
+//     guest: the waiting room knows the guest by the ID, so the client needs no second admission.
+//     The token of the stage link of a guest may join and send typed text, nothing else. A removal appends
 //     participant.left for a guest who is in the session, with the member as the actor, and ends
 //     the open streams of the guest. The waiting room is lost when the hub restarts, as the guest
 //     tokens are.

@@ -22,6 +22,9 @@
 // changes an artifact, sets the focus, corrects an utterance, or ends, releases, trims or deletes a
 // session. A guest reads the session on the stage (CreateStageLink).
 //
+// The token of the stage link of a guest (CreateStageLink) calls Join and SubmitUtterance with typed
+// text only: a guest who types in the browser joins there, without a microphone.
+//
 // The meeting session checks the guest in every call. Error codes: a missing or wrong field is
 // invalid_argument; a session that is not the session of the token, a guest who is not admitted
 // yet, who was sent away or who was removed, are permission_denied; every call after the end of
@@ -1143,6 +1146,104 @@ func (x *CreateStageLinkRequest) GetSessionId() string {
 	return ""
 }
 
+type CreateClientCodeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateClientCodeRequest) Reset() {
+	*x = CreateClientCodeRequest{}
+	mi := &file_office_guestcommands_v1_guest_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateClientCodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateClientCodeRequest) ProtoMessage() {}
+
+func (x *CreateClientCodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_office_guestcommands_v1_guest_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateClientCodeRequest.ProtoReflect.Descriptor instead.
+func (*CreateClientCodeRequest) Descriptor() ([]byte, []int) {
+	return file_office_guestcommands_v1_guest_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *CreateClientCodeRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type CreateClientCodeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// url has the form <server>/guest/<session_id>?client=<code>.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// expires_at is when the code expires.
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateClientCodeResponse) Reset() {
+	*x = CreateClientCodeResponse{}
+	mi := &file_office_guestcommands_v1_guest_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateClientCodeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateClientCodeResponse) ProtoMessage() {}
+
+func (x *CreateClientCodeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_office_guestcommands_v1_guest_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateClientCodeResponse.ProtoReflect.Descriptor instead.
+func (*CreateClientCodeResponse) Descriptor() ([]byte, []int) {
+	return file_office_guestcommands_v1_guest_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *CreateClientCodeResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *CreateClientCodeResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
 type CreateStageLinkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// url has the form <server>/stage/<session_id>?code=<code>.
@@ -1155,7 +1256,7 @@ type CreateStageLinkResponse struct {
 
 func (x *CreateStageLinkResponse) Reset() {
 	*x = CreateStageLinkResponse{}
-	mi := &file_office_guestcommands_v1_guest_proto_msgTypes[20]
+	mi := &file_office_guestcommands_v1_guest_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1167,7 +1268,7 @@ func (x *CreateStageLinkResponse) String() string {
 func (*CreateStageLinkResponse) ProtoMessage() {}
 
 func (x *CreateStageLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_guestcommands_v1_guest_proto_msgTypes[20]
+	mi := &file_office_guestcommands_v1_guest_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1180,7 +1281,7 @@ func (x *CreateStageLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateStageLinkResponse.ProtoReflect.Descriptor instead.
 func (*CreateStageLinkResponse) Descriptor() ([]byte, []int) {
-	return file_office_guestcommands_v1_guest_proto_rawDescGZIP(), []int{20}
+	return file_office_guestcommands_v1_guest_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CreateStageLinkResponse) GetUrl() string {
@@ -1276,7 +1377,14 @@ const file_office_guestcommands_v1_guest_proto_rawDesc = "" +
 	"\x06result\x18\x01 \x01(\v2\x1f.office.guestcommands.v1.ResultR\x06result\"7\n" +
 	"\x16CreateStageLinkRequest\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\"f\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"8\n" +
+	"\x17CreateClientCodeRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"g\n" +
+	"\x18CreateClientCodeResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"f\n" +
 	"\x17CreateStageLinkResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
 	"\n" +
@@ -1287,7 +1395,7 @@ const file_office_guestcommands_v1_guest_proto_rawDesc = "" +
 	"\x18ADMISSION_STATE_ADMITTED\x10\x02\x12\x1d\n" +
 	"\x19ADMISSION_STATE_SENT_AWAY\x10\x03\x12\x1b\n" +
 	"\x17ADMISSION_STATE_REMOVED\x10\x04\x12!\n" +
-	"\x1dADMISSION_STATE_SESSION_ENDED\x10\x052\xaa\b\n" +
+	"\x1dADMISSION_STATE_SESSION_ENDED\x10\x052\xa3\t\n" +
 	"\x14GuestCommandsService\x12y\n" +
 	"\x10WaitForAdmission\x120.office.guestcommands.v1.WaitForAdmissionRequest\x1a1.office.guestcommands.v1.WaitForAdmissionResponse0\x01\x12S\n" +
 	"\x04Join\x12$.office.guestcommands.v1.JoinRequest\x1a%.office.guestcommands.v1.JoinResponse\x12V\n" +
@@ -1298,7 +1406,8 @@ const file_office_guestcommands_v1_guest_proto_rawDesc = "" +
 	"\x06Resume\x12&.office.guestcommands.v1.ResumeRequest\x1a'.office.guestcommands.v1.ResumeResponse\x12b\n" +
 	"\tRaiseHand\x12).office.guestcommands.v1.RaiseHandRequest\x1a*.office.guestcommands.v1.RaiseHandResponse\x12w\n" +
 	"\x10MarkOffTheRecord\x120.office.guestcommands.v1.MarkOffTheRecordRequest\x1a1.office.guestcommands.v1.MarkOffTheRecordResponse\x12t\n" +
-	"\x0fCreateStageLink\x12/.office.guestcommands.v1.CreateStageLinkRequest\x1a0.office.guestcommands.v1.CreateStageLinkResponseBJZHgithub.com/mrsimpson/agentic-office/hub/session/guestapi;guestcommandsv1b\x06proto3"
+	"\x0fCreateStageLink\x12/.office.guestcommands.v1.CreateStageLinkRequest\x1a0.office.guestcommands.v1.CreateStageLinkResponse\x12w\n" +
+	"\x10CreateClientCode\x120.office.guestcommands.v1.CreateClientCodeRequest\x1a1.office.guestcommands.v1.CreateClientCodeResponseBJZHgithub.com/mrsimpson/agentic-office/hub/session/guestapi;guestcommandsv1b\x06proto3"
 
 var (
 	file_office_guestcommands_v1_guest_proto_rawDescOnce sync.Once
@@ -1313,7 +1422,7 @@ func file_office_guestcommands_v1_guest_proto_rawDescGZIP() []byte {
 }
 
 var file_office_guestcommands_v1_guest_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_office_guestcommands_v1_guest_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_office_guestcommands_v1_guest_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_office_guestcommands_v1_guest_proto_goTypes = []any{
 	(AdmissionState)(0),              // 0: office.guestcommands.v1.AdmissionState
 	(*Result)(nil),                   // 1: office.guestcommands.v1.Result
@@ -1336,48 +1445,53 @@ var file_office_guestcommands_v1_guest_proto_goTypes = []any{
 	(*MarkOffTheRecordRequest)(nil),  // 18: office.guestcommands.v1.MarkOffTheRecordRequest
 	(*MarkOffTheRecordResponse)(nil), // 19: office.guestcommands.v1.MarkOffTheRecordResponse
 	(*CreateStageLinkRequest)(nil),   // 20: office.guestcommands.v1.CreateStageLinkRequest
-	(*CreateStageLinkResponse)(nil),  // 21: office.guestcommands.v1.CreateStageLinkResponse
-	(streamapi.Modality)(0),          // 22: office.sessionstream.v1.Modality
-	(*timestamppb.Timestamp)(nil),    // 23: google.protobuf.Timestamp
+	(*CreateClientCodeRequest)(nil),  // 21: office.guestcommands.v1.CreateClientCodeRequest
+	(*CreateClientCodeResponse)(nil), // 22: office.guestcommands.v1.CreateClientCodeResponse
+	(*CreateStageLinkResponse)(nil),  // 23: office.guestcommands.v1.CreateStageLinkResponse
+	(streamapi.Modality)(0),          // 24: office.sessionstream.v1.Modality
+	(*timestamppb.Timestamp)(nil),    // 25: google.protobuf.Timestamp
 }
 var file_office_guestcommands_v1_guest_proto_depIdxs = []int32{
 	0,  // 0: office.guestcommands.v1.WaitForAdmissionResponse.state:type_name -> office.guestcommands.v1.AdmissionState
 	1,  // 1: office.guestcommands.v1.JoinResponse.result:type_name -> office.guestcommands.v1.Result
 	1,  // 2: office.guestcommands.v1.LeaveResponse.result:type_name -> office.guestcommands.v1.Result
-	22, // 3: office.guestcommands.v1.SubmitUtteranceRequest.modality:type_name -> office.sessionstream.v1.Modality
-	23, // 4: office.guestcommands.v1.SubmitUtteranceRequest.transcribed_at:type_name -> google.protobuf.Timestamp
+	24, // 3: office.guestcommands.v1.SubmitUtteranceRequest.modality:type_name -> office.sessionstream.v1.Modality
+	25, // 4: office.guestcommands.v1.SubmitUtteranceRequest.transcribed_at:type_name -> google.protobuf.Timestamp
 	1,  // 5: office.guestcommands.v1.SubmitUtteranceResponse.result:type_name -> office.guestcommands.v1.Result
 	1,  // 6: office.guestcommands.v1.SubmitTurnEndResponse.result:type_name -> office.guestcommands.v1.Result
 	1,  // 7: office.guestcommands.v1.PauseResponse.result:type_name -> office.guestcommands.v1.Result
 	1,  // 8: office.guestcommands.v1.ResumeResponse.result:type_name -> office.guestcommands.v1.Result
 	1,  // 9: office.guestcommands.v1.RaiseHandResponse.result:type_name -> office.guestcommands.v1.Result
 	1,  // 10: office.guestcommands.v1.MarkOffTheRecordResponse.result:type_name -> office.guestcommands.v1.Result
-	23, // 11: office.guestcommands.v1.CreateStageLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	2,  // 12: office.guestcommands.v1.GuestCommandsService.WaitForAdmission:input_type -> office.guestcommands.v1.WaitForAdmissionRequest
-	4,  // 13: office.guestcommands.v1.GuestCommandsService.Join:input_type -> office.guestcommands.v1.JoinRequest
-	6,  // 14: office.guestcommands.v1.GuestCommandsService.Leave:input_type -> office.guestcommands.v1.LeaveRequest
-	8,  // 15: office.guestcommands.v1.GuestCommandsService.SubmitUtterance:input_type -> office.guestcommands.v1.SubmitUtteranceRequest
-	10, // 16: office.guestcommands.v1.GuestCommandsService.SubmitTurnEnd:input_type -> office.guestcommands.v1.SubmitTurnEndRequest
-	12, // 17: office.guestcommands.v1.GuestCommandsService.Pause:input_type -> office.guestcommands.v1.PauseRequest
-	14, // 18: office.guestcommands.v1.GuestCommandsService.Resume:input_type -> office.guestcommands.v1.ResumeRequest
-	16, // 19: office.guestcommands.v1.GuestCommandsService.RaiseHand:input_type -> office.guestcommands.v1.RaiseHandRequest
-	18, // 20: office.guestcommands.v1.GuestCommandsService.MarkOffTheRecord:input_type -> office.guestcommands.v1.MarkOffTheRecordRequest
-	20, // 21: office.guestcommands.v1.GuestCommandsService.CreateStageLink:input_type -> office.guestcommands.v1.CreateStageLinkRequest
-	3,  // 22: office.guestcommands.v1.GuestCommandsService.WaitForAdmission:output_type -> office.guestcommands.v1.WaitForAdmissionResponse
-	5,  // 23: office.guestcommands.v1.GuestCommandsService.Join:output_type -> office.guestcommands.v1.JoinResponse
-	7,  // 24: office.guestcommands.v1.GuestCommandsService.Leave:output_type -> office.guestcommands.v1.LeaveResponse
-	9,  // 25: office.guestcommands.v1.GuestCommandsService.SubmitUtterance:output_type -> office.guestcommands.v1.SubmitUtteranceResponse
-	11, // 26: office.guestcommands.v1.GuestCommandsService.SubmitTurnEnd:output_type -> office.guestcommands.v1.SubmitTurnEndResponse
-	13, // 27: office.guestcommands.v1.GuestCommandsService.Pause:output_type -> office.guestcommands.v1.PauseResponse
-	15, // 28: office.guestcommands.v1.GuestCommandsService.Resume:output_type -> office.guestcommands.v1.ResumeResponse
-	17, // 29: office.guestcommands.v1.GuestCommandsService.RaiseHand:output_type -> office.guestcommands.v1.RaiseHandResponse
-	19, // 30: office.guestcommands.v1.GuestCommandsService.MarkOffTheRecord:output_type -> office.guestcommands.v1.MarkOffTheRecordResponse
-	21, // 31: office.guestcommands.v1.GuestCommandsService.CreateStageLink:output_type -> office.guestcommands.v1.CreateStageLinkResponse
-	22, // [22:32] is the sub-list for method output_type
-	12, // [12:22] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	25, // 11: office.guestcommands.v1.CreateClientCodeResponse.expires_at:type_name -> google.protobuf.Timestamp
+	25, // 12: office.guestcommands.v1.CreateStageLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	2,  // 13: office.guestcommands.v1.GuestCommandsService.WaitForAdmission:input_type -> office.guestcommands.v1.WaitForAdmissionRequest
+	4,  // 14: office.guestcommands.v1.GuestCommandsService.Join:input_type -> office.guestcommands.v1.JoinRequest
+	6,  // 15: office.guestcommands.v1.GuestCommandsService.Leave:input_type -> office.guestcommands.v1.LeaveRequest
+	8,  // 16: office.guestcommands.v1.GuestCommandsService.SubmitUtterance:input_type -> office.guestcommands.v1.SubmitUtteranceRequest
+	10, // 17: office.guestcommands.v1.GuestCommandsService.SubmitTurnEnd:input_type -> office.guestcommands.v1.SubmitTurnEndRequest
+	12, // 18: office.guestcommands.v1.GuestCommandsService.Pause:input_type -> office.guestcommands.v1.PauseRequest
+	14, // 19: office.guestcommands.v1.GuestCommandsService.Resume:input_type -> office.guestcommands.v1.ResumeRequest
+	16, // 20: office.guestcommands.v1.GuestCommandsService.RaiseHand:input_type -> office.guestcommands.v1.RaiseHandRequest
+	18, // 21: office.guestcommands.v1.GuestCommandsService.MarkOffTheRecord:input_type -> office.guestcommands.v1.MarkOffTheRecordRequest
+	20, // 22: office.guestcommands.v1.GuestCommandsService.CreateStageLink:input_type -> office.guestcommands.v1.CreateStageLinkRequest
+	21, // 23: office.guestcommands.v1.GuestCommandsService.CreateClientCode:input_type -> office.guestcommands.v1.CreateClientCodeRequest
+	3,  // 24: office.guestcommands.v1.GuestCommandsService.WaitForAdmission:output_type -> office.guestcommands.v1.WaitForAdmissionResponse
+	5,  // 25: office.guestcommands.v1.GuestCommandsService.Join:output_type -> office.guestcommands.v1.JoinResponse
+	7,  // 26: office.guestcommands.v1.GuestCommandsService.Leave:output_type -> office.guestcommands.v1.LeaveResponse
+	9,  // 27: office.guestcommands.v1.GuestCommandsService.SubmitUtterance:output_type -> office.guestcommands.v1.SubmitUtteranceResponse
+	11, // 28: office.guestcommands.v1.GuestCommandsService.SubmitTurnEnd:output_type -> office.guestcommands.v1.SubmitTurnEndResponse
+	13, // 29: office.guestcommands.v1.GuestCommandsService.Pause:output_type -> office.guestcommands.v1.PauseResponse
+	15, // 30: office.guestcommands.v1.GuestCommandsService.Resume:output_type -> office.guestcommands.v1.ResumeResponse
+	17, // 31: office.guestcommands.v1.GuestCommandsService.RaiseHand:output_type -> office.guestcommands.v1.RaiseHandResponse
+	19, // 32: office.guestcommands.v1.GuestCommandsService.MarkOffTheRecord:output_type -> office.guestcommands.v1.MarkOffTheRecordResponse
+	23, // 33: office.guestcommands.v1.GuestCommandsService.CreateStageLink:output_type -> office.guestcommands.v1.CreateStageLinkResponse
+	22, // 34: office.guestcommands.v1.GuestCommandsService.CreateClientCode:output_type -> office.guestcommands.v1.CreateClientCodeResponse
+	24, // [24:35] is the sub-list for method output_type
+	13, // [13:24] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_office_guestcommands_v1_guest_proto_init() }
@@ -1391,7 +1505,7 @@ func file_office_guestcommands_v1_guest_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_office_guestcommands_v1_guest_proto_rawDesc), len(file_office_guestcommands_v1_guest_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

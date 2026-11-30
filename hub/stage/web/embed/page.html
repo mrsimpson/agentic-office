@@ -21,7 +21,15 @@
 <label for="say-text" class="rail-title">Message as <span class="name" data-me>{{.Me}}</span>{{if .Guest}} (guest){{end}}</label>
 <textarea id="say-text" name="text" rows="2" maxlength="4000" placeholder="Type a message for the meeting" required></textarea>
 <div class="say-row"><span id="say-error" class="say-error" role="alert" hidden></span><button class="db-button" data-variant="brand" data-size="small" data-wrap="false" type="submit">Send</button></div>
+{{if .Guest}}<p class="note">Your first message joins you to the meeting, without a microphone.</p>{{end}}
 </form>
+{{with .Client}}<section id="client" class="client" data-client="{{.}}" aria-label="Speak with the client">
+<h2 class="rail-title">Speak instead of typing</h2>
+<p class="note">Run one command in a terminal on your computer. It needs the office client, and it joins you with your microphone. Nothing else is needed: you are admitted already.</p>
+<pre id="client-command" class="client-command" tabindex="0" hidden></pre>
+<div class="say-row"><span id="client-error" class="say-error" role="alert" hidden></span><button id="client-copy" class="db-button" data-size="small" data-wrap="false" type="button" hidden>Copy</button><button id="client-new" class="db-button" data-size="small" data-wrap="false" type="button">Show the command</button></div>
+<p class="note">The command works once and for a few minutes. Ask for a new one any time.</p>
+</section>{{end}}
 {{end}}<details id="transcript" class="transcript">
 <summary><span class="rail-title">Transcript</span><span id="lastline" class="lastline">{{.Regions.lastline}}</span></summary>
 <div class="drawer">

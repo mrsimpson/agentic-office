@@ -115,6 +115,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hdr.Set("Cache-Control", "no-store")
 	hdr.Set("X-Content-Type-Options", "nosniff")
 
+	if rest, ok := strings.CutPrefix(r.URL.EscapedPath(), web.GuestPrefix); ok {
+		h.serveGuest(w, r, rest)
+		return
+	}
 	rest, ok := strings.CutPrefix(r.URL.EscapedPath(), web.PathPrefix)
 	if !ok {
 		h.fail(w, http.StatusNotFound, "Not found", "There is no stage at this address.")
@@ -361,8 +365,13 @@ func (h *Handler) say(w http.ResponseWriter, r *http.Request, sid, token string,
 	cc := connect.NewClient(h.opts.Hub, auth.StaticToken(token))
 	var err error
 	if link.Guest {
-		_, err = guestcommandsv1connect.NewGuestCommandsServiceClient(cc).SubmitUtterance(ctx, &guestcommandsv1.SubmitUtteranceRequest{
-			SessionId: sid, CommandId: id, Text: text, Modality: sessionstreamv1.Modality_MODALITY_TEXT})
+		// A guest who types in the browser joins there, without a microphone. A guest who is in
+		// the session already, for example with the client, gets that join back.
+		g := guestcommandsv1connect.NewGuestCommandsServiceClient(cc)
+		if _, err = g.Join(ctx, &guestcommandsv1.JoinRequest{SessionId: sid, CommandId: "join-" + id}); err == nil {
+			_, err = g.SubmitUtterance(ctx, &guestcommandsv1.SubmitUtteranceRequest{
+				SessionId: sid, CommandId: id, Text: text, Modality: sessionstreamv1.Modality_MODALITY_TEXT})
+		}
 	} else {
 		_, err = sessioncommandsv1connect.NewSessionCommandsServiceClient(cc).SubmitUtterance(ctx, TypedRemark(sid, id, link.ParticipantID, text))
 	}
@@ -470,6 +479,10 @@ func executePage(w io.Writer, page *template.Template, p pageData) error {
 		"Portal": p.portal, "Theme": p.themeHref, "TenantName": p.tenantName, "Regions": p.regions, "Script": p.script}
 	if p.csrf != "" {
 		data["Say"], data["CSRF"], data["Me"], data["Guest"] = base+"/say", p.csrf, p.me, p.guest
+		if p.guest {
+			// The guest page makes the command that joins with the client (dec-guest-access).
+			data["Client"] = web.GuestPath(p.session) + "/client-code"
+		}
 	}
 	return page.Execute(w, data)
 }
