@@ -30,6 +30,7 @@ flowchart LR
     bb_participant_client -->|if-session-commands| bb_office_hub
     bb_participant_client -->|if-session-import| bb_office_hub
     bb_participant_client -->|if-session-activity| bb_office_hub
+    bb_participant_client -->|if-guest-commands| bb_office_hub
     bb_participant_client -->|if-session-list| bb_office_hub
     bb_participant_client -->|if-decision-api| bb_office_hub
     bb_participant_client -->|if-minutes-api| bb_office_hub
@@ -319,7 +320,7 @@ path: hub/session/listapi
 The only interface that a guest token opens (`dec-guest-access`). A guest waits for the admission of
 a human member, joins, leaves, submits a text or voice utterance and the end of a turn, pauses and
 resumes the own capture, raises a hand, marks an own sentence off the record, and asks for a stage
-link for the own session. It has no command that reads the log, the artifacts or the tenant, and no
+link for the own session and, once admitted, for a client code. It has no command that reads the log, the artifacts or the tenant, and no
 command that changes an artifact. The meeting session checks the admission, the end and the removal
 of a guest in every call. A guest who was removed, or whose session has ended, gets a refusal.
 
@@ -630,7 +631,9 @@ remark as that participant (`dec-stage-input`). It can also read one artifact of
 browser; that read changes nothing in the session. The page has the look of the tenant of its
 stage link and shows the display name of that tenant; the stage reads both through
 `if-tenant-theme`. For a guest, it shows the content of the staged artifacts of the session only
-(`dec-guest-access`). The style sheet and the fonts of a theme come at addresses that need no token
+(`dec-guest-access`). It also answers the address of an invitation link: a page where the guest
+gives a name, waits for the admission and, once admitted, types or copies the command that joins
+with the client. The style sheet and the fonts of a theme come at addresses that need no token
 and name no tenant (`dec-tenant-theme`). A page without a tenant, such as an error page, and a page
 of a tenant without a theme have the built-in neutral look.
 
@@ -1250,7 +1253,8 @@ path: hub/identity/tokencheck
 #### Guest invitation
 
 The in-process interface through which the meeting session asks Identity for the code of an
-invitation to one session (`dec-guest-access`). Identity checks nothing about the session: the
+invitation to one session, and for a stage link and a client code for an admitted guest
+(`dec-guest-access`). Identity checks nothing about the session: the
 meeting session has checked that the caller is a human member in it. Identity keeps the code, swaps
 it once for a guest token that is bound to the session, and lets that token pass only to the guest
 commands.
@@ -1571,7 +1575,7 @@ title: Client core
 technology: Go
 parent: bb-participant-client
 path: client/core
-requires: if-session-commands, if-session-stream, if-session-import, if-session-list, if-auth-api, if-user-api, if-tenant-api, if-decision-api, if-minutes-api, if-note-api, if-task-api, if-slides-api, if-local-log, if-document-api, if-archive-read
+requires: if-session-commands, if-session-stream, if-session-import, if-session-list, if-session-activity, if-guest-commands, if-auth-api, if-user-api, if-tenant-api, if-decision-api, if-minutes-api, if-note-api, if-task-api, if-slides-api, if-local-log, if-document-api, if-archive-read
 :::
 ```
 

@@ -1315,12 +1315,13 @@ involves: bb-office-hub, bb-tenants, bb-identity, bb-archive
 ## A guest joins a session
 
 A human member who is in a running session asks the meeting session for an invitation. The meeting
-session asks Identity for a code and gives the member the link. The guest opens the link and gives
-a name. Identity swaps the code for a guest token that is bound to the session. The guest commands
-put the guest in the waiting room, and the human members in the session see the name next to the
-activities. One of them admits the guest. The guest joins, and the join event marks the guest and
-names the member who admitted them. From then on the guest reads on the stage and speaks or types
-through the guest commands. When the last human member leaves, the meeting session ends the session
+session asks Identity for a code and gives the member the link. The guest opens the link in a
+browser and gives a name. Identity swaps the code for a guest token that is bound to the session.
+The guest commands put the guest in the waiting room, and the human members in the session see the
+name next to the activities. One of them admits the guest. The page shows the stage and the
+command that joins with the client. The guest types in the browser, or copies the command and
+speaks with the client. The join event marks the guest and names the member who admitted them.
+From then on the guest reads on the stage and speaks or types through the guest commands. When the last human member leaves, the meeting session ends the session
 and refuses every further call of the guest (`dec-guest-access`, `dec-end-with-last-member`).
 
 ```arc42
@@ -1357,7 +1358,8 @@ sequenceDiagram
     actor_human->>bb_session_service: wait for the admission (the guest)
     bb_session_service-->>actor_human: the name shows next to the activities of the members
     actor_human->>bb_session_service: admit the guest (a human member)
-    actor_human->>bb_session_service: join (the guest)
+    bb_session_service-->>actor_human: admitted: the stage and the command with a client code
+    actor_human->>bb_session_service: join (the guest, in the browser or with the client)
     bb_session_service-->>actor_human: join event with the guest mark and the admitting member
     actor_human->>bb_stage: read the session on the stage (the guest)
 ```

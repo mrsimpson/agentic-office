@@ -1829,20 +1829,26 @@ membership. The only access without one is the stage link, which cannot act. **D
 is a participant of exactly one session. The way in has three steps.
 
 1. A human member who is in the running session asks the meeting session for an invitation. The
-   meeting session asks Identity for a code (`if-guest-invitation`). The link names the session.
-   The code works once and lives until the session ends, at most 24 hours.
-2. The guest opens the link and gives a display name. Identity swaps the code for a guest token
-   that is bound to this session and lives at most 12 hours. The guest now waits in the waiting
-   room. The meeting session keeps the name there and shows it to the human members in the session
-   next to the activities (`if-session-activity`). The waiting room is not part of the log.
+   meeting session asks Identity for a code (`if-guest-invitation`). The link names the session and
+   is the address of a page of the stage. The code works once and lives 24 hours at most.
+2. The guest opens the link in a browser and gives a display name. Identity swaps the code for a
+   guest token that is bound to this session and lives at most 12 hours; the page keeps it in a
+   cookie that it cannot read. The guest now waits in the waiting room, which the page shows. The
+   meeting session keeps the name there and shows it to the human members in the session next to
+   the activities (`if-session-activity`). The waiting room is not part of the log.
 3. A human member who is in the session admits the guest or sends them away. Only an admitted
-   guest can join. The join event marks the participant as a guest and names the member who
-   admitted them, so everyone sees it.
+   guest can join. The page then shows the stage and two ways to take part. The guest types in the
+   browser, or speaks with the client: the page shows one command to copy, which holds a client
+   code. The guest commands make the client code for the admitted guest; it works once and lives a
+   few minutes, and the page makes a new one on request. The client swaps it for a token of the
+   same guest in the same session, so there is no second invitation and no second admission. The
+   join event marks the participant as a guest and names the member who admitted them, so
+   everyone sees it.
 
 A guest token opens one interface: the guest commands (`if-guest-commands`), which the meeting
 session provides. It holds waiting for the admission, join, leave, text and voice utterances, the
 end of a turn, pause and resume of the own capture, raising a hand, marking an own sentence off the
-record, and a stage link for the own session. A guest does not correct, set the focus, or change
+record, a stage link for the own session, and a client code once admitted. A guest does not correct, set the focus, or change
 minutes or artifacts, and never releases, objects, trims, deletes or restores a session. Every
 other interface refuses a guest token: Identity lets it pass only to the guest commands, as it
 lets a stage token pass only to the reads of the stage today. A guest keeps no copy of the log, so
@@ -1853,7 +1859,8 @@ placeholder. A guest is no reader of the staging area. The path of a focused ten
 visible to a guest; the maintainer accepts this for now. The meeting session enforces everything
 that depends on the session: the admission, the removal of a guest by a human member in the
 session, which works at once, and the end. It refuses every call of a guest after the end of the
-session, because Identity cannot know the end (the meeting session depends on Identity).
+session, because Identity cannot know the end (the meeting session depends on Identity). A code that
+is opened after the end gives a token that opens nothing.
 **Consequences:** No key and no membership for a guest. A guest cannot enter without a human
 member who sees the name and says yes. The ears of a guest work as those of a member
 (`dec-consent-by-mic`). Three parts know guests: Identity, the meeting session and the stage; the
