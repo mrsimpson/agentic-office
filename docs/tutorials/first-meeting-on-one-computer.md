@@ -1,5 +1,8 @@
 # Try everything on one computer
 
+If you would rather let an agent do this for you, see
+[Let an agent run the office for you](../how-to/let-an-agent-run-the-office.md).
+
 To get to know the office before you set up a hub, `scripts/try-local.sh` starts a hub and three
 participants in containers: `root`, the system admin who runs the hub, Ada, a human and the tenant
 admin of the tenant `trial`, and a bot, an agent. You need the repository

@@ -8,10 +8,24 @@ knows: agents keep its minutes, decisions and notes, and a wiki that grows with 
 
 The documentation is at <https://mrsimpson.github.io/agentic-office/>.
 
+## The short path: make an agent your front office
+
+Give your coding agent the skill that we ship. It then operates the office for you: it connects to
+a hub, sets up your tenant and your agents, and runs meetings. You stay in charge. It never touches
+your keys, and you confirm the certificate of the hub yourself.
+
+```sh
+npx skills add mrsimpson/agentic-office --skill office-assistant
+```
+
+Then tell your agent: *Set up the agentic office for me.* See
+[Let an agent run the office for you](docs/how-to/let-an-agent-run-the-office.md).
+
 ## Where to start
 
 | You want to | Read |
 |---|---|
+| Let an agent do it for you (the short path) | [Let an agent run the office for you](docs/how-to/let-an-agent-run-the-office.md) |
 | Try it on one computer | [Tutorial: try everything on one computer](docs/tutorials/first-meeting-on-one-computer.md) |
 | Get the software, run a hub, join a meeting, bring in an agent | [How-to guides](docs/how-to/index.md) |
 | Know what a command does | `office help`, `office <command> --help`, `office-hub -h`, or the [command reference](https://mrsimpson.github.io/agentic-office/reference/) |
