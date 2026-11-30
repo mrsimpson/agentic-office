@@ -1830,7 +1830,7 @@ participant of exactly one session. A member who has joined the running session 
 an invitation link, with the CLI or the portal (`if-auth-api`); the link names the session and its
 tenant. As with the link of the portal (`dec-web-portal`), the code works once and expires after a few minutes if
 nobody opens it. The guest opens it, gives a display name, and gets an access token that is bound to this
-session and that the page cannot read. The token has a lifetime limit and the page renews it for as long as
+session and that the page cannot read. The token lives at most 12 hours, and the page renews it for as long as
 the invitation stands. The join event marks the participant as a guest, so everyone sees it. The meeting session refuses
 every call of a guest after the end of the session; Identity cannot know the end, because the meeting
 session depends on Identity. A member who took part can revoke the invitation earlier. In the session, a guest is a normal participant: they
@@ -1849,10 +1849,10 @@ the credential until the guest opens it (`risk-guest-link`). **Rejected:** a gue
 tenant (every part that checks a membership would need a second kind of member, and a role in the
 tenant reaches the released artifacts and the wiki); a registered user with a key (a key is
 registered by hand when we meet the person, `concept-identity`); stubs for everything that is not
-a record (the guest hears it anyway). OPEN: the event of a focus carries the path of the artifact, and the hub does not check that
-the artifact exists; whether the stream hides the path of an artifact that is not staged in the
-session from a guest, as it hides a sentence off the record; the lifetime limit of the token of a
-guest.
+a record (the guest hears it anyway). The event of a focus carries the path of the artifact, and the hub does not check that the
+artifact exists. A guest therefore sees the path of a focused tenant artifact, and no content. The
+maintainer accepts this for now. OPEN: the invitation has no lifetime of its own beyond the few
+minutes of its code.
 
 ```arc42
 :::decision

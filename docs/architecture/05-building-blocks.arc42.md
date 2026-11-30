@@ -118,6 +118,7 @@ flowchart LR
     bb_slides -->|if-token-check| bb_identity
     bb_stage -->|if-session-stream| bb_session_service
     bb_stage -->|if-session-activity| bb_session_service
+    bb_stage -->|if-session-commands| bb_session_service
     bb_stage -->|if-slides-api| bb_slides
     bb_stage -->|if-auth-api| bb_identity
     bb_stage -->|if-archive-read| bb_archive
@@ -1173,7 +1174,7 @@ id: bb-stage
 title: Stage
 technology: Go, rendered by the hub / server-sent events
 parent: bb-office-hub
-requires: if-session-stream, if-session-activity, if-slides-api, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme
+requires: if-session-stream, if-session-activity, if-session-commands, if-slides-api, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme
 implements: concept-transparency, concept-session-release
 path: hub/stage
 :::
