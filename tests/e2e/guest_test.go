@@ -248,6 +248,12 @@ func TestGuestSpeaksWithTheClient(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The guest typed in the browser first: joined without the capture (#384). The client then
+	// leaves and joins again with the capture.
+	if _, err := browser.Guest.Join(ctx, &guestcommandsv1.JoinRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID()}); err != nil {
+		t.Fatal(err)
+	}
+
 	// office meeting join '<link>' --wav FILE: the session of the helper is the link.
 	asGuest := *m
 	asGuest.sid = cc.GetUrl()
@@ -261,14 +267,15 @@ func TestGuestSpeaksWithTheClient(t *testing.T) {
 		}
 	}
 	evs, _ := adaLog.events()
-	captured := false
+	captured, joins := false, 0
 	for _, ev := range evs {
 		if j := ev.GetParticipantJoined(); j != nil && j.GetParticipantId() == gid {
+			joins++
 			captured = j.GetCaptured() && j.GetGuest() && j.GetAdmittedBy() == "ada"
 		}
 	}
-	if !captured {
-		t.Error("the join of the guest with the client is not captured, marked as a guest and admitted by ada")
+	if !captured || joins != 2 {
+		t.Errorf("%d joins of the guest, the last captured: %v; want the join of the browser and a new join of the client with the capture", joins, captured)
 	}
 	// The view of the guest shows the own sentences as sent; "o" marks the last one off the record.
 	e.waitView("the last sentence as sent", func(v map[string]any) bool {

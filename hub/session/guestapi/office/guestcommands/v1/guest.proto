@@ -116,6 +116,10 @@ message JoinResponse {
   // participant_id is the ID of the guest in the session.
   string participant_id = 1;
   Result result = 2;
+  // captured is the capture of the join that result names. For a repeated join it is the capture
+  // of the first join, which may differ from the request: a guest who joined in the browser is not
+  // captured. A client that wants the capture then leaves and joins again.
+  bool captured = 3;
 }
 
 message LeaveRequest {

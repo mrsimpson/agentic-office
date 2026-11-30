@@ -107,7 +107,9 @@ type Guest interface {
 	// report until a final one, or until ctx ends. It returns the last state. The guest stays in
 	// the waiting room only while Admission runs.
 	Admission(ctx context.Context, report func(Admission)) (Admission, error)
-	// Join adds the admitted guest to the session.
+	// Join adds the admitted guest to the session. If the guest is in the session without the
+	// capture, for example after typing in the browser, and captured is asked for, the guest leaves
+	// and joins again with the capture.
 	Join(ctx context.Context, captured bool) (*sessioncommandsv1.CommandResult, error)
 	Leave(ctx context.Context) (*sessioncommandsv1.CommandResult, error)
 	Say(ctx context.Context, text string) (*sessioncommandsv1.CommandResult, error)

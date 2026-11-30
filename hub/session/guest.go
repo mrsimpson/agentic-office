@@ -561,7 +561,17 @@ func (g *Guests) Join(ctx context.Context, req *guestcommandsv1.JoinRequest) (*g
 		}
 		pid = c.ParticipantID
 	}
-	return &guestcommandsv1.JoinResponse{ParticipantId: pid, Result: res}, nil
+	out := &guestcommandsv1.JoinResponse{ParticipantId: pid, Result: res, Captured: req.GetCaptured()}
+	if res.GetDuplicate() {
+		// The capture of the join that counts: the first one.
+		if st, err := g.s.lock(sid); err == nil {
+			if pt := st.participants[pid]; pt != nil {
+				out.Captured = pt.joined.GetParticipantJoined().GetCaptured()
+			}
+			st.mu.Unlock()
+		}
+	}
+	return out, nil
 }
 
 func (g *Guests) Leave(ctx context.Context, req *guestcommandsv1.LeaveRequest) (*guestcommandsv1.LeaveResponse, error) {

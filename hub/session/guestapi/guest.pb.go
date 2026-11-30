@@ -329,6 +329,10 @@ type JoinResponse struct {
 	// participant_id is the ID of the guest in the session.
 	ParticipantId string  `protobuf:"bytes,1,opt,name=participant_id,json=participantId,proto3" json:"participant_id,omitempty"`
 	Result        *Result `protobuf:"bytes,2,opt,name=result,proto3" json:"result,omitempty"`
+	// captured is the capture of the join that result names. For a repeated join it is the capture
+	// of the first join, which may differ from the request: a guest who joined in the browser is not
+	// captured. A client that wants the capture then leaves and joins again.
+	Captured      bool `protobuf:"varint,3,opt,name=captured,proto3" json:"captured,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -375,6 +379,13 @@ func (x *JoinResponse) GetResult() *Result {
 		return x.Result
 	}
 	return nil
+}
+
+func (x *JoinResponse) GetCaptured() bool {
+	if x != nil {
+		return x.Captured
+	}
+	return false
 }
 
 type LeaveRequest struct {
@@ -1316,10 +1327,11 @@ const file_office_guestcommands_v1_guest_proto_rawDesc = "" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x02 \x01(\tR\tcommandId\x12\x1a\n" +
-	"\bcaptured\x18\x03 \x01(\bR\bcaptured\"n\n" +
+	"\bcaptured\x18\x03 \x01(\bR\bcaptured\"\x8a\x01\n" +
 	"\fJoinResponse\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x127\n" +
-	"\x06result\x18\x02 \x01(\v2\x1f.office.guestcommands.v1.ResultR\x06result\"L\n" +
+	"\x06result\x18\x02 \x01(\v2\x1f.office.guestcommands.v1.ResultR\x06result\x12\x1a\n" +
+	"\bcaptured\x18\x03 \x01(\bR\bcaptured\"L\n" +
 	"\fLeaveRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +

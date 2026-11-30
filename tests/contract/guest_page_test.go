@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"golang.org/x/net/html"
 
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 	identityv1 "github.com/mrsimpson/agentic-office/hub/identity/api"
@@ -213,4 +214,119 @@ func TestGuestPage(t *testing.T) {
 	}
 	gone := openStageWith(t, hc, base+"/wait")
 	waitState(t, gone, "removed")
+}
+
+// A guest types in the browser first and then speaks with the client (#384). A participant joins
+// once, so the join of the client returns the join of the browser, which has no capture. The
+// client of a guest then leaves and joins again with the capture; this test takes the same steps
+// through the guest commands. The admission holds across the leave: the waiting room keeps it, not
+// the join. When the client ends, the guest has left; the next typed message joins the guest again
+// without the capture.
+func TestGuestJoinsAgainWithTheCapture(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	ada := srv.Participant(t, "ada", "Ada", human)
+	ctx := testCtx(t)
+	const sid = "supplier-call"
+	join(t, ada.Clients, sid)
+	screen := openStage(t, srv, stageLink(t, ada, sid))
+
+	// The guest is admitted and types in the browser: joined, not captured.
+	g := newGuest(t, srv, ada, sid, "Grace").wait()
+	g.state(guestWaiting)
+	admit(t, ada, g)
+	g.state(guestAdmitted)
+	link, err := g.Guest.CreateStageLink(ctx, &guestcommandsv1.CreateStageLinkRequest{SessionId: sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := openStagePage(t, srv, link.GetUrl())
+	if status, body := page.say("typed first", coreapi.NewCommandID()); status != http.StatusNoContent {
+		t.Fatalf("message in the browser: status %d: %s", status, body)
+	}
+	screen.wait("participants", "the guest, not captured", func(n *html.Node) bool {
+		el := participantEl(n, g.id)
+		return el != nil && attrOf(el, "data-capture") == "not-captured"
+	})
+
+	// The client swaps a client code and joins with the microphone: it gets the first join back,
+	// and learns that it has no capture.
+	cc, err := g.Guest.CreateClientCode(ctx, &guestcommandsv1.CreateClientCodeRequest{SessionId: sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(cc.GetUrl())
+	swapped, err := srv.Anonymous(t).Identity.ExchangeClientCode(ctx, &identityv1.ExchangeClientCodeRequest{Code: u.Query().Get("client")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := srv.AsGuest(t, swapped.GetAccessToken()).Guest
+	first, err := client.Join(ctx, &guestcommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID(), Captured: true})
+	if err != nil || !first.GetResult().GetDuplicate() || first.GetCaptured() {
+		t.Fatalf("join of the client after the join in the browser: %v, %v, want the first join without the capture", first, err)
+	}
+	// Leave and join again with the capture. No member admits again.
+	if _, err := client.Leave(ctx, &guestcommandsv1.LeaveRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+		t.Fatalf("leave of the client: %v", err)
+	}
+	second, err := client.Join(ctx, &guestcommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID(), Captured: true})
+	if err != nil || second.GetResult().GetDuplicate() || !second.GetCaptured() || second.GetResult().GetEventId() <= first.GetResult().GetEventId() {
+		t.Fatalf("second join of the client: %v, %v, want a new join with the capture", second, err)
+	}
+	if ws := waitingGuests(t, ada.Clients, sid); len(ws) != 0 {
+		t.Errorf("the guest waits again after the leave: %v", ws)
+	}
+	g.noChange() // the admission did not change
+	if _, err := client.SubmitUtterance(ctx, &guestcommandsv1.SubmitUtteranceRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+		Text: "spoken", Modality: sessionstreamv1.Modality_MODALITY_VOICE}); err != nil {
+		t.Fatalf("utterance after the new join: %v", err)
+	}
+	screen.wait("participants", "the guest as captured", func(n *html.Node) bool {
+		el := participantEl(n, g.id)
+		return el != nil && attrOf(el, "data-capture") == "captured" && attrOf(el, "data-guest") == "true"
+	})
+	// A join that asks for the capture again gets the captured join back.
+	if again, err := client.Join(ctx, &guestcommandsv1.JoinRequest{SessionId: sid, CommandId: coreapi.NewCommandID(), Captured: true}); err != nil ||
+		!again.GetResult().GetDuplicate() || !again.GetCaptured() {
+		t.Fatalf("third join of the client: %v, %v", again, err)
+	}
+
+	// The client ends: the guest leaves. A message in the browser joins again, without the capture.
+	if _, err := client.Leave(ctx, &guestcommandsv1.LeaveRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}); err != nil {
+		t.Fatal(err)
+	}
+	screen.wait("participants", "the guest as left", func(n *html.Node) bool {
+		el := participantEl(n, g.id)
+		return el != nil && attrOf(el, "data-capture") == "left"
+	})
+	if status, body := page.say("typed again", coreapi.NewCommandID()); status != http.StatusNoContent {
+		t.Fatalf("message in the browser after the client ended: status %d: %s", status, body)
+	}
+	screen.wait("participants", "the guest again, not captured", func(n *html.Node) bool {
+		el := participantEl(n, g.id)
+		return el != nil && attrOf(el, "data-capture") == "not-captured"
+	})
+
+	// The log: three joins of the guest (browser, client, browser), each with the guest mark and
+	// ada as the admitting member, and the capture only for the client.
+	var captures []bool
+	var types []string
+	for _, ev := range guestLog(t, ada, sid) {
+		if j := ev.GetParticipantJoined(); j != nil && j.GetParticipantId() == g.id {
+			if !j.GetGuest() || j.GetAdmittedBy() != "ada" {
+				t.Errorf("join of the guest: %v", ev)
+			}
+			captures = append(captures, j.GetCaptured())
+		}
+		if ev.GetActorParticipantId() == g.id {
+			types = append(types, ev.GetType())
+		}
+	}
+	if len(captures) != 3 || captures[0] || !captures[1] || captures[2] {
+		t.Errorf("captures of the joins of the guest: %v, want false, true, false", captures)
+	}
+	want := "participant.joined utterance.final participant.left participant.joined utterance.final participant.left participant.joined utterance.final"
+	if got := strings.Join(types, " "); got != want {
+		t.Errorf("events of the guest:\n got %s\nwant %s", got, want)
+	}
 }

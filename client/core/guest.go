@@ -165,11 +165,26 @@ func (g *guestClient) Admission(ctx context.Context, report func(coreapi.Admissi
 	}
 }
 
+// Join adds the admitted guest to the session. A guest who is in the session already, for example
+// because they typed in the browser first, gets that join back; a participant joins once. If the
+// client asks for the capture and that first join has none, the guest leaves and joins again with
+// the capture, so that the log and the stage show the guest as captured. The admission holds
+// across the leave. Only a guest does this: the leave of a member can end the session
+// (dec-end-with-last-member).
 func (g *guestClient) Join(ctx context.Context, captured bool) (*sessioncommandsv1.CommandResult, error) {
 	cmdID := coreapi.NewCommandID()
 	res, err := g.commands.Join(ctx, &guestcommandsv1.JoinRequest{SessionId: g.sid, CommandId: cmdID, Captured: captured})
 	if err != nil {
 		return nil, err
+	}
+	if captured && res.GetResult().GetDuplicate() && !res.GetCaptured() {
+		if _, err := g.Leave(ctx); err != nil {
+			return nil, fmt.Errorf("leave to join again with the microphone: %w", err)
+		}
+		cmdID = coreapi.NewCommandID()
+		if res, err = g.commands.Join(ctx, &guestcommandsv1.JoinRequest{SessionId: g.sid, CommandId: cmdID, Captured: true}); err != nil {
+			return nil, fmt.Errorf("join again with the microphone: %w", err)
+		}
 	}
 	return g.result(res.GetResult(), cmdID, &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_ParticipantJoined{
 		ParticipantJoined: &sessionstreamv1.ParticipantJoined{ParticipantId: g.pid, DisplayName: g.name,
