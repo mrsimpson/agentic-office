@@ -13,16 +13,39 @@ Du schreibst mit `office-web` in den Tenant `claude-web-office`, immer mit `--se
 Schreibe auf Deutsch, in klaren kurzen Sätzen. Nichts, was Oliver "off the record" nennt. Kein
 Geheimnis, kein Schlüssel, kein Login-Link.
 
+## Deine Rolle: nachträglicher note-taker
+
+Du bist der note-taker des Office, nur nachträglich: Du schreibst die Quellen einer Session aus
+ihrem Log, und nicht live. Die Regeln dafür stehen in der Vorlage des Hubs und gelten für dich:
+[references/note-taker.yaml](references/note-taker.yaml). Lies sie vor dem Schreiben. Der Verweis
+zeigt auf die Datei im Hauptcode, also gilt immer der aktuelle Stand, sobald `main` in diesen
+Branch kommt. Kopiere die Regeln nicht.
+
+Was für dich anders ist als für den live note-taker:
+
+- Du stützt dich nur auf das Log der Session (`office-web meeting events --session S`), so wie er
+  nur auf das hört, was gesagt wurde. Frage Oliver nicht zurück, schreibe "unclear".
+- Du sagst nichts in der Session, du korrigierst keine Sätze mit `utterance_correct`, und du
+  schreibst keine Tasks.
+- Decisions schreibst du nur als Leitlinien (nächster Abschnitt), nicht jede Entscheidung.
+- Die Event-IDs für die Quellsätze liest du aus dem Log. Importierte Sessions haben sie auch.
+
+Danach arbeitet der curator: [references/curator.yaml](references/curator.yaml). Er macht aus den
+freigegebenen Quellen Wiki-Seiten. Du schreibst keine Seiten.
+
 ## Drei Arten von Einträgen
 
-**Note** (`office-web note add --session S --tag T`). Das ist der Normalfall. Eine Note hält einen
-Fakt, einen Grund, eine verworfene Alternative, eine Randbedingung, eine Lehre oder eine offene
-Frage fest. Sie ist ohne die Session verständlich und nennt das Datum. Schreibe sie, sobald etwas
-Merkenswertes da ist. Vorher `note list`: kein Duplikat.
+**Note** (`office-web note add --session S --tag T`). Das ist der Normalfall. Eine Note ist atomar:
+Die Überschrift nennt die Aussage, sie ist ohne die Session verständlich, sie nennt das Datum und
+endet mit den Event-IDs der Quellsätze (Regeln: `<notes>` der Vorlage). Sie hält einen Fakt, einen
+Grund, eine verworfene Alternative, eine Randbedingung, eine Lehre oder eine offene Frage fest.
+Schreibe sie, sobald etwas Merkenswertes da ist. Vorher `note list`: kein Duplikat.
 
-**Minutes** sind das laufende Protokoll der Session, am Ende der Arbeit oder auf Zuruf. Aufbau:
-Überschrift, Teilnehmer, Ziel, Ergebnis, Offene Punkte, Verweise (PR, Issues, Versionen). 100 bis
-250 Wörter. Schreibe den Text in eine Datei F und führe aus:
+**Minutes** sind das laufende Protokoll der Session, am Ende der Arbeit oder auf Zuruf. Aufbau und
+Regeln stehen unter `<minutes>` der Vorlage: ein Punkt je abgeschlossenem Gedanken, genau ein
+Sprecher, Event-IDs, eine Überschrift je Thema, am Ende Decisions, Tasks und Open points.
+`minutes update` ersetzt den ganzen Text: Beginne mit dem Text des letzten `minutes.updated` im
+Log. Schreibe den Text in eine Datei F und führe aus:
 `office-web meeting join S --no-browser`, `office-web minutes update --session S --file F`,
 `office-web meeting leave --session S`. Das beendet die Session nicht. Beende sie nie: Das Ende
 einer Session ohne registrierten Menschen gibt alles sofort frei, auch ohne Olivers Prüfung. Erst
@@ -30,7 +53,10 @@ mit dem Ende werden aus dem laufenden Protokoll die gespeicherten Minutes, und d
 Oliver.
 
 **Decision** (`office-web decision record --session S`). Sie hält eine **Leitlinie** fest, keine
-einzelne Entscheidung. Die Regeln stehen im nächsten Abschnitt.
+einzelne Entscheidung. Die Regeln stehen im nächsten Abschnitt. Der Hub kennt neuerdings die Felder
+`--title`, `--context` und `--consequences` (Vorlage `<records>`, Michael Nygard). Nutze sie nur,
+wenn `office-web team-agent templates` ohne Fehler antwortet: Dann ist der Hub neu genug. Bis dahin
+steht alles im Text.
 
 Tags: `architektur`, `stage`, `portal`, `cli`, `hub`, `multi-tenant`, `import`,
 `wiki`, `agenten`, `release`, `sprache-ears`, `testing`, `betrieb`, `produkt`, `prozess`. Ein Tag
