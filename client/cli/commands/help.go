@@ -903,8 +903,8 @@ the output is {"hasTheme": false}.`,
 		Details: `Only a tenant admin of the tenant may call it. The pages show the base look after a reload. A
 tenant without a theme is not an error.`,
 		Examples: []string{"office tenant-theme remove --tenant acme"}},
-	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed",
-		Usage: "agent run --session S [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [wake flags] [--token-check D] -- <harness command>",
+	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed, or run it once with a task",
+		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--token-check D] -- <harness command>",
 		Details: `Claude Code, opencode and Kiro work in turns: they finish a turn and wait. The runner starts the
 harness (the program after "--") as an Agent Client Protocol (ACP) agent, hands it the office
 tools of this meeting, tells it its role and wakes it. It joins the session with this key
@@ -970,12 +970,27 @@ that you named; without --confirm it asks, and without a terminal it stops. Give
 no --role-file with --team-agent. The tools of the definition are allowed in addition to the rule
 that --allow or the default gives.
 
+One task without a meeting: with --task TEXT or --task-file FILE in place of --session, the runner
+runs the agent once, for example from a human, a cron job or CI. It joins no session, starts no
+replicator, follows no log and uses no wake strategy. It starts the harness, hands it the office
+tools without a session and the skills, sends one prompt with the role and the task, waits for the
+end of the turn, and stops the harness and its process group. It exits with 0 when the turn
+ended well, and otherwise with 1: the harness failed or stopped, or the run was interrupted. It
+does not start a failed harness again; start the run again instead. --task and --session exclude
+each other, and --wake and --decide-* are refused with a task: they mean nothing without a
+session. A configuration file may keep them; a task run leaves them out. --allow, --cwd,
+--role, --role-file, --team-agent, --confirm and --token-check work as for a meeting. A tool that
+needs a session takes it as an argument ("session"); the tools for documents, tasks, notes and
+records need none. The agent cannot ask anyone during the task.
+
 Harness commands: opencode acp; kiro-cli acp; npx -y @agentclientprotocol/claude-agent-acp (the
 ACP adapter of Claude Code; needs Node.js). Log in with the harness itself first: the runner does
 not authenticate a harness.`,
 		Examples: []string{`office agent run --session weekly --role "You keep the minutes." -- opencode acp`,
 			`office agent run --session weekly --team-agent minutes --tenant acme -- opencode acp`,
-			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp"}},
+			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp",
+			`office agent run --team-agent curator --confirm 3f9a1c0b2d4e --task "Ingest the queue" -- opencode acp`,
+			"office agent run --role-file curator.md --task-file task.md -- opencode acp"}},
 
 	// Other.
 	{Name: "replicator run", Group: groupInternal, Summary: "run the log replicator (started by meeting join)",

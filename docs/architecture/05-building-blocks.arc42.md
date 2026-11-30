@@ -1620,6 +1620,13 @@ session and one agent, it:
   and the short name of the tool it calls, waiting, or that its reply reached nobody;
 - after the session ends, sends a last prompt and stops the harness.
 
+The runner has a second mode for an agent that works outside a meeting, for example a curator of
+the wiki (`dec-agent-task-mode`). The user gives one task and no session. The runner then joins no
+session, runs no replicator, follows no log and uses no wake strategy. It gets the token as above,
+hands the harness the skills, opens one ACP session with the office tools without a session,
+sends one prompt with the role and the task, and stops the harness after the end of the turn. It
+does not restart the harness. A failed turn or a harness that stops is an error of the run.
+
 The runner never speaks for the agent and judges nothing itself: the agent decides whether it is
 addressed and acts through the office tools. Whatever the harness writes as a reply is only
 logged; if the agent did not speak, the runner asks it once whether the reply was meant for the
