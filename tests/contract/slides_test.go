@@ -308,7 +308,7 @@ func TestSlidesErrors(t *testing.T) {
 	wantCode(t, "get with a bad token", err, connect.CodeUnauthenticated)
 
 	// The stage renders on the hub; a stage link cannot use the slides interface.
-	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "s1", CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s1", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

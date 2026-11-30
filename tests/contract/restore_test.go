@@ -363,7 +363,7 @@ func TestRestoreAfterCleanStop(t *testing.T) {
 		t.Fatalf("ended session after the restart: %v, %v", evs, err)
 	}
 
-	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: running, CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: running, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

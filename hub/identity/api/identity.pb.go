@@ -4,7 +4,8 @@
 // A client gets a challenge, signs it with its private key and receives a short-lived access token
 // bound to its key. A system admin registers users and keys with the user API (if-user-api).
 //
-// Every call to the office hub, except GetChallenge and ExchangeChallenge, carries the token in
+// Every call to the office hub, except GetChallenge, ExchangeChallenge and the swaps of the code
+// of a link (ExchangePortalLink, ExchangeStageLink, ExchangeInvitation), carries the token in
 // the header "Authorization: Bearer <token>". A call without a valid token fails with
 // unauthenticated; the client then authenticates again. A call that the token does not allow fails
 // with permission_denied.
@@ -700,9 +701,11 @@ func (x *TenantMembership) GetTenantAdmin() bool {
 }
 
 type CreateStageLinkRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CommandId     string                 `protobuf:"bytes,1,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
-	SessionId     string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	CommandId string                 `protobuf:"bytes,1,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
+	SessionId string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// read_only asks for a link without an identity: the page that opens it cannot send anything.
+	ReadOnly      bool `protobuf:"varint,3,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -751,10 +754,19 @@ func (x *CreateStageLinkRequest) GetSessionId() string {
 	return ""
 }
 
+func (x *CreateStageLinkRequest) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
 type CreateStageLinkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// url has the form <server>/stage/<session_id>?token=<token>.
-	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// url has the form <server>/stage/<session_id>?code=<code>, or with read_only
+	// <server>/stage/<session_id>?token=<token>.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// expires_at is when the code of the link expires, or with read_only when the token expires.
 	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -804,6 +816,244 @@ func (x *CreateStageLinkResponse) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type ExchangeStageLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExchangeStageLinkRequest) Reset() {
+	*x = ExchangeStageLinkRequest{}
+	mi := &file_office_identity_v1_identity_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExchangeStageLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExchangeStageLinkRequest) ProtoMessage() {}
+
+func (x *ExchangeStageLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_office_identity_v1_identity_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExchangeStageLinkRequest.ProtoReflect.Descriptor instead.
+func (*ExchangeStageLinkRequest) Descriptor() ([]byte, []int) {
+	return file_office_identity_v1_identity_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ExchangeStageLinkRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type ExchangeStageLinkResponse struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	ExpiresAt   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// session_id is the session of the link.
+	SessionId     string `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExchangeStageLinkResponse) Reset() {
+	*x = ExchangeStageLinkResponse{}
+	mi := &file_office_identity_v1_identity_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExchangeStageLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExchangeStageLinkResponse) ProtoMessage() {}
+
+func (x *ExchangeStageLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_office_identity_v1_identity_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExchangeStageLinkResponse.ProtoReflect.Descriptor instead.
+func (*ExchangeStageLinkResponse) Descriptor() ([]byte, []int) {
+	return file_office_identity_v1_identity_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ExchangeStageLinkResponse) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *ExchangeStageLinkResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *ExchangeStageLinkResponse) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type ExchangeInvitationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Code  string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// display_name is the name of the guest in the session: 1 to 64 characters without control
+	// characters. The human members of the session see it before they admit the guest.
+	DisplayName   string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExchangeInvitationRequest) Reset() {
+	*x = ExchangeInvitationRequest{}
+	mi := &file_office_identity_v1_identity_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExchangeInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExchangeInvitationRequest) ProtoMessage() {}
+
+func (x *ExchangeInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_office_identity_v1_identity_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExchangeInvitationRequest.ProtoReflect.Descriptor instead.
+func (*ExchangeInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_office_identity_v1_identity_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ExchangeInvitationRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *ExchangeInvitationRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+type ExchangeInvitationResponse struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	ExpiresAt   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// participant_id is the ID of the guest. It starts with "guest:", which no registered
+	// participant ID can hold.
+	ParticipantId string `protobuf:"bytes,3,opt,name=participant_id,json=participantId,proto3" json:"participant_id,omitempty"`
+	DisplayName   string `protobuf:"bytes,4,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// session_id is the session of the invitation.
+	SessionId     string `protobuf:"bytes,5,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExchangeInvitationResponse) Reset() {
+	*x = ExchangeInvitationResponse{}
+	mi := &file_office_identity_v1_identity_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExchangeInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExchangeInvitationResponse) ProtoMessage() {}
+
+func (x *ExchangeInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_office_identity_v1_identity_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExchangeInvitationResponse.ProtoReflect.Descriptor instead.
+func (*ExchangeInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_office_identity_v1_identity_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ExchangeInvitationResponse) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *ExchangeInvitationResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *ExchangeInvitationResponse) GetParticipantId() string {
+	if x != nil {
+		return x.ParticipantId
+	}
+	return ""
+}
+
+func (x *ExchangeInvitationResponse) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *ExchangeInvitationResponse) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
 type IssueAgentTokenRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	TenantId string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
@@ -819,7 +1069,7 @@ type IssueAgentTokenRequest struct {
 
 func (x *IssueAgentTokenRequest) Reset() {
 	*x = IssueAgentTokenRequest{}
-	mi := &file_office_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_office_identity_v1_identity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -831,7 +1081,7 @@ func (x *IssueAgentTokenRequest) String() string {
 func (*IssueAgentTokenRequest) ProtoMessage() {}
 
 func (x *IssueAgentTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_office_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_office_identity_v1_identity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -844,7 +1094,7 @@ func (x *IssueAgentTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueAgentTokenRequest.ProtoReflect.Descriptor instead.
 func (*IssueAgentTokenRequest) Descriptor() ([]byte, []int) {
-	return file_office_identity_v1_identity_proto_rawDescGZIP(), []int{13}
+	return file_office_identity_v1_identity_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *IssueAgentTokenRequest) GetTenantId() string {
@@ -883,7 +1133,7 @@ type IssueAgentTokenResponse struct {
 
 func (x *IssueAgentTokenResponse) Reset() {
 	*x = IssueAgentTokenResponse{}
-	mi := &file_office_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_office_identity_v1_identity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -895,7 +1145,7 @@ func (x *IssueAgentTokenResponse) String() string {
 func (*IssueAgentTokenResponse) ProtoMessage() {}
 
 func (x *IssueAgentTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_office_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_office_identity_v1_identity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -908,7 +1158,7 @@ func (x *IssueAgentTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueAgentTokenResponse.ProtoReflect.Descriptor instead.
 func (*IssueAgentTokenResponse) Descriptor() ([]byte, []int) {
-	return file_office_identity_v1_identity_proto_rawDescGZIP(), []int{14}
+	return file_office_identity_v1_identity_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *IssueAgentTokenResponse) GetAccessToken() string {
@@ -987,16 +1237,36 @@ const file_office_identity_v1_identity_proto_rawDesc = "" +
 	"\vmemberships\x18\x05 \x03(\v2$.office.identity.v1.TenantMembershipR\vmemberships\"R\n" +
 	"\x10TenantMembership\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12!\n" +
-	"\ftenant_admin\x18\x02 \x01(\bR\vtenantAdmin\"V\n" +
+	"\ftenant_admin\x18\x02 \x01(\bR\vtenantAdmin\"s\n" +
 	"\x16CreateStageLinkRequest\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x02 \x01(\tR\tsessionId\"f\n" +
+	"session_id\x18\x02 \x01(\tR\tsessionId\x12\x1b\n" +
+	"\tread_only\x18\x03 \x01(\bR\breadOnly\"f\n" +
 	"\x17CreateStageLinkResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x7f\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\".\n" +
+	"\x18ExchangeStageLinkRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\"\x98\x01\n" +
+	"\x19ExchangeStageLinkResponse\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x03 \x01(\tR\tsessionId\"R\n" +
+	"\x19ExchangeInvitationRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"\xe3\x01\n" +
+	"\x1aExchangeInvitationResponse\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12%\n" +
+	"\x0eparticipant_id\x18\x03 \x01(\tR\rparticipantId\x12!\n" +
+	"\fdisplay_name\x18\x04 \x01(\tR\vdisplayName\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x05 \x01(\tR\tsessionId\"\x7f\n" +
 	"\x16IssueAgentTokenRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12-\n" +
@@ -1010,11 +1280,13 @@ const file_office_identity_v1_identity_proto_rawDesc = "" +
 	"\tActorKind\x12\x1a\n" +
 	"\x16ACTOR_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACTOR_KIND_HUMAN\x10\x01\x12\x14\n" +
-	"\x10ACTOR_KIND_AGENT\x10\x022\xf3\x05\n" +
+	"\x10ACTOR_KIND_AGENT\x10\x022\xda\a\n" +
 	"\x0fIdentityService\x12a\n" +
 	"\fGetChallenge\x12'.office.identity.v1.GetChallengeRequest\x1a(.office.identity.v1.GetChallengeResponse\x12p\n" +
 	"\x11ExchangeChallenge\x12,.office.identity.v1.ExchangeChallengeRequest\x1a-.office.identity.v1.ExchangeChallengeResponse\x12j\n" +
-	"\x0fCreateStageLink\x12*.office.identity.v1.CreateStageLinkRequest\x1a+.office.identity.v1.CreateStageLinkResponse\x12m\n" +
+	"\x0fCreateStageLink\x12*.office.identity.v1.CreateStageLinkRequest\x1a+.office.identity.v1.CreateStageLinkResponse\x12p\n" +
+	"\x11ExchangeStageLink\x12,.office.identity.v1.ExchangeStageLinkRequest\x1a-.office.identity.v1.ExchangeStageLinkResponse\x12s\n" +
+	"\x12ExchangeInvitation\x12-.office.identity.v1.ExchangeInvitationRequest\x1a..office.identity.v1.ExchangeInvitationResponse\x12m\n" +
 	"\x10CreatePortalLink\x12+.office.identity.v1.CreatePortalLinkRequest\x1a,.office.identity.v1.CreatePortalLinkResponse\x12s\n" +
 	"\x12ExchangePortalLink\x12-.office.identity.v1.ExchangePortalLinkRequest\x1a..office.identity.v1.ExchangePortalLinkResponse\x12O\n" +
 	"\x06WhoAmI\x12!.office.identity.v1.WhoAmIRequest\x1a\".office.identity.v1.WhoAmIResponse\x12j\n" +
@@ -1033,7 +1305,7 @@ func file_office_identity_v1_identity_proto_rawDescGZIP() []byte {
 }
 
 var file_office_identity_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_office_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_office_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_office_identity_v1_identity_proto_goTypes = []any{
 	(ActorKind)(0),                     // 0: office.identity.v1.ActorKind
 	(*GetChallengeRequest)(nil),        // 1: office.identity.v1.GetChallengeRequest
@@ -1049,38 +1321,48 @@ var file_office_identity_v1_identity_proto_goTypes = []any{
 	(*TenantMembership)(nil),           // 11: office.identity.v1.TenantMembership
 	(*CreateStageLinkRequest)(nil),     // 12: office.identity.v1.CreateStageLinkRequest
 	(*CreateStageLinkResponse)(nil),    // 13: office.identity.v1.CreateStageLinkResponse
-	(*IssueAgentTokenRequest)(nil),     // 14: office.identity.v1.IssueAgentTokenRequest
-	(*IssueAgentTokenResponse)(nil),    // 15: office.identity.v1.IssueAgentTokenResponse
-	(*timestamppb.Timestamp)(nil),      // 16: google.protobuf.Timestamp
+	(*ExchangeStageLinkRequest)(nil),   // 14: office.identity.v1.ExchangeStageLinkRequest
+	(*ExchangeStageLinkResponse)(nil),  // 15: office.identity.v1.ExchangeStageLinkResponse
+	(*ExchangeInvitationRequest)(nil),  // 16: office.identity.v1.ExchangeInvitationRequest
+	(*ExchangeInvitationResponse)(nil), // 17: office.identity.v1.ExchangeInvitationResponse
+	(*IssueAgentTokenRequest)(nil),     // 18: office.identity.v1.IssueAgentTokenRequest
+	(*IssueAgentTokenResponse)(nil),    // 19: office.identity.v1.IssueAgentTokenResponse
+	(*timestamppb.Timestamp)(nil),      // 20: google.protobuf.Timestamp
 }
 var file_office_identity_v1_identity_proto_depIdxs = []int32{
-	16, // 0: office.identity.v1.GetChallengeResponse.expires_at:type_name -> google.protobuf.Timestamp
-	16, // 1: office.identity.v1.ExchangeChallengeResponse.expires_at:type_name -> google.protobuf.Timestamp
-	16, // 2: office.identity.v1.CreatePortalLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	16, // 3: office.identity.v1.ExchangePortalLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	20, // 0: office.identity.v1.GetChallengeResponse.expires_at:type_name -> google.protobuf.Timestamp
+	20, // 1: office.identity.v1.ExchangeChallengeResponse.expires_at:type_name -> google.protobuf.Timestamp
+	20, // 2: office.identity.v1.CreatePortalLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	20, // 3: office.identity.v1.ExchangePortalLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: office.identity.v1.WhoAmIResponse.kind:type_name -> office.identity.v1.ActorKind
 	11, // 5: office.identity.v1.WhoAmIResponse.memberships:type_name -> office.identity.v1.TenantMembership
-	16, // 6: office.identity.v1.CreateStageLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	16, // 7: office.identity.v1.IssueAgentTokenResponse.expires_at:type_name -> google.protobuf.Timestamp
-	1,  // 8: office.identity.v1.IdentityService.GetChallenge:input_type -> office.identity.v1.GetChallengeRequest
-	3,  // 9: office.identity.v1.IdentityService.ExchangeChallenge:input_type -> office.identity.v1.ExchangeChallengeRequest
-	12, // 10: office.identity.v1.IdentityService.CreateStageLink:input_type -> office.identity.v1.CreateStageLinkRequest
-	5,  // 11: office.identity.v1.IdentityService.CreatePortalLink:input_type -> office.identity.v1.CreatePortalLinkRequest
-	7,  // 12: office.identity.v1.IdentityService.ExchangePortalLink:input_type -> office.identity.v1.ExchangePortalLinkRequest
-	9,  // 13: office.identity.v1.IdentityService.WhoAmI:input_type -> office.identity.v1.WhoAmIRequest
-	14, // 14: office.identity.v1.IdentityService.IssueAgentToken:input_type -> office.identity.v1.IssueAgentTokenRequest
-	2,  // 15: office.identity.v1.IdentityService.GetChallenge:output_type -> office.identity.v1.GetChallengeResponse
-	4,  // 16: office.identity.v1.IdentityService.ExchangeChallenge:output_type -> office.identity.v1.ExchangeChallengeResponse
-	13, // 17: office.identity.v1.IdentityService.CreateStageLink:output_type -> office.identity.v1.CreateStageLinkResponse
-	6,  // 18: office.identity.v1.IdentityService.CreatePortalLink:output_type -> office.identity.v1.CreatePortalLinkResponse
-	8,  // 19: office.identity.v1.IdentityService.ExchangePortalLink:output_type -> office.identity.v1.ExchangePortalLinkResponse
-	10, // 20: office.identity.v1.IdentityService.WhoAmI:output_type -> office.identity.v1.WhoAmIResponse
-	15, // 21: office.identity.v1.IdentityService.IssueAgentToken:output_type -> office.identity.v1.IssueAgentTokenResponse
-	15, // [15:22] is the sub-list for method output_type
-	8,  // [8:15] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	20, // 6: office.identity.v1.CreateStageLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	20, // 7: office.identity.v1.ExchangeStageLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	20, // 8: office.identity.v1.ExchangeInvitationResponse.expires_at:type_name -> google.protobuf.Timestamp
+	20, // 9: office.identity.v1.IssueAgentTokenResponse.expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 10: office.identity.v1.IdentityService.GetChallenge:input_type -> office.identity.v1.GetChallengeRequest
+	3,  // 11: office.identity.v1.IdentityService.ExchangeChallenge:input_type -> office.identity.v1.ExchangeChallengeRequest
+	12, // 12: office.identity.v1.IdentityService.CreateStageLink:input_type -> office.identity.v1.CreateStageLinkRequest
+	14, // 13: office.identity.v1.IdentityService.ExchangeStageLink:input_type -> office.identity.v1.ExchangeStageLinkRequest
+	16, // 14: office.identity.v1.IdentityService.ExchangeInvitation:input_type -> office.identity.v1.ExchangeInvitationRequest
+	5,  // 15: office.identity.v1.IdentityService.CreatePortalLink:input_type -> office.identity.v1.CreatePortalLinkRequest
+	7,  // 16: office.identity.v1.IdentityService.ExchangePortalLink:input_type -> office.identity.v1.ExchangePortalLinkRequest
+	9,  // 17: office.identity.v1.IdentityService.WhoAmI:input_type -> office.identity.v1.WhoAmIRequest
+	18, // 18: office.identity.v1.IdentityService.IssueAgentToken:input_type -> office.identity.v1.IssueAgentTokenRequest
+	2,  // 19: office.identity.v1.IdentityService.GetChallenge:output_type -> office.identity.v1.GetChallengeResponse
+	4,  // 20: office.identity.v1.IdentityService.ExchangeChallenge:output_type -> office.identity.v1.ExchangeChallengeResponse
+	13, // 21: office.identity.v1.IdentityService.CreateStageLink:output_type -> office.identity.v1.CreateStageLinkResponse
+	15, // 22: office.identity.v1.IdentityService.ExchangeStageLink:output_type -> office.identity.v1.ExchangeStageLinkResponse
+	17, // 23: office.identity.v1.IdentityService.ExchangeInvitation:output_type -> office.identity.v1.ExchangeInvitationResponse
+	6,  // 24: office.identity.v1.IdentityService.CreatePortalLink:output_type -> office.identity.v1.CreatePortalLinkResponse
+	8,  // 25: office.identity.v1.IdentityService.ExchangePortalLink:output_type -> office.identity.v1.ExchangePortalLinkResponse
+	10, // 26: office.identity.v1.IdentityService.WhoAmI:output_type -> office.identity.v1.WhoAmIResponse
+	19, // 27: office.identity.v1.IdentityService.IssueAgentToken:output_type -> office.identity.v1.IssueAgentTokenResponse
+	19, // [19:28] is the sub-list for method output_type
+	10, // [10:19] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_office_identity_v1_identity_proto_init() }
@@ -1094,7 +1376,7 @@ func file_office_identity_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_office_identity_v1_identity_proto_rawDesc), len(file_office_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   15,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

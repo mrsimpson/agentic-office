@@ -35,7 +35,7 @@ import (
 // stageLink creates a stage link for sid as a.
 func stageLink(t *testing.T, a *contracttest.Actor, sid string) string {
 	t.Helper()
-	res, err := a.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	res, err := a.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatalf("create stage link: %v", err)
 	}

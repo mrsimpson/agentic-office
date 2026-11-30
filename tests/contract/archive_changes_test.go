@@ -230,7 +230,7 @@ func TestArtifactChangesAreForMembers(t *testing.T) {
 
 	sid := "team/1"
 	join2(t, tt.ada, sid)
-	link, err := tt.ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	link, err := tt.ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

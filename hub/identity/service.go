@@ -21,6 +21,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/archive/storage"
 	identityv1 "github.com/mrsimpson/agentic-office/hub/identity/api"
 	"github.com/mrsimpson/agentic-office/hub/identity/api/auth"
+	"github.com/mrsimpson/agentic-office/hub/identity/invitation"
 	identityv1connect "github.com/mrsimpson/agentic-office/hub/identity/api/identityv1connect"
 	"github.com/mrsimpson/agentic-office/hub/identity/tokencheck"
 	"github.com/mrsimpson/agentic-office/hub/identity/userapi/userv1connect"
@@ -32,10 +33,18 @@ type Options struct {
 	TokenTTL time.Duration
 	// ChallengeTTL is how long a challenge can be exchanged. Default 1 minute.
 	ChallengeTTL time.Duration
-	// StageLinkTTL is the lifetime of a stage link. Default 24 hours.
+	// StageLinkTTL is the lifetime of the token of a stage link: the token of a read-only link,
+	// and the token that the code of a link with an identity gives. Default 24 hours, so that it
+	// carries a meeting of several hours.
 	StageLinkTTL time.Duration
-	// PortalLinkTTL is how long the code of a portal link can be exchanged. Default 5 minutes.
+	// PortalLinkTTL is how long the code of a portal link, and of a stage link with an identity,
+	// can be exchanged. Default 5 minutes.
 	PortalLinkTTL time.Duration
+	// InvitationTTL is how long the code of an invitation can be exchanged, if its session does not
+	// end before. Default and maximum 24 hours (dec-guest-access).
+	InvitationTTL time.Duration
+	// GuestTokenTTL is the lifetime of a guest token. Default and maximum 12 hours.
+	GuestTokenTTL time.Duration
 	// PortalSessionTTL is the lifetime of the access token that a portal link gives. Default 1
 	// hour.
 	PortalSessionTTL time.Duration
@@ -57,6 +66,14 @@ type Options struct {
 	// StageProcedures are the procedures that a stage link token may call. The wiring of the
 	// server sets them, so that identity does not need to know the other interfaces.
 	StageProcedures []string
+	// MemberStageProcedures are the procedures that the token of a stage link with the identity of
+	// a member may call besides StageProcedures: the typed remark (dec-stage-input).
+	MemberStageProcedures []string
+	// GuestStageProcedures are the same for the token of the stage link of a guest.
+	GuestStageProcedures []string
+	// GuestServices are the names of the services that a guest token may call: the guest commands
+	// (dec-guest-access). A guest token passes to nothing else.
+	GuestServices []string
 }
 
 // Caller is who makes a call, as the token check learned it from the token (if-token-check).
@@ -64,6 +81,28 @@ type Caller = tokencheck.Caller
 
 // CallerFrom returns the caller that the Interceptor found for this call.
 func CallerFrom(ctx context.Context) (Caller, bool) { return tokencheck.CallerFrom(ctx) }
+
+// MaxInvitationTTL and MaxGuestTokenTTL are the longest lifetimes of the code of an invitation
+// and of a guest token (dec-guest-access).
+const (
+	MaxInvitationTTL = 24 * time.Hour
+	MaxGuestTokenTTL = 12 * time.Hour
+)
+
+// stageCode is the code of a stage link with an identity that has not been exchanged yet. It
+// names a member by keyID, or a guest by guestID and guestName.
+type stageCode struct {
+	keyID              string
+	guestID, guestName string
+	session, tenant    string
+	expires            time.Time
+}
+
+// invitationCode is the code of an invitation that has not been exchanged yet.
+type invitationCode struct {
+	session, tenant string
+	expires         time.Time
+}
 
 // portalLink is the code of a portal link that has not been exchanged yet.
 type portalLink struct {
@@ -86,6 +125,12 @@ type token struct {
 	version      string
 	stageSession string
 	stageTenant  string
+	// A guest (dec-guest-access): guestID and guestName are set for a guest token, which has
+	// guestSession and no stageSession, and for the token of the stage link of a guest, which has
+	// stageSession. Both have the tenant of the session in stageTenant.
+	guestSession string
+	guestID      string
+	guestName    string
 	expires      time.Time
 	done         chan struct{}
 	timer        *time.Timer
@@ -116,10 +161,14 @@ type Service struct {
 	keys        map[string]keyRef // by key ID
 	challenges  map[string]challenge
 	portalLinks map[[32]byte]portalLink // by the hash of the code
-	tokens      map[[32]byte]*token     // by SHA-256 of the token
+	stageCodes  map[[32]byte]stageCode  // by the hash of the code
+	invitations map[[32]byte]invitationCode
+	tokens      map[[32]byte]*token // by SHA-256 of the token
 	commands    map[string]command
 
-	stageProcedures map[string]bool
+	stageProcedures       map[string]bool
+	memberStageProcedures map[string]bool
+	guestStageProcedures  map[string]bool
 }
 
 var _ identityv1connect.IdentityServiceHandler = (*Service)(nil)
@@ -145,12 +194,25 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	if opts.PortalSessionTTL <= 0 {
 		opts.PortalSessionTTL = time.Hour
 	}
+	if opts.InvitationTTL <= 0 || opts.InvitationTTL > MaxInvitationTTL {
+		opts.InvitationTTL = MaxInvitationTTL
+	}
+	if opts.GuestTokenTTL <= 0 || opts.GuestTokenTTL > MaxGuestTokenTTL {
+		opts.GuestTokenTTL = MaxGuestTokenTTL
+	}
 	opts.PublicURL = strings.TrimSuffix(opts.PublicURL, "/")
 	s := &Service{opts: opts, st: newState(), files: map[string][]byte{}, keys: map[string]keyRef{},
-		challenges: map[string]challenge{}, portalLinks: map[[32]byte]portalLink{}, tokens: map[[32]byte]*token{}, commands: map[string]command{},
-		stageProcedures: map[string]bool{}}
+		challenges: map[string]challenge{}, portalLinks: map[[32]byte]portalLink{}, stageCodes: map[[32]byte]stageCode{},
+		invitations: map[[32]byte]invitationCode{}, tokens: map[[32]byte]*token{}, commands: map[string]command{},
+		stageProcedures: map[string]bool{}, memberStageProcedures: map[string]bool{}, guestStageProcedures: map[string]bool{}}
 	for _, p := range opts.StageProcedures {
 		s.stageProcedures[p] = true
+	}
+	for _, p := range opts.MemberStageProcedures {
+		s.memberStageProcedures[p] = true
+	}
+	for _, p := range opts.GuestStageProcedures {
+		s.guestStageProcedures[p] = true
 	}
 	if err := s.load(ctx); err != nil {
 		return nil, err
@@ -184,12 +246,27 @@ var publicProcedures = map[string]bool{
 	identityv1connect.IdentityServiceGetChallengeProcedure:       true,
 	identityv1connect.IdentityServiceExchangeChallengeProcedure:  true,
 	identityv1connect.IdentityServiceExchangePortalLinkProcedure: true,
+	identityv1connect.IdentityServiceExchangeStageLinkProcedure:  true,
+	identityv1connect.IdentityServiceExchangeInvitationProcedure: true,
+}
+
+// guestProcedure reports whether a guest token may call the procedure: only the procedures of the
+// services in Options.GuestServices.
+func (s *Service) guestProcedure(procedure string) bool {
+	for _, name := range s.opts.GuestServices {
+		if strings.HasPrefix(procedure, "/"+name+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // Interceptor is the token check for every call to the server. It reads the token from the
 // header "Authorization: Bearer <token>". Calls without a valid token fail with Unauthenticated,
-// except GetChallenge and ExchangeChallenge. A stage link token may only call the procedures in
-// Options.StageProcedures. The caller is available to the handlers through CallerFrom.
+// except the public procedures. A stage link token may only call the procedures in
+// Options.StageProcedures; with the identity of a member or of a guest, it may also call those in
+// Options.MemberStageProcedures or Options.GuestStageProcedures. A guest token may only call the
+// services in Options.GuestServices. The caller is available to the handlers through CallerFrom.
 func (s *Service) Interceptor() connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
@@ -208,8 +285,23 @@ func (s *Service) Interceptor() connect.ServerInterceptor {
 				return err
 			}
 			if c.StageSessionID != "" {
-				if !s.stageProcedures[spec.Procedure] {
-					return denied("a stage link only allows reading the session")
+				ok := s.stageProcedures[spec.Procedure]
+				switch {
+				case ok || c.ParticipantID == "":
+				case c.GuestSessionID != "":
+					ok = s.guestStageProcedures[spec.Procedure]
+				default:
+					ok = s.memberStageProcedures[spec.Procedure]
+				}
+				if !ok {
+					return denied("a stage link only allows reading the session, and with an identity a typed remark")
+				}
+				return next(tokencheck.WithCaller(ctx, c), spec, stream)
+			}
+			if c.GuestSessionID != "" {
+				// A guest token opens the guest commands and nothing else (dec-guest-access).
+				if !s.guestProcedure(spec.Procedure) {
+					return denied("a guest token only allows the guest commands of its session")
 				}
 				return next(tokencheck.WithCaller(ctx, c), spec, stream)
 			}
@@ -249,14 +341,35 @@ func (s *Service) CheckToken(tok string) (Caller, error) {
 		delete(s.tokens, h)
 		return Caller{}, unauthenticated("access token expired: authenticate again")
 	}
-	if t.stageSession != "" {
-		// A stage link ends with its tenant.
-		if tn := s.st.tenants[t.stageTenant]; tn == nil || !tn.active(time.Now()) {
-			return Caller{}, unauthenticated("the tenant of the stage link was removed")
-		}
-		return Caller{StageSessionID: t.stageSession, TenantID: t.stageTenant, Expires: t.expires, Done: t.done}, nil
-	}
 	now := time.Now()
+	if t.stageSession != "" || t.guestSession != "" {
+		// A stage link and a guest token end with their tenant.
+		if tn := s.st.tenants[t.stageTenant]; tn == nil || !tn.active(now) {
+			return Caller{}, unauthenticated("the tenant of the link was removed")
+		}
+		c := Caller{StageSessionID: t.stageSession, TenantID: t.stageTenant, Expires: t.expires, Done: t.done}
+		switch {
+		case t.guestID != "":
+			// A guest is a human participant of one session and a member of no tenant.
+			c.ParticipantID, c.DisplayName, c.Kind = t.guestID, t.guestName, tokencheck.KindHuman
+			c.GuestSessionID = t.guestSession
+			if c.GuestSessionID == "" {
+				c.GuestSessionID = t.stageSession
+			}
+		case t.keyID != "":
+			// A stage link with the identity of a member ends with the key and with the membership.
+			// The caller has no memberships: the token opens the stage of one session only.
+			k, u, ok := s.usable(t.keyID, now)
+			if !ok {
+				return Caller{}, unauthenticated("key revoked or user removed")
+			}
+			if m := s.st.members[memberKey{t.stageTenant, k.userID}]; (m == nil || !m.active(now)) && u.Team != t.stageTenant {
+				return Caller{}, unauthenticated("the participant of the stage link is no member of the tenant any more")
+			}
+			c.ParticipantID, c.DisplayName, c.Kind = k.userID, u.DisplayName, callerKind(kindOf(u.Kind))
+		}
+		return c, nil
+	}
 	k, u, ok := s.usable(t.keyID, now)
 	if !ok {
 		return Caller{}, unauthenticated("key revoked or user removed")
@@ -415,11 +528,14 @@ func (s *Service) repeat(commandID, caller string, req proto.Message) (proto.Mes
 
 func (s *Service) CreateStageLink(ctx context.Context, req *identityv1.CreateStageLinkRequest) (*identityv1.CreateStageLinkResponse, error) {
 	c, _ := CallerFrom(ctx)
-	if c.ParticipantID == "" {
+	if c.ParticipantID == "" || c.StageSessionID != "" || c.GuestSessionID != "" {
 		return nil, denied("only a participant can create a stage link")
 	}
 	if req.GetCommandId() == "" || req.GetSessionId() == "" {
 		return nil, invalid("command_id and session_id are required")
+	}
+	if !req.GetReadOnly() && c.KeyID == "" {
+		return nil, denied("a team agent that runs with a token gets no stage link with an identity: ask for a read-only link")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -428,12 +544,160 @@ func (s *Service) CreateStageLink(ctx context.Context, req *identityv1.CreateSta
 	} else if prev != nil {
 		return prev.(*identityv1.CreateStageLinkResponse), nil
 	}
-	tok, exp := s.newToken("ost_", "", req.GetSessionId(), c.TenantID, s.opts.StageLinkTTL)
-	res := &identityv1.CreateStageLinkResponse{
-		Url:       s.opts.PublicURL + "/stage/" + url.PathEscape(req.GetSessionId()) + "?token=" + tok,
-		ExpiresAt: timestamppb.New(exp)}
+	base := s.opts.PublicURL + "/stage/" + url.PathEscape(req.GetSessionId())
+	var res *identityv1.CreateStageLinkResponse
+	if req.GetReadOnly() {
+		tok, exp := s.newToken("ost_", "", req.GetSessionId(), c.TenantID, s.opts.StageLinkTTL)
+		res = &identityv1.CreateStageLinkResponse{Url: base + "?token=" + tok, ExpiresAt: timestamppb.New(exp)}
+	} else {
+		code, exp := s.newStageCode(stageCode{keyID: c.KeyID, session: req.GetSessionId(), tenant: c.TenantID})
+		res = &identityv1.CreateStageLinkResponse{Url: base + "?code=" + code, ExpiresAt: timestamppb.New(exp)}
+	}
 	s.commands[req.GetCommandId()] = command{caller: c.ParticipantID, req: req, res: res}
 	return res, nil
+}
+
+// newCode returns a random code with a prefix.
+func newCode(prefix string) string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return prefix + base64.RawURLEncoding.EncodeToString(b)
+}
+
+// newStageCode keeps the code of a stage link with an identity. The caller holds s.mu.
+func (s *Service) newStageCode(sc stageCode) (string, time.Time) {
+	now := time.Now()
+	for h, l := range s.stageCodes {
+		if !now.Before(l.expires) {
+			delete(s.stageCodes, h)
+		}
+	}
+	code := newCode("osc_")
+	sc.expires = now.Add(s.opts.PortalLinkTTL)
+	s.stageCodes[sha256.Sum256([]byte(code))] = sc
+	return code, sc.expires
+}
+
+// ExchangeStageLink implements the RPC. The code works once.
+func (s *Service) ExchangeStageLink(_ context.Context, req *identityv1.ExchangeStageLinkRequest) (*identityv1.ExchangeStageLinkResponse, error) {
+	if req.GetCode() == "" {
+		return nil, invalid("code is required")
+	}
+	h := sha256.Sum256([]byte(req.GetCode()))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.stageCodes[h]
+	delete(s.stageCodes, h)
+	now := time.Now()
+	if !ok || !now.Before(l.expires) {
+		return nil, unauthenticated("the stage link is unknown, used or expired: ask for a new one")
+	}
+	if l.keyID != "" {
+		if _, _, ok := s.usable(l.keyID, now); !ok {
+			return nil, unauthenticated("the key of the stage link is not valid any more")
+		}
+	}
+	tok, exp := s.newToken("ost_", l.keyID, l.session, l.tenant, s.opts.StageLinkTTL)
+	t := s.tokens[sha256.Sum256([]byte(tok))]
+	t.guestID, t.guestName = l.guestID, l.guestName
+	return &identityv1.ExchangeStageLinkResponse{AccessToken: tok, ExpiresAt: timestamppb.New(exp), SessionId: l.session}, nil
+}
+
+// ExchangeInvitation implements the RPC: the code of an invitation gives a guest token
+// (dec-guest-access). The code works once.
+func (s *Service) ExchangeInvitation(_ context.Context, req *identityv1.ExchangeInvitationRequest) (*identityv1.ExchangeInvitationResponse, error) {
+	if req.GetCode() == "" {
+		return nil, invalid("code is required")
+	}
+	name := strings.TrimSpace(req.GetDisplayName())
+	if name == "" || len([]rune(name)) > 64 || strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+		return nil, invalid("display_name is required: 1 to 64 characters without control characters")
+	}
+	h := sha256.Sum256([]byte(req.GetCode()))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.invitations[h]
+	now := time.Now()
+	if !ok || !now.Before(l.expires) {
+		delete(s.invitations, h)
+		return nil, unauthenticated("the invitation is unknown, used or expired: ask a member of the meeting for a new one")
+	}
+	if tn := s.st.tenants[l.tenant]; tn == nil || !tn.active(now) {
+		delete(s.invitations, h)
+		return nil, unauthenticated("the invitation is unknown, used or expired: ask a member of the meeting for a new one")
+	}
+	delete(s.invitations, h)
+	b := make([]byte, 9)
+	_, _ = rand.Read(b)
+	id := invitation.GuestPrefix + base64.RawURLEncoding.EncodeToString(b)
+	tok, exp := s.newToken("ogt_", "", "", l.tenant, s.opts.GuestTokenTTL)
+	t := s.tokens[sha256.Sum256([]byte(tok))]
+	t.guestSession, t.guestID, t.guestName = l.session, id, name
+	return &identityv1.ExchangeInvitationResponse{AccessToken: tok, ExpiresAt: timestamppb.New(exp), ParticipantId: id,
+		DisplayName: name, SessionId: l.session}, nil
+}
+
+// Invitations returns the guest invitation (if-guest-invitation) for the sessions of one tenant.
+func (s *Service) Invitations(tenantID string) invitation.Issuer { return issuer{s, tenantID} }
+
+type issuer struct {
+	s      *Service
+	tenant string
+}
+
+// Invite implements invitation.Issuer.
+func (i issuer) Invite(sessionID string) (invitation.Link, error) {
+	if sessionID == "" {
+		return invitation.Link{}, invalid("session_id is required")
+	}
+	s := i.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	for h, l := range s.invitations {
+		if !now.Before(l.expires) {
+			delete(s.invitations, h)
+		}
+	}
+	code := newCode("oin_")
+	exp := now.Add(s.opts.InvitationTTL)
+	s.invitations[sha256.Sum256([]byte(code))] = invitationCode{session: sessionID, tenant: i.tenant, expires: exp}
+	return invitation.Link{URL: s.opts.PublicURL + "/guest/" + url.PathEscape(sessionID) + "?code=" + code, ExpiresAt: exp}, nil
+}
+
+// GuestStageLink implements invitation.Issuer.
+func (i issuer) GuestStageLink(sessionID, guestID, displayName string) (invitation.Link, error) {
+	if sessionID == "" || !strings.HasPrefix(guestID, invitation.GuestPrefix) {
+		return invitation.Link{}, invalid("session_id and the ID of a guest are required")
+	}
+	s := i.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	code, exp := s.newStageCode(stageCode{guestID: guestID, guestName: displayName, session: sessionID, tenant: i.tenant})
+	return invitation.Link{URL: s.opts.PublicURL + "/stage/" + url.PathEscape(sessionID) + "?code=" + code, ExpiresAt: exp}, nil
+}
+
+// SessionEnded implements invitation.Issuer.
+func (i issuer) SessionEnded(sessionID string) {
+	s := i.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for h, l := range s.invitations {
+		if l.session == sessionID && l.tenant == i.tenant {
+			delete(s.invitations, h)
+		}
+	}
+	for h, l := range s.stageCodes {
+		if l.session == sessionID && l.tenant == i.tenant && l.guestID != "" {
+			delete(s.stageCodes, h)
+		}
+	}
+	for h, t := range s.tokens {
+		if t.guestID != "" && t.stageTenant == i.tenant && (t.guestSession == sessionID || t.stageSession == sessionID) {
+			t.end()
+			delete(s.tokens, h)
+		}
+	}
 }
 
 var participantIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -452,8 +716,8 @@ func callerKind(k identityv1.ActorKind) tokencheck.Kind {
 // CreatePortalLink implements the RPC. Every user may call it (dec-web-portal).
 func (s *Service) CreatePortalLink(ctx context.Context, req *identityv1.CreatePortalLinkRequest) (*identityv1.CreatePortalLinkResponse, error) {
 	c, _ := CallerFrom(ctx)
-	if c.ParticipantID == "" || c.TeamTenant != "" {
-		return nil, denied("a stage link or a team agent cannot create a portal link")
+	if c.ParticipantID == "" || c.TeamTenant != "" || c.StageSessionID != "" || c.GuestSessionID != "" {
+		return nil, denied("a stage link, a guest or a team agent cannot create a portal link")
 	}
 	if req.GetCommandId() == "" {
 		return nil, invalid("command_id is required")
@@ -513,7 +777,7 @@ func (s *Service) ExchangePortalLink(_ context.Context, req *identityv1.Exchange
 // of the tenant (dec-team-agents).
 func (s *Service) IssueAgentToken(ctx context.Context, req *identityv1.IssueAgentTokenRequest) (*identityv1.IssueAgentTokenResponse, error) {
 	c, _ := CallerFrom(ctx)
-	if c.ParticipantID == "" || c.TeamTenant != "" || c.Kind != tokencheck.KindHuman {
+	if c.ParticipantID == "" || c.TeamTenant != "" || c.Kind != tokencheck.KindHuman || c.StageSessionID != "" || c.GuestSessionID != "" {
 		return nil, denied("only a human member can start a team agent")
 	}
 	if req.GetTenantId() == "" || req.GetAgentId() == "" {
@@ -546,8 +810,8 @@ func (s *Service) IssueAgentToken(ctx context.Context, req *identityv1.IssueAgen
 // WhoAmI implements the RPC: the caller as the token check knows it.
 func (s *Service) WhoAmI(ctx context.Context, _ *identityv1.WhoAmIRequest) (*identityv1.WhoAmIResponse, error) {
 	c, _ := CallerFrom(ctx)
-	if c.ParticipantID == "" {
-		return nil, denied("a stage link has no user")
+	if c.ParticipantID == "" || c.StageSessionID != "" || c.GuestSessionID != "" {
+		return nil, denied("a stage link and a guest have no user")
 	}
 	kind := identityv1.ActorKind_ACTOR_KIND_HUMAN
 	if c.Kind == tokencheck.KindAgent {

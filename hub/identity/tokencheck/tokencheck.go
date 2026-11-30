@@ -61,8 +61,15 @@ type Caller struct {
 	// token as the team agent names it.
 	DefinitionVersion string
 	// StageSessionID is set for the token of a stage link. Such a token may only read the
-	// session stream of this session.
+	// session stream of this session. A stage link with an identity (dec-stage-input) also has
+	// ParticipantID, DisplayName and Kind, and may send a text utterance in this session as that
+	// participant; it has no memberships.
 	StageSessionID string
+	// GuestSessionID is set for a guest (dec-guest-access): for a guest token, which opens only
+	// the guest commands, and for the token of the stage link of a guest. The guest is a human
+	// participant of this session only: ParticipantID starts with "guest:", and the caller is a
+	// member of no tenant. TenantID is the tenant of the session.
+	GuestSessionID string
 	// Expires is when the token expires.
 	Expires time.Time
 	// Done is closed when the token expires or its key is revoked.

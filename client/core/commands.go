@@ -346,7 +346,7 @@ func (c *hubClient) StageLink(ctx context.Context, sessionID string) (*identityv
 	cmdID := coreapi.NewCommandID()
 	var res *identityv1.CreateStageLinkResponse
 	err := retry(ctx, func() (err error) {
-		res, err = c.identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{CommandId: cmdID, SessionId: sessionID})
+		res, err = c.identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{CommandId: cmdID, SessionId: sessionID, ReadOnly: true})
 		return err
 	})
 	return res, err

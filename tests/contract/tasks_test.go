@@ -420,7 +420,7 @@ func TestTasksErrors(t *testing.T) {
 	_, err = ada.Task.UpdateTask(testCtx(t), u)
 	wantCode(t, "update as another participant", err, connect.CodePermissionDenied)
 
-	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "s1", CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s1", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

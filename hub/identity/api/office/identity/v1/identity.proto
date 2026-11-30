@@ -4,7 +4,8 @@
 // A client gets a challenge, signs it with its private key and receives a short-lived access token
 // bound to its key. A system admin registers users and keys with the user API (if-user-api).
 //
-// Every call to the office hub, except GetChallenge and ExchangeChallenge, carries the token in
+// Every call to the office hub, except GetChallenge, ExchangeChallenge and the swaps of the code
+// of a link (ExchangePortalLink, ExchangeStageLink, ExchangeInvitation), carries the token in
 // the header "Authorization: Bearer <token>". A call without a valid token fails with
 // unauthenticated; the client then authenticates again. A call that the token does not allow fails
 // with permission_denied.
@@ -22,9 +23,22 @@ service IdentityService {
   // ExchangeChallenge checks the signature and returns an access token bound to the key.
   // A challenge can be exchanged once, also if the signature is wrong.
   rpc ExchangeChallenge(ExchangeChallengeRequest) returns (ExchangeChallengeResponse);
-  // CreateStageLink returns a read-only link to the stage of one session. Any participant may
-  // create one. The token of the link only allows SessionStreamService.Subscribe for that session.
+  // CreateStageLink returns a link to the stage of one session (dec-stage-input). By default the
+  // link carries the identity of the caller: it holds a code that works once and expires after a
+  // few minutes, and the page that opens it can send typed remarks as the caller. A participant
+  // with a key of its own may ask for it; a team agent that runs with a token gets
+  // permission_denied. With read_only, the link carries no identity and holds a token that only
+  // allows reading that session; any participant may create one.
   rpc CreateStageLink(CreateStageLinkRequest) returns (CreateStageLinkResponse);
+  // ExchangeStageLink swaps the code of a stage link with an identity for an access token. The
+  // token allows reading the session of the link and sending a text utterance as the participant
+  // of the link, and nothing else. The code works once. It needs no token.
+  rpc ExchangeStageLink(ExchangeStageLinkRequest) returns (ExchangeStageLinkResponse);
+  // ExchangeInvitation swaps the code of an invitation link for a guest token (dec-guest-access).
+  // The guest gives a display name. The token is bound to the session of the invitation and
+  // allows the guest commands (guest.proto) and nothing else. The code works once. It needs no
+  // token.
+  rpc ExchangeInvitation(ExchangeInvitationRequest) returns (ExchangeInvitationResponse);
   // CreatePortalLink creates a link that opens the portal (if-portal-web, dec-web-portal) for the
   // user who calls. The link holds a code that works once and expires after a few minutes. Every
   // user may call it; a stage link may not. It belongs to no tenant: tenant_id only names the page
@@ -120,12 +134,45 @@ message TenantMembership {
 message CreateStageLinkRequest {
   string command_id = 1;
   string session_id = 2;
+  // read_only asks for a link without an identity: the page that opens it cannot send anything.
+  bool read_only = 3;
 }
 
 message CreateStageLinkResponse {
-  // url has the form <server>/stage/<session_id>?token=<token>.
+  // url has the form <server>/stage/<session_id>?code=<code>, or with read_only
+  // <server>/stage/<session_id>?token=<token>.
   string url = 1;
+  // expires_at is when the code of the link expires, or with read_only when the token expires.
   google.protobuf.Timestamp expires_at = 2;
+}
+
+message ExchangeStageLinkRequest {
+  string code = 1;
+}
+
+message ExchangeStageLinkResponse {
+  string access_token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  // session_id is the session of the link.
+  string session_id = 3;
+}
+
+message ExchangeInvitationRequest {
+  string code = 1;
+  // display_name is the name of the guest in the session: 1 to 64 characters without control
+  // characters. The human members of the session see it before they admit the guest.
+  string display_name = 2;
+}
+
+message ExchangeInvitationResponse {
+  string access_token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  // participant_id is the ID of the guest. It starts with "guest:", which no registered
+  // participant ID can hold.
+  string participant_id = 3;
+  string display_name = 4;
+  // session_id is the session of the invitation.
+  string session_id = 5;
 }
 
 // ActorKind tells whether an actor is a human device or an agent (concept-identity).
