@@ -1320,7 +1320,7 @@ id: bb-participant-client-whitebox
 view: building-block
 notation: mermaid
 roots: bb-participant-client
-aliases: bb_participant_client=bb-participant-client, bb_agent_runner=bb-agent-runner, bb_cli=bb-cli, bb_client_core=bb-client-core, bb_ears=bb-ears, bb_mcp=bb-mcp, bb_replicator=bb-replicator, bb_sync=bb-sync
+aliases: bb_participant_client=bb-participant-client, bb_agent_runner=bb-agent-runner, bb_cli=bb-cli, bb_client_core=bb-client-core, bb_ears=bb-ears, bb_mcp=bb-mcp, bb_replicator=bb-replicator, bb_sync=bb-sync, bb_updater=bb-updater
 :::
 ```
 
@@ -1334,6 +1334,7 @@ flowchart LR
         bb_mcp[MCP server]
         bb_replicator[Log replicator]
         bb_sync[Artifact sync]
+        bb_updater[Client updater]
     end
     bb_agent_runner -->|if-client-core| bb_client_core
     bb_agent_runner -->|if-replication| bb_replicator
@@ -1347,6 +1348,7 @@ flowchart LR
     bb_mcp -->|if-replication| bb_replicator
     bb_mcp -->|if-sync| bb_sync
     bb_cli -->|if-sync| bb_sync
+    bb_cli -->|if-update| bb_updater
     bb_sync -->|if-client-core| bb_client_core
 ```
 
@@ -1535,7 +1537,9 @@ decisions, minutes, notes and tasks. A tenant admin also sets, shows and removes
 tenant (`dec-tenant-theme`): the CLI sends a zip archive as it is, or zips a folder that holds
 only a theme description and font files, and shows the refusals of the hub unchanged. The hub makes
 all checks. It sets up, updates and follows the local clone of a tenant
-(`dec-artifact-sync`) but runs no other Git command: commits and pushes are plain Git. With a microphone, the terminal shows the user's own
+(`dec-artifact-sync`) but runs no other Git command: commits and pushes are plain Git. It updates the
+client itself on request (`dec-client-update`) and, at most once a day, points to a newer release with one
+line on a terminal. With a microphone, the terminal shows the user's own
 utterances with their status and lets the user pause and mark a sentence off the record.
 
 The CLI reads the configuration files of the client (`concept-client-configuration`), merges them
@@ -1548,7 +1552,7 @@ id: bb-cli
 title: office CLI
 technology: Go, single binary
 parent: bb-participant-client
-requires: if-client-core, if-replication, if-local-log, if-session-commands, if-session-stream, if-slides-api, if-auth-api, if-user-api, if-sync, if-portal-web
+requires: if-client-core, if-replication, if-local-log, if-session-commands, if-session-stream, if-slides-api, if-auth-api, if-user-api, if-sync, if-update, if-portal-web
 implements: concept-read-file-write-tools, concept-client-configuration
 path: client/cli
 :::
@@ -1699,6 +1703,45 @@ title: Sync control
 provider: bb-sync
 protocol: In-process Go call
 path: client/sync/control
+:::
+```
+
+### Client updater
+
+Replaces the client by the newest release (`dec-client-update`). It trusts one thing: the signature
+of the release manifest, which the release pipeline makes with a private key that never leaves the
+pipeline and which the client checks against the public keys that it carries. The manifest names the
+tag and the checksum of every archive of the release. Nothing is installed before the signature, the
+checksum of the archive and a self-check of the new binary have passed. The old binary stays beside
+the new one as a way back. The updater never asks for more rights than the user has.
+
+It also answers a passive question for the CLI: is there a newer release? It asks the network at most
+once a day, believes only a signed manifest, and stays silent on every failure.
+
+```arc42
+:::building-block
+id: bb-updater
+title: Client updater
+technology: Go (standard library only)
+parent: bb-participant-client
+implements: concept-module-boundaries
+path: client/update
+:::
+```
+
+#### Client update
+
+The in-process interface to plan an update, to apply it and to ask for a hint. The CLI shows the plan
+to the user and applies it only after the user agreed. The signed manifest of a release is part of
+this contract: it is the one file that ties a tag to its archives.
+
+```arc42
+:::interface
+id: if-update
+title: Client update
+provider: bb-updater
+protocol: In-process Go call
+path: client/update/control
 :::
 ```
 

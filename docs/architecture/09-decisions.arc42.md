@@ -998,6 +998,50 @@ addresses: qg-usability, qg-confidentiality
 :::
 ```
 
+## The client updates itself from a release that the pipeline signed
+
+**Context:** Participants install the client as a binary from the GitHub release (`dec-model-download`
+describes the same channel for models). Without a command, they download and unpack by hand and
+compare a checksum that lies next to the archive. That checksum protects against a damaged download
+but not against a replaced release: whoever can change the archive can change the file beside it.
+The client runs on the computers of participants with their keys, so a forged client is a serious
+loss. **Options:** trust the checksum file next to the archive; trust TLS and the name of the
+repository only; sign each archive; sign one manifest per release. **Decision:** The release pipeline
+signs one manifest per release with an ed25519 key. The manifest names the tag and the SHA-256 of
+every archive of the release. The private key is a secret of the pipeline; the client carries a short
+list of public keys. The command `office update` loads the manifest and its signature from the latest
+release, believes only a manifest that a pinned key signed, loads the archive of the tag that the
+manifest names, and compares its checksum before it unpacks anything. It runs the new binary with
+`version` and requires the tag. It keeps the old binary as a way back and replaces it with one rename.
+It never asks for more rights than the user has. It asks the user first and shows what will happen. It
+refuses a build that is no release, a downgrade and a call without a terminal unless the user says so
+with a flag. The client also shows a hint on a terminal when a newer release exists: at most one check
+a day, only a signed manifest counts, every failure is silent, one variable of the environment
+switches it off, and it never installs. The production client has a fixed release repository, only
+HTTPS and a fixed key list; a build for tests has its own key and a loopback address.
+**Consequences:** A replaced archive, a mixed set of archives and an old release shown as a new one
+all fail the check. Whoever holds the private key of the pipeline can publish a release that clients
+accept; the key must stay a secret of the pipeline and never pass through a chat or an agent session.
+Releases that were made before the first signed one cannot update themselves; they need one manual
+install. The hint is a request that the participant did not ask for: the release host sees the
+address of the computer. OPEN: what happens after the private key is lost or stolen: clients that
+carry only that key must be installed by hand once; a second key in the list prepares a rotation.
+OPEN: the production key pair and the secret of the pipeline do not exist yet (#342). **Rejected:**
+the checksum file alone (no protection against a replaced release); signing each archive (it does not
+tie an archive to its tag, so an old signed archive passes for a new release); the GitHub API for
+discovery (a rate limit and a token for something that two static files answer); an update that runs
+in the background without asking (a participant must know when the program changes).
+
+```arc42
+:::decision
+id: dec-client-update
+title: The client updates itself from a release that the pipeline signed
+status: proposed
+date: 2026-11-30
+addresses: qg-confidentiality, qg-usability, risk-release-key
+:::
+```
+
 ## The ears give Whisper the vocabulary of the project and the names of the participants
 
 **Context:** Whisper often misspells names and terms of a project, for example product names,

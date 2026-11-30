@@ -43,6 +43,8 @@ else ~/.config on Linux and ~/Library/Application Support on macOS.
   --session       OFFICE_SESSION       agent.session  the only session this participant joined on this machine
                                                       (the file key counts only for "agent run")
   --json          OFFICE_JSON=1                       off
+                  OFFICE_NO_UPDATE_CHECK              unset; set to anything to stop the hint that a newer
+                                                      release exists ("office help update")
 
 An environment variable that is set but empty means: no tenant (OFFICE_TENANT=), the system
 roots (OFFICE_CA_CERT=) or no hub profile (OFFICE_HUB_PROFILE=). An empty OFFICE_HUB or

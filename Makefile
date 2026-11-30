@@ -17,7 +17,7 @@ export CGO_LDFLAGS := -O2 -g -L$(WHISPER_BUILD)/src -L$(WHISPER_BUILD)/ggml/src 
 # Models of the ears: a multilingual Whisper model, the Silero VAD model and the speaker model.
 MODEL_DIR ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/agentic-office/models
 
-.PHONY: all build build-fake arch test contract e2e e2e-all e2e-vet performance ui-dev ui-preview ui-theme-db ui-css docs docs-serve lint generate check-generated whisper models clean
+.PHONY: all build build-fake build-fakerelease arch test contract e2e e2e-all e2e-vet performance ui-dev ui-preview ui-theme-db ui-css docs docs-serve lint generate check-generated whisper models clean
 all: build
 
 build:
@@ -31,6 +31,12 @@ build:
 build-fake:
 	$(GO) build -tags fakewhisper -ldflags "$(LDFLAGS)" -o $(BIN)/office-fakewhisper ./client
 
+# office-fakerelease is "office" with its own release key and a release address from the
+# environment, for the contract tests of "office update" only (build tag fakerelease). The binary
+# office has a fixed repository and a fixed key list.
+build-fakerelease:
+	$(GO) build -tags fakerelease -ldflags "$(LDFLAGS)" -o $(BIN)/office-fakerelease ./client
+
 # Architecture test: the code follows the building blocks and interfaces of docs/architecture/
 # (concept-module-boundaries). Needs Node.js for the arc42 CLI.
 arch:
@@ -43,8 +49,9 @@ arch:
 # under tests/ may not open the archive or an in-process interface.
 test: arch contract
 
-contract: build
+contract: build build-fakerelease
 	$(GO) vet ./...
+	$(GO) vet -tags fakerelease ./client/...
 	OFFICE_BIN_DIR=$(BIN) $(GO) test -count=1 ./tests/contract/... ./hub/archive/... ./hub/tenant/...
 
 # End-to-end tests: real processes across several building blocks. make e2e is the quick run for
