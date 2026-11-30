@@ -47,8 +47,9 @@ und nicht, wie einer von ihnen aussieht. Beispiele, die schon gelten (lies sie m
 Schreibe eine Decision nur, wenn alle vier Fragen mit Ja zu beantworten sind:
 
 1. **Gemeinsam und endgültig?** Oliver hat es in eigenen Worten gesagt oder ausdrücklich bestätigt
-   ("Accepted", "genau so"). Eine bloße Zustimmung zu einem Vorschlag oder ein "Passt" reicht
-   nicht, solange die Entscheidung in der Architektur noch `proposed` ist.
+   ("Accepted", "genau so"). Ob die Architektur die Entscheidung schon als `accepted` führt,
+   prüfst du nicht: Dass sie dort noch `proposed` steht, ist in Ordnung. Eine Zustimmung, die
+   offen lässt, ob es gelten soll, reicht nicht.
 2. **Große Linie?** Würde die Regel mehrere Bausteine oder Bereiche prägen? Würde jemand, der neu
    dazukommt, sie sonst verletzen? Ein Feature, eine Option, ein Name, eine Konfiguration, ein
    Werkzeug oder eine Einzellösung ist keine Leitlinie. Die stehen in Commits, Issues und PRs.
