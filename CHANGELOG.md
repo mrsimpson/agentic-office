@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.8](https://github.com/mrsimpson/agentic-office/compare/v0.4.7...v0.4.8) (2026-11-30)
+
+
+### Bug fixes
+
+* **ci:** check out the signing script in the release job ([#346](https://github.com/mrsimpson/agentic-office/issues/346)) ([da77bd8](https://github.com/mrsimpson/agentic-office/commit/da77bd89bda9529ccffd553377b9df20b74a2abb))
+
 ## [0.4.7](https://github.com/mrsimpson/agentic-office/compare/v0.4.6...v0.4.7) (2026-11-30)
 
 
