@@ -22,6 +22,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/records/decision/api/decisionv1connect"
 	"github.com/mrsimpson/agentic-office/hub/records/minutes/api/minutesv1connect"
 	"github.com/mrsimpson/agentic-office/hub/records/note/api/notev1connect"
+	"github.com/mrsimpson/agentic-office/hub/session/activityapi/sessionactivityv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/commandsapi/sessioncommandsv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/importapi/sessionimportv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/listapi/sessionlistv1connect"
@@ -40,7 +41,9 @@ type hubClient struct {
 
 	connection *connect.Client
 	commands   sessioncommandsv1connect.SessionCommandsServiceClient
-	stream     sessionstreamv1connect.SessionStreamServiceClient
+	// activity watches the activities and the waiting room of a session (if-session-activity).
+	activity sessionactivityv1connect.SessionActivityServiceClient
+	stream   sessionstreamv1connect.SessionStreamServiceClient
 	// sessionImport imports conversations (if-session-import); see Import.
 	sessionImport sessionimportv1connect.SessionImportServiceClient
 	// sessionList lists the sessions that the participant may see (if-session-list).
@@ -87,6 +90,7 @@ func Dial(cfg coreapi.Config) (coreapi.Client, error) {
 	cc := newConnect(hc, base, auth.Bearer(ts), auth.Tenant(cfg.Tenant))
 	return &hubClient{cfg: cfg, key: key, tokens: ts, connection: cc,
 		commands:      sessioncommandsv1connect.NewSessionCommandsServiceClient(cc),
+		activity:      sessionactivityv1connect.NewSessionActivityServiceClient(cc),
 		stream:        sessionstreamv1connect.NewSessionStreamServiceClient(cc),
 		sessionImport: sessionimportv1connect.NewSessionImportServiceClient(cc),
 		sessionList:   sessionlistv1connect.NewSessionListServiceClient(cc),

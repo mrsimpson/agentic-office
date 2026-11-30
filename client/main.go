@@ -26,6 +26,7 @@ import (
 
 func main() {
 	cli.Dial = core.Dial
+	cli.DialGuest = core.DialGuest
 	cli.NewReplicator = replicator.New
 	cli.NewSync = artifactsync.New
 	cli.NewUpdater = update.New
@@ -62,7 +63,7 @@ func main() {
 		}
 		return l, nil
 	}
-	cli.StartEars = func(ctx context.Context, c coreapi.Client, sid string, o cli.EarsOptions,
+	cli.StartEars = func(ctx context.Context, c coreapi.Speaker, sid string, o cli.EarsOptions,
 		status func(cmdID, text string, s coreapi.Status), paused func() bool) error {
 		e := &ears.Ears{Config: earsConfig(o), Client: c, SessionID: sid, Status: status, Paused: paused, Names: o.Names}
 		if o.Report != nil {

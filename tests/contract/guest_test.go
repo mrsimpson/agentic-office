@@ -1,10 +1,14 @@
 package contract
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -944,4 +948,170 @@ func TestCLIGuestCommands(t *testing.T) {
 		t.Fatalf("meeting remove of a waiting guest: exit %d, %q", code, out)
 	}
 	other.state(guestSentAway)
+}
+
+// guestEnv is the environment of a guest at the office CLI: the certificate of the hub, and no
+// key, no tenant and no configuration of a member.
+func guestEnv(t *testing.T, srv *contracttest.Hub) []string {
+	return []string{"OFFICE_HUB=", "OFFICE_CA_CERT=" + srv.CertFile, "OFFICE_TENANT=", "OFFICE_KEY=" + filepath.Join(t.TempDir(), "no-key.pem"),
+		"OFFICE_RUNTIME_DIR=" + filepath.Join(t.TempDir(), "run"), "OFFICE_SESSION=", "OFFICE_JSON=", "XDG_CONFIG_HOME=" + t.TempDir()}
+}
+
+// waitExit waits for the end of a process and returns its exit code.
+func waitExit(t *testing.T, p *contracttest.Process, what string) int {
+	t.Helper()
+	select {
+	case <-p.Done():
+	case <-time.After(patience):
+		t.Fatalf("%s did not end; stderr: %s", what, p.Stderr())
+	}
+	return p.Cmd.ProcessState.ExitCode()
+}
+
+// TestCLIGuestJoins: a guest joins with the office CLI and no key (dec-guest-access): with the
+// invitation link and a name, waiting for the admission in the client; and with the one command
+// that the page of the meeting gives to an admitted guest, without a second admission. The guest
+// keeps no local log, leaves when the client ends, and the client ends when a member removes the
+// guest or the session ends.
+func TestCLIGuestJoins(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	ada := m.user("ada", "Ada", "human")
+	sid := newSession()
+	ada.join(sid)
+	adaActor := ada.actorOf(t)
+	ctx := testCtx(t)
+	env := guestEnv(t, m.srv)
+	invite := func() string { return ada.ok("meeting", "invite", "--session", sid)["url"].(string) }
+
+	// A link for a guest needs its form and, as an invitation, a name. Neither uses the code.
+	link := invite()
+	if _, errOut, code := contracttest.Run(t, "office", env, "meeting", "join", link); code != 2 || !strings.Contains(errOut, "--name") {
+		t.Fatalf("join with an invitation and no name: exit %d, %q, want a usage error", code, errOut)
+	}
+	if _, errOut, code := contracttest.Run(t, "office", env, "meeting", "join", m.srv.URL+"/stage/"+sid, "--name", "Grace"); code != 2 || !strings.Contains(errOut, "/guest/") {
+		t.Fatalf("join with another address: exit %d, %q, want a usage error", code, errOut)
+	}
+
+	// With the invitation link: the client waits for the admission.
+	grace := contracttest.Start(t, "office", env, "meeting", "join", link, "--name", "Grace", "--json")
+	grace.WaitStderr(t, regexp.MustCompile(`waiting room`), patience)
+	var waiting []any
+	deadline := time.Now().Add(patience)
+	for len(waiting) == 0 && time.Now().Before(deadline) {
+		waiting, _ = ada.ok("meeting", "guests", "--session", sid)["waiting"].([]any)
+	}
+	if len(waiting) != 1 {
+		t.Fatalf("meeting guests: %v, want Grace", waiting)
+	}
+	w := waiting[0].(map[string]any)
+	gid, _ := w["guestId"].(string)
+	if w["displayName"] != "Grace" || !strings.HasPrefix(gid, "guest:") || w["since"] == nil {
+		t.Fatalf("meeting guests: %v", w)
+	}
+	if out, _, code := ada.run("meeting", "guests", "--session", sid); code != 0 || !strings.Contains(out, gid+"\tGrace\t") {
+		t.Fatalf("meeting guests as text: exit %d, %q", code, out)
+	}
+	ada.ok("meeting", "admit", gid, "--session", sid)
+	line, err := grace.Stdout.ReadString('\n')
+	if err != nil {
+		t.Fatalf("output of the join of the guest: %v; stderr: %s", err, grace.Stderr())
+	}
+	var joined map[string]any
+	if err := json.Unmarshal([]byte(line), &joined); err != nil {
+		t.Fatalf("join --json of the guest: %q", line)
+	}
+	stageURL, _ := joined["stageUrl"].(string)
+	if joined["guest"] != true || joined["participantId"] != gid || joined["displayName"] != "Grace" || joined["sessionId"] != sid ||
+		joined["logPath"] != nil || joined["replicatorPid"] != nil || !strings.Contains(stageURL, "/stage/") {
+		t.Fatalf("join --json of the guest: %v", joined)
+	}
+	// The guest reads and types on the stage that the client named.
+	page := openStagePage(t, m.srv, stageURL)
+	if status, body := page.say("Hello from Grace", coreapi.NewCommandID()); status != http.StatusNoContent {
+		t.Fatalf("message of the guest on the stage: status %d: %s", status, body)
+	}
+	if said := saidBy(t, adaActor, sid, gid); len(said) != 1 {
+		t.Fatalf("utterances of the guest: %v", said)
+	}
+	// No local log and no replicator for a guest.
+	if entries, _ := os.ReadDir(filepath.Join(strings.TrimPrefix(env[4], "OFFICE_RUNTIME_DIR="))); len(entries) != 0 {
+		t.Errorf("the guest client wrote into its runtime directory: %v", entries)
+	}
+
+	// With the command of the meeting page: the same guest, admitted already, joins at once.
+	swapped := newGuest(t, m.srv, adaActor, sid, "Heidi").wait()
+	swapped.state(guestWaiting)
+	admit(t, adaActor, swapped)
+	swapped.state(guestAdmitted)
+	cc, err := swapped.Guest.CreateClientCode(ctx, &guestcommandsv1.CreateClientCodeRequest{SessionId: sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	heidi := contracttest.Start(t, "office", env, "meeting", "join", cc.GetUrl(), "--json")
+	line, err = heidi.Stdout.ReadString('\n')
+	var second map[string]any
+	if err != nil || json.Unmarshal([]byte(line), &second) != nil {
+		t.Fatalf("join with the command of the page: %q, %v; stderr: %s", line, err, heidi.Stderr())
+	}
+	if second["participantId"] != swapped.id || second["displayName"] != "Heidi" || second["stageUrl"] != nil || second["duplicate"] != false {
+		t.Fatalf("join with the command of the page: %v, want the guest %s without a new stage link", second, swapped.id)
+	}
+	if w, _ := ada.ok("meeting", "guests", "--session", sid)["waiting"].([]any); len(w) != 0 {
+		t.Errorf("the client of an admitted guest waits again: %v", w)
+	}
+	// The link of the command works once.
+	if _, errOut, code := contracttest.Run(t, "office", env, "meeting", "join", cc.GetUrl()); code == 0 || !strings.Contains(errOut, "used or expired") {
+		t.Errorf("second use of the command of the page: exit %d, %q", code, errOut)
+	}
+
+	// A removal ends the client of the guest.
+	ada.ok("meeting", "remove", swapped.id, "--session", sid)
+	// With --json the error is the last line on stdout.
+	code := waitExit(t, heidi, "the client of the removed guest")
+	if rest, _ := io.ReadAll(heidi.Stdout); code == 0 || !strings.Contains(string(rest), "removed you") {
+		t.Errorf("client of the removed guest: exit %d, %q", code, rest)
+	}
+
+	// The guest leaves when the client ends.
+	if err := grace.Cmd.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	if code := waitExit(t, grace, "the client of the guest"); code != 0 {
+		t.Errorf("client of the guest after Ctrl+C: exit %d, %q", code, grace.Stderr())
+	}
+	left := false
+	for _, ev := range guestLog(t, adaActor, sid) {
+		if l := ev.GetParticipantLeft(); l != nil && l.GetParticipantId() == gid && ev.GetActorParticipantId() == gid {
+			left = true
+		}
+	}
+	if !left {
+		t.Error("the guest did not leave when the client ended")
+	}
+
+	// The session ends when the last human member leaves: the client of a guest ends with it.
+	ivan := contracttest.Start(t, "office", env, "meeting", "join", invite(), "--name", "Ivan", "--json")
+	ivan.WaitStderr(t, regexp.MustCompile(`waiting room`), patience)
+	var ivanID string
+	for deadline := time.Now().Add(patience); ivanID == "" && time.Now().Before(deadline); {
+		if w, _ := ada.ok("meeting", "guests", "--session", sid)["waiting"].([]any); len(w) == 1 {
+			ivanID = w[0].(map[string]any)["guestId"].(string)
+		}
+	}
+	ada.ok("meeting", "admit", ivanID, "--session", sid)
+	late := invite()
+	if _, err := ivan.Stdout.ReadString('\n'); err != nil {
+		t.Fatalf("join of the third guest: %v; stderr: %s", err, ivan.Stderr())
+	}
+	if v := ada.ok("meeting", "leave", "--session", sid); v["sessionEnded"] != true {
+		t.Fatalf("leave of the last member: %v", v)
+	}
+	if code := waitExit(t, ivan, "the client of the guest after the end"); code != 0 || !strings.Contains(ivan.Stderr(), "the meeting has ended") {
+		t.Errorf("client of the guest after the end: exit %d, %q", code, ivan.Stderr())
+	}
+	// An invitation that is opened after the end lets nobody in.
+	if _, errOut, code := contracttest.Run(t, "office", env, "meeting", "join", late, "--name", "Late"); code == 0 || !strings.Contains(errOut, "ended") {
+		t.Errorf("join with an invitation after the end: exit %d, %q", code, errOut)
+	}
 }

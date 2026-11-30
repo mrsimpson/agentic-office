@@ -36,6 +36,10 @@ type gatewayView struct {
 	e             *env
 	c             coreapi.Client
 	sid, pid, log string
+	// guest is set for a guest (dec-guest-access). A guest has no local log: the view shows the
+	// events of the own commands of the guest (coreapi.Guest.Events), and the keys act through the
+	// guest commands.
+	guest coreapi.Guest
 	// local carries the status from the ears (#8). Nil without ears.
 	local  <-chan localStatus
 	paused atomic.Bool
@@ -58,16 +62,33 @@ func (g *gatewayView) run(ctx context.Context) error {
 
 	evs := make(chan *sessionstreamv1.Event, 64)
 	logErr := make(chan error, 1)
-	go func() {
-		logErr <- locallog.Follow(ctx, g.log, true, func(ev *sessionstreamv1.Event) error {
-			select {
-			case evs <- ev:
-				return nil
-			case <-ctx.Done():
-				return locallog.ErrStop
+	if g.guest != nil {
+		go func() {
+			for {
+				select {
+				case ev := <-g.guest.Events():
+					select {
+					case evs <- ev:
+					case <-ctx.Done():
+						return
+					}
+				case <-ctx.Done():
+					return
+				}
 			}
-		})
-	}()
+		}()
+	} else {
+		go func() {
+			logErr <- locallog.Follow(ctx, g.log, true, func(ev *sessionstreamv1.Event) error {
+				select {
+				case evs <- ev:
+					return nil
+				case <-ctx.Done():
+					return locallog.ErrStop
+				}
+			})
+		}()
+	}
 	keyCh := make(chan byte, 16)
 	if keys != nil {
 		go func() {
@@ -111,9 +132,14 @@ func (g *gatewayView) run(ctx context.Context) error {
 				return nil
 			case 'p', 'P':
 				var err error
-				if state.Paused {
+				switch {
+				case g.guest != nil && state.Paused:
+					_, err = g.guest.Resume(ctx)
+				case g.guest != nil:
+					_, err = g.guest.Pause(ctx)
+				case state.Paused:
 					_, err = g.c.Resume(ctx, g.sid)
-				} else {
+				default:
 					_, err = g.c.Pause(ctx, g.sid)
 				}
 				g.report(err)
@@ -123,7 +149,12 @@ func (g *gatewayView) run(ctx context.Context) error {
 					g.report(errors.New("no sent sentence to mark off the record"))
 					continue
 				}
-				_, err := g.c.MarkOffTheRecord(ctx, g.sid, u.EventID)
+				var err error
+				if g.guest != nil {
+					_, err = g.guest.MarkOffTheRecord(ctx, u.EventID)
+				} else {
+					_, err = g.c.MarkOffTheRecord(ctx, g.sid, u.EventID)
+				}
 				g.report(err)
 			}
 		}

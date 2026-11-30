@@ -254,10 +254,48 @@ func cmdMeetingInvite(e *env, fs *flag.FlagSet) func([]string) error {
 	}
 }
 
+// cmdMeetingGuests is "office meeting guests": the guests who wait for the admission
+// (dec-guest-access).
+func cmdMeetingGuests(e *env, fs *flag.FlagSet) func([]string) error {
+	return func(args []string) error {
+		if err := noArgs(args); err != nil {
+			return err
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		sid, err := e.sessionID(c)
+		if err != nil {
+			return err
+		}
+		gs, err := c.WaitingGuests(e.ctx, sid)
+		if err != nil {
+			return err
+		}
+		if e.json {
+			out := []map[string]any{}
+			for _, g := range gs {
+				out = append(out, map[string]any{"guestId": g.GetGuestId(), "displayName": g.GetDisplayName(),
+					"since": g.GetSince().AsTime().UTC().Format(time.RFC3339)})
+			}
+			e.printJSON(map[string]any{"waiting": out})
+			return nil
+		}
+		for _, g := range gs {
+			fmt.Fprintf(e.stdout, "%s\t%s\twaits since %s\n", g.GetGuestId(), g.GetDisplayName(), g.GetSince().AsTime().UTC().Format(time.RFC3339))
+		}
+		if len(gs) == 0 {
+			fmt.Fprintln(e.stderr, "Nobody waits. Only a human member who is in the session sees the waiting room.")
+		}
+		return nil
+	}
+}
+
 // guestID reads the ID of a guest from the arguments of "meeting admit" and "meeting remove".
 func guestID(args []string, use string) (string, error) {
 	if len(args) != 1 || !strings.HasPrefix(args[0], "guest:") {
-		return "", usagef("usage: office %s; the ID of a guest starts with \"guest:\", the stage shows it", use)
+		return "", usagef("usage: office %s; the ID of a guest starts with \"guest:\": \"office meeting guests\" and your stage show it", use)
 	}
 	return args[0], nil
 }

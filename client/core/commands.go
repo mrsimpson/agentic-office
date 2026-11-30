@@ -24,6 +24,7 @@ import (
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
+	sessionactivityv1 "github.com/mrsimpson/agentic-office/hub/session/activityapi"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
 	sessionlistv1 "github.com/mrsimpson/agentic-office/hub/session/listapi"
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
@@ -369,6 +370,28 @@ func (c *hubClient) InviteGuest(ctx context.Context, sessionID string) (*session
 		return err
 	})
 	return res, err
+}
+
+// WaitingGuests returns the waiting room of a session as the participant sees it now.
+func (c *hubClient) WaitingGuests(ctx context.Context, sessionID string) ([]*sessionactivityv1.WaitingGuest, error) {
+	var out []*sessionactivityv1.WaitingGuest
+	err := retry(ctx, func() error {
+		wctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		st, err := c.activity.WatchActivity(wctx, &sessionactivityv1.WatchActivityRequest{SessionId: sessionID})
+		if err != nil {
+			return err
+		}
+		defer st.Close()
+		// The first answer is the current state.
+		res, err := st.Receive()
+		if err != nil {
+			return err
+		}
+		out = res.GetWaitingGuests()
+		return nil
+	})
+	return out, err
 }
 
 // AdmitGuest admits a guest who waits in the waiting room.

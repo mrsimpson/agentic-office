@@ -13,6 +13,7 @@ import (
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
+	sessionactivityv1 "github.com/mrsimpson/agentic-office/hub/session/activityapi"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
 	"github.com/mrsimpson/agentic-office/hub/session/commandsapi/sessioncommandsv1connect"
 	sessionlistv1 "github.com/mrsimpson/agentic-office/hub/session/listapi"
@@ -141,7 +142,10 @@ type Client interface {
 	// InviteGuest returns an invitation link for one guest of the session (dec-guest-access).
 	// Only a human member who is in the session may invite, admit and remove.
 	InviteGuest(ctx context.Context, sessionID string) (*sessioncommandsv1.InviteGuestResponse, error)
-	// AdmitGuest admits a guest who waits, by the ID that the stage of the member shows.
+	// WaitingGuests returns the guests who wait for the admission. Only a human member who is in
+	// the session sees them; everybody else gets none.
+	WaitingGuests(ctx context.Context, sessionID string) ([]*sessionactivityv1.WaitingGuest, error)
+	// AdmitGuest admits a guest who waits, by the ID of the guest.
 	AdmitGuest(ctx context.Context, sessionID, guestID string) error
 	// RemoveGuest sends a waiting guest away or removes an admitted one. The result is set when
 	// the guest was in the session: the participant.left event.

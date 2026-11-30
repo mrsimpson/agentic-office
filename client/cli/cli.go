@@ -27,6 +27,10 @@ import (
 // it.
 var Dial coreapi.Dial
 
+// DialGuest opens a link for a guest (if-client-core, dec-guest-access). The wiring of the
+// participant client sets it.
+var DialGuest coreapi.DialGuest
+
 // NewReplicator creates a log replicator (if-replication) for "office replicator run". The wiring
 // of the participant client (client/) sets it.
 var NewReplicator control.New
@@ -82,6 +86,7 @@ func init() {
 		"meeting resume":            cmdSimple("resume", coreapi.Client.Resume),
 		"meeting end":               cmdMeetingEnd,
 		"meeting invite":            cmdMeetingInvite,
+		"meeting guests":            cmdMeetingGuests,
 		"meeting admit":             cmdMeetingAdmit,
 		"meeting remove":            cmdMeetingRemove,
 		"session import":            cmdImport,

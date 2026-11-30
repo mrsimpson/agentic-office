@@ -298,7 +298,7 @@ that the effective strategy does not use.`,
 
 	// Meeting.
 	{Name: "meeting join", Group: groupMeeting, Summary: "join a meeting, start the local log and print its path",
-		Usage: "meeting join <session> [--name N] [--foreground] [--no-browser] [--mic | --wav FILE] [ears flags]",
+		Usage: "meeting join <session | link for a guest> [--name N] [--foreground] [--no-browser] [--mic | --wav FILE] [ears flags]",
 		Details: `Joins the session (it exists as soon as someone joins), starts the log replicator and prints
 the path of your local log: <runtime dir>/<session>/<participant>.jsonl, one compact JSON line
 per event, append-only. A participant joins once; joining again, also from a second device,
@@ -332,9 +332,27 @@ print it; it prints it only if the browser does not open. If the link cannot be 
 still succeeds and says so on stderr. Agents, scripts and pipes never open a browser and get no
 link: use "office stage link". Use --no-browser to keep the browser closed.
 
-A session ends when its last human member leaves ("office help meeting leave").`,
+A session ends when its last human member leaves ("office help meeting leave").
+
+As a guest, you have no key and no account. Give join the link instead of a session:
+
+- The command that the page of the meeting shows after a member let you in. Copy it as it is:
+  office meeting join '<link>' --mic. You are admitted already and join at once, with the name
+  you gave on the page. The link works once and for a few minutes; the page makes a new one.
+- The invitation link itself, with --name: office meeting join '<invitation link>' --name "Grace"
+  --mic. Then join waits here until a member of the meeting lets you in, and it opens the stage
+  in your browser (or prints "stage: <url>" on stderr without a terminal).
+
+As a guest you keep no local log and no replicator runs: stdout stays empty. With --mic or --wav
+the ears transcribe your speech and the view shows your sentences; p pauses, o marks your last
+sentence off the record, q leaves. Without them join stays until you press Ctrl+C; type on the
+stage. You are in the meeting only while join runs: when it ends, you leave. If the hub has a
+self-signed certificate, pass its file with --ca-cert. --json prints {"sessionId",
+"participantId", "displayName", "guest", "event", "duplicate"} and, with an invitation link,
+"stageUrl".`,
 		Examples: []string{`LOG=$(office meeting join weekly)   # prints the path of the local log`,
-			"office meeting join weekly --mic --language english", "office meeting join weekly --foreground &"}},
+			"office meeting join weekly --mic --language english", "office meeting join weekly --foreground &",
+			`office meeting join 'https://hub.example.org/guest/weekly?client=...' --mic   # as a guest: the command of the meeting page`}},
 	{Name: "meeting log", Group: groupMeeting, Summary: "print the path of the local log",
 		Usage:    "meeting log",
 		Details:  "Prints the path of the local log of the session that you joined on this machine. Without --json it prints the path only; --json adds the session, the participant and whether a replicator runs.",
@@ -377,11 +395,13 @@ keep a session open. A session is never opened again; meet again in a new sessio
 		Details: `Prints an invitation link for one guest: a person who takes part in this one session and
 is no member of your tenant. Only a human member who is in the running session can invite.
 
-The link names the session and holds a code that works once. It lives until the session ends, at
-most 24 hours. Whoever opens it first can ask to join, under a name they give, and then waits in
-the waiting room. Nobody enters without you: your stage lists who waits under "Needs attention",
-with the ID of the guest. Admit with "office meeting admit <guest ID>" or send away with "office
-meeting remove <guest ID>".
+The link names the session and holds a code that works once. It lives 24 hours at most, and it
+lets nobody in after the session ended. The guest opens it in a browser, gives a name and waits in
+the waiting room. Nobody enters without you: "office meeting guests" and your stage (under "Needs
+attention") list who waits, with the ID of the guest. Admit with "office meeting admit <guest ID>"
+or send away with "office meeting remove <guest ID>". After the admission the page of the guest
+shows the meeting. The guest types there, or copies one command from the page that joins with
+the office client and the microphone.
 
 A guest speaks and types in the session and reads it on the stage. A guest reads no artifact of
 your tenant: an artifact that someone shows is a placeholder with its path for the guest, unless
@@ -389,10 +409,18 @@ this session created it. Mind what you and your agents say and show while a gues
 session. The session ends when its last human member leaves, so a guest never stays alone.
 --json prints {"url", "expiresAt"}.`,
 		Examples: []string{"office meeting invite", "office meeting invite --session weekly"}},
+	{Name: "meeting guests", Group: groupMeeting, Summary: "list the guests who wait to join",
+		Usage: "meeting guests",
+		Details: `Prints the guests in the waiting room of the session, one per line: the guest ID, the name
+that the guest gave, and since when the guest waits. Only a human member who is in the session
+sees the waiting room; everybody else gets an empty list. Your stage shows the same under "Needs
+attention". Admit with "office meeting admit <guest ID>". --json prints {"waiting": [{"guestId",
+"displayName", "since"}]}.`,
+		Examples: []string{"office meeting guests", "office meeting guests --session weekly"}},
 	{Name: "meeting admit", Group: groupMeeting, Summary: "admit a guest who waits to join",
 		Usage: "meeting admit <guest ID>",
-		Details: `Admits a guest from the waiting room of the session. The guest ID starts with "guest:"; your
-stage shows it next to the name that the guest gave. Only a human member who is in the session
+		Details: `Admits a guest from the waiting room of the session. The guest ID starts with "guest:"; "office
+meeting guests" and your stage show it next to the name that the guest gave. Only a human member who is in the session
 can admit. The join of the guest then names you as the member who admitted them, and everyone
 sees that on the stage. A guest who was sent away or removed needs a new invitation. --json
 prints {"guestId", "admitted"}.`,

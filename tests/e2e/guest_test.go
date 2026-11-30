@@ -199,3 +199,86 @@ func TestGuestInAMeeting(t *testing.T) {
 		t.Errorf("stage link of the guest after the end: %v, want failed_precondition", err)
 	}
 }
+
+// TestGuestSpeaksWithTheClient: an admitted guest copies the one command of the meeting page and
+// speaks with the client (dec-guest-access). The client swaps the client code for a token of the
+// same guest, joins as captured without a second admission, and the ears run as for a member:
+// every sentence is a voice utterance of the guest in the log of the member. The guest marks the
+// last sentence off the record from the view. The client of a guest starts no replicator.
+func TestGuestSpeaksWithTheClient(t *testing.T) {
+	t.Parallel()
+	slow(t) // the WAV plays in real time
+	lines := []string{"Erster Satz des Gastes.", "Zweiter Satz des Gastes.", "Dritter Satz des Gastes."}
+	m := newMeeting(t)
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
+	t.Cleanup(cancel)
+	ada := m.user("ada", "human", m.srv.URL)
+	// The guest has the certificate of the hub and the models, and no key.
+	guestEnv := append([]string{"OFFICE_HUB=", "OFFICE_CA_CERT=" + m.srv.CertFile, "OFFICE_TENANT=", "OFFICE_KEY=" + t.TempDir() + "/no-key.pem",
+		"OFFICE_RUNTIME_DIR=" + t.TempDir(), "OFFICE_SESSION=", "OFFICE_JSON=", "XDG_CONFIG_HOME=" + t.TempDir()}, fakeEnv(t, lines...)...)
+	v := m.office(ada, "meeting", "join", m.sid)
+	adaRep := int(v["replicatorPid"].(float64))
+	t.Cleanup(func() { killPID(adaRep) })
+	adaLog := watchLog(t, v["logPath"].(string))
+
+	// The way of the guest through the page, here through the same interfaces: name, wait, admission,
+	// and the command with a client code.
+	link := m.office(ada, "meeting", "invite", "--session", m.sid)["url"].(string)
+	u, _ := url.Parse(link)
+	swapped, err := m.srv.Anonymous(t).Identity.ExchangeInvitation(ctx, &identityv1.ExchangeInvitationRequest{Code: u.Query().Get("code"), DisplayName: "Grace"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gid := swapped.GetParticipantId()
+	browser := m.srv.AsGuest(t, swapped.GetAccessToken())
+	wait, err := browser.Guest.WaitForAdmission(ctx, &guestcommandsv1.WaitForAdmissionRequest{SessionId: m.sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { wait.Close() })
+	if _, err := wait.Receive(); err != nil {
+		t.Fatal(err)
+	}
+	m.office(ada, "meeting", "admit", gid, "--session", m.sid)
+	if res, err := wait.Receive(); err != nil || res.GetState() != guestcommandsv1.AdmissionState_ADMISSION_STATE_ADMITTED {
+		t.Fatalf("admission: %v, %v", res, err)
+	}
+	cc, err := browser.Guest.CreateClientCode(ctx, &guestcommandsv1.CreateClientCodeRequest{SessionId: m.sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// office meeting join '<link>' --wav FILE: the session of the helper is the link.
+	asGuest := *m
+	asGuest.sid = cc.GetUrl()
+	e := asGuest.startEars(guestEnv, "--wav", testWAV)
+	e.wait("done", 1, patience)
+	got, _ := adaLog.waitUtterances(t, gid, len(lines), patience)
+	for i, ev := range got {
+		u := ev.GetUtteranceFinal()
+		if u.GetText() != lines[i] || u.GetModality() != sessionstreamv1.Modality_MODALITY_VOICE {
+			t.Errorf("utterance %d of the guest: %v, want %q by voice", i+1, ev, lines[i])
+		}
+	}
+	evs, _ := adaLog.events()
+	captured := false
+	for _, ev := range evs {
+		if j := ev.GetParticipantJoined(); j != nil && j.GetParticipantId() == gid {
+			captured = j.GetCaptured() && j.GetGuest() && j.GetAdmittedBy() == "ada"
+		}
+	}
+	if !captured {
+		t.Error("the join of the guest with the client is not captured, marked as a guest and admitted by ada")
+	}
+	// The view of the guest shows the own sentences as sent; "o" marks the last one off the record.
+	e.waitView("the last sentence as sent", func(v map[string]any) bool {
+		_, status := utteranceStatus(v)
+		u, _ := v["utterance"].(map[string]any)
+		return status == "sent" && u["text"] == lines[len(lines)-1]
+	}, patience)
+	e.key("o")
+	adaLog.waitEvent(t, events.UtteranceOffTheRecord)
+	e.quit()
+	// The guest leaves when the client ends.
+	adaLog.waitEvent(t, events.ParticipantLeft)
+}
