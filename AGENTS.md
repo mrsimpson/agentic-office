@@ -59,9 +59,13 @@ Guidance for agents working in this repository.
   the user `claude-web` and the tenant `claude-web-office`, where that user is a tenant admin.
   Write only there; read other tenants with `--tenant`. Plain `office` and the tests never reach
   the shared hub.
-- We are before go-live: no backward compatibility. Do not keep old names, files, flags, formats,
-  forwarding packages or migration notes. When you change something, change every user of it and
-  remove the old form.
+- No backward compatibility in the code: do not keep old names, files, flags, formats or
+  forwarding packages. When you change something, change every user of it and remove the old form.
+  Stored data is different: when a change makes stored data unreadable or unusable (for example a
+  new session schema), ship a migration for it in the same change, so old data stays usable. The
+  schema guard of the contract tests fails without it (`tests/README.md`, "Schema guard"). Remove
+  the migration code when the maintainer says that no store needs it any more
+  (`dec-session-schema`).
 - Do not change accepted architecture decisions on your own. If the code shows that the
   architecture is wrong or incomplete, open an issue with the label `architecture`.
 

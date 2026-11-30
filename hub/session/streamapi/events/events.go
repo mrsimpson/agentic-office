@@ -28,6 +28,7 @@ const (
 	SessionRestored       = "session.restored"
 	SessionImported       = "session.imported"
 	ImportCompleted       = "import.completed"
+	SessionMigrated       = "session.migrated"
 )
 
 // TypeOf returns the dotted type that belongs to the payload of ev, or "" if it has none.
@@ -79,6 +80,8 @@ func TypeOf(ev *sessionstreamv1.Event) string {
 		return SessionImported
 	case *sessionstreamv1.Event_ImportCompleted:
 		return ImportCompleted
+	case *sessionstreamv1.Event_SessionMigrated:
+		return SessionMigrated
 	}
 	return ""
 }

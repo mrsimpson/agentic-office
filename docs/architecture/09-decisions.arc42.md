@@ -900,22 +900,51 @@ addresses: risk-forged-copy, qg-confidentiality
 :::
 ```
 
-## A session belongs to exactly one schema
+## A session belongs to exactly one schema, and a change of the schema migrates old sessions
 
 **Context:** The leaves of the Merkle tree depend on the encoding of the events, and the encoding
 depends on the version of the session contract. A client with another version could compute
-other leaves and reject a correct copy. **Decision:** A session belongs to exactly one schema, the
-version of the session contract it was started with. The session records its schema. Changes of
-the schema are not taken over inside a running session: a hub with another schema does not
-continue a session of an older schema, and verifiers check a session with its own schema.
-**Consequences:** Copies and archived sessions stay verifiable after an update of the contract.
-An update of the hub ends the use of running sessions of the old schema for writing.
-**Rejected:** a leaf format that is independent of the contract (more work now, not needed yet).
+other leaves and reject a correct copy. Every change of the schema leaves sessions of the old
+schema behind. If the hub only reads them, they cannot be deleted, trimmed or corrected any more,
+and code for old schemas piles up. **Decision:** A session has one schema, the version of
+the session contract it was started with, and keeps it while a participant is in it, because the
+participants follow it with that schema. The session records its schema. A hub with another
+schema does not continue such a session. A session of an older schema that nobody follows moves
+to the schema of the hub by a migration: an ended session, and a session without a participant in
+it, such as an imported conversation. The hub appends one event that
+names the old schema and the size of the log, and signs every later head with the new schema. The
+migration does not rewrite events. It needs the leaf of every stored event to stay the same, so a
+change of the schema keeps the leaves of stored events; a change that cannot keep them carries the
+leaf hashes of the old events. The stored form of an old event must stay readable too; a change
+that gives a part of an event a new name says how the old form is read. Every change of the
+schema ships its migration, as one step from the schema before it; a session that is several
+schemas behind takes every step, with one event per step. A migration runs when something writes
+to the session for the first time after the update; reading a session does not migrate it. A
+released session migrates like any other: the event changes nothing that was released. A session
+of the old schema that still has a participant in it does not go on: the hub first takes the
+copies of its peers, as after every restart (`dec-restore-from-peers`), then ends the session and
+migrates it. A session without a participant in it migrates and goes on, so the importer of a
+conversation can still extend it.
+The migration event carries the last tree head of the old schema, signed by the hub. A session is
+verified with the schema of each stretch of its log: a verifier that holds a head of the old
+schema follows the migration events from that head to the new one, and accepts a change of the
+schema only there. **Consequences:** Copies and archived sessions stay verifiable after
+an update of the contract, and old sessions stay deletable, trimmable and open for minutes. An
+update of the hub ends every session of the old schema that still has a participant in it. Every
+change of the
+schema costs a migration and its test. The migration event is a new event, so it belongs to a
+schema revision itself. Each migration writes its events and one archive commit per session, when
+the session is first written. The code of a step is removed when the maintainer says that no
+store holds a session of its schema any more; until then a session that nobody writes keeps its
+old schema.
+**Rejected:** a leaf format that is independent of the contract (more work now, not needed yet);
+commands of the old schema on old sessions (the hub would keep every schema it ever had); a
+one-off rewrite of old logs (it breaks the signed chain and the copies of peers).
 
 ```arc42
 :::decision
 id: dec-session-schema
-title: A session belongs to exactly one schema
+title: A session belongs to exactly one schema, and a change of the schema migrates old sessions
 status: accepted
 date: 2026-11-07
 addresses: risk-forged-copy, qg-resumability

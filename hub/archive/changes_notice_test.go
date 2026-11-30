@@ -40,7 +40,7 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	r, err := archive.OpenRepos(ctx, t.TempDir(), archive.Options{Logf: t.Logf})
+	r, err := archive.OpenRepos(ctx, t.TempDir(), archive.Options{Logf: testLogf(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
