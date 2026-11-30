@@ -77,7 +77,7 @@ func summarize(sid string, evs []*sessionstreamv1.Event) *summary {
 				name = j.GetParticipantId()
 			}
 			sum.s.Participants = append(sum.s.Participants, &sessionlistv1.Participant{ParticipantId: j.GetParticipantId(),
-				DisplayName: name, Kind: j.GetKind(), Imported: j.GetImported()})
+				DisplayName: name, Kind: j.GetKind(), Imported: j.GetImported(), Guest: j.GetGuest()})
 		case ev.GetUtteranceFinal() != nil:
 			messages = append(messages, ev)
 		case ev.GetSessionEnded() != nil:
@@ -124,7 +124,7 @@ func (s *Service) ListSessions(ctx context.Context, req *sessionlistv1.ListSessi
 	if err != nil {
 		return nil, err
 	}
-	if c.ParticipantID == "" {
+	if c.ParticipantID == "" || c.StageSessionID != "" || c.GuestSessionID != "" {
 		return nil, connect.NewError(connect.CodePermissionDenied, "a stage link cannot list sessions")
 	}
 	// The sessions in memory, and the ended sessions that only the archive holds.
@@ -245,7 +245,15 @@ func (s *Service) storedSummary(ctx context.Context, name string) (*summary, err
 // participant who imported it, a tenant admin of the tenant, and a stage link for this session.
 // Everybody else gets the answer for a session that does not exist. The caller holds st.mu; a
 // stage link for another session was refused before.
-func mayRead(c Caller, st *state) error {
+func (s *Service) mayRead(sid string, c Caller, st *state) error {
+	if c.GuestSessionID != "" {
+		// A guest reads the session on the stage, while it runs and while the guest is admitted
+		// (dec-guest-access).
+		if c.StageSessionID != sid {
+			return connect.NewError(connect.CodePermissionDenied, "a guest reads only the stage of their own session")
+		}
+		return s.checkGuest(sid, c, st)
+	}
 	if c.StageSessionID != "" || c.TenantAdmin {
 		return nil
 	}

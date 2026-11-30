@@ -77,6 +77,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/records/note/api/notev1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/activityapi/sessionactivityv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/commandsapi/sessioncommandsv1connect"
+	"github.com/mrsimpson/agentic-office/hub/session/guestapi/guestcommandsv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/importapi/sessionimportv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/listapi/sessionlistv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/streamapi/sessionstreamv1connect"
@@ -359,7 +360,12 @@ func main() {
 		TenantFreeServices: []string{tenantv1connect.TenantServiceName},
 		StageProcedures: []string{sessionstreamv1connect.SessionStreamServiceSubscribeProcedure,
 			sessionstreamv1connect.SessionStreamServiceGetEventsProcedure,
-			sessionactivityv1connect.SessionActivityServiceWatchActivityProcedure}})
+			sessionactivityv1connect.SessionActivityServiceWatchActivityProcedure},
+		// A page of the stage with an identity sends a typed remark (dec-stage-input); a guest
+		// token opens the guest commands and nothing else (dec-guest-access).
+		MemberStageProcedures: []string{sessioncommandsv1connect.SessionCommandsServiceSubmitUtteranceProcedure},
+		GuestStageProcedures:  []string{guestcommandsv1connect.GuestCommandsServiceSubmitUtteranceProcedure},
+		GuestServices:         []string{guestcommandsv1connect.GuestCommandsServiceName}})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -370,7 +376,7 @@ func main() {
 	if *gracePeriod <= 0 {
 		log.Fatal("-release-grace-period must be positive")
 	}
-	rts := newRuntimes(repos, ids, signingKey, *archiveInterval, *restoreWait, *gracePeriod)
+	rts := newRuntimes(repos, ids, ids.Invitations, signingKey, *archiveInterval, *restoreWait, *gracePeriod)
 	tenants, err := ids.Tenants(context.Background())
 	if err != nil {
 		log.Fatal(err)
@@ -386,6 +392,7 @@ func main() {
 
 	cs := connect.NewServer(ids.Interceptor())
 	sessioncommandsv1connect.RegisterSessionCommandsServiceHandler(cs, commandsMux{rts})
+	guestcommandsv1connect.RegisterGuestCommandsServiceHandler(cs, guestMux{rts})
 	sessionstreamv1connect.RegisterSessionStreamServiceHandler(cs, streamMux{rts})
 	sessionimportv1connect.RegisterSessionImportServiceHandler(cs, importMux{rts})
 	sessionactivityv1connect.RegisterSessionActivityServiceHandler(cs, activityMux{rts})

@@ -28,15 +28,14 @@
 //     no memberships and passes to nothing else. On request the link is read-only: it holds a
 //     token that allows only Options.StageProcedures, and any participant can create it.
 //   - Guests (dec-guest-access): the meeting session asks for an invitation link through
-//     if-guest-invitation (Invitations, package invitation). Its code works once and lives until
-//     the session ends, at most 24 hours. ExchangeInvitation swaps it for a guest token that is
+//     if-guest-invitation (Invitations, package invitation). Its code works once and lives at most
+//     24 hours. ExchangeInvitation swaps it for a guest token that is
 //     bound to the session and lives at most 12 hours. The guest has the participant ID
 //     "guest:<random>", which no registered ID can be, and the display name it gave. A guest token
 //     passes only to the services in Options.GuestServices; the token of the stage link of a guest
 //     only to Options.StageProcedures and Options.GuestStageProcedures. Identity does not know
 //     whether the guest is admitted or the session runs: the meeting session checks that in every
-//     call and tells Identity the end, which ends the open invitations and the tokens of the
-//     guests of the session.
+//     call and refuses every call of a guest after the end.
 //   - Users, keys and memberships are YAML files in the hub repository (system/users and
 //     system/memberships, through if-archive-storage). Identity is the only writer. Every change
 //     and the loaded repository are checked against the rules of the user API (see user.proto);

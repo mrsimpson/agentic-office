@@ -19,7 +19,8 @@ func TokenCheck() Authorizer {
 			return Caller{}, connect.NewError(connect.CodeUnauthenticated, "no access token")
 		}
 		return Caller{ParticipantID: c.ParticipantID, DisplayName: c.DisplayName, Kind: participantKind(c.Kind),
-			StageSessionID: c.StageSessionID, TenantAdmin: c.StageSessionID == "" && c.TenantRole == tokencheck.RoleTenantAdmin,
+			StageSessionID: c.StageSessionID, GuestSessionID: c.GuestSessionID,
+			TenantAdmin:   c.StageSessionID == "" && c.GuestSessionID == "" && c.TenantRole == tokencheck.RoleTenantAdmin,
 			AgentLauncher: c.AgentLauncher, DefinitionVersion: c.DefinitionVersion, Done: c.Done}, nil
 	})
 }

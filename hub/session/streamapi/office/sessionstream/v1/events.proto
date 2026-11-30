@@ -175,6 +175,13 @@ message ParticipantJoined {
   // definition_version is the version of the definition of the team agent that its agent launcher
   // confirmed, and empty for every other participant.
   string definition_version = 7;
+  // guest is true for a guest (dec-guest-access): a human who takes part in this session only and
+  // is no member of the tenant. The participant_id of a guest starts with "guest:", which no
+  // registered participant ID can.
+  bool guest = 8;
+  // admitted_by is the participant ID of the human member who admitted the guest, and empty for
+  // every other participant.
+  string admitted_by = 9;
 }
 
 message ParticipantLeft {

@@ -531,7 +531,7 @@ func (s *Service) GetRelease(ctx context.Context, req *sessioncommandsv1.GetRele
 	if err != nil {
 		return nil, err
 	}
-	if caller.StageSessionID != "" {
+	if caller.StageSessionID != "" || caller.GuestSessionID != "" {
 		return nil, connect.NewError(connect.CodePermissionDenied, "a stage link cannot read the release of a session")
 	}
 	st, err := s.lock(sid)
@@ -539,7 +539,7 @@ func (s *Service) GetRelease(ctx context.Context, req *sessioncommandsv1.GetRele
 		return nil, err
 	}
 	exists := st.lastID != 0
-	reader := mayRead(caller, st) == nil
+	reader := s.mayRead(sid, caller, st) == nil
 	released := st.released
 	may := caller.Kind == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN && st.tookPart(caller.ParticipantID) &&
 		st.ended && !st.released

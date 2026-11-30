@@ -21,8 +21,8 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/archive/storage"
 	identityv1 "github.com/mrsimpson/agentic-office/hub/identity/api"
 	"github.com/mrsimpson/agentic-office/hub/identity/api/auth"
-	"github.com/mrsimpson/agentic-office/hub/identity/invitation"
 	identityv1connect "github.com/mrsimpson/agentic-office/hub/identity/api/identityv1connect"
+	"github.com/mrsimpson/agentic-office/hub/identity/invitation"
 	"github.com/mrsimpson/agentic-office/hub/identity/tokencheck"
 	"github.com/mrsimpson/agentic-office/hub/identity/userapi/userv1connect"
 )
@@ -675,29 +675,6 @@ func (i issuer) GuestStageLink(sessionID, guestID, displayName string) (invitati
 	defer s.mu.Unlock()
 	code, exp := s.newStageCode(stageCode{guestID: guestID, guestName: displayName, session: sessionID, tenant: i.tenant})
 	return invitation.Link{URL: s.opts.PublicURL + "/stage/" + url.PathEscape(sessionID) + "?code=" + code, ExpiresAt: exp}, nil
-}
-
-// SessionEnded implements invitation.Issuer.
-func (i issuer) SessionEnded(sessionID string) {
-	s := i.s
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for h, l := range s.invitations {
-		if l.session == sessionID && l.tenant == i.tenant {
-			delete(s.invitations, h)
-		}
-	}
-	for h, l := range s.stageCodes {
-		if l.session == sessionID && l.tenant == i.tenant && l.guestID != "" {
-			delete(s.stageCodes, h)
-		}
-	}
-	for h, t := range s.tokens {
-		if t.guestID != "" && t.stageTenant == i.tenant && (t.guestSession == sessionID || t.stageSession == sessionID) {
-			t.end()
-			delete(s.tokens, h)
-		}
-	}
 }
 
 var participantIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)

@@ -53,6 +53,8 @@ header h1 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.3; ov
 .capture.paused { color: var(--warn); }
 .capture.not-captured, .capture.left { color: var(--muted); }
 .capture.imported { color: var(--imp); }
+.person[data-guest]::after { content: "guest"; position: absolute; left: 50%; bottom: -0.55rem; transform: translateX(-50%); padding: 0 0.3rem; border-radius: 0.5rem; font-size: 0.625rem; font-weight: 600; line-height: 1.4; background: var(--warn); color: var(--bg); }
+.admitted { font-size: 0.75rem; color: var(--warn); }
 .person .card { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .person:hover .card, .person:focus .card { clip: auto; width: max-content; max-width: 20rem; height: auto; overflow: visible; top: calc(100% + 0.5rem); right: 0; z-index: 5; display: flex; flex-direction: column; gap: 0.15rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: var(--db-border-radius-sm); background: var(--bg); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); font-size: 0.85rem; }
 .nameline { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }

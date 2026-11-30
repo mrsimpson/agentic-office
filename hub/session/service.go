@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/mrsimpson/agentic-office/hub/identity/invitation"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
 	"github.com/mrsimpson/agentic-office/hub/session/commandsapi/sessioncommandsv1connect"
@@ -29,9 +30,13 @@ type Caller struct {
 	ParticipantID string
 	DisplayName   string
 	Kind          sessionstreamv1.ParticipantKind
-	// StageSessionID is set for the read-only token of a stage link. Such a caller may only
-	// subscribe to this session.
+	// StageSessionID is set for the token of a stage link. Such a caller may only read this
+	// session. With an identity (ParticipantID is set, dec-stage-input) it may also send typed
+	// text in this session.
 	StageSessionID string
+	// GuestSessionID is set for a guest (dec-guest-access): the one session that the guest may take
+	// part in. ParticipantID is the ID of the guest. A guest uses the guest commands only.
+	GuestSessionID string
 	// AgentLauncher and DefinitionVersion are set for the token of a team agent (dec-team-agents):
 	// the member who started it and the version of the definition that they confirmed.
 	AgentLauncher     string
@@ -101,6 +106,9 @@ type Service struct {
 
 	// rel is the release of sessions (concept-session-release), set by UseRelease.
 	rel *releaser
+
+	// inviter creates the links for guests (if-guest-invitation), set by UseGuests.
+	inviter invitation.Issuer
 }
 
 var (
@@ -234,7 +242,8 @@ func (st *state) apply(ev *sessionstreamv1.Event) error {
 	case *sessionstreamv1.Event_ParticipantJoined:
 		pid := p.ParticipantJoined.GetParticipantId()
 		st.participants[pid] = &participant{joined: ev}
-		if !p.ParticipantJoined.GetImported() {
+		// An imported speaker and a guest are no readers of the staging area.
+		if !p.ParticipantJoined.GetImported() && !p.ParticipantJoined.GetGuest() {
 			st.addReader(pid)
 		}
 	case *sessionstreamv1.Event_ParticipantLeft:
@@ -303,15 +312,15 @@ func (st *state) tookPart(pid string) bool {
 	return pid != "" && slices.Contains(st.readers, pid)
 }
 
-// hasHumans reports whether a human took part in the session: a participant who joined as a
-// human, or a human who imported it. Imported speakers do not count. The caller holds st.mu.
+// hasHumans reports whether a human member took part in the session: a participant who joined as
+// a human, or a human who imported it. Imported speakers and guests do not count. The caller holds
+// st.mu.
 func (st *state) hasHumans() bool {
 	if st.importer != "" && st.importerKind == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN {
 		return true
 	}
 	for _, pt := range st.participants {
-		j := pt.joined.GetParticipantJoined()
-		if !j.GetImported() && j.GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN {
+		if pt.humanMember() {
 			return true
 		}
 	}
@@ -418,7 +427,13 @@ type command struct {
 	tookPart bool
 	// orAdmin lets a tenant admin run a tookPart command without having taken part.
 	orAdmin bool
-	build   func(st *state, c Caller) (*sessionstreamv1.Event, error)
+	// guest is set for a command that came through the guest commands (if-guest-commands). Only
+	// such a command accepts a guest, and it accepts nobody else (dec-guest-access).
+	guest bool
+	// stageInput is set for the one command that the token of a stage link with an identity may
+	// send: a typed remark (dec-stage-input).
+	stageInput bool
+	build      func(st *state, c Caller) (*sessionstreamv1.Event, error)
 }
 
 // run carries out a command once (dec-idempotent-commands).
@@ -461,6 +476,12 @@ func (s *Service) runLocked(ctx context.Context, c command, isJoin bool) (*sessi
 	if caller.ParticipantID == "" {
 		return nil, false, connect.NewError(connect.CodePermissionDenied, "a stage link cannot send commands")
 	}
+	if caller.StageSessionID != "" && (!c.stageInput || caller.StageSessionID != c.sessionID) {
+		return nil, false, connect.NewError(connect.CodePermissionDenied, "a stage link sends only typed remarks, in its own session")
+	}
+	if (caller.GuestSessionID != "") != c.guest {
+		return nil, false, connect.NewError(connect.CodePermissionDenied, "a guest uses the guest commands, and nobody else does")
+	}
 	if isJoin {
 		c.participantID = caller.ParticipantID
 	} else if c.participantID != caller.ParticipantID {
@@ -478,6 +499,13 @@ func (s *Service) runLocked(ctx context.Context, c command, isJoin bool) (*sessi
 	}
 	defer st.mu.Unlock()
 
+	if c.guest {
+		// Before everything else: the hub refuses every call of a guest after the end of the
+		// session, and of a guest who is not admitted or was removed.
+		if err := s.checkGuest(c.sessionID, caller, st); err != nil {
+			return nil, false, err
+		}
+	}
 	prev, err := s.store.ByCommand(c.sessionID, c.commandID)
 	if err != nil {
 		return nil, false, connect.NewError(connect.CodeInternal, "read session log: "+err.Error())
@@ -523,9 +551,11 @@ func (s *Service) runLocked(ctx context.Context, c command, isJoin bool) (*sessi
 			return &sessioncommandsv1.CommandResult{Event: pt.joined, Duplicate: true}, false, nil
 		}
 		// The participant becomes a reader of the staging area before it joins
-		// (concept-session-release).
-		if err := s.openArea(ctx, c.sessionID, st, c.participantID); err != nil {
-			return nil, false, err
+		// (concept-session-release). A guest is no reader of it.
+		if !c.guest {
+			if err := s.openArea(ctx, c.sessionID, st, c.participantID); err != nil {
+				return nil, false, err
+			}
 		}
 	case c.tookPart:
 		if !st.tookPart(c.participantID) && !(c.orAdmin && caller.TenantAdmin) {
@@ -591,6 +621,55 @@ func knownUtterance(st *state, id uint32) (*utterance, error) {
 	return u, nil
 }
 
+// checkUtterance checks the fields of an utterance that a participant submits.
+func checkUtterance(text string, modality sessionstreamv1.Modality, overlap bool) error {
+	if text == "" {
+		return invalid("text is required")
+	}
+	if modality == sessionstreamv1.Modality_MODALITY_UNSPECIFIED {
+		return invalid("modality is required")
+	}
+	if overlap && modality != sessionstreamv1.Modality_MODALITY_VOICE {
+		return invalid("overlap is only for voice utterances (dec-overlap-hint)")
+	}
+	return nil
+}
+
+// offTheRecordEvent builds utterance.off_the_record for an utterance of the participant.
+func offTheRecordEvent(st *state, pid string, utteranceID uint32) (*sessionstreamv1.Event, error) {
+	u, err := knownUtterance(st, utteranceID)
+	if err != nil {
+		return nil, err
+	}
+	if u.speaker != pid {
+		return nil, connect.NewError(connect.CodePermissionDenied, "only the speaker can mark an utterance off the record")
+	}
+	if u.offTheRecord {
+		return nil, precondition("the utterance is already off the record")
+	}
+	return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_UtteranceOffTheRecord{UtteranceOffTheRecord: &sessionstreamv1.UtteranceOffTheRecord{
+		UtteranceEventId: utteranceID,
+	}}}, nil
+}
+
+// pauseEvent builds participant.paused for a participant of the session.
+func pauseEvent(st *state, pid string) (*sessionstreamv1.Event, error) {
+	if st.participants[pid].paused {
+		return nil, precondition("the participant is already paused")
+	}
+	return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_ParticipantPaused{
+		ParticipantPaused: &sessionstreamv1.ParticipantPaused{ParticipantId: pid}}}, nil
+}
+
+// resumeEvent builds participant.resumed for a participant of the session.
+func resumeEvent(st *state, pid string) (*sessionstreamv1.Event, error) {
+	if !st.participants[pid].paused {
+		return nil, precondition("the participant is not paused")
+	}
+	return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_ParticipantResumed{
+		ParticipantResumed: &sessionstreamv1.ParticipantResumed{ParticipantId: pid}}}, nil
+}
+
 // Join adds the participant of the access token to the session. display_name defaults to the
 // registered name. kind is optional; if set, it must be the registered kind.
 func (s *Service) Join(ctx context.Context, req *sessioncommandsv1.JoinRequest) (*sessioncommandsv1.JoinResponse, error) {
@@ -640,18 +719,14 @@ func (s *Service) Leave(ctx context.Context, req *sessioncommandsv1.LeaveRequest
 }
 
 func (s *Service) SubmitUtterance(ctx context.Context, req *sessioncommandsv1.SubmitUtteranceRequest) (*sessioncommandsv1.SubmitUtteranceResponse, error) {
-	if req.GetText() == "" {
-		return nil, invalid("text is required")
-	}
-	if req.GetModality() == sessionstreamv1.Modality_MODALITY_UNSPECIFIED {
-		return nil, invalid("modality is required")
-	}
-	if req.GetOverlap() && req.GetModality() != sessionstreamv1.Modality_MODALITY_VOICE {
-		return nil, invalid("overlap is only for voice utterances (dec-overlap-hint)")
+	if err := checkUtterance(req.GetText(), req.GetModality(), req.GetOverlap()); err != nil {
+		return nil, err
 	}
 	res, err := s.run(ctx, command{
 		sessionID: req.GetSessionId(), commandID: req.GetCommandId(), participantID: req.GetParticipantId(),
 		types: []string{events.UtteranceFinal},
+		// A page of the stage sends typed text only.
+		stageInput: req.GetModality() == sessionstreamv1.Modality_MODALITY_TEXT,
 		build: func(*state, Caller) (*sessionstreamv1.Event, error) {
 			return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_UtteranceFinal{UtteranceFinal: &sessionstreamv1.UtteranceFinal{
 				ParticipantId: req.GetParticipantId(), Text: req.GetText(), Modality: req.GetModality(),
@@ -680,19 +755,7 @@ func (s *Service) MarkOffTheRecord(ctx context.Context, req *sessioncommandsv1.M
 			return nil
 		},
 		build: func(st *state, _ Caller) (*sessionstreamv1.Event, error) {
-			u, err := knownUtterance(st, req.GetUtteranceEventId())
-			if err != nil {
-				return nil, err
-			}
-			if u.speaker != req.GetParticipantId() {
-				return nil, connect.NewError(connect.CodePermissionDenied, "only the speaker can mark an utterance off the record")
-			}
-			if u.offTheRecord {
-				return nil, precondition("the utterance is already off the record")
-			}
-			return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_UtteranceOffTheRecord{UtteranceOffTheRecord: &sessionstreamv1.UtteranceOffTheRecord{
-				UtteranceEventId: req.GetUtteranceEventId(),
-			}}}, nil
+			return offTheRecordEvent(st, req.GetParticipantId(), req.GetUtteranceEventId())
 		},
 	}, false)
 	if err != nil {
@@ -781,11 +844,7 @@ func (s *Service) Pause(ctx context.Context, req *sessioncommandsv1.PauseRequest
 		sessionID: req.GetSessionId(), commandID: req.GetCommandId(), participantID: req.GetParticipantId(),
 		types: []string{events.ParticipantPaused},
 		build: func(st *state, _ Caller) (*sessionstreamv1.Event, error) {
-			if st.participants[req.GetParticipantId()].paused {
-				return nil, precondition("the participant is already paused")
-			}
-			return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_ParticipantPaused{
-				ParticipantPaused: &sessionstreamv1.ParticipantPaused{ParticipantId: req.GetParticipantId()}}}, nil
+			return pauseEvent(st, req.GetParticipantId())
 		},
 	}, false)
 	if err != nil {
@@ -799,11 +858,7 @@ func (s *Service) Resume(ctx context.Context, req *sessioncommandsv1.ResumeReque
 		sessionID: req.GetSessionId(), commandID: req.GetCommandId(), participantID: req.GetParticipantId(),
 		types: []string{events.ParticipantResumed},
 		build: func(st *state, _ Caller) (*sessionstreamv1.Event, error) {
-			if !st.participants[req.GetParticipantId()].paused {
-				return nil, precondition("the participant is not paused")
-			}
-			return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_ParticipantResumed{
-				ParticipantResumed: &sessionstreamv1.ParticipantResumed{ParticipantId: req.GetParticipantId()}}}, nil
+			return resumeEvent(st, req.GetParticipantId())
 		},
 	}, false)
 	if err != nil {
@@ -980,7 +1035,7 @@ func (s *Service) Subscribe(ctx context.Context, req *sessionstreamv1.SubscribeR
 	if err != nil {
 		return err
 	}
-	if err := mayRead(caller, st); err != nil {
+	if err := s.mayRead(sid, caller, st); err != nil {
 		st.mu.Unlock()
 		return err
 	}
@@ -1004,6 +1059,14 @@ func (s *Service) Subscribe(ctx context.Context, req *sessionstreamv1.SubscribeR
 		case <-caller.Done:
 			return connect.NewError(connect.CodeUnauthenticated, "access token expired or revoked")
 		default:
+		}
+		// The stage of a guest stops at once when a member removes the guest (dec-guest-access).
+		var removed <-chan struct{}
+		if caller.GuestSessionID != "" {
+			var err error
+			if removed, err = s.guestReads(sid, caller); err != nil {
+				return err
+			}
 		}
 		evs, wait, err := s.store.Read(sid, cursor)
 		if err != nil {
@@ -1044,6 +1107,7 @@ func (s *Service) Subscribe(ctx context.Context, req *sessionstreamv1.SubscribeR
 		case <-caller.Done:
 			// The client authenticates again and resumes from its cursor (rs-authenticate).
 			return connect.NewError(connect.CodeUnauthenticated, "access token expired or revoked")
+		case <-removed:
 		case <-wait:
 		}
 	}
@@ -1085,7 +1149,7 @@ func (s *Service) GetEvents(ctx context.Context, req *sessionstreamv1.GetEventsR
 	if err != nil {
 		return nil, err
 	}
-	if err := mayRead(caller, st); err != nil {
+	if err := s.mayRead(sid, caller, st); err != nil {
 		st.mu.Unlock()
 		return nil, err
 	}
@@ -1179,7 +1243,7 @@ func (s *Service) tree(ctx context.Context, sid string) ([][]byte, string, error
 		return nil, "", err
 	}
 	defer st.mu.Unlock()
-	if err := mayRead(caller, st); err != nil {
+	if err := s.mayRead(sid, caller, st); err != nil {
 		return nil, "", err
 	}
 	n := len(st.leaves)

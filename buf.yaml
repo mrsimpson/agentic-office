@@ -7,6 +7,7 @@ modules:
   - path: hub/session/importapi
   - path: hub/session/activityapi
   - path: hub/session/listapi
+  - path: hub/session/guestapi
   - path: hub/identity/api
   - path: hub/identity/userapi
   - path: hub/tenant/api

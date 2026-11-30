@@ -56,15 +56,20 @@ type importView struct {
 }
 
 type participantView struct {
-	ID, Name  string
-	Agent     bool
-	imported  bool
-	hand      int // the place in the queue of raised hands, 0 if the hand is down
-	handTopic string
-	captured  bool
-	paused    bool
-	left      bool
-	activity  *sessionactivityv1.Activity // what the participant does right now, or nil
+	ID, Name string
+	Agent    bool
+	// Guest is set for a guest of the session (dec-guest-access); admittedBy is the participant
+	// ID of the human member who admitted the guest.
+	Guest      bool
+	admittedBy string
+	view       *view
+	imported   bool
+	hand       int // the place in the queue of raised hands, 0 if the hand is down
+	handTopic  string
+	captured   bool
+	paused     bool
+	left       bool
+	activity   *sessionactivityv1.Activity // what the participant does right now, or nil
 }
 
 // activityView is the activity of a participant as the audience reads it (dec-agent-activity).
@@ -176,6 +181,17 @@ func (p *participantView) Initials() string {
 	return string(out)
 }
 
+// AdmittedBy is the name of the human member who admitted the guest, or "" for a member.
+func (p *participantView) AdmittedBy() string {
+	if !p.Guest || p.admittedBy == "" {
+		return ""
+	}
+	if by := p.view.byID[p.admittedBy]; by != nil && by.Name != "" {
+		return by.Name
+	}
+	return p.admittedBy
+}
+
 // StatusText is the status as the audience reads it.
 func (p *participantView) StatusText() string { return strings.ReplaceAll(p.Status(), "-", " ") }
 
@@ -221,7 +237,7 @@ func (v *view) participant(id string) *participantView {
 	if p := v.byID[id]; p != nil {
 		return p
 	}
-	p := &participantView{ID: id, Name: id}
+	p := &participantView{ID: id, Name: id, view: v}
 	v.byID[id] = p
 	v.participants = append(v.participants, p)
 	return p
@@ -242,6 +258,7 @@ func (v *view) apply(ev *sessionstreamv1.Event) {
 		}
 		pt.Agent = j.GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT
 		pt.imported = j.GetImported()
+		pt.Guest, pt.admittedBy = j.GetGuest(), j.GetAdmittedBy()
 		pt.captured, pt.paused, pt.left = j.GetCaptured(), false, false
 	case *sessionstreamv1.Event_ParticipantLeft:
 		v.participant(p.ParticipantLeft.GetParticipantId()).left = true
