@@ -1544,6 +1544,44 @@ addresses: qg-usability, qg-confidentiality, risk-shared-agent-definition, risk-
 :::
 ```
 
+## The hub ships agent templates that a tenant admin assigns
+
+**Context:** Nearly every tenant needs the same two agents: one that takes the notes of a meeting
+and one that looks up what the tenant already knows. Today a tenant admin creates an empty team
+agent and a member writes its definition from scratch (`dec-team-agents`). Every tenant repeats the
+work, and a poor first role makes a poor first meeting. **Decision:** The hub ships a small set of
+agent templates with each release: a note taker and an archivist. A template is a definition of the
+schema of a team agent, with a name, a display name and a one-line summary. Every member can list
+the templates. A tenant admin assigns a template when they create a team agent: Tenants creates the
+agent and writes the definition of the template as the definition of that agent in the repository
+of the tenant. From then on it is a file of the tenant like any other: members change it with Git,
+the push rules protect it from agents, and a change reaches the agent launcher only after a new
+confirmation. The template and the agent are not linked afterwards. A template holds only what the
+schema allows, so it names no command, no address and no credential, and the archivist reads
+through the tools that the office offers to every agent. Tenants checks every template against the
+schema when the hub starts, so a hub never ships a definition that it would refuse. The hub does
+not create agents by itself: assigning is an act of a tenant admin. **Consequences:** A new tenant
+has a working note taker and archivist with two commands. A new release can ship better templates,
+but it never changes the agents that tenants already have; a tenant that wants the newer text
+copies it by hand. A template is a role text, so its quality is found by use, not by a test. The
+hub writes the definition itself, so the file is the work of the hub, not of the tenant admin.
+**Rejected:** every new tenant gets the agents automatically (it takes away the choice, and the IDs
+are never reused); the client ships the templates (the version would depend on the computer of the
+tenant admin, and the write would need a push with the key of that admin); a template that stays
+linked to its agent (a release would change an agent that a tenant adapted, which breaks the
+confirmation of the agent launcher); a catalogue that tenants publish to each other (a larger
+scope, and a trust question for every tenant).
+
+```arc42
+:::decision
+id: dec-agent-templates
+title: The hub ships agent templates that a tenant admin assigns
+status: proposed
+date: 2026-11-30
+addresses: qg-usability
+:::
+```
+
 ## The stage and the portal share one design system, as plain style sheets
 
 **Context:** The stage and the portal each carried their own style sheet inside the page. Buttons

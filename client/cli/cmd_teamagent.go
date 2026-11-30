@@ -20,25 +20,67 @@ import (
 )
 
 func cmdTeamAgentCreate(e *env, fs *flag.FlagSet) func([]string) error {
-	name := fs.String("name", "", "display name of the team agent (default: the agent ID)")
+	name := fs.String("name", "", "display name of the team agent (default: the display name of the template, else the agent ID)")
+	template := fs.String("template", "", "name of an agent template: the hub writes its definition for the new agent (see office team-agent templates)")
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("usage: office team-agent create <agent> [--name N]")
+			return usagef("usage: office team-agent create <agent> [--name N] [--template T]")
 		}
 		display := *name
-		if display == "" {
+		if display == "" && *template == "" {
 			display = args[0]
 		}
 		c, err := e.client()
 		if err != nil {
 			return err
 		}
-		if err := c.CreateTeamAgent(e.ctx, args[0], display); err != nil {
+		version, err := c.CreateTeamAgent(e.ctx, args[0], display, *template)
+		if err != nil {
 			return err
+		}
+		if *template != "" {
+			e.done(map[string]any{"agentId": args[0], "tenantId": e.cfg.Tenant, "template": *template, "definitionVersion": version},
+				"created the team agent %s in the tenant %s with the definition of the template %s (version %s); change it in %s/%s.yaml in the clone of the tenant\n",
+				args[0], e.cfg.Tenant, *template, version, definitionDir, args[0])
+			return nil
 		}
 		e.done(map[string]any{"agentId": args[0], "tenantId": e.cfg.Tenant},
 			"created the team agent %s in the tenant %s; write its definition as %s/%s.yaml in the clone of the tenant\n",
 			args[0], e.cfg.Tenant, definitionDir, args[0])
+		return nil
+	}
+}
+
+func cmdTeamAgentTemplates(e *env, _ *flag.FlagSet) func([]string) error {
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("usage: office team-agent templates")
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		ts, err := c.ListAgentTemplates(e.ctx)
+		if err != nil {
+			return err
+		}
+		if e.json {
+			type row struct {
+				Name        string `json:"name"`
+				DisplayName string `json:"displayName"`
+				Summary     string `json:"summary"`
+				Definition  string `json:"definition"`
+			}
+			rows := []row{}
+			for _, t := range ts {
+				rows = append(rows, row{t.GetName(), t.GetDisplayName(), t.GetSummary(), t.GetDefinition()})
+			}
+			e.printJSON(rows)
+			return nil
+		}
+		for _, t := range ts {
+			fmt.Fprintf(e.stdout, "%s\t%s\n", t.GetName(), t.GetSummary())
+		}
 		return nil
 	}
 }

@@ -400,3 +400,70 @@ func mustNewKey(t *testing.T) ed25519.PrivateKey {
 	}
 	return k
 }
+
+// A tenant admin assigns a shipped template when they create a team agent (dec-agent-templates).
+// The hub writes the definition into the repository of the tenant, and the agent can be started
+// with it at once. Every member lists the templates.
+func TestAgentTemplatesAssignedToTeamAgents(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	ada := srv.Participant(t, "ada", "Ada", human) // tenant admin of acme
+	bob := srv.Participant(t, "bob", "Bob", human) // member
+
+	res, err := bob.Tenant.ListAgentTemplates(testCtx(t), &tenantv1.ListAgentTemplatesRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]*tenantv1.AgentTemplate{}
+	for _, tpl := range res.GetTemplates() {
+		byName[tpl.GetName()] = tpl
+		if !strings.HasPrefix(tpl.GetDefinition(), "schema: office.agent.v1\n") || tpl.GetDisplayName() == "" || tpl.GetSummary() == "" {
+			t.Fatalf("template %s is incomplete: %v", tpl.GetName(), tpl)
+		}
+	}
+	if byName["note-taker"] == nil || byName["archivist"] == nil {
+		t.Fatalf("want a note taker and an archivist, got %v", res.GetTemplates())
+	}
+
+	create := func(a *contracttest.Actor, id, name, template string) (*tenantv1.CreateTeamAgentResponse, error) {
+		return a.Tenant.CreateTeamAgent(testCtx(t), &tenantv1.CreateTeamAgentRequest{CommandId: coreapi.NewCommandID(),
+			TenantId: "acme", AgentId: id, DisplayName: name, Template: template})
+	}
+	_, err = create(bob, "notes", "", "note-taker")
+	wantCode(t, "assign as a member", err, connect.CodePermissionDenied)
+	_, err = create(ada, "notes", "", "no-such-template")
+	wantCode(t, "an unknown template", err, connect.CodeInvalidArgument)
+	_, err = create(ada, "notes", "", "")
+	wantCode(t, "neither a name nor a template", err, connect.CodeInvalidArgument)
+
+	// The failed calls did not take the ID.
+	made, err := create(ada, "notes", "", "note-taker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := create(ada, "archive", "The archive", "archivist"); err != nil {
+		t.Fatal(err)
+	}
+	as, err := bob.Tenant.ListTeamAgents(testCtx(t), &tenantv1.ListTeamAgentsRequest{TenantId: "acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]string{}
+	for _, a := range as.GetAgents() {
+		names[a.GetAgentId()] = a.GetDisplayName()
+	}
+	if names["notes"] != byName["note-taker"].GetDisplayName() || names["archive"] != "The archive" {
+		t.Fatalf("display names: %v", names)
+	}
+
+	file, err := bob.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/notes.yaml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(file.GetFile().GetContent()) != byName["note-taker"].GetDefinition() || made.GetDefinitionVersion() != file.GetFile().GetVersion() {
+		t.Fatalf("the definition of the agent is not the template: version %q, file %q", made.GetDefinitionVersion(), file.GetFile().GetVersion())
+	}
+	if _, err := issueAgentToken(t, bob, "acme", "notes", made.GetDefinitionVersion()); err != nil {
+		t.Fatalf("start the agent with the version that the hub wrote: %v", err)
+	}
+}

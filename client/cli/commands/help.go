@@ -852,14 +852,21 @@ call meeting_join again to restart it. The tool descriptions explain the log fil
 event types to the agent.`,
 		Examples: []string{`claude mcp add office -e OFFICE_KEY="$HOME/.config/agentic-office/agent/key.pem" -- office mcp`}},
 	{Name: "team-agent create", Group: groupAgents, Summary: "create a team agent of the tenant",
-		Usage: "team-agent create <agent> [--name NAME]",
+		Usage: "team-agent create <agent> [--name NAME] [--template TEMPLATE]",
 		Details: `Only a tenant admin of the tenant may call it. A team agent belongs to the tenant, not to a
 person, and has no key: every member of the tenant can start it with "office agent run
 --team-agent" (see "office help agent run"). The agent ID is a participant ID, so it is
 unique in the whole hub and never used again. The definition of the agent is a file of the
 tenant, agents/<agent>.yaml, that members change with Git (see "office help agent run").
---name is the display name (default: the agent ID).`,
-		Examples: []string{`office team-agent create minutes --name "Minutes keeper" --tenant acme`}},
+--name is the display name (default: the display name of the template, else the agent ID).
+--template names an agent template that the hub ships (see "office team-agent templates"): the
+hub writes its definition as agents/<agent>.yaml in the repository of the tenant. From then on
+the file belongs to the tenant, and members change it with Git.`,
+		Examples: []string{`office team-agent create minutes --name "Minutes keeper" --tenant acme`, `office team-agent create notes --template note-taker --tenant acme`}},
+	{Name: "team-agent templates", Group: groupAgents, Summary: "list the agent templates that the hub ships",
+		Usage:    "team-agent templates",
+		Details:  "Every member of the tenant may call it. With --json it also shows the text of each definition. Assign a template with \"office team-agent create --template\".",
+		Examples: []string{"office team-agent templates --json"}},
 	{Name: "team-agent list", Group: groupAgents, Summary: "list the team agents of the tenant",
 		Usage:    "team-agent list",
 		Details:  "Every member of the tenant may call it. A removed team agent shows as removed.",

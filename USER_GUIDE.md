@@ -1403,6 +1403,26 @@ Three steps bring a team agent to your team:
    role and the tools decide what the agent does with your files and tools. In a script, give the
    version that you confirm: `--confirm VERSION` (the runner prints it when it asks).
 
+**Start from a template.** Most teams need the same two agents, so the hub ships them as
+templates. List them, and assign one when you create the agent:
+
+```bash
+office team-agent templates --tenant acme
+office team-agent create notes --template note-taker --tenant acme
+office team-agent create archive --template archivist --name "Archivist" --tenant acme
+```
+
+- `note-taker` keeps the minutes, the decisions, the tasks and the notes of a meeting. It stays
+  silent unless someone asks what was decided.
+- `archivist` looks up the wiki pages, earlier minutes, decisions and tasks, and brings them
+  into the meeting when someone asks or when a decision touches an earlier one. It names the
+  page where it found the answer, and it only reads.
+
+The hub writes the definition as `agents/<agent>.yaml` in the tenant, so you can skip step 2.
+From then on it is your file: members change it with Git, and a new release never changes it.
+Without `--name`, the agent gets the display name of the template. The first start of the
+agent asks for your confirmation, as in step 3.
+
 What you can rely on:
 
 - **Your key stays yours.** The runner asks the hub for a token as the agent. The harness gets
