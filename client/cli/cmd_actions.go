@@ -744,6 +744,7 @@ func cmdDocumentList(e *env, fs *flag.FlagSet) func([]string) error {
 }
 
 func cmdPortalLink(e *env, fs *flag.FlagSet) func([]string) error {
+	open := fs.Bool("open", false, "open the link in the default browser")
 	return func(args []string) error {
 		if err := noArgs(args); err != nil {
 			return err
@@ -764,6 +765,11 @@ func cmdPortalLink(e *env, fs *flag.FlagSet) func([]string) error {
 			e.printJSON(map[string]any{"url": res.GetUrl(), "expiresAt": res.GetExpiresAt().AsTime().Format(time.RFC3339)})
 		} else {
 			fmt.Fprintln(e.stdout, res.GetUrl())
+		}
+		if *open {
+			if err := openBrowser(res.GetUrl()); err != nil {
+				return fmt.Errorf("could not open the portal in the browser: %w", err)
+			}
 		}
 		return nil
 	}

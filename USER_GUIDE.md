@@ -371,9 +371,11 @@ with the commands above:
 ```sh
 office portal link                # opens the tenant you work in
 office portal link --tenant ""    # opens the start page, for example as a system admin
+office portal link --open         # also opens the link in your default browser
 ```
 
-The command prints a link. Open it in a browser within a few minutes: the link works once. The
+The command prints a link. Open it in a browser within a few minutes: the link works once. With
+`--open`, the command opens it for you. The
 portal then stays open for one hour. After that, or if you see `Portal link not valid` or `Session
 ended`, run `office portal link` again. A system admin is no member of a tenant, so it opens the
 start page.
