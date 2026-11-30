@@ -1828,8 +1828,10 @@ members of the tenant and must read nothing of it. A call of a session needs a m
 and the only access without one is the stage link, which cannot act. **Decision:** A guest is a
 participant of exactly one session. A member who has joined the running session asks Identity for
 an invitation link, with the CLI or the portal (`if-auth-api`); the link names the session and its
-tenant. As with the link of the portal (`dec-web-portal`), the code works once and expires after a few minutes if
-nobody opens it. The guest opens it, gives a display name, and gets an access token that is bound to this
+tenant. The code works once and lives 24 hours, because a guest opens it when the meeting starts, which can be
+hours after the invitation. The guest may open it at any time, but the meeting session accepts the
+join of a guest only while at least one member is in the session; before that, the page of the guest
+waits. The guest opens it, gives a display name, and gets an access token that is bound to this
 session and that the page cannot read. The token lives at most 12 hours, and the page renews it for as long as
 the invitation stands. The join event marks the participant as a guest, so everyone sees it. The meeting session refuses
 every call of a guest after the end of the session; Identity cannot know the end, because the meeting
