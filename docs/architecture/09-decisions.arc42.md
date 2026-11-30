@@ -1853,8 +1853,7 @@ tenant reaches the released artifacts and the wiki); a registered user with a ke
 registered by hand when we meet the person, `concept-identity`); stubs for everything that is not
 a record (the guest hears it anyway). The event of a focus carries the path of the artifact, and the hub does not check that the
 artifact exists. A guest therefore sees the path of a focused tenant artifact, and no content. The
-maintainer accepts this for now. OPEN: the invitation has no lifetime of its own beyond the few
-minutes of its code.
+maintainer accepts this for now.
 
 ```arc42
 :::decision

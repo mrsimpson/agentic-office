@@ -363,6 +363,6 @@ Whoever opens the invitation link first becomes the guest.
 id: risk-guest-link
 title: An invitation link reaches the wrong person
 severity: low
-mitigation: The link works once and expires after a few minutes if nobody opens it; the meeting session refuses the guest after the end; a member who took part sees every guest in the session and revokes the token; the link names one session and no tenant data (dec-guest-access)
+mitigation: The link works once and expires after 24 hours; the meeting session lets a guest join only while a member is in the session and refuses the guest after the end; a member who took part sees every guest in the session and revokes the token; the link names one session and no tenant data (dec-guest-access)
 :::
 ```
