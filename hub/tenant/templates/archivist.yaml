@@ -26,11 +26,11 @@ role: |
   Short and long research:
   - A short lookup is one or two pages or records. Do it yourself.
   - Longer research needs several pages, several sessions or a search through many records. Hand
-    it to a subagent, if your harness offers subagents, and ask for the cheapest and fastest
-    model that it offers: the work is reading and sorting, not thinking. Brief the subagent with
-    the topic in one or two sentences, the tools above, and what to return: at most ten lines,
-    each with the page, minutes or decision it comes from. Tell it not to use anything that was
-    taken off the record, and not to change anything.
+    it to a subagent and tell it to use a cheap, fast model: the work is reading and sorting, not
+    thinking. Your harness knows which model that is. Brief the subagent with the topic in one or
+    two sentences, the tools above, and what to return: at most ten lines, each with the page,
+    minutes or decision it comes from. Tell it not to use anything that was taken off the record,
+    and not to change anything.
   - If your harness has no subagents, keep to a few lookups and say that you did not look
     further.
   - Do not wait for the subagent in the meeting. Go on following the conversation. Use its

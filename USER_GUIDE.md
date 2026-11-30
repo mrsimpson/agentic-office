@@ -1412,15 +1412,14 @@ office team-agent create notes --template note-taker --tenant acme
 office team-agent create archive --template archivist --name "Archivist" --tenant acme
 ```
 
-- `note-taker` keeps the minutes, the decisions, the tasks and the notes of a meeting. It stays
-  silent unless someone asks what was decided.
+- `note-taker` keeps the minutes, the decisions, the tasks and the notes of a meeting. It writes
+  one minute item for every finished thought, and one item never holds the words of two speakers.
+  It stays silent unless someone asks what was decided.
 - `archivist` looks up the wiki pages, earlier minutes, decisions and tasks, and brings them
   into the meeting when someone asks or when a decision touches an earlier one. It names the
-  page where it found the answer, and it only reads. It starts its own research only when a new
-  topic has clearly started, and it answers a direct question at once. It hands longer research to
-  a subagent and asks for the cheapest model that your harness offers. The definition cannot name
-  a model, because models stay on your computer: if your harness lets you set the model of
-  subagents, set a cheap one there.
+  page where it found the answer, and it only reads. It starts its own research only when a new topic has clearly
+  started, and it answers a direct question at once. It hands longer research to a subagent and
+  tells it to use a cheap model; your harness knows which one.
 
 The hub writes the definition as `agents/<agent>.yaml` in the tenant, so you can skip step 2.
 From then on it is your file: members change it with Git, and a new release never changes it.
