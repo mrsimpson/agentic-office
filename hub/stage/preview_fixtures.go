@@ -22,6 +22,10 @@ type previewSession struct {
 	// portal is the address of the portal page of the session, which the stage links to.
 	portal string
 	view   *view
+	// me is the display name of the participant of a page with an identity, which has a message
+	// box; guest is set when that participant is a guest. A read-only page has neither.
+	me    string
+	guest bool
 }
 
 // previewError is one fixture of the error page.
@@ -66,6 +70,14 @@ func (l *fixtureLog) join(id, name string, agent, captured bool) {
 	l.add(id, func(e *sessionstreamv1.Event) {
 		e.Payload = &sessionstreamv1.Event_ParticipantJoined{ParticipantJoined: &sessionstreamv1.ParticipantJoined{
 			ParticipantId: id, DisplayName: name, Kind: kind, Captured: captured}}
+	})
+}
+
+func (l *fixtureLog) joinGuest(id, name, admittedBy string) {
+	l.add(id, func(e *sessionstreamv1.Event) {
+		e.Payload = &sessionstreamv1.Event_ParticipantJoined{ParticipantJoined: &sessionstreamv1.ParticipantJoined{
+			ParticipantId: id, DisplayName: name, Kind: sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, Captured: true,
+			Guest: true, AdmittedBy: admittedBy}}
 	})
 }
 
@@ -193,8 +205,43 @@ func fixtureDocument(body string) string {
 func previewSessions() []previewSession {
 	return []previewSession{
 		fixtureLive(), fixtureLiveQuiet(), fixtureLiveSlides(), fixtureUnspoken(), fixtureEmpty(), fixtureImported(),
-		fixtureImporting(), fixtureEnded(), fixtureStopped(),
+		fixtureImporting(), fixtureEnded(), fixtureStopped(), fixtureMember(), fixtureGuest(),
 	}
+}
+
+// fixtureWithGuest is a session with a member, an agent and a guest.
+func fixtureWithGuest() *fixtureLog {
+	l := newFixtureLog()
+	l.join("ada", "Ada Lovelace", false, true)
+	l.join("minutes-keeper", "Minutes keeper", true, false)
+	l.joinGuest("guest:k3J9x2Lq0aZp", "Grace from the supplier", "ada")
+	l.created("minutes-keeper", "notes/000001.md")
+	l.minutes("minutes-keeper", fixtureMinutes)
+	l.say("ada", "Welcome, Grace. We start with the delivery dates.")
+	l.say("guest:k3J9x2Lq0aZp", "Thank you. We can deliver in week 12.")
+	l.say("minutes-keeper", "Noted: delivery in week 12.")
+	l.v.setActivities([]*sessionactivityv1.Activity{waiting("minutes-keeper")})
+	return l
+}
+
+// fixtureMember is the page of a member, opened with a stage link with an identity: it has a
+// message box, and it shows a guest who waits for the admission.
+func fixtureMember() previewSession {
+	l := fixtureWithGuest()
+	l.v.setWaiting([]*sessionactivityv1.WaitingGuest{{GuestId: "guest:Qw8rT1yUi0pL", DisplayName: "Heidi (legal)"}})
+	return previewSession{name: "stage-member.html", title: "Page of a member: a message box, a guest in the session and a guest who waits",
+		session: "supplier-call", portal: "/portal/t/acme/s/supplier-call", view: l.live(), me: "Ada Lovelace"}
+}
+
+// fixtureGuest is the page of a guest: a message box, and a placeholder for the focused artifact
+// of the tenant.
+func fixtureGuest() previewSession {
+	l := fixtureWithGuest()
+	l.focus("ada", "documents/price-list.md")
+	l.v.guest = true
+	l.v.artifact = guestPlaceholder("documents/price-list.md")
+	return previewSession{name: "stage-guest.html", title: "Page of a guest: a message box and a placeholder for an artifact of the team",
+		session: "supplier-call", view: l.live(), me: "Grace from the supplier", guest: true}
 }
 
 // fixtureLive is a busy session: many tabs with long names, long participant names, raised hands,

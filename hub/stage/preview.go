@@ -45,7 +45,12 @@ func Preview(t *web.Templates) ([]PreviewPage, error) {
 		}
 		// The page has no script: it needs the event stream, which the preview does not have.
 		var b bytes.Buffer
-		if err := executePage(&b, t.Page, f.session, "preview", f.portal, "", "", regions, ""); err != nil {
+		p := pageData{session: f.session, token: "preview", portal: f.portal, regions: regions}
+		if f.me != "" {
+			// A page with an identity has a message box and no token in its addresses.
+			p.token, p.me, p.guest, p.csrf = "", f.me, f.guest, "preview"
+		}
+		if err := executePage(&b, t.Page, p); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", f.name, err))
 			continue
 		}

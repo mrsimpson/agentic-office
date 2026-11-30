@@ -126,6 +126,11 @@ summary:focus-visible { outline: 2px solid var(--db-brand-origin-default); outli
 .needs-list, .bot-status, .bot-feed { display: flex; flex-direction: column; gap: 0.5rem; }
 /* The rail scrolls as a whole; the transcript line stays at its bottom edge. */
 #needs, #bots { flex: none; }
+.say { flex: none; display: flex; flex-direction: column; gap: 0.4rem; }
+.say textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 3rem; padding: 0.5rem 0.6rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--muted); border-radius: 0.4rem; }
+.say textarea:focus { outline: 2px solid var(--imp); outline-offset: 1px; }
+.say-row { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+.say-error { flex: 1; font-size: 0.8rem; color: var(--warn); }
 .needs-list .db-notification { overflow-wrap: anywhere; }
 .bot-status li { display: flex; align-items: center; gap: 0.25rem 0.5rem; flex-wrap: wrap; }
 .bot-status .name { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }

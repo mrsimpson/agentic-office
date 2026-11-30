@@ -30,6 +30,8 @@ var previewAnchors = map[string][]string{
 	"stage-importing.html":            {`data-imported="importing"`},
 	"stage-ended.html":                {`data-status="ended"`, "data-minutes"},
 	"stage-stopped.html":              {`data-status="stopped"`},
+	"stage-member.html":               {`id="say"`, `data-me`, `data-need="guest"`, `data-guest="true"`, "admitted by Ada Lovelace"},
+	"stage-guest.html":                {`id="say"`, `data-placeholder="guest"`, "documents/price-list.md"},
 	"stage-error.html":                {`data-status="401"`},
 	"stage-error-other-session.html":  {`data-status="403"`},
 	"portal-home.html":                {"data-nav=", "data-tenant="},

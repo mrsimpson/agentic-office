@@ -3,14 +3,28 @@
 //
 // Addresses:
 //
-//	GET /stage/<escaped session>?token=<token>         the page
-//	GET /stage/<escaped session>/events?token=<token>  server-sent events for the page
-//	GET /stage/<escaped session>/artifact?token=<token>&path=<path>
-//	                                                   the artifact region for one artifact of the
+//	GET /stage/<escaped session>?code=<code>           the entry of a stage link with an identity:
+//	                                                   swaps the code for a cookie (CookieName) and
+//	                                                   redirects to the page; the code works once
+//	GET /stage/<escaped session>                       the page
+//	GET /stage/<escaped session>/events                server-sent events for the page
+//	GET /stage/<escaped session>/artifact?path=<path>  the artifact region for one artifact of the
 //	                                                   session, for the own focus of a browser
+//	POST /stage/<escaped session>/say                  a typed remark of the participant of the
+//	                                                   page (form fields text, id, csrf); only with
+//	                                                   the cookie of a link with an identity
 //	GET /stage/assets/<name>                           a style sheet of the page (Assets); no token
 //	GET /stage/assets/theme/<hash>/theme.css           the style sheet of a theme (ThemePath); no token
 //	GET /stage/assets/theme/<hash>/fonts/<file>.woff2  a font file of a theme; no token
+//
+// The page, the stream and the artifact take the token of the link from the cookie. A read-only
+// link has no cookie: its token is the parameter token of every address, and its page has no
+// message box.
+//
+// A page with an identity (dec-stage-input) has a message box: the form #say with the field
+// #say-text. The script sends it to the say address with a command ID that it creates, so a
+// repeated send has no extra effect. The answer is 204, or an error status with a plain message
+// that the page shows. A read-only page has no form, no field and no submit button.
 //
 // The page has regions (Regions). Every event of the stream is named after a region and carries
 // the inner HTML of that region; the one inline script (Script) only replaces the region. An
@@ -33,11 +47,25 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"net/url"
 	"strings"
 )
 
 // PathPrefix is where the stage is mounted. Identity creates links <public-url>/stage/<session>.
 const PathPrefix = "/stage/"
+
+// SessionPath returns the address of the page of a session. Its event stream, its artifacts and
+// its typed remarks lie below it.
+func SessionPath(session string) string { return PathPrefix + url.PathEscape(session) }
+
+// CookieName returns the name of the cookie that holds the token of a stage link with an identity
+// for a session (dec-stage-input). The stage sets it below PathPrefix, HttpOnly, when it swaps the
+// code of the link; the page cannot read it. The name holds a hash of the session ID, so a browser
+// keeps the stages of several sessions apart.
+func CookieName(session string) string {
+	sum := sha256.Sum256([]byte(session))
+	return "office_stage_" + hex.EncodeToString(sum[:8])
+}
 
 // AssetPrefix is where the static files of the page are served. They need no token: they hold no
 // session data.
