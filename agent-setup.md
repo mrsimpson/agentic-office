@@ -2,7 +2,7 @@
 
 Purpose: you set up the office client for one human and for the agents they name, once, and you
 connect them to a hub. Follow the steps in order. Run each check before the next step. Details are
-in the [user guide](https://mrsimpson.github.io/agentic-office/user-guide/) and the [command reference](https://mrsimpson.github.io/agentic-office/reference/).
+in the [how-to guides](https://mrsimpson.github.io/agentic-office/how-to/) and the [command reference](https://mrsimpson.github.io/agentic-office/reference/).
 Every command explains itself: `office help`, `office help <command>`, `office-hub -h`.
 
 ## Safety rules
@@ -43,7 +43,7 @@ office version
 ```
 
 - Intel Macs and Windows have no release. On Windows, use WSL 2 and the Linux archive. Otherwise
-  build from source: see [Get the software](https://mrsimpson.github.io/agentic-office/user-guide/get-the-software/).
+  build from source: see [Get the software](https://mrsimpson.github.io/agentic-office/how-to/get-the-software/).
 - Check: `office version` prints a version. If the checksum fails, delete the files and stop.
   On macOS, `xattr -d com.apple.quarantine ~/.local/bin/office` helps only if a browser downloaded it.
 - Ask before you add `~/.local/bin` to the `PATH` in a shell profile.
@@ -102,7 +102,7 @@ Registering needs an admin. Registering a user and adding it to a tenant are two
 
   Leave out `tenant create` if the tenant exists, and add the human with `admin member set`.
 - **The human runs a new hub:** the hub starts with `-first-system-admin`; see `office-hub -h`
-  and [Run a hub](https://mrsimpson.github.io/agentic-office/user-guide/run-a-hub/).
+  and [Run a hub](https://mrsimpson.github.io/agentic-office/how-to/operate/).
 - Check: `office whoami` prints the ID of the human, and for an agent
   `OFFICE_KEY="$CFG/agents/<agent>/key.pem" office whoami` prints its ID. A message
   `public key is not registered` means the admin has not finished: wait, do not retry in a loop.
@@ -167,7 +167,7 @@ Each agent has its own key (step 3), its own folder and its own role.
   claude mcp add office -e OFFICE_KEY="$CFG/agents/<agent>/key.pem" -- "$(command -v office)" mcp --session <meeting>
   ```
 
-  OpenCode and Kiro: see [Without the runner](https://mrsimpson.github.io/agentic-office/user-guide/bring-in-an-agent/#without-the-runner-the-tools-only).
+  OpenCode and Kiro: see [Without the runner](https://mrsimpson.github.io/agentic-office/how-to/agents/tools-only/).
 - Keys never go into the role file or the config file, only paths. API keys of a decision model go
   in an environment variable named by `key-env`; see `office help config`.
 
@@ -219,5 +219,5 @@ the user IDs; where the keys are (paths, never the keys); how to start an agent
 with `--mic` for speech); the stage link. Name anything you did not finish, for example a key
 that waits for the admin.
 
-More: [user guide](https://mrsimpson.github.io/agentic-office/user-guide/), [troubleshooting](https://mrsimpson.github.io/agentic-office/user-guide/troubleshooting/),
+More: [how-to guides](https://mrsimpson.github.io/agentic-office/how-to/), [troubleshooting](https://mrsimpson.github.io/agentic-office/how-to/troubleshooting/),
 [commands](https://mrsimpson.github.io/agentic-office/reference/).
