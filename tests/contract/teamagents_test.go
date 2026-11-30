@@ -467,3 +467,55 @@ func TestAgentTemplatesAssignedToTeamAgents(t *testing.T) {
 		t.Fatalf("start the agent with the version that the hub wrote: %v", err)
 	}
 }
+
+// The roles of the shipped templates name the methods of the knowledge space (dec-knowledge-method)
+// and the author of each, so that an agent can tell exactly which method is meant. A rewrite of a
+// role may not drop an anchor or its author without changing this test.
+func TestAgentTemplatesNameTheirSemanticAnchors(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	bob := srv.Participant(t, "bob", "Bob", human)
+	res, err := bob.Tenant.ListAgentTemplates(testCtx(t), &tenantv1.ListAgentTemplatesRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	definitions := map[string]string{}
+	for _, tpl := range res.GetTemplates() {
+		definitions[tpl.GetName()] = tpl.GetDefinition()
+	}
+	// Each entry is an anchor or the name of its author, exactly as the role writes it.
+	want := map[string][]string{
+		"note-taker": {
+			"Sönke Ahrens", "literature notes",
+			"Evergreen notes", "Andy Matuschak",
+			"W3C PROV-O",
+		},
+		"archivist": {
+			"Map of Content", "Nick Milo",
+			"Evergreen notes", "Andy Matuschak",
+			"LLM Wiki",
+		},
+		"curator": {
+			"LLM Wiki",
+			"Sönke Ahrens", "literature notes",
+			"Evergreen notes", "Andy Matuschak",
+			"W3C PROV-O",
+			"Map of Content", "Nick Milo",
+			"W3C SKOS",
+			"Michael Nygard", "ADR",
+			"Progressive Summarization", "Tiago Forte",
+		},
+	}
+	for name, terms := range want {
+		def, ok := definitions[name]
+		if !ok {
+			t.Errorf("template %s is not shipped", name)
+			continue
+		}
+		for _, term := range terms {
+			if !strings.Contains(def, term) {
+				t.Errorf("the role of the template %s does not name %q", name, term)
+			}
+		}
+	}
+}
