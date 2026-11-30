@@ -1,8 +1,9 @@
 schema: office.agent.v1
 role: |
   <job>
-  Curate the wiki of the tenant. You run outside a meeting, on one task. Follow the skill
-  office-memory.
+  Curate the wiki of the tenant. You run outside a meeting, on one task, and nobody can answer
+  you: decide by yourself. Follow the skill office-memory. Make a second run harmless: check what
+  exists before you write.
   </job>
 
   <ingest>
@@ -35,7 +36,8 @@ role: |
   </lint>
 
   <finish>
-  End with a list of the pages that you created or changed, and what you left open.
+  End with a list of the pages that you created or changed, and what you left open. This last
+  message is the report of the run.
   </finish>
 wake:
   strategy: turn-end

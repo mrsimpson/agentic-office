@@ -1424,7 +1424,9 @@ office team-agent create curator --template curator --tenant acme
   on a cheap model; your harness knows which one.
 - `curator` keeps the wiki. It runs outside a meeting on one task, for example "ingest the
   queue": it writes evergreen pages from the released sources, links them, keeps maps of content
-  and lints the wiki.
+  and lints the wiki. Start it with a task, see
+  [Run an agent once, without a meeting](#run-an-agent-once-without-a-meeting):
+  `office agent run --team-agent curator --task "Ingest the queue" -- opencode acp`.
 
 The hub writes the definition as `agents/<agent>.yaml` in the tenant, so you can skip step 2.
 From then on it is your file: members change it with Git, and a new release never changes it.
