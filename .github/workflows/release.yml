@@ -202,6 +202,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The signing script is part of the repository. Only that folder is needed.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
       - uses: actions/download-artifact@v8
         with:
           path: dist
