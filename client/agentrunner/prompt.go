@@ -30,7 +30,7 @@ func (r *runner) firstPrompt(restarted bool) string {
 		b.WriteString(", whom a model estimates that the speaker addressed, and when it estimates that a block of topics has ended")
 	}
 	b.WriteString(".\n")
-	b.WriteString("- Most of it was spoken and transcribed. Names and terms may be written wrongly. Read them as the speaker most likely meant them, and never correct anyone's wording. If a word that matters is unclear, ask back in one short question.\n")
+	b.WriteString("- Most of it was spoken and transcribed. Names and terms may be written wrongly. Read them as the speaker most likely meant them. If a word that matters is unclear, ask back in one short question. A line that ends with \"corrected by\" shows the text after someone corrected a transcription error; the correction replaces what was heard. Fix a transcription error yourself with utterance_correct only if you are sure of the right word (a name, a term, a number); never change what a person meant or how they put it.\n")
 	fmt.Fprintf(&b, "- Some sentences end with the note %s. The ears heard another voice, or one they could not assign, at the same time or right next to it. Such a sentence may be incomplete, or may hold words of someone else. Do not act on a doubtful sentence before you have asked the speaker one short question.\n", overlapMarker)
 	b.WriteString("- To speak, call utterance_say. It is the only way to be heard: text in this chat reaches nobody in the meeting; only the log of the runner on this computer shows it.\n")
 	b.WriteString("- If nothing is for you, end your turn without text. Silence is normal; do not announce it.\n")
@@ -79,8 +79,19 @@ func (r *runner) writeBatch(b *strings.Builder, bt batch) {
 		if u.overlap {
 			hint = " " + overlapMarker
 		}
+		if u.correctedBy != "" {
+			by := r.who(u.correctedBy)
+			hint += fmt.Sprintf(" (corrected by %s, %s)", by.name, by.kind)
+		}
 		fmt.Fprintf(b, "[%d] %s %s (%s): %s%s\n", u.id, u.at.Local().Format(time.TimeOnly), p.name, p.kind,
 			strings.Join(strings.Fields(u.text), " "), hint)
+	}
+	if len(bt.corrections) > 0 {
+		b.WriteString("\nCorrected afterwards, the text replaces what you got before:\n")
+		for _, c := range bt.corrections {
+			by := r.who(c.by)
+			fmt.Fprintf(b, "[%d] corrected by %s (%s): %s\n", c.id, by.name, by.kind, strings.Join(strings.Fields(c.text), " "))
+		}
 	}
 	if len(bt.offNotices) > 0 {
 		ids := make([]string, len(bt.offNotices))

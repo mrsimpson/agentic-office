@@ -100,6 +100,10 @@ type Client interface {
 	// MarkOffTheRecordLast marks off the record the newest own sentence that is not off the
 	// record yet, or fails with ErrNothingOffTheRecord. It reads the local log.
 	MarkOffTheRecordLast(ctx context.Context, sessionID string) (*sessioncommandsv1.CommandResult, error)
+	// CorrectUtterance replaces the text of an utterance of any participant that is not off the
+	// record, for example a name that the ears heard wrongly. The original stays in the log; the
+	// event names you as the author of the correction.
+	CorrectUtterance(ctx context.Context, sessionID string, utteranceEventID uint32, text string) (*sessioncommandsv1.CommandResult, error)
 	// TurnEnd submits a turn.end signal for participantID (empty: the caller).
 	TurnEnd(ctx context.Context, sessionID, participantID string) (*sessioncommandsv1.CommandResult, error)
 	// SubmitTurnEnd is TurnEnd with a command ID that the caller created.

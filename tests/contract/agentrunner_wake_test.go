@@ -247,6 +247,37 @@ func TestAgentRunnerOffTheRecord(t *testing.T) {
 	}
 }
 
+// TestAgentRunnerCorrection: a correction of a pending sentence replaces its text in the prompt,
+// marked with who corrected it. A correction of a sentence that the agent got before comes with the
+// next prompt, and does not wake the agent by itself. A correction of its own is not sent back.
+func TestAgentRunnerCorrection(t *testing.T) {
+	t.Parallel()
+	mt := newMeetingWithRunner(t, nil)
+
+	first := mt.say(mt.ada, "We deploy with Cuber Netties.")
+	mt.carl.ok("utterance", "correct", strconv.Itoa(int(first)), "We deploy with Kubernetes.", "--session", mt.sid)
+	mt.turnEnd(mt.ada)
+	ps := waitPrompt(t, mt.rec, 2)
+	if want := fmt.Sprintf("[%d]", first); !strings.Contains(ps[1], want) || !strings.Contains(ps[1], "We deploy with Kubernetes. (corrected by Carl, agent)") ||
+		strings.Contains(ps[1], "Cuber") {
+		t.Fatalf("prompt 2 must carry the corrected text:\n%s", ps[1])
+	}
+	waitPromptEnd(t, mt.rec, 2)
+
+	// Corrected after delivery: no wake-up of its own, but the next prompt carries it.
+	mt.carl.ok("utterance", "correct", strconv.Itoa(int(first)), "We deploy with Kubernetes 1.30.", "--session", mt.sid)
+	mt.say(mt.ada, "Next sentence.")
+	mt.turnEnd(mt.ada)
+	ps = waitPrompt(t, mt.rec, 3)
+	if want := fmt.Sprintf("[%d] corrected by Carl (agent): We deploy with Kubernetes 1.30.", first); !strings.Contains(ps[2], "Corrected afterwards") ||
+		!strings.Contains(ps[2], want) || !strings.Contains(ps[2], "Next sentence.") {
+		t.Fatalf("prompt 3 must carry the later correction:\n%s", ps[2])
+	}
+	if len(ps) != 3 {
+		t.Fatalf("a correction alone woke the agent: %d prompts", len(ps))
+	}
+}
+
 // TestAgentRunnerUnspokenReply: when the agent ends a turn with a reply in its chat and does not
 // speak, the runner logs a warning with the reply and asks the agent once, quoting the reply,
 // whether it was meant for the meeting. A reply next to a spoken answer, or a turn without

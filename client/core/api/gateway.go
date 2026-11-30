@@ -110,7 +110,7 @@ func (g *Gateway) Apply(ev *sessionstreamv1.Event) []Change {
 		return []Change{{Utterance: copyOf(u)}}
 	case events.UtteranceCorrected:
 		u := g.byEvent[ev.GetUtteranceCorrected().GetUtteranceEventId()]
-		if u == nil {
+		if u == nil || u.Status == StatusOffTheRecord || ev.GetUtteranceCorrected().GetOffTheRecord() {
 			return nil
 		}
 		u.Text = ev.GetUtteranceCorrected().GetText()

@@ -30,6 +30,8 @@ service SessionCommandsService {
   // SubmitUtterance appends an utterance.final event.
   rpc SubmitUtterance(SubmitUtteranceRequest) returns (SubmitUtteranceResponse);
   rpc MarkOffTheRecord(MarkOffTheRecordRequest) returns (MarkOffTheRecordResponse);
+  // CorrectUtterance appends utterance.corrected (dec-utterance-correction).
+  rpc CorrectUtterance(CorrectUtteranceRequest) returns (CorrectUtteranceResponse);
   // SubmitSignal appends a turn.end, silence.long or addressed event.
   rpc SubmitSignal(SubmitSignalRequest) returns (SubmitSignalResponse);
   rpc Pause(PauseRequest) returns (PauseResponse);
@@ -170,6 +172,22 @@ message MarkOffTheRecordRequest {
 }
 
 message MarkOffTheRecordResponse {
+  CommandResult result = 1;
+}
+
+// CorrectUtteranceRequest replaces the text of an utterance. Any participant of a running session
+// may correct, a person or an agent; participant_id is the author. It fails for an utterance
+// that is off the record, for an ID that is not an utterance.final event and after
+// session.ended. The last correction counts.
+message CorrectUtteranceRequest {
+  string session_id = 1;
+  string command_id = 2;
+  string participant_id = 3;
+  uint32 utterance_event_id = 4;
+  string text = 5;
+}
+
+message CorrectUtteranceResponse {
   CommandResult result = 1;
 }
 

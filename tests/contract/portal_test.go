@@ -603,8 +603,15 @@ func TestPortalSessionView(t *testing.T) {
 		}
 		return res.GetResult().GetEvent().GetId()
 	}
-	say("We start with the budget.")
+	first := say("We start with the bugget.")
 	secret := say("The secret number is 42.")
+	for _, id := range []uint32{first, secret} {
+		// The last correction counts; the correction of a sentence off the record is hidden with it.
+		if _, err := bob.Commands.CorrectUtterance(ctx, &sessioncommandsv1.CorrectUtteranceRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
+			ParticipantId: "bob", UtteranceEventId: id, Text: map[bool]string{true: "We start with the budget.", false: "The secret number is 43."}[id == first]}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := bob.Commands.MarkOffTheRecord(ctx, &sessioncommandsv1.MarkOffTheRecordRequest{SessionId: sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: "bob", UtteranceEventId: secret}); err != nil {
 		t.Fatal(err)
@@ -681,7 +688,8 @@ func TestPortalSessionView(t *testing.T) {
 		t.Errorf("notes and tasks: %q", all)
 	}
 	lines := findAll(doc, withAttr("data-utterance", ""))
-	if len(lines) != 1 || !strings.Contains(text(lines[0]), "We start with the budget.") || strings.Contains(body, "secret number") {
+	if len(lines) != 1 || !strings.Contains(text(lines[0]), "We start with the budget.") || !strings.Contains(text(lines[0]), "corrected by Bob") ||
+		strings.Contains(body, "bugget") || strings.Contains(body, "secret number") || strings.Contains(body, "is 43") {
 		t.Errorf("transcript: %d lines\n%s", len(lines), all)
 	}
 

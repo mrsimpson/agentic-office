@@ -1,6 +1,7 @@
 package agentrunner
 
 import (
+	"slices"
 	"time"
 
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
@@ -15,6 +16,16 @@ type utterance struct {
 	at   time.Time // when the hub appended it
 	// overlap is the hint of the ears that another voice may be in the utterance (dec-overlap-hint).
 	overlap bool
+	// correctedBy is the participant who corrected the text (dec-utterance-correction), or empty.
+	// text is then the corrected text.
+	correctedBy string
+}
+
+// correction is a correction of an utterance that the agent got before.
+type correction struct {
+	id   uint32
+	by   string
+	text string
 }
 
 // trigger is what an event asks of the runner.
@@ -34,6 +45,9 @@ const (
 //     utterances and placeholders of sentences off the record never get in. A sentence that
 //     goes off the record while it is pending is dropped.
 //   - offNotices: delivered utterances that went off the record later; the next prompt names them.
+//   - corrections: corrections by others of utterances that were delivered before; the next prompt
+//     carries them. A correction of a pending utterance replaces its text. A correction never
+//     wakes the agent on its own.
 //   - turnBy: the participant whose turn.end came after the last pending utterance, or empty.
 //   - the state of the wake-up: whether a wake-up is due, and what the decision model said
 //     (topic closed, addressed) since the last delivery.
@@ -44,6 +58,7 @@ type delivery struct {
 	pending     []utterance
 	delivered   map[uint32]bool
 	offNotices  []uint32
+	corrections []correction
 	turnBy      string
 	wake        bool   // wake the agent as soon as it is free
 	topicClosed bool   // the decision model said that a block of topics has ended
@@ -56,12 +71,15 @@ type delivery struct {
 type batch struct {
 	utterances  []utterance
 	offNotices  []uint32
+	corrections []correction
 	turnBy      string
 	topicClosed bool
 	addressed   string
 }
 
-func (b batch) empty() bool { return len(b.utterances) == 0 && len(b.offNotices) == 0 }
+func (b batch) empty() bool {
+	return len(b.utterances) == 0 && len(b.offNotices) == 0 && len(b.corrections) == 0
+}
 
 // span returns the event IDs of the first and the last utterance, or 0, 0.
 func (b batch) span() (uint32, uint32) {
@@ -93,8 +111,25 @@ func (d *delivery) apply(ev *sessionstreamv1.Event, self string) trigger {
 		d.pending = append(d.pending, ut)
 		d.turnBy = ""
 		return triggerUtterance
+	case events.UtteranceCorrected:
+		c := ev.GetUtteranceCorrected()
+		id, by := c.GetUtteranceEventId(), ev.GetActorParticipantId()
+		if c.GetOffTheRecord() || c.GetText() == "" {
+			return triggerNone // a placeholder: no text
+		}
+		for _, list := range [][]utterance{d.recent, d.pending} {
+			for i := range list {
+				if list[i].id == id {
+					list[i].text, list[i].correctedBy = c.GetText(), by
+				}
+			}
+		}
+		if d.delivered[id] && by != self {
+			d.corrections = append(d.corrections, correction{id: id, by: by, text: c.GetText()})
+		}
 	case events.UtteranceOffTheRecord:
 		id := ev.GetUtteranceOffTheRecord().GetUtteranceEventId()
+		d.corrections = slices.DeleteFunc(d.corrections, func(c correction) bool { return c.id == id })
 		for i, u := range d.recent {
 			if u.id == id {
 				d.recent = append(d.recent[:i:i], d.recent[i+1:]...)
@@ -134,7 +169,7 @@ func (d *delivery) pendingUpTo(last uint32) bool {
 
 // take returns everything that waits for the agent and resets the wake-up.
 func (d *delivery) take() batch {
-	b := batch{utterances: d.pending, offNotices: d.offNotices, turnBy: d.turnBy,
+	b := batch{utterances: d.pending, offNotices: d.offNotices, corrections: d.corrections, turnBy: d.turnBy,
 		topicClosed: d.topicClosed, addressed: d.addressed}
 	if d.delivered == nil {
 		d.delivered = map[uint32]bool{}
@@ -142,7 +177,7 @@ func (d *delivery) take() batch {
 	for _, u := range b.utterances {
 		d.delivered[u.id] = true
 	}
-	d.pending, d.offNotices, d.turnBy = nil, nil, ""
+	d.pending, d.offNotices, d.corrections, d.turnBy = nil, nil, nil, ""
 	d.wake, d.topicClosed, d.addressed = false, false, ""
 	return b
 }
@@ -171,6 +206,7 @@ func (d *delivery) requeue(b batch) {
 		}
 	}
 	d.offNotices = notices
+	d.corrections = append(slices.DeleteFunc(slices.Clone(b.corrections), func(c correction) bool { return off[c.id] }), d.corrections...)
 	d.pending = append(back, d.pending...)
 	if d.turnBy == "" {
 		d.turnBy = b.turnBy

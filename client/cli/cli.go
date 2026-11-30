@@ -87,6 +87,7 @@ func init() {
 		"session hold":              cmdSessionHold,
 		"say":                       cmdSay,
 		"utterance off-the-record":  cmdOffTheRecord,
+		"utterance correct":         cmdCorrect,
 		"signal turn-end":           cmdTurnEnd,
 		"signal silence-long":       cmdSilenceLong,
 		"signal addressed":          cmdAddressed,

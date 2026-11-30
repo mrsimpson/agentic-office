@@ -45,11 +45,11 @@ The office did not see this conversation happen. The hub's signature proves who 
 {{range .Bots}}<li data-bot="{{.Agent.ID}}">{{template "avatar" .Agent}}<span class="name">{{.Agent.Name}}</span>{{with .Activity}}<span class="db-tag" data-semantic="{{.Semantic}}" data-emphasis="weak" data-bot-activity="{{.State}}">{{.Text}}</span>{{end}}</li>
 {{end}}</ul>{{end}}
 {{if .BotLines}}<ol class="bot-feed">
-{{range .BotLines}}<li data-bot-line="{{.EventID}}">{{template "avatar" .Speaker}}<span class="line"><span class="name">{{.Speaker.Name}}</span> <span class="text">{{.Text}}</span>{{if .Corrected}} <span class="corrected">(corrected)</span>{{end}}</span></li>
+{{range .BotLines}}<li data-bot-line="{{.EventID}}">{{template "avatar" .Speaker}}<span class="line"><span class="name">{{.Speaker.Name}}</span> <span class="text">{{.Text}}</span>{{if .Corrected}} <span class="corrected">(corrected by {{.CorrectedBy.Name}})</span>{{end}}</span></li>
 {{end}}</ol>{{else}}<p class="empty">The bots have said nothing yet.</p>{{end}}{{end}}{{end}}
 
 {{define "lastline"}}{{with .LastUtterance}}<span class="name">{{.Speaker.Name}}:</span> <span class="text">{{.Text}}</span>{{end}}{{end}}
 
 {{define "utterances"}}{{if .Utterances}}<ol class="utterances">
-{{range .Utterances}}<li data-utterance="{{.EventID}}" data-participant="{{.Speaker.ID}}">{{template "avatar" .Speaker}}<span class="line">{{template "name" .Speaker}}: {{if not .OriginalTime.IsZero}}<time datetime="{{.OriginalTime.Format "2006-01-02T15:04:05Z07:00"}}">{{.OriginalTime.Format "2006-01-02 15:04"}} UTC</time> {{end}}<span class="text">{{.Text}}</span>{{if .Corrected}} <span class="corrected">(corrected)</span>{{end}}</span></li>
+{{range .Utterances}}<li data-utterance="{{.EventID}}" data-participant="{{.Speaker.ID}}">{{template "avatar" .Speaker}}<span class="line">{{template "name" .Speaker}}: {{if not .OriginalTime.IsZero}}<time datetime="{{.OriginalTime.Format "2006-01-02T15:04:05Z07:00"}}">{{.OriginalTime.Format "2006-01-02 15:04"}} UTC</time> {{end}}<span class="text">{{.Text}}</span>{{if .Corrected}} <span class="corrected">(corrected by {{.CorrectedBy.Name}})</span>{{end}}</span></li>
 {{end}}</ol>{{else}}<p class="empty">Nothing said yet.</p>{{end}}{{end}}

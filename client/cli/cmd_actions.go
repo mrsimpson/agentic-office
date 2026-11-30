@@ -61,6 +61,30 @@ func cmdOffTheRecord(e *env, fs *flag.FlagSet) func([]string) error {
 	}
 }
 
+func cmdCorrect(e *env, fs *flag.FlagSet) func([]string) error {
+	file := fs.String("file", "", "read the corrected text from this file (- for stdin)")
+	return func(args []string) error {
+		const usage = "usage: office utterance correct <event-id> <text> | --file <path>"
+		if len(args) == 0 {
+			return usagef(usage)
+		}
+		id, err := parseEventID(args[0])
+		if err != nil {
+			return err
+		}
+		text, err := e.readText(args[1:], *file)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(text) == "" {
+			return usagef(usage)
+		}
+		return e.sessionCommand(func(c coreapi.Client, sid string) (*sessioncommandsv1.CommandResult, error) {
+			return c.CorrectUtterance(e.ctx, sid, id, strings.TrimSpace(text))
+		})
+	}
+}
+
 func cmdTurnEnd(e *env, fs *flag.FlagSet) func([]string) error {
 	who := fs.String("participant", "", "participant whose turn ended (default: you)")
 	return func(args []string) error {

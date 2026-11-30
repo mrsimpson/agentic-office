@@ -17,6 +17,21 @@ mitigation: The interfaces hide the text for every later reader (dec-off-the-rec
 :::
 ```
 
+## An agent rewrites what people said
+
+Any participant can correct any utterance (`dec-utterance-correction`). An agent that is wrong, or
+that cleans too much, changes what readers and other agents see: a corrected sentence can read
+like something the speaker said word for word.
+
+```arc42
+:::risk
+id: risk-agent-rewrites-speech
+title: An agent rewrites what people said
+severity: medium
+mitigation: The original stays in the log and every correction names its author, so readers show who corrected; the runner marks corrected lines for agents and tells them to correct only a transcription error they are sure of (dec-utterance-correction)
+:::
+```
+
 ## Legal uncertainty about listening in
 
 Consent, retention and how to handle people without a client are not settled yet.

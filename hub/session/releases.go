@@ -676,11 +676,20 @@ func (s *Service) findQuotes(ctx context.Context, sid string, st *state) ([]*ses
 		if st.trimmedAt != 0 && ev.GetId() > st.trimmedAt {
 			break // what the trim cut off never reaches an artifact (dec-session-trim-delete)
 		}
-		u := st.utterances[ev.GetId()]
-		if ev.GetUtteranceFinal() == nil || u == nil || !u.offTheRecord {
+		// The original and every correction of an utterance off the record count as quotes.
+		var u *utterance
+		var text string
+		uid := ev.GetId()
+		switch {
+		case ev.GetUtteranceFinal() != nil:
+			u, text = st.utterances[uid], ev.GetUtteranceFinal().GetText()
+		case ev.GetUtteranceCorrected() != nil:
+			uid = ev.GetUtteranceCorrected().GetUtteranceEventId()
+			u, text = st.utterances[uid], ev.GetUtteranceCorrected().GetText()
+		}
+		if u == nil || !u.offTheRecord {
 			continue
 		}
-		text := ev.GetUtteranceFinal().GetText()
 		parts := append(sentenceEnd.Split(text, -1), text)
 		seen := map[string]bool{}
 		for _, p := range parts {
@@ -689,7 +698,7 @@ func (s *Service) findQuotes(ctx context.Context, sid string, st *state) ([]*ses
 				continue
 			}
 			seen[n] = true
-			needles = append(needles, needle{ev.GetId(), n})
+			needles = append(needles, needle{uid, n})
 		}
 	}
 	if len(needles) == 0 {

@@ -159,8 +159,12 @@ func previewPages() []previewPage {
 		{Ref: "T-2", Title: "Write the wiki home", Status: "in progress", Assignee: "ada"}, {Ref: "T-3", Title: "Drop the old table", Status: "done", Assignee: "kai"},
 		{Ref: "T-4", Title: "A cancelled task with a long title that goes on and on to check how the table cell wraps", Status: "cancelled"}}
 	for i := 5; i < 40; i++ {
-		full.Lines = append(full.Lines, lineView{EventId: uint32(i), Time: "09:40:00", Speaker: "Ada Lovelace", SpeakerId: "ada",
-			Text: strings.Repeat("A sentence of the transcript. ", 1+i%4), Corrected: i%9 == 0})
+		l := lineView{EventId: uint32(i), Time: "09:40:00", Speaker: "Ada Lovelace", SpeakerId: "ada",
+			Text: strings.Repeat("A sentence of the transcript. ", 1+i%4), Corrected: i%9 == 0}
+		if l.Corrected {
+			l.CorrectedBy = "minutes-keeper"
+		}
+		full.Lines = append(full.Lines, l)
 	}
 	full.Edit = &editView{Trimmed: true, TrimmedAfter: 20, EndId: 41, TrimPath: web.TrimPath(tenantID, "weekly-planning-ended"),
 		DeletePath: web.DeletePath(tenantID, "weekly-planning-ended"), RestorePath: web.RestorePath(tenantID, "weekly-planning-ended"),

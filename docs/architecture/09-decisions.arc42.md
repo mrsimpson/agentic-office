@@ -652,7 +652,8 @@ mark is a new event. The interfaces then suppress the text: they deliver a place
 same ID, the stage hides it, and it must not go into any artifact. This is a rule for
 the people and agents who write, not a check of the hub; the release gives the speaker time after
 the end of the session (`concept-session-release`). Agents that already read it must respect the
-mark. The raw log keeps the original. Marking the sentences of others
+mark. A correction of the sentence is hidden with it (`dec-utterance-correction`). The raw log
+keeps the original. Marking the sentences of others
 (moderation) is out of scope for the first stage. **Consequences:** The log stays
 complete and honest. Suppression works for every reader that uses the interfaces, but not for
 what an agent already holds in its context. The published session keeps the original and the
@@ -668,6 +669,43 @@ title: Own sentences can be marked off the record; no retraction
 status: accepted
 date: 2026-11-07
 addresses: risk-retraction-leak, qg-confidentiality
+:::
+```
+
+## A correction is a new event with an author
+
+**Context:** Whisper hears names, terms and numbers wrongly. Agents then write "wording unclear"
+into the minutes or draw wrong conclusions from the error, and minutes and notes should rely on
+the session alone. A cleaner agent could fix the text for the others (issue 173).
+**Decision:** Any participant of a running session, a person or an agent, can correct the text of
+any utterance with a session command. The correction is a new event that points to the original
+and names its author; the original stays in the log, so what the ears heard stays checkable. The
+last correction of an utterance counts. The hub checks only that the utterance exists, that the
+text is not empty, and that the session runs: it does not judge the text. A correction of an
+utterance that is off the record is refused, and a mark off the record that comes later hides the
+original and all its corrections: the interfaces deliver the corrections as placeholders that keep
+their leaf hash (`dec-off-the-record`, `dec-merkle-log`). Readers show the corrected text together
+with the author, so a corrected sentence never passes for something the speaker said word for
+word. The agent runner delivers the corrected text marked with its author, and tells an agent about
+a correction of a sentence that it got before. An agent corrects only when it is sure of the right
+word. **Consequences:** Names and terms in the minutes follow the corrected text, and the
+transcript stays honest. Every participant can change what everyone reads, but never silently:
+the author is in the log. The hub needs no model and no central service (`con-no-intelligence`).
+Agents that already read the original keep it in their context, as with an off-the-record mark.
+The session schema gets a new revision (`dec-session-schema`). **Rejected:** rewriting the original
+(it breaks the log and its signatures); a separate store for corrections (a second source of truth
+that readers must merge); only the speaker may correct (a speaker cannot hear the transcription
+errors that others read, and an agent that takes the minutes could not fix a name); a cleaner
+service in the hub that corrects automatically (`con-no-intelligence`, and a central model
+service that all sessions depend on).
+
+```arc42
+:::decision
+id: dec-utterance-correction
+title: A correction is a new event with an author
+status: proposed
+date: 2026-11-30
+addresses: risk-agent-rewrites-speech, risk-retraction-leak, qg-confidentiality
 :::
 ```
 
@@ -726,7 +764,8 @@ takes the missing events from a peer. Neither must be able to change a session u
 Transparency. The hub signs the tree head (root hash and size), at least with every write to the
 archive and in `session.ended`. Anyone can check a stored session against its signed tree head,
 and a consistency proof shows that a longer log extends a shorter one. The leaf of an utterance
-that is off the record keeps its hash, so a copy with a placeholder still verifies.
+that is off the record, and of each of its corrections, keeps its hash, so a copy with
+placeholders still verifies.
 **Consequences:** Changes in the repository and forged peer copies are visible. The signing key
 of the hub needs protection. **Rejected:** a plain hash chain (it cannot prove that one log
 extends another without the whole log).
