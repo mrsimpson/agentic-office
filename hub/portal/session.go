@@ -140,6 +140,7 @@ type lineView struct {
 	Time, Speaker    string
 	SpeakerId        string
 	Agent, Corrected bool
+	CorrectedBy      string // the display name of the author of the last correction
 	Text             string
 }
 
@@ -149,6 +150,10 @@ type recordView struct {
 	Time   string
 	Text   template.HTML
 	Tags   []string // only notes have tags
+	// Only decisions have the rest: the optional sections of an Architecture Decision Record.
+	Title                    string
+	Context, Consequences    template.HTML
+	Supersedes, SupersededBy []uint32
 }
 
 type taskView struct {
@@ -237,7 +242,9 @@ func (h *Handler) sessionPage(w http.ResponseWriter, r *http.Request, c *backend
 	}
 	for _, d := range decisions {
 		v.Decisions = append(v.Decisions, recordView{Id: d.GetId(), Author: d.GetAuthorParticipantId(),
-			Time: d.GetTime().AsTime().UTC().Format(timeLayout), Text: markdownHTML(d.GetText())})
+			Time: d.GetTime().AsTime().UTC().Format(timeLayout), Text: markdownHTML(d.GetText()),
+			Title: d.GetTitle(), Context: markdownHTML(d.GetContext()), Consequences: markdownHTML(d.GetConsequences()),
+			Supersedes: d.GetSupersedes(), SupersededBy: d.GetSupersededBy()})
 	}
 	notes, err := listAll(func(after uint32) ([]*notev1.Note, error) {
 		res, err := notev1connect.NewNoteServiceClient(cc).ListNotes(ctx, &notev1.ListNotesRequest{AfterId: after, SessionId: sid, Limit: 100})
@@ -448,13 +455,17 @@ func viewOf(sid string, evs []*sessionstreamv1.Event) sessionView {
 				SpeakerId: u.GetParticipantId(), Agent: who.Agent, Text: u.GetText()})
 			all = append(all, v.Lines[len(v.Lines)-1])
 		case *sessionstreamv1.Event_UtteranceCorrected:
-			if i, ok := lines[p.UtteranceCorrected.GetUtteranceEventId()]; ok {
-				v.Lines[i].Text, v.Lines[i].Corrected = p.UtteranceCorrected.GetText(), true
+			if i, ok := lines[p.UtteranceCorrected.GetUtteranceEventId()]; ok && !p.UtteranceCorrected.GetOffTheRecord() {
+				who := names[ev.GetActorParticipantId()]
+				if who.Name == "" {
+					who.Name = ev.GetActorParticipantId()
+				}
+				v.Lines[i].Text, v.Lines[i].Corrected, v.Lines[i].CorrectedBy = p.UtteranceCorrected.GetText(), true, who.Name
 			}
 		case *sessionstreamv1.Event_UtteranceOffTheRecord:
 			// The hub sends the original as a placeholder already; drop a line that came before.
 			if i, ok := lines[p.UtteranceOffTheRecord.GetUtteranceEventId()]; ok {
-				v.Lines[i].Text = ""
+				v.Lines[i].Text, v.Lines[i].Corrected, v.Lines[i].CorrectedBy = "", false, ""
 			}
 		case *sessionstreamv1.Event_MinutesUpdated:
 			minutes = p.MinutesUpdated.GetText()

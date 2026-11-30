@@ -155,10 +155,15 @@ flowchart LR
 
 ### Session commands
 
-The synchronous way to act in a session: join and leave, say something or mark a sentence off the
-record, pause, raise a hand, update the minutes, focus an artifact, end the session. Each
+The synchronous way to act in a session: join and leave, say something, correct the text of a sentence or mark a
+sentence off the record, pause, raise a hand, update the minutes, focus an artifact, end the session. Each
 successful call creates exactly one event in the log, and each call carries an ID created by the
 client, so a repeated call has no extra effect and a client may always repeat after a drop.
+
+A correction (`dec-utterance-correction`) is open to every participant of a running session, human
+or agent. It adds an event with the author and keeps the original. The hub refuses it for an
+utterance that is off the record, for an event that is no utterance, and after the end of the
+session. A mark off the record that comes later hides the original and its corrections.
 
 The same interface carries the release of an ended session (`concept-session-release`): release
 and object. Only a human who took part in the session may call them, also after leaving; an agent
@@ -354,7 +359,9 @@ Creates, lists and removes tenants; only a system admin may. Creating a tenant g
 repository and names its first tenant admin. The same interface manages the team agents of a
 tenant (`dec-team-agents`): a tenant admin creates and removes a team agent, and every member
 lists the team agents of the tenant. These calls name the tenant. The definition is a file and is
-changed like every file of the tenant. The same interface sets, shows and removes the theme of a
+changed like every file of the tenant. Every member also lists the agent templates that the hub
+ships, and a tenant admin may assign one when they create a team agent: the hub then writes the
+definition of the template for the new agent (`dec-agent-templates`). The same interface sets, shows and removes the theme of a
 tenant (`dec-tenant-theme`): a tenant admin uploads one archive that holds a map of design tokens
 with typed values and the font files, and every member shows the theme. The hub checks the archive
 at every upload and rejects a theme that fails a check. The commands are idempotent.
@@ -378,6 +385,15 @@ author and whether the author is a human or an agent. Commands are idempotent
 (`concept-session-release`); a released decision never changes. A list pages by number, so a reader
 who follows it learns of a record that is released after newer ones from the archive changes
 (`if-artifact-changes`).
+
+A decision has the sections of an Architecture Decision Record after Michael Nygard. Its text is the
+decision itself, in one sentence. A title, a context (the reason), consequences and the earlier
+decisions that it replaces are optional additions; a decision without them stays valid and readers
+that do not know them ignore them. The hub stores no status: every recorded decision counts as
+accepted, and a released decision never changes. That a decision is superseded follows from a later
+decision that replaces it; the hub works this out when it answers and never stores it. A decision
+may replace only a released decision that is older than itself, and the hub refuses any other
+reference. The records check holds the rules of the fields once, for the records part and for a push.
 
 ```arc42
 :::interface
@@ -1228,7 +1244,9 @@ tasks and slides live only in the git repository of the tenant and are visible o
 Only a system admin creates, lists and removes tenants. Tenants does not keep the tenant records or
 the memberships: Identity owns them and Tenants asks Identity through the tenant roster. Creating
 a tenant also creates its repository (`if-archive-storage`). Tenants owns the schema of the definition of a team agent
-(`dec-team-agents`). A definition is a file of the tenant that names its schema and its version: the
+(`dec-team-agents`) and the agent templates that the hub ships (`dec-agent-templates`): it checks
+every template against the schema when the hub starts, and it writes the definition of a template
+into the repository of the tenant when an admin assigns it. A definition is a file of the tenant that names its schema and its version: the
 role, the wake strategy and the tools the agent may use, never a secret and never anything that
 depends on one computer or one hub. It is configuration, not an artifact. Members change it with Git like every
 file, and Tenants checks it like the owner of any schema (`if-tenants-check`). The wiki does not
@@ -1608,10 +1626,19 @@ session and one agent, it:
 - when it wakes the agent, sends data only: what others said since its last delivery, with when
   and who said it and whether that participant is a human or an agent, and the hint of the ears
   that another voice may be in an utterance (`dec-overlap-hint`), but not the agent's
-  own utterances or sentences off the record; nothing is lost and nothing is sent twice;
+  own utterances or sentences off the record; a corrected sentence comes with its corrected text,
+  marked with the author, and a correction of a sentence that the agent got before comes with the
+  next delivery (`dec-utterance-correction`); nothing is lost and nothing is sent twice;
 - reports what the agent is doing, so the stage can show it (`if-session-activity`): working
   and the short name of the tool it calls, waiting, or that its reply reached nobody;
 - after the session ends, sends a last prompt and stops the harness.
+
+The runner has a second mode for an agent that works outside a meeting, for example a curator of
+the wiki (`dec-agent-task-mode`). The user gives one task and no session. The runner then joins no
+session, runs no replicator, follows no log and uses no wake strategy. It gets the token as above,
+hands the harness the skills, opens one ACP session with the office tools without a session,
+sends one prompt with the role and the task, and stops the harness after the end of the turn. It
+does not restart the harness. A failed turn or a harness that stops is an error of the run.
 
 The runner never speaks for the agent and judges nothing itself: the agent decides whether it is
 addressed and acts through the office tools. Whatever the harness writes as a reply is only

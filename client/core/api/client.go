@@ -100,6 +100,10 @@ type Client interface {
 	// MarkOffTheRecordLast marks off the record the newest own sentence that is not off the
 	// record yet, or fails with ErrNothingOffTheRecord. It reads the local log.
 	MarkOffTheRecordLast(ctx context.Context, sessionID string) (*sessioncommandsv1.CommandResult, error)
+	// CorrectUtterance replaces the text of an utterance of any participant that is not off the
+	// record, for example a name that the ears heard wrongly. The original stays in the log; the
+	// event names you as the author of the correction.
+	CorrectUtterance(ctx context.Context, sessionID string, utteranceEventID uint32, text string) (*sessioncommandsv1.CommandResult, error)
 	// TurnEnd submits a turn.end signal for participantID (empty: the caller).
 	TurnEnd(ctx context.Context, sessionID, participantID string) (*sessioncommandsv1.CommandResult, error)
 	// SubmitTurnEnd is TurnEnd with a command ID that the caller created.
@@ -161,7 +165,11 @@ type Client interface {
 	ListTenants(ctx context.Context) ([]*tenantv1.Tenant, error)
 	// CreateTeamAgent, RemoveTeamAgent and ListTeamAgents manage the team agents of the tenant of
 	// the client (dec-team-agents). A tenant admin creates and removes, every member lists.
-	CreateTeamAgent(ctx context.Context, agentID, displayName string) error
+	// CreateTeamAgent with a template also writes the definition of the template for the agent
+	// (dec-agent-templates) and returns its version; template and displayName may be empty, but
+	// not both displayName and template. ListAgentTemplates returns the templates that the hub ships.
+	CreateTeamAgent(ctx context.Context, agentID, displayName, template string) (definitionVersion string, err error)
+	ListAgentTemplates(ctx context.Context) ([]*tenantv1.AgentTemplate, error)
 	RemoveTeamAgent(ctx context.Context, agentID string) error
 	ListTeamAgents(ctx context.Context) ([]*tenantv1.TeamAgent, error)
 	// SetTenantTheme sends the theme archive (a zip) of the tenant of the client; the hub checks it
@@ -206,7 +214,9 @@ type Client interface {
 	// ListFiles lists the files of a directory of the archive.
 	ListFiles(ctx context.Context, dir string) ([]*archivev1.FileInfo, error)
 
-	RecordDecision(ctx context.Context, text, sessionID string) (*decisionv1.RecordDecisionResponse, error)
+	// RecordDecision records a decision. text is the decision itself; sections holds the optional
+	// parts of an Architecture Decision Record (the zero value sets none).
+	RecordDecision(ctx context.Context, text, sessionID string, sections DecisionSections) (*decisionv1.RecordDecisionResponse, error)
 	ListDecisions(ctx context.Context, after uint32, sessionID string, limit uint32) ([]*decisionv1.Decision, error)
 	// AddNote adds a note in Markdown with optional tags.
 	AddNote(ctx context.Context, text, sessionID string, tags []string) (*notev1.AddNoteResponse, error)
@@ -216,7 +226,8 @@ type Client interface {
 	// ChangeDecision, ChangeNote and ChangeMinutes change a staged record, and the Remove calls
 	// remove one, before the release of its session. sessionID must be the session of the record;
 	// only a participant of it may.
-	ChangeDecision(ctx context.Context, id uint32, sessionID, text string) (*decisionv1.ChangeDecisionResponse, error)
+	// A change replaces text and all of sections: a part left empty clears the stored one.
+	ChangeDecision(ctx context.Context, id uint32, sessionID, text string, sections DecisionSections) (*decisionv1.ChangeDecisionResponse, error)
 	RemoveDecision(ctx context.Context, id uint32, sessionID string) (*decisionv1.RemoveDecisionResponse, error)
 	ChangeNote(ctx context.Context, id uint32, sessionID, text string, tags []string) (*notev1.ChangeNoteResponse, error)
 	RemoveNote(ctx context.Context, id uint32, sessionID string) (*notev1.RemoveNoteResponse, error)
@@ -230,4 +241,18 @@ type Client interface {
 	GetTask(ctx context.Context, ref string) (*taskv1.Task, error)
 	ListTasks(ctx context.Context, f TaskFilter) ([]*taskv1.Task, string, error)
 	UpdateTask(ctx context.Context, ref string, ch TaskChange) (*taskv1.UpdateTaskResponse, error)
+}
+
+// DecisionSections are the optional parts of a decision after Michael Nygard's Architecture
+// Decision Record, next to its text (the decision itself). The limits are those of the decision
+// interface (if-decision-api).
+type DecisionSections struct {
+	// Title is one line.
+	Title string
+	// Context is the reason for the decision, in Markdown.
+	Context string
+	// Consequences is what follows from the decision, in Markdown.
+	Consequences string
+	// Supersedes holds the IDs of the earlier, released decisions that this one replaces.
+	Supersedes []uint32
 }

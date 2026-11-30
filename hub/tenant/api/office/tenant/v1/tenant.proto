@@ -66,11 +66,17 @@ service TenantService {
   rpc ListTenants(ListTenantsRequest) returns (ListTenantsResponse);
   // CreateTeamAgent creates a team agent in a tenant. Only a tenant admin of the tenant may. The
   // agent_id is a participant ID, so it is unique in the whole hub and never used again; a taken
-  // ID fails with already_exists. The agent has no definition yet: a member writes the file.
+  // ID fails with already_exists. Without a template the agent has no definition yet: a member
+  // writes the file. With a template, the hub also writes the definition of the template as the
+  // definition of the agent in the repository of the tenant; from then on it is a file of the
+  // tenant like any other.
   rpc CreateTeamAgent(CreateTeamAgentRequest) returns (CreateTeamAgentResponse);
   // RemoveTeamAgent ends a team agent and keeps its record. Its tokens stop working at once.
   // Only a tenant admin of the tenant may.
   rpc RemoveTeamAgent(RemoveTeamAgentRequest) returns (RemoveTeamAgentResponse);
+  // ListAgentTemplates returns the agent templates that the hub ships. Every member may. The
+  // templates are the same for every tenant.
+  rpc ListAgentTemplates(ListAgentTemplatesRequest) returns (ListAgentTemplatesResponse);
   // ListTeamAgents returns the team agents of a tenant, also the removed ones. Every member may.
   rpc ListTeamAgents(ListTeamAgentsRequest) returns (ListTeamAgentsResponse);
   // SetTenantTheme checks the theme bundle and stores it; it replaces the earlier theme of the
@@ -129,11 +135,37 @@ message CreateTeamAgentRequest {
   string tenant_id = 2;
   // agent_id is 1 to 64 letters, digits, ".", "_" or "-", for example "minutes".
   string agent_id = 3;
-  // display_name is one line of text, without "<" and ">".
+  // display_name is one line of text, without "<" and ">". It may be empty when a template is
+  // named: the agent then gets the display name of the template.
   string display_name = 4;
+  // template is the name of an agent template (ListAgentTemplates), or empty for an agent
+  // without a definition. An unknown name fails with invalid_argument.
+  string template = 5;
 }
 
-message CreateTeamAgentResponse {}
+message CreateTeamAgentResponse {
+  // definition_version is the version of the definition that the hub wrote, or empty when no
+  // template was named.
+  string definition_version = 1;
+}
+
+// AgentTemplate is a definition that the hub ships (office.agent.v1).
+message AgentTemplate {
+  // name is the name to give to CreateTeamAgentRequest.template, for example "note-taker".
+  string name = 1;
+  // display_name is the display name of an agent that is made from the template.
+  string display_name = 2;
+  // summary is one line that says what the agent does.
+  string summary = 3;
+  // definition is the text of the definition file.
+  string definition = 4;
+}
+
+message ListAgentTemplatesRequest {}
+
+message ListAgentTemplatesResponse {
+  repeated AgentTemplate templates = 1;
+}
 
 message RemoveTeamAgentRequest {
   string command_id = 1;

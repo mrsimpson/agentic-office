@@ -351,7 +351,7 @@ and {"ended":true}.`,
 		Details: `Reads the events after the event ID N (default 0) from the hub, in the line format of the local
 log. Event IDs grow by one without gaps. Use it to fill a gap in a copy, or poll it when you
 cannot follow a file. A sentence that is off the record comes as a placeholder: the same ID,
-"offTheRecord": true, no text. --json prints {"events": [...], "more": bool}.`,
+"offTheRecord": true, no text. The same holds for the utterance.corrected lines of that sentence. --json prints {"events": [...], "more": bool}.`,
 		Examples: []string{"office meeting events --session design-review --after 41 --limit 20",
 			`office meeting events --session design-review | jq -c 'select(.type == "utterance.final")'`}},
 	{Name: "meeting leave", Group: groupMeeting, Summary: "leave the meeting",
@@ -389,6 +389,17 @@ agents that wait for the end of a turn wake up.`,
 new utterance.off_the_record line. Everyone who reads the session later gets a placeholder
 instead of the text, and the stage hides it. Agents must not use such a sentence anywhere.`,
 		Examples: []string{"office utterance off-the-record 42", "office utterance off-the-record --last"}},
+	{Name: "utterance correct", Group: groupMeeting, Summary: "correct a transcription error of a sentence",
+		Usage: "utterance correct <event-id> (<text> | --file <path>)",
+		Details: `Replaces the text of a sentence of any participant in a running meeting, for example a name, a
+term or a number that Whisper heard wrongly. Give the event ID of the sentence and its complete
+corrected text; --file reads the text from a file (- for stdin). What is said stays said: the log
+gets a new utterance.corrected line with your participant ID as the author, and the original line
+stays. The stage and the portal show the corrected text and who corrected it, and agents get it
+marked as corrected. The last correction counts. A sentence that is off the record cannot be
+corrected, and marking it off the record later hides all its corrections too. After the end of the
+meeting nobody can correct. Correct only a transcription error, never what a person meant.`,
+		Examples: []string{`office utterance correct 42 "We use Kubernetes for the rollout."`, "office utterance correct 42 --file fixed.txt"}},
 	{Name: "signal turn-end", Group: groupMeeting, Summary: "tell the meeting that a turn has ended",
 		Usage:    "signal turn-end [--participant P]",
 		Details:  "With --mic the ears send turn.end for you. After typed text, send it yourself. --participant defaults to you.",
@@ -686,20 +697,31 @@ name and a fresh access token of your key, but only for the hub of this connecti
 
 	// Decisions, notes, minutes and tasks.
 	{Name: "decision record", Group: groupRecords, Summary: "record a decision",
-		Usage: "decision record <text> | --file F [--session S]",
-		Details: `The decision gets the author and kind from your key. It is linked to a session only with an
+		Usage: "decision record <text> | --file F [--title T] [--context C | --context-file F] [--consequences C | --consequences-file F] [--supersedes ID[,ID...]] [--session S]",
+		Details: `<text> is the decision itself: one clear sentence. The other parts of an Architecture Decision
+Record (after Michael Nygard) are optional: --title is a short name on one line (up to 120
+characters), --context is the reason (Markdown, up to 10000 characters), --consequences is what
+follows (Markdown, up to 10000 characters), and --supersedes names the earlier, released decisions
+that this one replaces (up to 20 IDs; repeat the flag or separate the IDs by commas). Use
+--context-file and --consequences-file (- for stdin) for long texts. There is no status: every
+recorded decision counts as accepted, and a decision is superseded when a later one lists it.
+The decision gets the author and kind from your key. It is linked to a session only with an
 explicit --session, and only a participant of the session may name it. A decision of a session
 that is not released waits in the staging area of the session until the release; until then every
 participant may change or remove it (decision change, decision remove). Never put a sentence that
 is off the record into a record; the hub does not check this. --json prints {"decision": ...,
 "duplicate": ...}.`,
-		Examples: []string{`office decision record "We ship on Friday."`, "office decision record --session weekly --file decision.md"}},
+		Examples: []string{`office decision record "We ship on Friday."`, "office decision record --session weekly --file decision.md",
+			`office decision record --title "Release day" --context "Monday releases collided with the audit." --consequences "Hotfixes wait until Friday." --supersedes 7 "We ship on Friday."`}},
 	{Name: "decision list", Group: groupRecords, Summary: "list recorded decisions",
 		Usage: "decision list [--after N] [--limit N] [--session S]",
 		Details: `Oldest first, after the record ID N, at most --limit records (default 100, at most 1000). To
 read the next page, pass the ID of the last record. A staged record shows "(staged)" to the
 participants of its session and to tenant admins; everyone else sees only its ID and that it waits
-for the release of its session (in --json: "stub": true). --json prints {"decisions": [...]}.`,
+for the release of its session (in --json: "stub": true). A line shows the title before the text,
+"[replaces #3]" for the decisions that it supersedes and "[replaced by #9]" for the later
+decisions that supersede it ("supersededBy" in --json; the hub derives it and never stores it).
+--json prints {"decisions": [...]}, with title, context, consequences and supersedes if set.`,
 		Examples: []string{"office decision list --after 10 --limit 20"}},
 	{Name: "note add", Group: groupRecords, Summary: "add a note",
 		Usage: "note add <text> | --file F [--tag T]... [--session S]",
@@ -723,9 +745,11 @@ read its minutes. --json prints {"minutes": ...}.`,
 		Details:  "Paging as for \"decision list\". --json prints {\"minutes\": [...]}.",
 		Examples: []string{"office minutes list"}},
 	{Name: "decision change", Group: groupRecords, Summary: "change a staged decision before the release",
-		Usage: "decision change <id> <text> | --file F --session S",
+		Usage: "decision change <id> <text> | --file F [--title T] [--context C | --context-file F] [--consequences C | --consequences-file F] [--supersedes ID[,ID...]] --session S",
 		Details: `Replaces the text of a decision that waits for the release of its session. --session must
-name that session, and only a participant of it may change it; you become the author. A released
+name that session, and only a participant of it may change it; you become the author. The title,
+context, consequences and supersedes are replaced too, with the flags of "decision record": a part
+that you leave out becomes empty, so give all parts again. A released
 decision never changes: record a new one that refers to it. --json prints {"decision": ...,
 "duplicate": ...}.`,
 		Examples: []string{`office decision change 4 --session weekly "We ship on Monday."`}},
@@ -852,14 +876,21 @@ call meeting_join again to restart it. The tool descriptions explain the log fil
 event types to the agent.`,
 		Examples: []string{`claude mcp add office -e OFFICE_KEY="$HOME/.config/agentic-office/agent/key.pem" -- office mcp`}},
 	{Name: "team-agent create", Group: groupAgents, Summary: "create a team agent of the tenant",
-		Usage: "team-agent create <agent> [--name NAME]",
+		Usage: "team-agent create <agent> [--name NAME] [--template TEMPLATE]",
 		Details: `Only a tenant admin of the tenant may call it. A team agent belongs to the tenant, not to a
 person, and has no key: every member of the tenant can start it with "office agent run
 --team-agent" (see "office help agent run"). The agent ID is a participant ID, so it is
 unique in the whole hub and never used again. The definition of the agent is a file of the
 tenant, agents/<agent>.yaml, that members change with Git (see "office help agent run").
---name is the display name (default: the agent ID).`,
-		Examples: []string{`office team-agent create minutes --name "Minutes keeper" --tenant acme`}},
+--name is the display name (default: the display name of the template, else the agent ID).
+--template names an agent template that the hub ships (see "office team-agent templates"): the
+hub writes its definition as agents/<agent>.yaml in the repository of the tenant. From then on
+the file belongs to the tenant, and members change it with Git.`,
+		Examples: []string{`office team-agent create minutes --name "Minutes keeper" --tenant acme`, `office team-agent create notes --template note-taker --tenant acme`}},
+	{Name: "team-agent templates", Group: groupAgents, Summary: "list the agent templates that the hub ships",
+		Usage:    "team-agent templates",
+		Details:  "Every member of the tenant may call it. With --json it also shows the text of each definition. Assign a template with \"office team-agent create --template\".",
+		Examples: []string{"office team-agent templates --json"}},
 	{Name: "team-agent list", Group: groupAgents, Summary: "list the team agents of the tenant",
 		Usage:    "team-agent list",
 		Details:  "Every member of the tenant may call it. A removed team agent shows as removed.",
@@ -890,8 +921,8 @@ the output is {"hasTheme": false}.`,
 		Details: `Only a tenant admin of the tenant may call it. The pages show the base look after a reload. A
 tenant without a theme is not an error.`,
 		Examples: []string{"office tenant-theme remove --tenant acme"}},
-	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed",
-		Usage: "agent run --session S [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [wake flags] [--token-check D] -- <harness command>",
+	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed, or run it once with a task",
+		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--token-check D] -- <harness command>",
 		Details: `Claude Code, opencode and Kiro work in turns: they finish a turn and wait. The runner starts the
 harness (the program after "--") as an Agent Client Protocol (ACP) agent, hands it the office
 tools of this meeting, tells it its role and wakes it. It joins the session with this key
@@ -963,12 +994,27 @@ that you named; without --confirm it asks, and without a terminal it stops. Give
 no --role-file with --team-agent. The tools of the definition are allowed in addition to the rule
 that --allow or the default gives.
 
+One task without a meeting: with --task TEXT or --task-file FILE in place of --session, the runner
+runs the agent once, for example from a human, a cron job or CI. It joins no session, starts no
+replicator, follows no log and uses no wake strategy. It starts the harness, hands it the office
+tools without a session and the skills, sends one prompt with the role and the task, waits for the
+end of the turn, and stops the harness and its process group. It exits with 0 when the turn
+ended well, and otherwise with 1: the harness failed or stopped, or the run was interrupted. It
+does not start a failed harness again; start the run again instead. --task and --session exclude
+each other, and --wake and --decide-* are refused with a task: they mean nothing without a
+session. A configuration file may keep them; a task run leaves them out. --allow, --cwd,
+--role, --role-file, --team-agent, --confirm and --token-check work as for a meeting. A tool that
+needs a session takes it as an argument ("session"); the tools for documents, tasks, notes and
+records need none. The agent cannot ask anyone during the task.
+
 Harness commands: opencode acp; kiro-cli acp; npx -y @agentclientprotocol/claude-agent-acp (the
 ACP adapter of Claude Code; needs Node.js). Log in with the harness itself first: the runner does
 not authenticate a harness.`,
 		Examples: []string{`office agent run --session weekly --role "You keep the minutes." -- opencode acp`,
 			`office agent run --session weekly --team-agent minutes --tenant acme -- opencode acp`,
-			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp"}},
+			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp",
+			`office agent run --team-agent curator --confirm 3f9a1c0b2d4e --task "Ingest the queue" -- opencode acp`,
+			"office agent run --role-file curator.md --task-file task.md -- opencode acp"}},
 
 	// Other.
 	{Name: "replicator run", Group: groupInternal, Summary: "run the log replicator (started by meeting join)",

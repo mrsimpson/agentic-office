@@ -701,6 +701,37 @@ func (s *Service) MarkOffTheRecord(ctx context.Context, req *sessioncommandsv1.M
 	return &sessioncommandsv1.MarkOffTheRecordResponse{Result: res}, nil
 }
 
+// CorrectUtterance appends utterance.corrected (dec-utterance-correction). Any participant of a
+// running session can correct any utterance: the author is the actor of the event, so every
+// reader can show who changed the text. The original stays in the log, the last correction
+// counts, and an utterance that is off the record cannot be corrected (the mark hides the original
+// and every correction before it, see prepare).
+func (s *Service) CorrectUtterance(ctx context.Context, req *sessioncommandsv1.CorrectUtteranceRequest) (*sessioncommandsv1.CorrectUtteranceResponse, error) {
+	if strings.TrimSpace(req.GetText()) == "" {
+		return nil, invalid("text is required")
+	}
+	res, err := s.run(ctx, command{
+		sessionID: req.GetSessionId(), commandID: req.GetCommandId(), participantID: req.GetParticipantId(),
+		types: []string{events.UtteranceCorrected},
+		build: func(st *state, _ Caller) (*sessionstreamv1.Event, error) {
+			u, err := knownUtterance(st, req.GetUtteranceEventId())
+			if err != nil {
+				return nil, err
+			}
+			if u.offTheRecord {
+				return nil, precondition("the utterance is off the record; it cannot be corrected")
+			}
+			return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_UtteranceCorrected{UtteranceCorrected: &sessionstreamv1.UtteranceCorrected{
+				UtteranceEventId: req.GetUtteranceEventId(), Text: req.GetText(),
+			}}}, nil
+		},
+	}, false)
+	if err != nil {
+		return nil, err
+	}
+	return &sessioncommandsv1.CorrectUtteranceResponse{Result: res}, nil
+}
+
 // SubmitSignal appends turn.end, silence.long or addressed.
 //
 // The session does not create signals on its own; it only checks and stores the signals that
@@ -1105,6 +1136,16 @@ func (s *Service) prepare(sid string, evs []*sessionstreamv1.Event) ([]*sessions
 	}
 	out := make([]*sessionstreamv1.Event, 0, len(evs))
 	for _, ev := range evs {
+		if c := ev.GetUtteranceCorrected(); c != nil {
+			// A correction of an utterance that is off the record is a placeholder too: the text
+			// of a correction is as secret as the original (dec-utterance-correction).
+			if u := st.utterances[c.GetUtteranceEventId()]; u != nil && u.offTheRecord {
+				cl := proto.Clone(ev).(*sessionstreamv1.Event)
+				cl.GetUtteranceCorrected().Text, cl.GetUtteranceCorrected().OffTheRecord = "", true
+				cl.LeafHash = st.leaves[ev.GetId()-1]
+				ev = cl
+			}
+		}
 		if ev.GetUtteranceFinal() != nil {
 			if u := st.utterances[ev.GetId()]; u != nil && u.offTheRecord {
 				c := proto.Clone(ev).(*sessionstreamv1.Event)

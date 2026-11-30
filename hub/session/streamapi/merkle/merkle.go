@@ -74,10 +74,16 @@ func NodeHash(left, right []byte) []byte {
 	return h.Sum(nil)
 }
 
+// isPlaceholder reports whether an event is the placeholder of an utterance or of a correction
+// that is off the record.
+func isPlaceholder(ev *sessionstreamv1.Event) bool {
+	return ev.GetUtteranceFinal().GetOffTheRecord() || ev.GetUtteranceCorrected().GetOffTheRecord()
+}
+
 // EventLeaf returns the leaf of an event: its deterministic Protobuf encoding with leaf_hash
 // empty. It fails for a placeholder, whose original text is gone.
 func EventLeaf(ev *sessionstreamv1.Event) ([]byte, error) {
-	if ev.GetUtteranceFinal().GetOffTheRecord() {
+	if isPlaceholder(ev) {
 		return nil, fail("event %d is a placeholder; its leaf is the original", ev.GetId())
 	}
 	if len(ev.GetLeafHash()) > 0 {
@@ -91,7 +97,7 @@ func EventLeaf(ev *sessionstreamv1.Event) ([]byte, error) {
 // the placeholder carries. Any other event with a leaf_hash, or a placeholder without one,
 // fails.
 func EventLeafHash(ev *sessionstreamv1.Event) ([]byte, error) {
-	if ev.GetUtteranceFinal().GetOffTheRecord() {
+	if isPlaceholder(ev) {
 		if len(ev.GetLeafHash()) != HashSize {
 			return nil, fail("placeholder %d has no leaf hash of %d bytes", ev.GetId(), HashSize)
 		}

@@ -61,7 +61,13 @@ from the meeting out of them.
   no other type fits. Give it `tags`, and use the tags that similar notes and pages already use.
   The hub stores it as `notes/NNNNNN.md`, with its author, time, session and tags in the front
   matter.
-- **Decision** (`decision_record`): only what the humans actually decided, in one clear sentence.
+- **Decision** (`decision_record`): only what the humans actually decided. Put the decision in
+  `text`, in one clear sentence. Put the reason in `context` and the effects in `consequences`
+  (Markdown, both optional), and a short name in `title` (one line, optional). To replace an
+  earlier decision, give its ID in `supersedes`; never change a released decision. A decision has
+  no status: every recorded decision counts as accepted, and `decision_list` shows `supersededBy`
+  for a decision that a later one replaces. Only a released decision can be replaced. Record only
+  what the humans said; do not invent a reason or a consequence.
 - **Minutes** (`minutes_update`): only if your role asks for it. Every member reads the minutes
   once a human released them, but only the participants read the meeting. When a sentence goes off the record, take it out of
   the minutes at once.
@@ -138,6 +144,24 @@ creating a second one.
 
 **Pages that a human owns:** if a page has an owner and `status: reviewed`, do not change what it
 says. Write a note with your proposed change, link the page, and name the owner.
+
+## Transcription errors
+
+Whisper hears names, terms and numbers wrongly. Minutes, decisions and notes must rely on the
+session, so fix such an error where it is, in the session:
+
+- Correct a sentence with `utterance_correct` (CLI: `office utterance correct <event-id> <text>`).
+  Give the event ID of the `utterance.final` line and the complete corrected sentence.
+- Correct only when you are sure of the right words, for example because a document of the tenant
+  or the speaker says so. Never change what a person meant or how they put it. If you are not
+  sure, ask the speaker.
+- The original line stays in the log. The correction is a new `utterance.corrected` line with you
+  as the author, so everybody sees who changed the text. The last correction counts.
+- You cannot correct a sentence that is off the record, or any sentence after the meeting ended.
+  If a sentence goes off the record later, its corrections are off the record too: do not use
+  them.
+- Write minutes and notes from the corrected text. Do not write "wording unclear" for an error that
+  you can fix.
 
 ## Bring a meeting into the wiki (ingest)
 

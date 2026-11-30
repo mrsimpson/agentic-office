@@ -51,6 +51,9 @@ const (
 	// SessionCommandsServiceMarkOffTheRecordProcedure is the procedure name of the
 	// SessionCommandsService's MarkOffTheRecord RPC.
 	SessionCommandsServiceMarkOffTheRecordProcedure = "/office.sessioncommands.v1.SessionCommandsService/MarkOffTheRecord"
+	// SessionCommandsServiceCorrectUtteranceProcedure is the procedure name of the
+	// SessionCommandsService's CorrectUtterance RPC.
+	SessionCommandsServiceCorrectUtteranceProcedure = "/office.sessioncommands.v1.SessionCommandsService/CorrectUtterance"
 	// SessionCommandsServiceSubmitSignalProcedure is the procedure name of the SessionCommandsService's
 	// SubmitSignal RPC.
 	SessionCommandsServiceSubmitSignalProcedure = "/office.sessioncommands.v1.SessionCommandsService/SubmitSignal"
@@ -134,6 +137,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     commandsapi.File_office_sessioncommands_v1_commands_proto.Services().ByName("SessionCommandsService").Methods().ByName("MarkOffTheRecord"),
 			Procedure:  SessionCommandsServiceMarkOffTheRecordProcedure,
+		}
+	})
+	sessionCommandsServiceCorrectUtteranceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     commandsapi.File_office_sessioncommands_v1_commands_proto.Services().ByName("SessionCommandsService").Methods().ByName("CorrectUtterance"),
+			Procedure:  SessionCommandsServiceCorrectUtteranceProcedure,
 		}
 	})
 	sessionCommandsServiceSubmitSignalSpec = sync.OnceValue(func() connect.Spec {
@@ -275,6 +285,8 @@ type SessionCommandsServiceClient interface {
 	// SubmitUtterance appends an utterance.final event.
 	SubmitUtterance(context.Context, *commandsapi.SubmitUtteranceRequest) (*commandsapi.SubmitUtteranceResponse, error)
 	MarkOffTheRecord(context.Context, *commandsapi.MarkOffTheRecordRequest) (*commandsapi.MarkOffTheRecordResponse, error)
+	// CorrectUtterance appends utterance.corrected (dec-utterance-correction).
+	CorrectUtterance(context.Context, *commandsapi.CorrectUtteranceRequest) (*commandsapi.CorrectUtteranceResponse, error)
 	// SubmitSignal appends a turn.end, silence.long or addressed event.
 	SubmitSignal(context.Context, *commandsapi.SubmitSignalRequest) (*commandsapi.SubmitSignalResponse, error)
 	Pause(context.Context, *commandsapi.PauseRequest) (*commandsapi.PauseResponse, error)
@@ -373,6 +385,8 @@ type SessionCommandsServiceHandler interface {
 	// SubmitUtterance appends an utterance.final event.
 	SubmitUtterance(context.Context, *commandsapi.SubmitUtteranceRequest) (*commandsapi.SubmitUtteranceResponse, error)
 	MarkOffTheRecord(context.Context, *commandsapi.MarkOffTheRecordRequest) (*commandsapi.MarkOffTheRecordResponse, error)
+	// CorrectUtterance appends utterance.corrected (dec-utterance-correction).
+	CorrectUtterance(context.Context, *commandsapi.CorrectUtteranceRequest) (*commandsapi.CorrectUtteranceResponse, error)
 	// SubmitSignal appends a turn.end, silence.long or addressed event.
 	SubmitSignal(context.Context, *commandsapi.SubmitSignalRequest) (*commandsapi.SubmitSignalResponse, error)
 	Pause(context.Context, *commandsapi.PauseRequest) (*commandsapi.PauseResponse, error)
@@ -462,6 +476,7 @@ func RegisterSessionCommandsServiceHandler(server *connect.Server, svc SessionCo
 		connect.Method{Spec: sessionCommandsServiceLeaveSpec(), Handler: adapter.leave},
 		connect.Method{Spec: sessionCommandsServiceSubmitUtteranceSpec(), Handler: adapter.submitUtterance},
 		connect.Method{Spec: sessionCommandsServiceMarkOffTheRecordSpec(), Handler: adapter.markOffTheRecord},
+		connect.Method{Spec: sessionCommandsServiceCorrectUtteranceSpec(), Handler: adapter.correctUtterance},
 		connect.Method{Spec: sessionCommandsServiceSubmitSignalSpec(), Handler: adapter.submitSignal},
 		connect.Method{Spec: sessionCommandsServicePauseSpec(), Handler: adapter.pause},
 		connect.Method{Spec: sessionCommandsServiceResumeSpec(), Handler: adapter.resume},
@@ -500,6 +515,10 @@ func (UnimplementedSessionCommandsServiceHandler) SubmitUtterance(context.Contex
 
 func (UnimplementedSessionCommandsServiceHandler) MarkOffTheRecord(context.Context, *commandsapi.MarkOffTheRecordRequest) (*commandsapi.MarkOffTheRecordResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "office.sessioncommands.v1.SessionCommandsService.MarkOffTheRecord is not implemented")
+}
+
+func (UnimplementedSessionCommandsServiceHandler) CorrectUtterance(context.Context, *commandsapi.CorrectUtteranceRequest) (*commandsapi.CorrectUtteranceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "office.sessioncommands.v1.SessionCommandsService.CorrectUtterance is not implemented")
 }
 
 func (UnimplementedSessionCommandsServiceHandler) SubmitSignal(context.Context, *commandsapi.SubmitSignalRequest) (*commandsapi.SubmitSignalResponse, error) {
@@ -605,6 +624,14 @@ func (c *sessionCommandsServiceClient) SubmitUtterance(ctx context.Context, req 
 func (c *sessionCommandsServiceClient) MarkOffTheRecord(ctx context.Context, req *commandsapi.MarkOffTheRecordRequest) (*commandsapi.MarkOffTheRecordResponse, error) {
 	var res commandsapi.MarkOffTheRecordResponse
 	if err := c.client.CallUnary(ctx, sessionCommandsServiceMarkOffTheRecordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sessionCommandsServiceClient) CorrectUtterance(ctx context.Context, req *commandsapi.CorrectUtteranceRequest) (*commandsapi.CorrectUtteranceResponse, error) {
+	var res commandsapi.CorrectUtteranceResponse
+	if err := c.client.CallUnary(ctx, sessionCommandsServiceCorrectUtteranceSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -798,6 +825,18 @@ func (h sessionCommandsServiceHandler) markOffTheRecord(ctx context.Context, _ c
 		return err
 	}
 	res, err := h.svc.MarkOffTheRecord(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sessionCommandsServiceHandler) correctUtterance(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req commandsapi.CorrectUtteranceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CorrectUtterance(ctx, &req)
 	if err != nil {
 		return err
 	}

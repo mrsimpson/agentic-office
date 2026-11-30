@@ -142,6 +142,44 @@ addresses: qg-resumability, qg-usability, risk-retraction-leak, risk-agent-wakeu
 :::
 ```
 
+## An agent runs one task without a session, driven over ACP
+
+**Context:** Some agents work outside a meeting, for example a curator that reads released
+sources and writes and lints wiki pages (`concept-wiki`). A human, a cron job or a CI job starts
+them on purpose. The runner needs a session today: it joins, follows the log and waits for the
+meeting. Agent harnesses have non-interactive flags of their own, but the flags differ for each
+harness. An earlier separate task option was removed as feature creep (issue 286): it changed how
+the agent took part in a meeting. **Decision:** The runner has a second mode, one task without a
+session. The user gives the task in place of a session. The runner joins no session, runs no
+replicator, follows no log and uses no wake strategy. It opens one ACP session with the office
+tools without a session, hands the harness the skills, sends one prompt with the role and the task
+and no instructions for a meeting, waits for the end of the turn, and stops the harness. It does
+not restart the harness. It ends with an error when the turn fails or the harness stops. A task
+and a session exclude each other, and the wake options are refused with a task. The role, the
+tools, the confirmation and the token of a team agent work as for a meeting, so what the agent
+writes names the agent launcher and the confirmed version of the definition. A tool that needs a
+session takes it as an argument; the tools for documents, tasks, notes and records need none.
+**Consequences:** One mode works with every harness that speaks ACP, with no code for a harness.
+A curator runs from cron or CI with the same definition that a meeting uses. A task that fails
+halfway leaves what the agent already wrote; a rerun must be safe, which is a duty of the role.
+Nobody answers a question of the agent during the task. The mode differs from the removed task
+option: it adds no behaviour to a meeting and has no session at all. **Rejected:** the
+non-interactive flags of each harness (they differ, and the office would follow every change);
+a wrapper that only a cron job can use (a human and CI need the same); keeping the session
+requirement and a dummy session (it writes a session log and a participant for no meeting, and
+the wake machinery would run for nothing); a restart loop for a failed harness (a task has no log
+that tells the new harness what it missed, and a cron job can start the run again).
+
+```arc42
+:::decision
+id: dec-agent-task-mode
+title: An agent runs one task without a session, driven over ACP
+status: accepted
+date: 2026-11-30
+addresses: qg-usability, con-turn-based-agents
+:::
+```
+
 ## The activity of an agent is short-lived and not part of the log
 
 **Context:** While an agent works, for example searches the web or writes the minutes, nobody in
@@ -614,7 +652,8 @@ mark is a new event. The interfaces then suppress the text: they deliver a place
 same ID, the stage hides it, and it must not go into any artifact. This is a rule for
 the people and agents who write, not a check of the hub; the release gives the speaker time after
 the end of the session (`concept-session-release`). Agents that already read it must respect the
-mark. The raw log keeps the original. Marking the sentences of others
+mark. A correction of the sentence is hidden with it (`dec-utterance-correction`). The raw log
+keeps the original. Marking the sentences of others
 (moderation) is out of scope for the first stage. **Consequences:** The log stays
 complete and honest. Suppression works for every reader that uses the interfaces, but not for
 what an agent already holds in its context. The published session keeps the original and the
@@ -630,6 +669,43 @@ title: Own sentences can be marked off the record; no retraction
 status: accepted
 date: 2026-11-07
 addresses: risk-retraction-leak, qg-confidentiality
+:::
+```
+
+## A correction is a new event with an author
+
+**Context:** Whisper hears names, terms and numbers wrongly. Agents then write "wording unclear"
+into the minutes or draw wrong conclusions from the error, and minutes and notes should rely on
+the session alone. A cleaner agent could fix the text for the others (issue 173).
+**Decision:** Any participant of a running session, a person or an agent, can correct the text of
+any utterance with a session command. The correction is a new event that points to the original
+and names its author; the original stays in the log, so what the ears heard stays checkable. The
+last correction of an utterance counts. The hub checks only that the utterance exists, that the
+text is not empty, and that the session runs: it does not judge the text. A correction of an
+utterance that is off the record is refused, and a mark off the record that comes later hides the
+original and all its corrections: the interfaces deliver the corrections as placeholders that keep
+their leaf hash (`dec-off-the-record`, `dec-merkle-log`). Readers show the corrected text together
+with the author, so a corrected sentence never passes for something the speaker said word for
+word. The agent runner delivers the corrected text marked with its author, and tells an agent about
+a correction of a sentence that it got before. An agent corrects only when it is sure of the right
+word. **Consequences:** Names and terms in the minutes follow the corrected text, and the
+transcript stays honest. Every participant can change what everyone reads, but never silently:
+the author is in the log. The hub needs no model and no central service (`con-no-intelligence`).
+Agents that already read the original keep it in their context, as with an off-the-record mark.
+The session schema gets a new revision (`dec-session-schema`). **Rejected:** rewriting the original
+(it breaks the log and its signatures); a separate store for corrections (a second source of truth
+that readers must merge); only the speaker may correct (a speaker cannot hear the transcription
+errors that others read, and an agent that takes the minutes could not fix a name); a cleaner
+service in the hub that corrects automatically (`con-no-intelligence`, and a central model
+service that all sessions depend on).
+
+```arc42
+:::decision
+id: dec-utterance-correction
+title: A correction is a new event with an author
+status: accepted
+date: 2026-11-30
+addresses: risk-agent-rewrites-speech, risk-retraction-leak, qg-confidentiality
 :::
 ```
 
@@ -688,7 +764,8 @@ takes the missing events from a peer. Neither must be able to change a session u
 Transparency. The hub signs the tree head (root hash and size), at least with every write to the
 archive and in `session.ended`. Anyone can check a stored session against its signed tree head,
 and a consistency proof shows that a longer log extends a shorter one. The leaf of an utterance
-that is off the record keeps its hash, so a copy with a placeholder still verifies.
+that is off the record, and of each of its corrections, keeps its hash, so a copy with
+placeholders still verifies.
 **Consequences:** Changes in the repository and forged peer copies are visible. The signing key
 of the hub needs protection. **Rejected:** a plain hash chain (it cannot prove that one log
 extends another without the whole log).
@@ -1582,6 +1659,89 @@ title: The agent launcher gives the harness more MCP servers and a startup comma
 status: proposed
 date: 2026-11-30
 addresses: qg-usability, risk-shared-agent-definition
+:::
+```
+
+## The hub ships agent templates that a tenant admin assigns
+
+**Context:** Nearly every tenant needs the same two agents: one that takes the notes of a meeting
+and one that looks up what the tenant already knows. Today a tenant admin creates an empty team
+agent and a member writes its definition from scratch (`dec-team-agents`). Every tenant repeats the
+work, and a poor first role makes a poor first meeting. **Decision:** The hub ships a small set of
+agent templates with each release: a note taker, an archivist and a curator. A template is a definition of the
+schema of a team agent, with a name, a display name and a one-line summary. Every member can list
+the templates. A tenant admin assigns a template when they create a team agent: Tenants creates the
+agent and writes the definition of the template as the definition of that agent in the repository
+of the tenant. From then on it is a file of the tenant like any other: members change it with Git,
+the push rules protect it from agents, and a change reaches the agent launcher only after a new
+confirmation. The template and the agent are not linked afterwards. A template holds only what the
+schema allows, so it names no command, no address and no credential, and the archivist reads
+through the tools that the office offers to every agent. Tenants checks every template against the
+schema when the hub starts, so a hub never ships a definition that it would refuse. The hub does
+not create agents by itself: assigning is an act of a tenant admin. **Consequences:** A new tenant
+has a working note taker, archivist and curator with one command each. A new release can ship better templates,
+but it never changes the agents that tenants already have; a tenant that wants the newer text
+copies it by hand. A template is a role text, so its quality is found by use, not by a test. The
+hub writes the definition itself, so the file is the work of the hub, not of the tenant admin.
+**Rejected:** every new tenant gets the agents automatically (it takes away the choice, and the IDs
+are never reused); the client ships the templates (the version would depend on the computer of the
+tenant admin, and the write would need a push with the key of that admin); a template that stays
+linked to its agent (a release would change an agent that a tenant adapted, which breaks the
+confirmation of the agent launcher); a catalogue that tenants publish to each other (a larger
+scope, and a trust question for every tenant).
+
+```arc42
+:::decision
+id: dec-agent-templates
+title: The hub ships agent templates that a tenant admin assigns
+status: accepted
+date: 2026-11-30
+addresses: qg-usability
+:::
+```
+
+## The knowledge space follows established methods, and agents name them
+
+**Context:** The wiki of a tenant is new, so its structure can still change. Agents write and keep
+it, and a team needs an agreed shape for what they write: how big a note is, how notes relate, and
+who may change what. A method that agents already know saves long instructions, because a role can
+name it. The methods compared were the Zettelkasten method (Niklas Luhmann), Evergreen notes (Andy
+Matuschak), Maps of Content (Nick Milo, Linking Your Thinking), the LLM wiki pattern (Andrej Karpathy), Building a
+Second Brain with PARA (Tiago Forte) and Diátaxis. **Decision:** The wiki combines four of them.
+The LLM wiki pattern (Andrej Karpathy) gives the operations ingest, query and lint (`concept-wiki`). Evergreen notes
+give the shape of a page: one idea, a title that states the claim, own words, and links that say
+why they exist. Maps of Content give the structure: every page belongs to at least one map, and a
+map lists broader and narrower pages. Progressive summarization (Tiago Forte) gives the curator a
+way to distill a page into a summary and a status. Five relations connect knowledge: derived from
+(a page or note cites its source), related to (a link with a reason), broader and narrower (a map
+and its pages), supersedes (a decision replaces an earlier one) and contradicts or is outdated
+(lint finds it). Three roles share the work and meet at the wiki. The note taker works inside a
+session and uses only what was said there. It corrects transcription errors and writes sources:
+minutes, decisions, tasks and literature notes (Sönke Ahrens), each atomic and self-contained.
+These are released sources and never change afterwards. The archivist researches for a running
+session. It only reads, so a session stays free of writes by anyone but its note taker. The
+curator works outside a session, on one task that a person or a schedule starts. It turns sources
+into evergreen pages and maps, links them, distills them and lints the wiki. Pages are documents,
+so the curator can keep changing them, while sources stay as they were released. A role names a
+method instead of explaining it. **Consequences:** Roles stay short and agents bring what they
+know about the named methods. A method can be misread, so a name that agents may not know gets a
+one-line gloss. Notes do not carry links to pages, because the note taker does not read the wiki
+and a released note cannot change; the curator makes the links. Lint can check a part of the
+rules: orphans, pages outside every map, broken links and pages without a source. The quality of a
+claim as a title cannot be checked by a machine. **Rejected:** the Zettelkasten method alone (it
+has no overview of topics, and a team needs pages about things such as customers); PARA (it sorts
+by the actionability for one person, and a shared knowledge space has no single owner of priorities);
+Diátaxis (it is a scheme for software documentation); letting the note taker read and link the wiki
+(a session would then depend on the state of the wiki, and a released note could not stay as it
+was).
+
+```arc42
+:::decision
+id: dec-knowledge-method
+title: The knowledge space follows established methods, and agents name them
+status: accepted
+date: 2026-11-30
+addresses: qg-usability
 :::
 ```
 

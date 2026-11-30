@@ -23,6 +23,8 @@ version.txt
 # User documentation and scripts for trying the office locally.
 USER_GUIDE.md
 scripts
-# Agent tooling: the installed skills and their lock file.
+# Agent tooling: the installed skills and their lock file, and the plans of the development
+# workflow (.vibe).
 .claude
 skills-lock.json
+.vibe

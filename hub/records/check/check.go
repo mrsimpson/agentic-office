@@ -25,6 +25,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -65,6 +66,18 @@ const TextKey = "text"
 const (
 	StubKey   = "stub"
 	StagedKey = "staged"
+	// SupersededByKey is the derived field of a decision. It is never stored either.
+	SupersededByKey = "superseded_by"
+)
+
+// The limits of the optional fields of a decision, in characters (runes). The text of a decision
+// has no limit.
+const (
+	MaxDecisionTitle        = 120
+	MaxDecisionContext      = 10000
+	MaxDecisionConsequences = 10000
+	// MaxSupersedes is the largest number of IDs in the field supersedes.
+	MaxSupersedes = 20
 )
 
 // recordType is what the check knows of a record type.
@@ -252,7 +265,7 @@ func Validate(schema, filePath string, content []byte) []string {
 		reasons = append(reasons, fmt.Sprintf("the field %s must be %q", SchemaKey, schema))
 	}
 	delete(v, SchemaKey)
-	for _, k := range []string{StubKey, StagedKey} {
+	for _, k := range []string{StubKey, StagedKey, SupersededByKey} {
 		if _, has := v[k]; has {
 			reasons = append(reasons, fmt.Sprintf("a record never stores the field %s; a stub has exactly the content of the stub of its type", k))
 			delete(v, k)
@@ -285,6 +298,54 @@ func Validate(schema, filePath string, content []byte) []string {
 	}
 	if n, ok := rec.(*notev1.Note); ok {
 		reasons = append(reasons, TagProblems(n.GetTags())...)
+	}
+	if d, ok := rec.(*decisionv1.Decision); ok {
+		reasons = append(reasons, DecisionProblems(d.GetId(), d.GetTitle(), d.GetContext(), d.GetConsequences(), d.GetSupersedes())...)
+	}
+	return reasons
+}
+
+// DecisionProblems returns what is wrong with the optional fields of a decision, in plain words.
+// id is the ID of the decision, or 0 while it is not known yet (a new decision): then the check
+// of the IDs in supersedes against the decision itself is left out.
+//
+// The rules that need only the decision: the title is one line without spaces around it and up to
+// MaxDecisionTitle characters; context and consequences are up to MaxDecisionContext and
+// MaxDecisionConsequences characters; supersedes has up to MaxSupersedes IDs, each greater than 0
+// and lower than id, without repeats. That every ID in supersedes names a released decision needs
+// the other decisions, so only the records part checks it.
+func DecisionProblems(id uint32, title, context, consequences string, supersedes []uint32) []string {
+	var reasons []string
+	switch {
+	case strings.ContainsAny(title, "\r\n"):
+		reasons = append(reasons, "title must be one line, without a line break")
+	case strings.TrimSpace(title) != title:
+		reasons = append(reasons, "title has spaces around it")
+	case utf8.RuneCountInString(title) > MaxDecisionTitle:
+		reasons = append(reasons, fmt.Sprintf("title is longer than %d characters", MaxDecisionTitle))
+	}
+	if utf8.RuneCountInString(context) > MaxDecisionContext {
+		reasons = append(reasons, fmt.Sprintf("context is longer than %d characters", MaxDecisionContext))
+	}
+	if utf8.RuneCountInString(consequences) > MaxDecisionConsequences {
+		reasons = append(reasons, fmt.Sprintf("consequences is longer than %d characters", MaxDecisionConsequences))
+	}
+	if len(supersedes) > MaxSupersedes {
+		reasons = append(reasons, fmt.Sprintf("supersedes has more than %d IDs", MaxSupersedes))
+	}
+	seen := map[uint32]bool{}
+	for _, n := range supersedes {
+		switch {
+		case n == 0:
+			reasons = append(reasons, "supersedes has the ID 0, which is no decision")
+		case seen[n]:
+			reasons = append(reasons, fmt.Sprintf("supersedes names decision %d more than once", n))
+		case id != 0 && n == id:
+			reasons = append(reasons, fmt.Sprintf("supersedes names the decision itself (%d)", n))
+		case id != 0 && n > id:
+			reasons = append(reasons, fmt.Sprintf("supersedes names decision %d, which is later than this decision (%d)", n, id))
+		}
+		seen[n] = true
 	}
 	return reasons
 }

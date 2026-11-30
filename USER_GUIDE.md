@@ -705,6 +705,18 @@ reads the session later gets a placeholder: the same event ID, `"offTheRecord": 
 The stage hides it. Agents must not use such a sentence anywhere, and nobody should put it into
 minutes, decisions, notes or documents; the hub does not check this.
 
+**Transcription errors.** Whisper sometimes hears a name, a term or a number wrongly. Anybody in a
+running meeting, a person or an agent, can correct a sentence of anybody:
+`office utterance correct 42 "We use Kubernetes for the rollout."` (long text with
+`--file <path>`, or `--file -` for stdin). What is said stays said: the original line stays in the
+log, and a new `utterance.corrected` line holds the new text and your participant ID as the author.
+The stage and the portal show the corrected text with "corrected by <name>". An agent that the
+runner started gets the corrected text, marked with who corrected it, and a note about a
+correction of a sentence that it got before. The last correction counts. You cannot correct a
+sentence that is off the record, and you cannot correct after the meeting ended. If the speaker
+marks a sentence off the record later, all its corrections go off the record with it: readers get
+placeholders for them, too.
+
 Other commands for the meeting: `meeting pause` and `meeting resume`, `signal turn-end`,
 `signal silence-long` and `signal addressed` for agents and scripts, `hand raise`.
 
@@ -1020,6 +1032,8 @@ office hand raise --topic "Budget"
 office minutes update --file minutes.md                # the running minutes, shown on the stage
 office decision record "We rent the new office from January."
 office decision record --session weekly --file decision.md
+office decision record --title "Release day" --context "Monday releases collided with the audit." \
+  --consequences "Hotfixes wait until Friday." --supersedes 7 "We ship on Friday."
 office note add --tag bank "Ask the bank about the loan."
 office task create "Send the numbers to the bank" --assignee grace --session weekly
 office task list --status open,in_progress --assignee grace
@@ -1043,6 +1057,17 @@ office meeting end
 - A decision or a note is linked to a session only with `--session`, and only a participant of
   the session may name it. It then waits for the release of the session, like the minutes; see the
   next section. A decision or a note without a session is shared with the tenant at once.
+- A decision follows the sections of an Architecture Decision Record (after Michael Nygard). The
+  text is the decision itself: one clear sentence. Everything else is optional: `--title` (one
+  line, up to 120 characters), `--context` (why; Markdown, up to 10,000 characters),
+  `--consequences` (what follows; Markdown, up to 10,000 characters) and `--supersedes` (the IDs of
+  earlier, released decisions that this one replaces, up to 20; repeat the flag or separate the IDs
+  by commas). Use `--context-file` and `--consequences-file` for long texts. A decision has no
+  status: every recorded decision counts as accepted, and a released decision never changes.
+  A decision counts as superseded when a later one lists it in `--supersedes`. `office decision
+  list` shows this as `[replaced by #9]` (and `[replaces #7]` on the later one); in `--json` it is
+  `supersededBy`. The hub works it out when you read; it is never stored. To replace a decision,
+  record a new one with `--supersedes`.
 - A note is Markdown. Give it tags with `--tag`, once per tag. The hub stores it as a Markdown file
   `notes/NNNNNN.md`: the front matter names the author, whether the author is a human or an agent,
   the time, the session and the tags, and the body is the text.
@@ -1118,7 +1143,7 @@ of the session may correct or remove them. Name the session of the artifact with
 ```sh
 office minutes show weekly --json              # the ID of the minutes, and "staged": true
 office minutes change 3 --session weekly --file minutes.md
-office decision change 4 --session weekly "We ship on Monday."
+office decision change 4 --session weekly "We ship on Monday."   # also replaces the title, context, consequences and supersedes
 office note remove 7 --session weekly
 office document get documents/plan.md --json   # the version, and "staged": true
 office document change documents/plan.md --base <version> --session weekly --file plan.md
@@ -1405,6 +1430,34 @@ Three steps bring a team agent to your team:
    role and the tools decide what the agent does with your files and tools. In a script, give the
    version that you confirm: `--confirm VERSION` (the runner prints it when it asks).
 
+**Start from a template.** Most teams need the same two agents, so the hub ships them as
+templates. List them, and assign one when you create the agent:
+
+```bash
+office team-agent templates --tenant acme
+office team-agent create notes --template note-taker --tenant acme
+office team-agent create archive --template archivist --name "Archivist" --tenant acme
+office team-agent create curator --template curator --tenant acme
+```
+
+- `note-taker` captures a meeting. It corrects transcription errors in what it writes and keeps
+  the minutes (one item per finished thought, one speaker per item), the decisions, the tasks
+  and atomic literature notes. It uses only what was said in the session.
+- `archivist` researches for a running meeting. It searches the wiki, earlier minutes and
+  decisions, names its sources, and only reads. It starts its own research only when a new topic
+  has clearly started, answers a direct question at once, and hands longer research to a subagent
+  on a cheap model; your harness knows which one.
+- `curator` keeps the wiki. It runs outside a meeting on one task, for example "ingest the
+  queue": it writes evergreen pages from the released sources, links them, keeps maps of content
+  and lints the wiki. Start it with a task, see
+  [Run an agent once, without a meeting](#run-an-agent-once-without-a-meeting):
+  `office agent run --team-agent curator --task "Ingest the queue" -- opencode acp`.
+
+The hub writes the definition as `agents/<agent>.yaml` in the tenant, so you can skip step 2.
+From then on it is your file: members change it with Git, and a new release never changes it.
+Without `--name`, the agent gets the display name of the template. The first start of the
+agent asks for your confirmation, as in step 3.
+
 What you can rely on:
 
 - **Your key stays yours.** The runner asks the hub for a token as the agent. The harness gets
@@ -1448,6 +1501,35 @@ runner starts only with the version that you name. After a change of the definit
 refuses the old version: read the new one, then start it with the new version. A tenant admin who
 revokes the key (`office admin key revoke`) ends the agent at once. Treat the key like any other
 secret on the server: whoever can read it can start the agent.
+
+### Run an agent once, without a meeting
+
+Some agents do not belong in a meeting. A curator, for example, reads the released sources and
+writes and checks wiki pages. Start such an agent on purpose: by hand, from a cron job or in CI.
+Give it a task instead of a session:
+
+```bash
+office agent run --team-agent curator --confirm 3f9a1c0b2d4e \
+  --task "Ingest the queue" -- opencode acp
+office agent run --role-file curator.md --task-file task.md -- opencode acp
+```
+
+The runner starts the harness, hands it the office tools and the skills, and sends one prompt with
+the role and the task. Then it waits for the end of the turn and stops the harness. It joins no
+session, and nobody can answer the agent: it must decide by itself and say in its last message
+what it did. The reply is in the log of the runner on stderr.
+
+- The exit code is 0 when the turn ended well. It is 1 when the turn failed, the harness stopped
+  or you interrupted the run. The runner does not start a failed harness again. A cron job or CI
+  starts the run again, so write the task so that a second run does no harm.
+- `--task` and `--session` exclude each other. `--wake` and `--decide-*` mean nothing without a
+  session: the runner refuses them with a task. A configuration file may keep them for the
+  meetings of the same agent.
+- A team agent works as in a meeting: its role and tools come from its definition, you confirm
+  the version, and what it writes names the agent, you as its agent launcher and the version.
+  `--allow`, `--cwd` and the other options work as before.
+- The tools for documents, tasks and notes need no session. A tool that needs one, such as
+  `utterance_say`, takes it as an argument and fails without it.
 
 ### Teach the agent the memory of the team
 
@@ -1873,7 +1955,7 @@ again. If it stops in between, tell it to keep listening.
 |---|---|
 | `meeting_join`, `meeting_log`, `meeting_events` | `meeting join`, `meeting log`, `meeting events` |
 | `meeting_leave`, `meeting_pause`, `meeting_resume`, `meeting_end` | `meeting leave`, `pause`, `resume`, `end` |
-| `utterance_say`, `utterance_off_the_record` | `say`, `utterance off-the-record` |
+| `utterance_say`, `utterance_off_the_record`, `utterance_correct` | `say`, `utterance off-the-record`, `utterance correct` |
 | `signal_turn_end`, `signal_silence_long`, `signal_addressed` | `signal …` |
 | `hand_raise`, `minutes_update` | `hand raise`, `minutes update` |
 | `stage_focus`, `stage_link` | `stage focus`, `stage link` |
