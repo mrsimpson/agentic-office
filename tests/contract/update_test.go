@@ -168,7 +168,7 @@ func installed(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 	p := filepath.Join(dir, "office")
-	if err := os.WriteFile(p, b, 0o755); err != nil {
+	if err := contracttest.WriteExecutable(p, b); err != nil {
 		t.Fatal(err)
 	}
 	return p

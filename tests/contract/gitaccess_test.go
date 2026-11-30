@@ -26,7 +26,7 @@ func gitHelper(t *testing.T) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "helper.sh")
 	script := "#!/bin/sh\nif [ \"$1\" = get ]; then\n  echo username=office\n  echo \"password=$OFFICE_TEST_TOKEN\"\nfi\n"
-	if err := os.WriteFile(p, []byte(script), 0o700); err != nil {
+	if err := contracttest.WriteExecutable(p, []byte(script)); err != nil {
 		t.Fatal(err)
 	}
 	return p

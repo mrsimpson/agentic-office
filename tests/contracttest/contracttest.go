@@ -576,3 +576,14 @@ var (
 	homeOnce            sync.Once
 	realHome, emptyHome string
 )
+
+// WriteExecutable writes an executable file that a test starts afterwards.
+//
+// A fork in another goroutine can copy the open write descriptor and keep it until its exec. Then
+// starting the new file fails with "text file busy". Holding syscall.ForkLock for reading keeps
+// every fork out until the file is closed. Parallel writes do not block each other.
+func WriteExecutable(path string, data []byte) error {
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+	return os.WriteFile(path, data, 0o755)
+}
