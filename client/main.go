@@ -37,7 +37,7 @@ func main() {
 	cli.RunAgent = func(ctx context.Context, o cli.AgentOptions) error {
 		return agentrunner.Run(ctx, agentrunner.Options{Config: o.Config, Session: o.Session, Role: o.Role,
 			Harness: o.Harness, Allow: o.Allow, AlsoAllow: o.AlsoAllow, Cwd: o.Cwd, Office: o.Office, Version: o.Version, Stderr: o.Stderr,
-			TokenCheck: o.TokenCheck, Dial: core.Dial, NewReplicator: replicator.New,
+			TokenCheck: o.TokenCheck, MCP: runnerServers(o.MCP), Startup: o.Startup, StartupTimeout: o.StartupTimeout, Dial: core.Dial, NewReplicator: replicator.New,
 			Wake: agentrunner.Wake{Strategy: o.Wake, Command: o.DecideCommand, URL: o.DecideURL, Model: o.DecideModel,
 				APIKey: o.DecideKey, Threshold: o.DecideThreshold, Timeout: o.DecideTimeout}})
 	}
@@ -100,6 +100,15 @@ func earsConfig(o cli.EarsOptions) ears.Config {
 	return ears.Config{Mic: o.Mic, WAV: o.WAV, Model: o.Model, Fast: o.Fast, VADModel: o.VADModel, Language: o.Language,
 		Threads: o.Threads, EndSilence: o.EndSilence, TurnSilence: o.TurnSilence, Vocabulary: o.Vocabulary, Context: o.Context,
 		VoicePrint: o.VoicePrint, NoVoicePrint: o.NoVoicePrint, Debug: o.Debug}
+}
+
+// runnerServers hands the extra MCP servers of the configuration to the runner.
+func runnerServers(in []cli.MCPServer) []agentrunner.MCPServer {
+	out := make([]agentrunner.MCPServer, len(in))
+	for i, s := range in {
+		out[i] = agentrunner.MCPServer(s)
+	}
+	return out
 }
 
 type nopWriteCloser struct{ io.Writer }

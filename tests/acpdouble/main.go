@@ -7,7 +7,8 @@
 //
 // What it does:
 //
-//   - initialize: answers with protocol version 1.
+//   - initialize: answers with protocol version 1. If ACP_DOUBLE_MCP_HTTP is set, it announces
+//     that it can use MCP servers over HTTP; otherwise it announces no MCP transport but stdio.
 //   - session/new: connects to the first MCP server of the request as an MCP client.
 //   - session/prompt: records the prompt and follows instructions in its text, in order:
 //     `please say "TEXT"` asks for permission for the office tool utterance_say and, if
@@ -180,7 +181,11 @@ func (d *double) handle(m message) {
 		var p map[string]any
 		_ = json.Unmarshal(m.Params, &p)
 		d.record(map[string]any{"kind": "initialize", "params": p})
-		d.reply(m.ID, map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{},
+		caps := map[string]any{}
+		if os.Getenv("ACP_DOUBLE_MCP_HTTP") != "" {
+			caps["mcpCapabilities"] = map[string]any{"http": true}
+		}
+		d.reply(m.ID, map[string]any{"protocolVersion": 1, "agentCapabilities": caps,
 			"agentInfo": map[string]any{"name": "acpdouble", "version": "1"}, "authMethods": []any{}})
 	case "session/new":
 		var p struct {

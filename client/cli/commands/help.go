@@ -920,6 +920,12 @@ a call of an office tool unless its kind is execute, edit, delete or move, and r
 other call. With --allow it allows exactly the calls whose title matches one of the patterns
 (* is any text, case is ignored; --allow '*' allows everything).
 
+More MCP servers and a startup command: the keys agent.mcp and agent.startup of the configuration
+file (no flags) give the harness more MCP servers next to the office, for example a server that
+searches documentation outside the tenant repository, and run a command once before the harness
+starts. The runner does not allow the tools of such a server: list them with --allow. A team
+agent definition cannot set either key. "office help config" has the form.
+
 Team agent: with --team-agent AGENT the runner starts the team agent of the tenant (create it with
 "office team-agent create"). You are its agent launcher: you prove your own key, and the hub
 gives the runner a token as the agent. The agent joins and writes under its own name; its

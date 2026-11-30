@@ -1595,8 +1595,10 @@ session and one agent, it:
 - joins the session as the agent and runs the log replicator in its own process, so it follows
   the local log of the agent;
 - hands the harness the office memory skill (`if-office-memory-skill`, `dec-skills`);
+- runs the startup command of the agent launcher, if there is one, before it starts the harness
+  (`dec-agent-mcp-servers`);
 - starts the agent harness, opens one ACP session, hands it the office tools as an MCP server with
-  the key of the agent, and sends a first prompt with the role of the agent, the meeting, how the
+  the key of the agent, together with the more MCP servers that the agent launcher configured, and sends a first prompt with the role of the agent, the meeting, how the
   agent takes part in the conversation unless its role says otherwise, and what only the runner
   knows: the session that everything from the meeting must name, and that tasks are not held;
 - decides with one wake strategy, chosen by the user at start, when to wake the agent

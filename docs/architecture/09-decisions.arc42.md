@@ -1544,6 +1544,47 @@ addresses: qg-usability, qg-confidentiality, risk-shared-agent-definition, risk-
 :::
 ```
 
+## The agent launcher gives the harness more MCP servers and a startup command
+
+**Context:** An agent can search the tenant repository, but not knowledge outside it, for example
+the documentation or the code of a product. Tools exist that give an agent such knowledge as an
+MCP server. Which tool a team uses differs, and some need a preparation step before the first use,
+such as fetching or refreshing the sources. **Decision:** The runner hands the harness more MCP
+servers next to the office server, and it runs a startup command once before it starts the
+harness. Both are settings of the agent launcher: they come from its configuration files,
+environment and flags, never from the definition of a team agent. The servers are described in the
+form that other agent tools use for their MCP configuration, so a user can copy an entry. A value
+in that description may name an environment variable of the runner, so no secret lies in a file.
+The name of the office server is reserved. A server whose transport the harness does not offer is
+left out with a warning. The startup command is a list of arguments without a shell. It runs in the
+working directory; a failure or a timeout is a warning, and the run goes on. The runner knows no
+product: it neither configures the sources of a server nor allows its tools. The user lists the
+tools that the agent may call with the allow patterns that exist already (`dec-agent-runner-delivery`).
+**Consequences:** An agent can use any MCP server for knowledge without a change of the runner.
+The tools of a server are rejected until the user allows them, and the title of a tool differs
+between harnesses, so the patterns are checked against the harness that is used. The launcher
+machine needs the runtime of the server it chooses; that is an external tool like the harness, not a
+building block. Text from external sources reaches the agent, so it can reach the minutes or the
+wiki, and a source can carry instructions for the agent; the existing rules of the office for
+minutes and review apply to it, and the user chooses the sources. Two runners should not share one
+working directory when a startup command refreshes files there. **Rejected:** the servers and the
+command in the definition of a team agent (any member can change a definition, so it would run code
+and reach hosts from the machine of another member, `dec-team-agents`,
+`risk-shared-agent-definition`); a runner that knows one knowledge product and writes its
+configuration (couples the runner to that product); allowing the tools of a configured server
+automatically (a server could then give an agent tools that nobody reviewed); an own search in the
+runner or in the hub (a building block for what the harness and an MCP server already do).
+
+```arc42
+:::decision
+id: dec-agent-mcp-servers
+title: The agent launcher gives the harness more MCP servers and a startup command
+status: proposed
+date: 2026-11-30
+addresses: qg-usability, risk-shared-agent-definition
+:::
+```
+
 ## The stage and the portal share one design system, as plain style sheets
 
 **Context:** The stage and the portal each carried their own style sheet inside the page. Buttons
