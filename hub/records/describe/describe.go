@@ -8,11 +8,14 @@
 //
 //   - Only a file that the check of the records accepts for the schema is described.
 //   - The stub of a record type is described as a stub only: no title, no summary, no links.
-//   - The text of a record is read as Markdown. A record has no field for a title: its title is
-//     the plain text of the first block of its text (a heading or a paragraph), without the marks
-//     of Markdown, cut to MaxTitle characters.
+//   - The text of a record is read as Markdown. Its title is the plain text of the first block of
+//     its text (a heading or a paragraph), without the marks of Markdown, cut to MaxTitle
+//     characters.
 //   - The summary is the plain text of the other blocks, with all white space as single spaces,
 //     cut to MaxSummary characters. It is empty when the text has one block only.
+//   - A decision that has the field title uses it as the title (cut to MaxTitle characters), and
+//     the plain text of all blocks of its text as the summary. A decision without a title is
+//     described as before. The fields context and consequences do not go into the description.
 //   - The tags are the tags of a note. Decisions and minutes have no tags.
 //   - The links are the relative Markdown links of the text, resolved from the directory of the
 //     record to paths from the top of the repository, each once, in the order of the text. Links
@@ -71,6 +74,11 @@ func Describe(schema, filePath string, content []byte) (d Description, ok bool) 
 	txt, _ := fields[check.TextKey].(string)
 	doc := goldmark.DefaultParser().Parse(text.NewReader([]byte(txt)))
 	d.Title, d.Summary = titleAndSummary(doc, []byte(txt))
+	if title, _ := fields["title"].(string); schema == check.SchemaDecision && strings.TrimSpace(title) != "" {
+		// The title of a decision names it; the text, which is the decision itself, is the summary.
+		d.Title = cut(strings.TrimSpace(title), MaxTitle)
+		d.Summary = cut(strings.Join(textBlocks(doc, []byte(txt)), " "), MaxSummary)
+	}
 	if schema == check.SchemaNote {
 		if tags, ok := fields["tags"].([]any); ok {
 			for _, t := range tags {
@@ -86,6 +94,15 @@ func Describe(schema, filePath string, content []byte) (d Description, ok bool) 
 
 // titleAndSummary returns the plain text of the first block of the text and of the other blocks.
 func titleAndSummary(doc ast.Node, src []byte) (title, summary string) {
+	blocks := textBlocks(doc, src)
+	if len(blocks) == 0 {
+		return "", ""
+	}
+	return cut(blocks[0], MaxTitle), cut(strings.Join(blocks[1:], " "), MaxSummary)
+}
+
+// textBlocks returns the plain text of each heading and paragraph of the document.
+func textBlocks(doc ast.Node, src []byte) []string {
 	var blocks []string
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -100,10 +117,7 @@ func titleAndSummary(doc ast.Node, src []byte) (title, summary string) {
 		}
 		return ast.WalkContinue, nil
 	})
-	if len(blocks) == 0 {
-		return "", ""
-	}
-	return cut(blocks[0], MaxTitle), cut(strings.Join(blocks[1:], " "), MaxSummary)
+	return blocks
 }
 
 // plainText returns the text of the inline nodes under n, without the marks of Markdown.

@@ -577,6 +577,22 @@ func (c *collection[T]) snapshot() []entry[T] {
 	return c.entries()
 }
 
+// highest returns the highest ID that the part has seen.
+func (c *collection[T]) highest() uint32 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.high
+}
+
+// isReleased reports whether the record with this ID is released: a file in the artifact
+// repository that is not a stub.
+func (c *collection[T]) isReleased(id uint32) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a, ok := c.art[c.path(id)]
+	return ok && !a.stub
+}
+
 // path returns the file of the record with this ID.
 func (c *collection[T]) path(id uint32) string { return check.FilePath(c.schema, id) }
 
@@ -992,20 +1008,32 @@ func yamlOf(raw []byte, schema string, skip []string, format func(*yaml.Node)) (
 	if len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
 		return nil, errors.New("the record is not a mapping")
 	}
-	skip = append(slices.Clone(skip), check.StagedKey, check.StubKey)
+	skip = append(slices.Clone(skip), check.StagedKey, check.StubKey, check.SupersededByKey)
 	mapping := doc.Content[0]
 	content := []*yaml.Node{
 		{Kind: yaml.ScalarNode, Tag: "!!str", Value: check.SchemaKey},
 		{Kind: yaml.ScalarNode, Tag: "!!str", Value: schema},
 	}
 	for i := 0; i+1 < len(mapping.Content); i += 2 {
-		if !slices.Contains(skip, mapping.Content[i].Value) {
+		if !slices.Contains(skip, mapping.Content[i].Value) && !(unsetOptional(mapping.Content[i].Value, mapping.Content[i+1])) {
 			content = append(content, mapping.Content[i], mapping.Content[i+1])
 		}
 	}
 	mapping.Content = content
 	format(&doc)
 	return yaml.Marshal(&doc)
+}
+
+// optionalFields are the optional fields of a decision. A file leaves them out when they are not
+// set, so a decision without them looks as it did before they existed.
+var optionalFields = []string{"title", "context", "consequences", "supersedes"}
+
+// unsetOptional reports whether the field is an optional field that holds nothing.
+func unsetOptional(key string, v *yaml.Node) bool {
+	if !slices.Contains(optionalFields, key) {
+		return false
+	}
+	return v.Kind == yaml.SequenceNode && len(v.Content) == 0 || v.Kind == yaml.ScalarNode && v.Value == ""
 }
 
 func style(n *yaml.Node, literal bool) {
