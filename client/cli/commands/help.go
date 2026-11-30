@@ -158,8 +158,8 @@ func Overview() string {
 		b.WriteString("\n" + g + ":\n")
 		b.WriteString(CommandList(hs))
 	}
-	b.WriteString("\nThe user guide (USER_GUIDE.md in the repository) shows how to set up a hub, join a\n")
-	b.WriteString("meeting and bring in an agent.\n")
+	b.WriteString("\nThe how-to guides (https://mrsimpson.github.io/agentic-office/how-to/, or docs/how-to/ in the repository) show\n")
+	b.WriteString("how to set up a hub, join a meeting and bring in an agent.\n")
 	b.WriteString("\nExit codes: 0 success, 1 error, 2 usage error. \"office help json\" describes --json.\n")
 	return b.String()
 }
@@ -904,7 +904,7 @@ The record stays and the agent ID is never used again.`,
 		Usage: "tenant-theme set <zip file or folder>",
 		Details: `Only a tenant admin of the tenant may call it. The theme sets the look and the display name of
 the tenant on the stage and in the portal, and it replaces an earlier theme. The archive holds
-theme.json and, optionally, the font files in fonts/ (see the user guide, "Give a tenant its own
+theme.json and, optionally, the font files in fonts/ (see the how-to guide "Give a tenant its own
 look"). A folder is zipped for you: it may hold only theme.json and fonts/*.woff2, and a symbolic
 link or any other file is refused. A zip file is sent as it is. The hub checks the archive and
 refuses it with the reason; the command shows that reason and fails. On success it prints the
@@ -1039,7 +1039,7 @@ you add --force, a downgrade unless you name the release with --version, and a c
 terminal unless you add --yes. --check only looks and changes nothing: it exits with 0 either way.
 
 Releases made before releases were signed cannot be installed with this command. Install one by
-hand (see the user guide), then use "office update" from there on.
+hand (see "Get the software" in the how-to guides), then use "office update" from there on.
 
 On a terminal, other short commands print one line when a newer release exists. They check the
 network at most once a day, believe only a signed manifest and stay silent when anything fails.

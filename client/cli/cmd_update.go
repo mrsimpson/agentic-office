@@ -126,10 +126,10 @@ func updateError(err error, version string) error {
 	switch {
 	case errors.Is(err, control.ErrNoKeys):
 		return fmt.Errorf("%w: this build cannot check a release, so it installs none; install the release by hand "+
-			"(see the install section of the user guide)", err)
+			"(see \"Get the software\" in the how-to guides)", err)
 	case errors.Is(err, control.ErrNoRelease):
 		return fmt.Errorf("%w: releases made before releases were signed cannot be installed with this command; "+
-			"install by hand once (see the install section of the user guide). %v", control.ErrNoRelease, err)
+			"install by hand once (see \"Get the software\" in the how-to guides). %v", control.ErrNoRelease, err)
 	case errors.Is(err, control.ErrBadSignature):
 		return fmt.Errorf("%w: nothing was installed. Do not install this release; tell the maintainers", err)
 	case errors.Is(err, control.ErrBadTag):

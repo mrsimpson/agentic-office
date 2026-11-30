@@ -116,7 +116,7 @@ ui-css:
 	cd scripts/ui-css && npm ci --no-audit --no-fund
 	cd scripts/ui-css && node build.js
 
-# The docsite (docs/site/, Starlight): the user guide, the command reference, the developer pages and
+# The docsite (docs/site/, Starlight): the tutorial, the how-to guides, the command reference, the background pages, the developer pages and
 # the architecture. make docs builds it into docs/site/dist/. The command reference comes from the
 # help of the programs, so make docs builds them first (needs whisper.cpp). Needs Node.js.
 # make docs-serve builds the site and serves it on http://localhost:4321/agentic-office/.

@@ -11,18 +11,46 @@ only says what the site is. This file says how it works.
 | `make docs` | Builds the programs, builds the site into `docs/site/dist` and runs all checks |
 | `make docs-serve` | Serves the built site at `http://localhost:4321/agentic-office/` |
 
+## How the pages are organised
+
+The site follows [Diátaxis](https://diataxis.fr). Each page has one purpose, and a fact lives on
+one page.
+
+| Area | Folder | For the reader who asks |
+|---|---|---|
+| Tutorial | `docs/tutorials/` | "Show me." |
+| How-to guides | `docs/how-to/` | "How do I do X?" |
+| Reference | made at build time | "What exactly is X?" |
+| Background | `docs/explanation/` | "Why, and how does it fit together?" |
+| For developers | `docs/developers/`, `tests/README.md`, `AGENTS.md` | "How do I change the office?" |
+
+The architecture (arc42) is not part of this structure. The site links to it as it is.
+
 ## Where the pages come from
 
-- `scripts/prepare.mjs` reads `USER_GUIDE.md`, `README.md`, `tests/README.md` and `AGENTS.md` and
-  writes the pages. The user guide becomes one page per chapter with the same anchors as on GitHub.
-  No generated page is committed.
+- `scripts/prepare.mjs` writes the pages. One Markdown file in `docs/tutorials/`, `docs/how-to/`,
+  `docs/explanation/` or `docs/developers/` is one page. Its first heading is its title, and
+  `index.md` is the page of its folder. The files read well on GitHub: links between them are
+  relative, and the script rewrites them for the site. No generated page is committed.
+- The sidebar is `nav` in `site-config.mjs`. The build fails when a page is not in it, or when
+  it names a page that does not exist.
 - The command reference is made from the output of `office help`, `office help <command>` and
   `office-hub -h`. The list of commands comes from `office help`, so no command can be missing.
   The build of the site therefore builds the programs, and with them whisper.cpp.
+- The page "Agent templates" in the reference is the text of the files in
+  `hub/tenant/templates/`, with the names from `hub/tenant/templates.go`.
 - The architecture is the output of `arc42 build`, added to `dist/architecture/` by
   `scripts/architecture.mjs`, with a link back to the site.
 - `agent/llms.txt` and `agent/agent-setup.md` are the index and the setup guide for agents. The
   build writes them to the root of the site.
+
+### Where to write what
+
+- Steps for one task go to `docs/how-to/`. Do not explain why there: link to `docs/explanation/`.
+- Ideas, reasons and the way things fit together go to `docs/explanation/`. Do not give steps
+  there: link to a how-to guide. Do not repeat the architecture: link to it.
+- Flags, commands and fields come from the programs. Do not copy them into a page.
+- The README is the front door for a visitor. It links to the site and holds no instructions.
 
 ## Checks
 
