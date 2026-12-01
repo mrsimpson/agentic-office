@@ -3,9 +3,10 @@
 
 Rule (the same as for the sessions fetched from the remote interface):
 - keep the messages of the human: user entries with string content and origin kind "human";
-- for each of them, keep the last text of the assistant before it, and the last text at the end;
+- for each of them, keep the last text of the assistant before it (the text after the last human message
+  only with --final: while the turn goes on it still changes, and an import must keep earlier lines);
 - drop tool calls, tool results, thinking, hooks, task notifications and messages of other sessions.
-Secrets are masked. Usage: cc2office.py <transcript.jsonl> > conversation.json
+Secrets are masked. Usage: cc2office.py <transcript.jsonl> [--final] > conversation.json
 """
 import json, re, sys
 
@@ -20,7 +21,7 @@ def clean(text):
     return SECRET.sub("[redacted]", text).strip()
 
 
-def main(path):
+def main(path, final=False):
     utts, title, session, last = [], None, None, None
     for line in open(path, encoding="utf-8"):
         d = json.loads(line)
@@ -46,7 +47,7 @@ def main(path):
             utts.append(last)
             last = None
         utts.append({"speaker": "oliver", "text": text, "time": d.get("timestamp")})
-    if last:
+    if last and final:
         utts.append(last)
     json.dump({
         "source": "Claude Code session " + (session or path),
@@ -56,4 +57,4 @@ def main(path):
         "utterances": utts}, sys.stdout, ensure_ascii=False)
 
 
-main(sys.argv[1])
+main([a for a in sys.argv[1:] if not a.startswith('--')][0], '--final' in sys.argv)
