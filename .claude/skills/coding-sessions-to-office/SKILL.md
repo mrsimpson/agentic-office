@@ -21,6 +21,8 @@ was Oliver "off the record" nennt. Kein Geheimnis, kein Schlüssel, kein Login-L
 
 ## Der Weg einer Session
 
+Die Befehle, Vorlagen der Prompts und Fallstricke stehen im [Handbuch](references/handbook.md).
+
 1. **Holen.** Eine laufende Claude-Code-Session bringt der Stop-Hook (`scripts/sync.sh`) selbst ins
    Office. Sie heißt `cc2-<erste 8 Zeichen der Claude-Session-ID>`. Kann der Hub sie nicht fortsetzen (sie ist beendet
    oder hat ein anderes Schema), legt der Hook mit dem nächsten Lauf `…-2`, `…-3` an. Ältere oder fremde Sessions holt
