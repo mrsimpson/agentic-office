@@ -15,8 +15,9 @@ Du schreibst mit `office-web` in den Tenant `claude-web-office`, immer mit `--se
 [references/office-memory.md](references/office-memory.md): Dort stehen die Regeln für Quellen und
 Wiki-Seiten.
 
-Schreibe auf Deutsch, in klaren kurzen Sätzen. Nichts, was Oliver "off the record" nennt. Kein
-Geheimnis, kein Schlüssel, kein Login-Link.
+Schreibe Notes, Minutes, Decisions und Seiten auf Englisch, in klaren kurzen Sätzen (plain English). Nichts,
+was Oliver "off the record" nennt. Kein Geheimnis, kein Schlüssel, kein Login-Link. Freigegebene Notes
+ändern sich nie: Wer eine übersetzen oder korrigieren will, schreibt eine neue Note, die auf die alte verweist.
 
 ## Der Weg einer Session
 
@@ -81,9 +82,10 @@ einzelne Entscheidung. Die Regeln stehen im nächsten Abschnitt. Schreibe sie na
 `decision change` und musst dann alle Teile erneut angeben. Ist `office-web` älter als der Hub,
 baue es neu (`go build ./client`, siehe Makefile).
 
-Tags: `architektur`, `stage`, `portal`, `cli`, `hub`, `multi-tenant`, `import`,
-`wiki`, `agenten`, `release`, `sprache-ears`, `testing`, `betrieb`, `produkt`, `prozess`. Ein Tag
-kommt neu dazu, wenn keiner passt. Pro Note ein bis drei Tags.
+Tags (englisch): `architecture`, `stage`, `portal`, `cli`, `hub`, `multi-tenant`, `import`, `wiki`,
+`agents`, `release`, `speech`, `testing`, `operations`, `product`, `process`. Ein Tag kommt neu dazu,
+wenn keiner passt. Pro Note ein bis drei Tags. Die älteren Notes tragen deutsche Tags (`architektur`,
+`agenten`, `betrieb`, `produkt`, `prozess`, `sprache-ears`); suche bei Bedarf unter beiden.
 
 ## Leitlinien (Decisions)
 
