@@ -67,8 +67,9 @@ func (r *replicatorProc) stop() {
 }
 
 // startReplicator makes sure a replicator runs for j. With foreground it is a child that stops
-// when this process ends.
-func startReplicator(e *env, j *coreapi.Joined, foreground bool) (*replicatorProc, error) {
+// when this process ends. With quiet, the messages of a child go to the replicator log instead of
+// stderr: the session view owns the terminal.
+func startReplicator(e *env, j *coreapi.Joined, foreground, quiet bool) (*replicatorProc, error) {
 	p := j.Paths
 	if control.Running(p.Log) {
 		return &replicatorProc{pid: readPID(p.PID), log: p.Log}, nil
@@ -87,10 +88,11 @@ func startReplicator(e *env, j *coreapi.Joined, foreground bool) (*replicatorPro
 	}
 	defer rd.Close()
 	cmd := exec.Command(exe, "replicator", "run", "--session", j.SessionID, "--participant", j.ParticipantID,
-		"--log", p.Log, "--pid-file", p.PID, "--parent-pid", strconv.Itoa(parent), "--ready-fd", "3")
+		"--log", p.Log, "--pid-file", p.PID,
+		"--join-event", strconv.FormatUint(uint64(j.Result.GetEvent().GetId()), 10), "--parent-pid", strconv.Itoa(parent), "--ready-fd", "3")
 	cmd.Env = append(os.Environ(), e.cfg.Env()...)
 	cmd.ExtraFiles = []*os.File{wr}
-	if foreground {
+	if foreground && !quiet {
 		cmd.Stderr = os.Stderr
 	} else {
 		out, err := os.OpenFile(p.ReplicatorLog, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
@@ -100,7 +102,9 @@ func startReplicator(e *env, j *coreapi.Joined, foreground bool) (*replicatorPro
 		}
 		defer out.Close()
 		cmd.Stdout, cmd.Stderr = out, out
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if !foreground {
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		}
 	}
 	err = cmd.Start()
 	wr.Close()
@@ -160,6 +164,7 @@ func cmdReplicatorRun(e *env, fs *flag.FlagSet) func([]string) error {
 	pid := fs.String("participant", "", "participant the log belongs to")
 	path := fs.String("log", "", "local session log")
 	pidFile := fs.String("pid-file", "", "file for the process ID")
+	joinEvent := fs.Uint("join-event", 0, "ID of the participant.joined event of this join; an earlier leave does not stop the replicator")
 	parent := fs.Int("parent-pid", 0, "stop when this process ends (0: never)")
 	readyFD := fs.Int("ready-fd", 0, "file descriptor that gets one line when the log is open")
 	return func(args []string) error {
@@ -185,7 +190,7 @@ func cmdReplicatorRun(e *env, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		r := NewReplicator(control.Options{Commands: c.Commands(), Stream: c.Stream(), SessionID: e.session,
-			ParticipantID: *pid, Path: *path,
+			ParticipantID: *pid, JoinEventID: uint32(*joinEvent), Path: *path,
 			Logf: func(f string, a ...any) { lg.Printf(strings.TrimPrefix(f, "replicator: "), a...) }})
 		if err := r.Open(); err != nil {
 			if errors.Is(err, control.ErrRunning) {

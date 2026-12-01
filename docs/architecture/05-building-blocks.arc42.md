@@ -1583,7 +1583,8 @@ requires: if-session-commands, if-session-stream, if-session-import, if-session-
 
 The in-process interface of the client core for the adapters: configuration, an authenticated
 client of the office hub with the commands of a participant (among them the calls of a tenant admin
-for the theme of the tenant), command IDs, and the shapes of input
+for the theme of the tenant), the activities and the waiting room of a session as they change,
+command IDs, and the shapes of input
 and output that the CLI and the MCP server share. The wiring of the participant client hands the
 client core to the adapters, so they know only this contract.
 
@@ -1607,8 +1608,9 @@ only a theme description and font files, and shows the refusals of the hub uncha
 all checks. It sets up, updates and follows the local clone of a tenant
 (`dec-artifact-sync`) but runs no other Git command: commits and pushes are plain Git. It updates the
 client itself on request (`dec-client-update`) and, at most once a day, points to a newer release with one
-line on a terminal. With a microphone, the terminal shows the user's own
-utterances with their status and lets the user pause and mark a sentence off the record.
+line on a terminal. For a human at a terminal, joining
+shows the session and takes the keys of the member (`dec-gateway-cli`); for an agent and without a terminal it prints
+the user's own utterances with their status.
 
 The CLI reads the configuration files of the client (`concept-client-configuration`), merges them
 with the environment and the command-line options and hands the result to the part that runs the

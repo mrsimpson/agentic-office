@@ -382,9 +382,26 @@ addresses: qg-usability
 
 ## Gateway as a CLI
 
-**Decision:** At first, the gateway is a CLI. It shows what was recorded and sent, and it lets the
-user pause and mark a sentence off the record. **Consequences:** There is no separate user interface. The display is a
-filtered view of the local log.
+**Decision:** The gateway is part of the office CLI. For a human at a terminal, joining a meeting
+shows the session in the terminal: the participants and what each one does, what needs attention,
+the transcript, and the names of the artifacts with their log. It does not show the content of an
+artifact; that stays with the stage. The person acts with single keys: mute and unmute, mark the
+last own sentence off the record, hand on the way into the session (the join command, an
+invitation for a guest, the admission of a waiting guest), open the portal, leave the session, and
+quit the view while staying in the session. Leaving and quitting ask first. On a small terminal
+the view shows only the transcript and the rest on demand.
+
+For an agent, and without a terminal, the gateway is a line output of the participant's own
+utterances with their status, and it takes the same commands for muting and marking off the record.
+A guest gets this line output, too.
+
+**Consequences:** There is no separate program for the user interface. The view is built from the
+local log and from the activities of the session, which the client core hands on; the CLI needs no
+further interface of the hub. Joining a meeting at a terminal stays in the foreground and no longer
+opens the stage by itself. A guest reads no session log, so a guest sees only the own utterances.
+**Considered:** a line output for everybody (shows only the own utterances; the member needs the
+stage and a second terminal for everything else); the stage as the only view of the session (needs
+a browser next to the terminal that captures the speech).
 
 ```arc42
 :::decision

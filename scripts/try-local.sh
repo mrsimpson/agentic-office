@@ -139,7 +139,7 @@ See docs/tutorials/first-meeting-on-one-computer.md."
   echo "\"$0 stage\" prints a new one."
   echo "Next:"
   echo "  $0 as bot meeting join weekly"
-  echo "  $0 as ada meeting join weekly"
+  echo "  $0 as ada meeting join weekly      # shows the meeting; go on in a second terminal"
   echo "  $0 as ada say \"Good morning\""
   echo "  $0 tail bot"
 }

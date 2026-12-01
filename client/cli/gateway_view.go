@@ -24,7 +24,8 @@ import (
 // The gateway view (dec-gateway-cli) is a filtered view of the local log: the participant's own
 // utterances with their status, and whether it is paused. It prints one line per change, so it
 // works in a terminal and in a pipe. Keys (single key presses in a terminal, else bytes on
-// stdin): p pauses or resumes, o marks the last sent sentence off the record, q quits.
+// stdin): m mutes or unmutes, o marks the last sent sentence off the record, q quits. A person at
+// a terminal gets the session view instead (tui.go).
 
 // localStatus is the status of an utterance that the ears have not sent yet.
 type localStatus struct {
@@ -36,6 +37,8 @@ type gatewayView struct {
 	e             *env
 	c             coreapi.Client
 	sid, pid, log string
+	// joinEventID is the participant.joined event of this join: an own leave before it is history.
+	joinEventID uint32
 	// guest is set for a guest (dec-guest-access). A guest has no local log: the view shows the
 	// events of the own commands of the guest (coreapi.Guest.Events), and the keys act through the
 	// guest commands.
@@ -52,13 +55,16 @@ func (g *gatewayView) run(ctx context.Context) error {
 	defer cancel()
 	g.nl = "\n"
 	var keys io.Reader = g.e.stdin
-	if f, ok := g.e.stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
-		if old, err := term.MakeRaw(int(f.Fd())); err == nil {
+	if f, ok := g.e.stdin.(*os.File); ok && realTerminal(f) {
+		if !inForeground(f) {
+			// A job in the background of a shell must not read the terminal.
+			keys = nil
+		} else if old, err := term.MakeRaw(int(f.Fd())); err == nil {
 			defer term.Restore(int(f.Fd()), old)
 			g.nl = "\r\n"
 		}
 	}
-	fmt.Fprintf(g.e.stderr, "gateway: session %s as %s; keys: p pause/resume, o mark the last sentence off the record, q quit%s", g.sid, g.pid, g.nl)
+	fmt.Fprintf(g.e.stderr, "gateway: session %s as %s; keys: m mute/unmute, o mark the last sentence off the record, q quit%s", g.sid, g.pid, g.nl)
 
 	evs := make(chan *sessionstreamv1.Event, 64)
 	logErr := make(chan error, 1)
@@ -107,6 +113,7 @@ func (g *gatewayView) run(ctx context.Context) error {
 	}
 
 	state := coreapi.NewGateway(g.pid)
+	state.JoinEventID = g.joinEventID
 	for {
 		select {
 		case <-ctx.Done():
@@ -130,7 +137,7 @@ func (g *gatewayView) run(ctx context.Context) error {
 			switch k {
 			case 'q', 'Q', 3, 4: // q, Ctrl-C, Ctrl-D
 				return nil
-			case 'p', 'P':
+			case 'm', 'M':
 				var err error
 				switch {
 				case g.guest != nil && state.Paused:
@@ -176,9 +183,9 @@ func (g *gatewayView) show(ch coreapi.Change) {
 		}
 		s = fmt.Sprintf("#%-5s %-9s %s", id, ch.Utterance.Status, ch.Utterance.Text)
 	case ch.Paused != nil && *ch.Paused:
-		s = "-- paused: nothing is transcribed (p resumes)"
+		s = "-- muted: nothing is transcribed (m unmutes)"
 	case ch.Paused != nil:
-		s = "-- resumed"
+		s = "-- unmuted"
 	case ch.Left:
 		s = "-- you left the session"
 	case ch.Ended:

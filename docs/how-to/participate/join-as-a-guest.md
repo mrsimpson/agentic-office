@@ -43,8 +43,8 @@ You join at once, under the name you gave. You do not wait again: you are admitt
 
 - The command works once and for a few minutes. If it is too old, choose **New command** on the page.
 - Use a headset. `--language english` sets the language that you speak.
-- The terminal shows your sentences. Press `p` to pause, `o` to take your last sentence off the
-  record, and `q` to leave.
+- The terminal shows your sentences. Press `m` to mute and unmute, `o` to take your last sentence
+  off the record, and `q` to leave.
 - You are in the meeting while the command runs. When it ends, you leave the meeting.
 - If the command says that it cannot trust the certificate of the hub, ask the person who invited
   you for the certificate file and add `--ca-cert <file>`.

@@ -36,8 +36,9 @@ The stage is dark or light, as your computer is set.
 
 ## Your own stage: read and type
 
-`office meeting join` opens the stage in your browser when you run it in a terminal. To open it
-at another time, create a link and open it yourself:
+`office meeting join` shows the meeting in your terminal, but not the content of the artifacts
+(see [Follow the meeting in your terminal](follow-in-the-terminal.md)). For the stage, create a
+link and open it yourself:
 
 ```sh
 office stage link --session weekly

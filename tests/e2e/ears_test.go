@@ -844,11 +844,11 @@ func TestEarsPause(t *testing.T) {
 		// playing already, so the test cannot pause between them. That is no failure of the ears.
 		t.Skipf("the first sentence was sent %v after its end; the second one starts %v after it", time.Since(end1).Round(time.Millisecond), gap)
 	}
-	e.key("p")
+	e.key("m")
 	e.waitView("paused", func(v map[string]any) bool { return v["paused"] == true }, patience)
 	// Resume when the second sentence is over, by the audio position, and before the third starts.
 	time.Sleep(time.Until(end1.Add(gap + s[1].duration() + time.Second)))
-	e.key("p")
+	e.key("m")
 	e.waitView("resumed", func(v map[string]any) bool { return v["paused"] == false }, patience)
 	e.wait("done", 1, patience)
 	got, _ := bot.waitUtterances(t, "ada", 2, patience)

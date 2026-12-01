@@ -1,6 +1,7 @@
 package core
 
 import (
+	"connectrpc.com/connect/v2"
 	"context"
 	"encoding/json"
 	"errors"
@@ -392,6 +393,45 @@ func (c *hubClient) WaitingGuests(ctx context.Context, sessionID string) ([]*ses
 		return nil
 	})
 	return out, err
+}
+
+// WatchActivity follows the activities and the waiting room of a session until ctx ends.
+func (c *hubClient) WatchActivity(ctx context.Context, sessionID string, fn func(coreapi.SessionActivity)) error {
+	for {
+		err := retry(ctx, func() error {
+			st, err := c.activity.WatchActivity(ctx, &sessionactivityv1.WatchActivityRequest{SessionId: sessionID})
+			if err != nil {
+				return err
+			}
+			defer st.Close()
+			for {
+				res, err := st.Receive()
+				if err != nil {
+					return err
+				}
+				out := coreapi.SessionActivity{WaitingGuests: res.GetWaitingGuests()}
+				for _, a := range res.GetActivities() {
+					out.Activities = append(out.Activities, coreapi.Activity{ParticipantID: a.GetParticipantId(),
+						Working: a.GetState() == sessionactivityv1.ActivityState_ACTIVITY_STATE_WORKING,
+						Tool:    a.GetTool(), UnspokenReply: a.GetUnspokenReply()})
+				}
+				fn(out)
+			}
+		})
+		if ctx.Err() != nil {
+			return nil
+		}
+		// A problem that a new try cannot solve: the caller is not allowed, or the session is unknown.
+		switch connect.CodeOf(err) {
+		case connect.CodePermissionDenied, connect.CodeNotFound, connect.CodeInvalidArgument:
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 // AdmitGuest admits a guest who waits in the waiting room.
