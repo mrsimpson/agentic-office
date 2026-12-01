@@ -1,0 +1,115 @@
+# Shows the docsite of a pull request before it is merged.
+#
+# The job "Docsite preview" builds the site of the pull request (docs/site) and publishes it on the
+# branch gh-pages, in the folder pr-<number>-docs/. GitHub Pages serves it next to the published
+# site. The job writes the link as one comment on the pull request and keeps that comment (it
+# carries a hidden marker). The job "Remove the docsite preview" deletes the folder when the pull
+# request closes.
+#
+# The preview shows the demo videos of the published site and holds no copy of them, so the branch
+# gh-pages does not grow by the videos with every push.
+#
+# The docsite at the root (docs.yml) and the review sites of the architecture
+# (architecture-review.yml, pr-<number>/) keep every folder pr-*. All three push to the same branch,
+# so all try again on a rejected push.
+#
+# A pull request from a fork gets a read-only token: it gets no preview. The job "Docsite" of
+# ci.yml still builds its site and fails on a broken link.
+name: Docsite preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    # What the docsite shows or is built from. Keep in step with docs.yml and the filter "docs" in ci.yml.
+    paths:
+      - 'docs/**'
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'tests/README.md'
+      - 'client/**'
+      - 'hub/**'
+      - 'Makefile'
+      - 'scripts/publish-docs-preview.sh'
+      - '.github/actions/build-docs/**'
+      - '.github/workflows/docs-preview.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  FOLDER: pr-${{ github.event.pull_request.number }}-docs
+  # The published site: https://<owner>.github.io/<repository>
+  SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+
+jobs:
+  preview:
+    name: Docsite preview
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      # The path of the preview, and where it takes the demo videos from (docs/site/site-config.mjs).
+      DOCSITE_BASE: /${{ github.event.repository.name }}/pr-${{ github.event.pull_request.number }}-docs
+      DOCSITE_MEDIA: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-docs
+      - name: Publish the preview on gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MESSAGE: Docsite preview of pull request ${{ github.event.pull_request.number }} (${{ github.event.pull_request.head.sha }})
+        run: scripts/publish-docs-preview.sh publish docs/site/dist "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$FOLDER" "$MESSAGE"
+      - name: Write the link on the pull request
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const marker = "<!-- docsite-preview -->";
+            const { owner, repo } = context.repo;
+            const url = `${process.env.SITE}/${process.env.FOLDER}/`;
+            const sha = context.payload.pull_request.head.sha.slice(0, 7);
+            const body = [
+              marker,
+              "### Docsite preview",
+              "",
+              `**[Open the preview](${url})**: the docsite as this pull request builds it (commit ${sha}). Pages may need a minute to show a new push.`,
+              "",
+              "The preview shows the demo videos of the published site. It goes away when the pull request closes.",
+              "",
+            ].join("\n");
+            await core.summary.addRaw(body).write();
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const existing = comments.find((c) => c.user?.type === "Bot" && c.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+  cleanup:
+    name: Remove the docsite preview
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Remove the preview from gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MESSAGE: Remove the docsite preview of pull request ${{ github.event.pull_request.number }}
+        run: scripts/publish-docs-preview.sh remove "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$FOLDER" "$MESSAGE"

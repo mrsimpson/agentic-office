@@ -14,7 +14,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import GithubSlugger from "github-slugger";
-import { agentFiles, architecturePath, base, branch, nav, origin, repository } from "../site-config.mjs";
+import { agentFiles, architecturePath, base, branch, mediaBase, nav, origin, repository } from "../site-config.mjs";
 
 const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.resolve(siteDir, "../..");
@@ -267,10 +267,10 @@ for (const [repoPath, source] of sources) {
   const intro = readme.split("\n").slice(2).join("\n").split(/\n\s*\n/)[0].replace(/\n/g, " ");
   if (!/office/i.test(intro)) fail("the first paragraph of README.md changed: check the start page");
   const template = withFilms(readFileSync(path.join(siteDir, "start-page.mdx"), "utf8"), "the start page");
-  write("index.mdx", template.replaceAll("{{base}}", base).replace("{{intro}}", intro));
+  write("index.mdx", template.replaceAll("{{media}}", mediaBase).replaceAll("{{base}}", base).replace("{{intro}}", intro));
   // The page "Videos" shows every film. It is a page of the site, like the start page.
   const videos = withFilms(readFileSync(path.join(siteDir, "videos-page.mdx"), "utf8"), "the page Videos");
-  write("videos.mdx", videos.replaceAll("{{base}}", base));
+  write("videos.mdx", videos.replaceAll("{{media}}", mediaBase).replaceAll("{{base}}", base));
   sitePages.add("videos");
 }
 
@@ -283,8 +283,14 @@ function withFilms(template, where) {
   const media = path.join(siteDir, "media");
   const films = [...template.matchAll(/\{\/\* film (\S+) \*\/\}/g)].map((m) => m[1]);
   let shown = 0;
+  // A preview shows the videos of the published site and fetches none.
+  const elsewhere = mediaBase !== base;
   for (const film of films) {
     const file = path.join(media, `${film}.mp4`);
+    if (elsewhere) {
+      if (existsSync(path.join(media, `${film}.jpg`))) shown++;
+      continue;
+    }
     if (!existsSync(file)) {
       const url = `${repository}/releases/download/demo-videos/${film}.mp4`;
       try {
@@ -322,7 +328,9 @@ function withFilms(template, where) {
   }
   // The demo videos and their still pictures, served as they are (see the start page above).
   const media = path.join(siteDir, "media");
-  if (existsSync(media)) cpSync(media, path.join(publicDir, "media"), { recursive: true });
+  if (existsSync(media)) {
+    cpSync(media, path.join(publicDir, "media"), { recursive: true, filter: (f) => mediaBase === base || !f.endsWith(".mp4") });
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
