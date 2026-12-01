@@ -154,7 +154,7 @@ const take = [
 
 const film = {
   fps: 30,
-  posterAt: 56.5,
+  posterAt: 52,
   intro: {
     hookStep: 1.4,
     say: [

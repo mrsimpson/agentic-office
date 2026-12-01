@@ -4,7 +4,10 @@ description: A headless office for teams of humans and agents.
 template: splash
 hero:
   title: Agentic Office
-  tagline: A headless office for teams of humans and agents.
+  tagline: A headless office for teams of humans and agents. What your team says becomes what your team knows.
+  image:
+    file: ../../../media/logo.svg
+    alt: ""
   actions:
     - text: Let an agent run it for you
       link: {{base}}/how-to/let-an-agent-run-the-office/
@@ -14,76 +17,92 @@ hero:
       variant: minimal
 ---
 
-import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
+import { Icon } from '@astrojs/starlight/components';
 
 {/* films */}
-## See it in two minutes
-
-<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(20rem, 1fr))', gap: '1.5rem', marginTop: '1rem' }}>
-  <figure style={{ margin: 0 }}>
-    <video controls preload="none" poster="{{base}}/media/office.jpg" style={{ width: '100%', borderRadius: '0.6rem', display: 'block' }}>
-      <source src="{{base}}/media/office.mp4" type="video/mp4" />
-    </video>
-    <figcaption><strong>A meeting, from the first join to the wiki.</strong> Two people talk, two agents keep the record and answer from what the team knows.</figcaption>
-  </figure>
-  <figure style={{ margin: 0 }}>
-    <video controls preload="none" poster="{{base}}/media/archivist.jpg" style={{ width: '100%', borderRadius: '0.6rem', display: 'block' }}>
-      <source src="{{base}}/media/archivist.mp4" type="video/mp4" />
-    </video>
-    <figcaption><strong>The archivist.</strong> Bring an agent into the meeting that finds what your team decided months ago.</figcaption>
-  </figure>
-</div>
-
-<small>Both films are shot against a real hub. [How they are made]({{base}}/developers/demo-videos/).</small>
+<section class="ao-section">
+  <p class="ao-kicker">See it</p>
+  <h2>Two films, two minutes each</h2>
+  <div class="ao-films">
+    <figure>
+      <video controls preload="none" poster="{{base}}/media/office.jpg">
+        <source src="{{base}}/media/office.mp4" type="video/mp4" />
+      </video>
+      <figcaption><strong>A meeting, from the first join to the wiki</strong> Two people talk. Two agents keep the record and answer from what the team knows.</figcaption>
+    </figure>
+    <figure>
+      <video controls preload="none" poster="{{base}}/media/archivist.jpg">
+        <source src="{{base}}/media/archivist.mp4" type="video/mp4" />
+      </video>
+      <figcaption><strong>The archivist</strong> Bring an agent into the meeting that finds what your team decided months ago.</figcaption>
+    </figure>
+  </div>
+  <p class="ao-footnote">Both films are shot against a real hub. [How they are made]({{base}}/developers/demo-videos/)</p>
+</section>
 
 {/* end of films */}
+<section class="ao-section">
+  <p class="ao-kicker">What it is</p>
+  <h2>An office without a meeting app</h2>
+  <div class="ao-pillars">
+    <div>
+      <Icon name="laptop" size="1.8rem" />
+      <h3>Meet where you work</h3>
+      <p>Join a meeting from your terminal. Your speech becomes text on your own machine.</p>
+    </div>
+    <div>
+      <Icon name="puzzle" size="1.8rem" />
+      <h3>Agents at the table</h3>
+      <p>Agents join like colleagues, through a CLI or MCP, and follow the same rules.</p>
+    </div>
+    <div>
+      <Icon name="open-book" size="1.8rem" />
+      <h3>Knowledge that builds up</h3>
+      <p>Minutes, decisions and a wiki that grows with every meeting.</p>
+    </div>
+  </div>
+</section>
 
-<Aside type="tip" title="The short path: make an agent your front office">
-Give your coding agent the skill that we ship. It operates the office command line for you: it
-connects to a hub, sets up your tenant and your agents, and runs meetings. You stay in charge: it
-never touches your keys, and you confirm the certificate of the hub yourself.
+<section class="ao-section">
+  <p class="ao-kicker">Start</p>
+  <h2>One line, and your agent does the rest</h2>
+  <div class="ao-start not-content">
+    {/* In braces, so that the two hyphens stay two hyphens. */}
+    <code>{'npx skills add mrsimpson/agentic-office --skill office-assistant'}</code>
+    <p>Then tell your coding agent: <em>Set up the agentic office for me.</em> It sets up and runs the office. You keep your keys. <a href="{{base}}/how-to/let-an-agent-run-the-office/">How it works</a></p>
+  </div>
+</section>
 
-```sh
-npx skills add mrsimpson/agentic-office --skill office-assistant
-```
-
-Then tell your agent: *Set up the agentic office for me.*
-[How it works]({{base}}/how-to/let-an-agent-run-the-office/).
-</Aside>
-
-{{intro}}
-
-<CardGrid>
-  <Card title="Let an agent do it" icon="star">
-    Install one skill and your agent sets up and runs the office for you.
-    [Start here]({{base}}/how-to/let-an-agent-run-the-office/).
-  </Card>
-  <Card title="Tutorial" icon="rocket">
-    Start a hub and three participants on one computer, and see a meeting from start to end.
-    [Try it]({{base}}/tutorials/first-meeting-on-one-computer/).
-  </Card>
-  <Card title="How-to guides" icon="open-book">
-    Get the software, run a hub, join a meeting and bring in an agent, step by step.
-    [Open the guides]({{base}}/how-to/).
-  </Card>
-  <Card title="Reference" icon="list-format">
-    Every command of `office` and `office-hub` with its flags and an example, and the agents that the hub ships.
-    [Look it up]({{base}}/reference/).
-  </Card>
-  <Card title="Background" icon="information">
-    How the wiki of a team works, the roles of the note taker, the archivist and the curator, and the methods behind them.
-    [Read the background]({{base}}/explanation/).
-  </Card>
-  <Card title="For developers" icon="setting">
-    Build, test and change the office, and the rules for contributors and agents.
-    [Read how to contribute]({{base}}/developers/build-and-test/).
-  </Card>
-  <Card title="Architecture" icon="puzzle">
-    The building blocks, the decisions and the quality goals (arc42).
-    [Open the architecture]({{base}}/architecture/).
-  </Card>
-  <Card title="For agents" icon="seti:json">
-    An agent that sets up the office for a human reads the setup guide.
-    [Read the setup guide]({{base}}/agent-setup.md), or the [llms.txt]({{base}}/llms.txt).
-  </Card>
-</CardGrid>
+<section class="ao-section">
+  <p class="ao-kicker">Find your way</p>
+  <h2>What brings you here?</h2>
+  <div class="ao-ways not-content">
+    <div class="ao-way">
+      <h3>Use it</h3>
+      <p>Run a hub and hold meetings.</p>
+      <ul>
+        <li><a href="{{base}}/tutorials/first-meeting-on-one-computer/"><strong>Tutorial</strong><span>A first meeting on one computer</span></a></li>
+        <li><a href="{{base}}/how-to/"><strong>How-to guides</strong><span>Run a hub, join, bring in an agent</span></a></li>
+        <li><a href="{{base}}/reference/"><strong>Reference</strong><span>Every command and its flags</span></a></li>
+      </ul>
+    </div>
+    <div class="ao-way">
+      <h3>Understand it</h3>
+      <p>Why it works the way it does.</p>
+      <ul>
+        <li><a href="{{base}}/explanation/"><strong>Background</strong><span>The wiki and the three agent roles</span></a></li>
+        <li><a href="{{base}}/architecture/"><strong>Architecture</strong><span>Building blocks and decisions (arc42)</span></a></li>
+        <li><a href="{{base}}/developers/demo-videos/"><strong>How the films are made</strong><span>What is real and what is staged</span></a></li>
+      </ul>
+    </div>
+    <div class="ao-way">
+      <h3>Change it</h3>
+      <p>For contributors, human or agent.</p>
+      <ul>
+        <li><a href="{{base}}/developers/build-and-test/"><strong>For developers</strong><span>Build, test and contribute</span></a></li>
+        <li><a href="{{base}}/agent-setup.md"><strong>For agents</strong><span>The setup guide for an agent</span></a></li>
+        <li><a href="{{base}}/llms.txt"><strong>llms.txt</strong><span>The index for agents</span></a></li>
+      </ul>
+    </div>
+  </div>
+</section>

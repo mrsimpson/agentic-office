@@ -58,6 +58,14 @@ The architecture (arc42) is not part of this structure. The site links to it as 
 - Flags, commands and fields come from the programs. Do not copy them into a page.
 - The README is the front door for a visitor. It links to the site and holds no instructions.
 
+## The look
+
+`src/styles/theme.css` gives the site the colours of the demo videos: a dark ground with a soft
+violet and green light, and one gradient from violet to green. The light theme keeps the gradient
+on white. `media/logo.svg` is the mark, also the icon of the browser tab. The start page
+(`start-page.mdx`) has classes of its own, which start with `ao-`. Text in JSX is typeset: write a
+command with two hyphens in braces, as the start page does.
+
 ## Checks
 
 - A broken link or anchor fails the build (`starlight-links-validator`).

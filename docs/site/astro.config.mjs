@@ -9,6 +9,10 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "Agentic Office",
+      // The mark and the colours of the demo videos (src/styles/theme.css).
+      logo: { src: "./media/logo.svg", alt: "" },
+      favicon: "/media/logo.svg",
+      customCss: ["./src/styles/theme.css"],
       description:
         "A headless office for teams of humans and agents: user guide, command reference, developer documentation and architecture.",
       social: [{ icon: "github", label: "GitHub", href: repository }],
