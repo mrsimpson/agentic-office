@@ -103,7 +103,9 @@ The team agreed on this in the [kickoff](../minutes/000001.yaml).
 
 // The take. Kinds of beats:
 //   scene   what the film shows from here on: a layout of the windows and a headline. The
-//           headline says what the scene is good for; the line below says what happens
+//           headline says what the scene is good for; the line below says what happens.
+//           "call" names the humans whom a small window shows in their video call: the film
+//           draws it, to say that sound and picture stay in the tool that the team uses
 //   type    Ada's terminal: type a command at the prompt (run: false only types it)
 //   join    start Ada's session view with the ears
 //   ears    start the ears of a human without a view (Grace)
@@ -120,12 +122,12 @@ The team agreed on this in the [kickoff](../minutes/000001.yaml).
 // opens (keep, then browse: 'link'), typing into a field (fill), a page that goes on by itself
 // (arrive), and a command off camera (run).
 const take = [
-  { scene: 'join', layout: 'tui', kicker: 'Meet', title: 'Meet where you already work.', sub: 'Ada joins from her terminal. Her speech becomes text on her own machine, so no audio ever leaves it.' },
-  { say: 'Ada joins from her terminal. There is no meeting app.' },
+  { scene: 'join', layout: 'tui', call: ['ada', 'grace'], kicker: 'Meet', title: 'Keep your video call. Add the office.', sub: 'Ada and Grace talk in Zoom, Teams or whatever they use. The office runs next to it and turns what they say into text, on their own machines.' },
+  { say: 'Ada and Grace talk in their video call, as always. The office runs next to it.' },
   { type: 'office meeting join weekly --mic', run: false },
   { join: 'ada' },
   { ears: 'grace' },
-  { say: 'Her speech becomes text on her own machine. No audio ever leaves it.' },
+  { say: 'Ada joins it from her terminal. Her speech becomes text on her own machine. No audio ever leaves it.' },
   { voice: 'ada', text: 'Good morning, everyone.' },
   { voice: 'ada', text: 'Today we decide when we launch.' },
   { voice: 'grace', text: 'Morning, Ada. The beta runs with forty teams now.' },
@@ -197,7 +199,7 @@ const film = {
     say: [
       { text: 'Meetings produce words. A week later, most of them are gone.' },
       { text: 'This is the agentic office. A headless office for teams of humans and agents.' },
-      { text: 'Meet the team Acme in their weekly. Ada and Grace are people. They simply talk. Memo and Archie are agents. Memo keeps the notes. Archie knows the wiki.' },
+      { text: 'Meet the team Acme in their weekly. Ada and Grace are people. They talk in their usual video call. Memo and Archie are agents. Memo keeps the notes. Archie knows the wiki.' },
     ],
     hook: ['Meetings produce words.', 'A week later, most of them are gone.'],
     name: 'agentic office',
@@ -208,7 +210,7 @@ const film = {
       title: 'The weekly of the team Acme',
       line: 'Two people and two agents meet to decide when to launch.',
       people: [
-        { name: 'Ada Lovelace', kind: 'human', role: 'leads the team', does: 'Speaks into her headset and runs the meeting.' },
+        { name: 'Ada Lovelace', kind: 'human', role: 'leads the team', does: 'Talks in the video call and runs the meeting.' },
         { name: 'Grace Hopper', kind: 'human', role: 'engineer', does: 'Speaks too. She knows what blocks the launch.' },
         { name: 'Memo', kind: 'agent', role: 'note taker', does: 'Listens and writes the minutes, decisions and tasks.' },
         { name: 'Archie', kind: 'agent', role: 'archivist', does: 'Knows the wiki and answers from it.' },
@@ -226,7 +228,7 @@ const film = {
     link: 'github.com/mrsimpson/agentic-office',
     note: 'Filmed against a real hub. The voices are synthetic, and the people and the agents follow a script.',
   },
-  voiceTag: 'voice · transcribed locally',
+  voiceTag: 'video call · transcribed locally',
 };
 
 module.exports = { SESSION, TENANT, cast, voices: require('./voices'), files, backstory, take, film };

@@ -192,6 +192,21 @@
       head.style.opacity = 0;
     }
 
+    // The video call of the humans, in scenes that name them: who is in it, and who speaks.
+    const call = $('call');
+    const inCall = si >= 0 && tt < takeLen ? (D.scenes[scenes[si].id] || {}).call : null;
+    if (inCall) {
+      const end = si + 1 < scenes.length ? scenes[si + 1].t : takeLen;
+      call.style.opacity = span(tt, scenes[si].t + 0.6, end, 0.5);
+      const speaker = D.footage.voices.find(x => tt >= x.t && tt <= x.t + x.dur);
+      $('call-tiles').innerHTML = inCall.map(who => {
+        const name = (D.cast[who] || {}).name || who;
+        return `<div class="call-tile${speaker && speaker.who === who ? ' speaking' : ''}"><div class="face">${name.split(' ').map(p => p[0]).join('')}</div>${name}</div>`;
+      }).join('');
+    } else {
+      call.style.opacity = 0;
+    }
+
     // The voice of a human: who speaks, a level meter, and the words as they are said.
     const voice = $('voice');
     const v = D.footage.voices.find(x => tt >= x.t - 0.3 && tt < x.t + x.dur + 1.3);
