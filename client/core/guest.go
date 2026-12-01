@@ -178,7 +178,9 @@ func (g *guestClient) Join(ctx context.Context, captured bool) (*sessioncommands
 		return nil, err
 	}
 	if captured && res.GetResult().GetDuplicate() && !res.GetCaptured() {
-		if _, err := g.Leave(ctx); err != nil {
+		// This leave is a step of the join, not the end of the guest: it does not go to Events,
+		// where the view of the guest would take it for "you left" and stop.
+		if _, err := g.commands.Leave(ctx, &guestcommandsv1.LeaveRequest{SessionId: g.sid, CommandId: coreapi.NewCommandID()}); err != nil {
 			return nil, fmt.Errorf("leave to join again with the microphone: %w", err)
 		}
 		cmdID = coreapi.NewCommandID()
