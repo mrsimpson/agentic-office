@@ -76,13 +76,25 @@ func TestGuestPage(t *testing.T) {
 	if res, _ := b.do(http.MethodPost, base, url.Values{"code": {code}, "name": {"Grace"}}, map[string]string{"Origin": "https://evil.example"}); res.StatusCode != http.StatusForbidden {
 		t.Fatalf("form from another origin: status %d, want 403", res.StatusCode)
 	}
+	// A browser names the origin of a posted form "null", because the page sends no referrer. Such a
+	// form counts only when the browser says that it comes from this server.
+	for _, site := range []string{"", "cross-site", "same-site"} {
+		h := map[string]string{"Origin": "null"}
+		if site != "" {
+			h["Sec-Fetch-Site"] = site
+		}
+		if res, _ := b.do(http.MethodPost, base, url.Values{"code": {code}, "name": {"Grace"}}, h); res.StatusCode != http.StatusForbidden {
+			t.Fatalf("form with the origin null and Sec-Fetch-Site %q: status %d, want 403", site, res.StatusCode)
+		}
+	}
 	// Without a cookie there is no waiting room.
 	if res, _ := b.do(http.MethodGet, base+"/wait", nil, nil); res.StatusCode != http.StatusUnauthorized {
 		t.Errorf("wait stream without an invitation: status %d, want 401", res.StatusCode)
 	}
 
 	// The name swaps the code for a cookie that the page cannot read, and leads to the waiting room.
-	res, body := b.do(http.MethodPost, base, url.Values{"code": {code}, "name": {"Grace"}}, map[string]string{"Origin": srv.URL})
+	// The form arrives as a browser sends it: the origin "null", and from this server.
+	res, body := b.do(http.MethodPost, base, url.Values{"code": {code}, "name": {"Grace"}}, map[string]string{"Origin": "null", "Sec-Fetch-Site": "same-origin"})
 	if res.StatusCode != http.StatusOK || res.Request.URL.RawQuery != "" || len(findAll(parseDoc(t, body), withAttr("id", "waiting"))) != 1 {
 		t.Fatalf("after the name: status %d at %s, want the waiting room: %s", res.StatusCode, res.Request.URL, body)
 	}

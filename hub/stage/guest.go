@@ -102,9 +102,18 @@ func (h *Handler) guestWaitingRoom(w http.ResponseWriter, sid string) {
 }
 
 // sameOrigin reports whether a post comes from a page of this server, as far as the browser says.
+// The pages of the stage send no referrer, and a browser then names the origin of a posted form
+// "null", also for a form of this server. So for "null" the answer comes from Sec-Fetch-Site, which
+// the browser sets itself and a page cannot change.
 func sameOrigin(r *http.Request) bool {
-	o := r.Header.Get("Origin")
-	return o == "" || o == "https://"+r.Host || o == "http://"+r.Host
+	switch o := r.Header.Get("Origin"); o {
+	case "", "https://" + r.Host, "http://" + r.Host:
+		return true
+	case "null":
+		return r.Header.Get("Sec-Fetch-Site") == "same-origin"
+	default:
+		return false
+	}
 }
 
 // guestEnter takes the form: it swaps the code of the invitation for a guest token under the name
