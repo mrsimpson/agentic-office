@@ -9,5 +9,5 @@ sid="$(printf '%s' "$input" | jq -r '.session_id // empty')"
 command -v office-web >/dev/null || exit 0
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 python3 -I "$dir/cc2office.py" "$transcript" > "$tmp" || exit 0
-office-web session import "$tmp" --session "cc-${sid%%-*}" >>"${TMPDIR:-/tmp}/protokollant.log" 2>&1 || true
+office-web session import "$tmp" --session "cc-${sid%%-*}" >>"${TMPDIR:-/tmp}/coding-sessions.log" 2>&1 || true
 exit 0
