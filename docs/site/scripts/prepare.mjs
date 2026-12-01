@@ -273,10 +273,12 @@ for (const [repoPath, source] of sources) {
   for (const film of films) {
     const file = path.join(media, film);
     if (existsSync(file)) continue;
+    const url = `${repository}/releases/download/demo-videos/${film}`;
     try {
-      execFileSync("curl", ["-fsSL", "-m", "300", "-o", file, `https://github.com/${repository}/releases/download/demo-videos/${film}`], { stdio: "pipe" });
-    } catch {
+      execFileSync("curl", ["-fsSL", "-m", "300", "-o", file, url], { stdio: "pipe" });
+    } catch (e) {
       rmSync(file, { force: true });
+      console.warn(`docs: could not fetch ${url}: ${String(e.stderr || e.message).trim().split("\n").pop()}`);
     }
   }
   const missing = films.filter((film) => !existsSync(path.join(media, film)));
