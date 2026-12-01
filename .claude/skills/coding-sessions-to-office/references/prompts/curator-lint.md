@@ -7,8 +7,8 @@ wiki one wiki. You are the only writer now.
 ## 1. The top map: `documents/README.md`
 
 Write it (create it; it does not exist). Short: what this wiki is, where it comes from (minutes, notes and
-decisions of the sessions of Oliver and Claude with which the office was built; the tenant's sources are
-German, the pages are English), how to read the pages (status draft; statements that only Claude made are
+decisions of the sessions of Oliver and Claude with which the office was built; the pages are in
+English), how to read the pages (status draft; statements that only Claude made are
 marked; contradictions between sources stay visible and are settled by the later source), and one section per
 area with the link to its map and two lines that say which questions the area answers. Front matter as usual
 (tags: map). Link every area map. Add a section "Open across areas": the open questions that appear on several

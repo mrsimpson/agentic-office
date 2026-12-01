@@ -1,155 +1,178 @@
 ---
 name: coding-sessions-to-office
-description: Überführe Chat-Sessions mit Coding-Agenten (zum Beispiel Claude Code), in denen Oliver und Claude das Office gebaut haben, in das Office selbst. Nutze den Skill, wenn eine solche Session als Wissen ins Office soll, wenn Oliver eine Leitlinie des Projekts nennt oder bestätigt, wenn Sessions importiert, beschrieben oder freigegeben werden sollen oder wenn Oliver das Ergebnis sehen will.
+description: Move chat sessions with coding agents (for example Claude Code), in which Oliver and Claude built the Office, into the Office itself. Use this skill when such a session should become knowledge in the Office, when Oliver names or confirms a guideline of the project, when sessions must be imported, described or released, or when Oliver wants to see the result.
 ---
 
-# Coding-Sessions ins Office überführen
+# Move coding sessions into the Office
 
-Oliver und Claude haben das Office in Chat-Sessions mit einem Coding-Agenten gebaut (Claude Code im
-Web). Was sie dort erarbeiten, soll im Office stehen: als markierte Sessions mit Notes, Minutes und
-wenigen Leitlinien. Dieser Skill beschreibt, wie das geht. Er ist nicht das Produkt: Die Rollen
-des Produkts (note-taker, archivist, curator) sind Vorlagen des Hubs. Der Skill nutzt ihre Regeln
-als Verweise.
+Oliver and Claude built the Office in chat sessions with a coding agent (Claude Code on the web).
+What they work out there belongs in the Office: as tagged sessions with notes, minutes and a few
+guidelines. This skill describes how to do that. It is not the product: the roles of the product
+(note-taker, archivist, curator) are templates of the hub. The skill points to their rules.
 
-Du schreibst mit `office-web` in den Tenant `claude-web-office`, immer mit `--session`. Lies vorher
-[references/office-memory.md](references/office-memory.md): Dort stehen die Regeln für Quellen und
-Wiki-Seiten.
+You write with `office-web` into the tenant `claude-web-office`, always with `--session`. Before you
+start, read [references/office-memory.md](references/office-memory.md). It holds the rules for
+sources and wiki pages.
 
-Schreibe Notes, Minutes, Decisions und Seiten auf Englisch, in klaren kurzen Sätzen (plain English). Nichts,
-was Oliver "off the record" nennt. Kein Geheimnis, kein Schlüssel, kein Login-Link. Freigegebene Notes
-ändern sich nie: Wer eine übersetzen oder korrigieren will, schreibt eine neue Note, die auf die alte verweist.
+Write notes, minutes, decisions and pages in English, in short, clear sentences (plain English).
+Write nothing that Oliver calls "off the record". Write no secret, no key and no login link.
+Released notes never change. To translate or correct one, write a new note that points to the old
+one.
 
-## Der Weg einer Session
+## The path of a session
 
-Die Befehle, Vorlagen der Prompts und Fallstricke stehen im [Handbuch](references/handbook.md).
+The commands, the prompt templates and the pitfalls are in the [handbook](references/handbook.md).
 
-1. **Holen.** Eine laufende Claude-Code-Session bringt der Stop-Hook (`scripts/sync.sh`) selbst ins
-   Office. Sie heißt `cc2-<erste 8 Zeichen der Claude-Session-ID>`. Kann der Hub sie nicht fortsetzen (sie ist beendet
-   oder hat ein anderes Schema), legt der Hook mit dem nächsten Lauf `…-2`, `…-3` an. Ältere oder fremde Sessions holt
-   man über die Remote-Schnittstelle (`list_events`), gekürzt auf deine Nachrichten, jeweils die
-   letzte Antwort davor und den Auftrag eines Orchestrators (`scripts/cc2office.py` kennt das
-   Format).
-2. **Importieren.** `office-web session import <datei> --session <ID>`. Ein Import kann eine
-   Session später verlängern, solange sie nicht beendet ist. Ältere Sessions migriert der Hub beim
-   Beitritt selbst, wenn sein Schema neuer ist.
-3. **Schreiben.** Notes, Minutes und Leitlinien, nach den Regeln unten.
-4. **Freigeben.** Das Ende einer Session gibt alles frei, wenn kein registrierter Mensch dabei war
-   (siehe unten). `scripts/release-all.sh` führt Oliver mit seinem eigenen Schlüssel aus.
-5. **Pflegen.** Der curator macht aus den freigegebenen Quellen Wiki-Seiten.
+1. **Fetch.** The Stop hook (`scripts/sync.sh`) brings a running Claude Code session into the Office
+   by itself. The session is called `cc2-<first 8 characters of the Claude session ID>`. If the hub
+   cannot continue it (it has ended or has another schema), the hook creates `-2`, `-3` on the next
+   run. Older or foreign sessions come through the remote interface (`list_events`), reduced to
+   your messages, the last answer before each, and the brief of an orchestrator
+   (`scripts/cc2office.py` knows the format). If a session cannot be read directly, use an export
+   file (see "Scripts" and the handbook).
+2. **Import.** `office-web session import <file> --session <ID>`. A later import can extend a
+   session as long as it has not ended. The hub migrates older sessions itself when it joins them
+   and its schema is newer.
+3. **Write.** Notes, minutes and guidelines, by the rules below.
+4. **Release.** The end of a session releases everything when no registered human took part (see
+   below). Oliver runs `scripts/release-all.sh` with his own key.
+5. **Maintain.** The curator turns the released sources into wiki pages.
 
-## Deine Rolle: nachträglicher note-taker
+## Facts that hold now
 
-Du bist der note-taker des Office, nur nachträglich: Du schreibst die Quellen einer Session aus
-ihrem Log, und nicht live. Die Regeln dafür stehen in der Vorlage des Hubs und gelten für dich:
-[references/note-taker.yaml](references/note-taker.yaml). Lies sie vor dem Schreiben. Der Verweis
-zeigt auf die Datei im Hauptcode, also gilt immer der aktuelle Stand, sobald `main` in diesen
-Branch kommt. Kopiere die Regeln nicht.
+- Any member of the tenant can join an imported session.
+- A human can release a session.
+- When an agent joins and leaves, the hub releases the session.
+- Ending an imported session that has no human member releases it at once.
+- Released notes and minutes never change. Record new ones.
+- After an end, the Stop hook starts a new session with the suffix `-2`, `-3`.
+- The curator runs as Fable sub-agents under `claude-web` when an agent cannot start the team agent.
+- Every parallel agent works in its own git worktree.
 
-Was für dich anders ist als für den live note-taker:
+## How to start in a new environment
 
-- Du stützt dich nur auf das Log der Session (`office-web meeting events --session S`), so wie er
-  nur auf das hört, was gesagt wurde. Frage Oliver nicht zurück, schreibe "unklar".
-- Du sagst nichts in der Session, du korrigierst keine Sätze mit `utterance_correct`, und du
-  schreibst keine Tasks.
-- Decisions schreibst du nur als Leitlinien (nächster Abschnitt), nicht jede Entscheidung.
-- Die Event-IDs für die Quellsätze liest du aus dem Log. Importierte Sessions haben sie auch.
-- Bei Sessions, die ein Orchestrator-Agent gestartet hat, besteht das Log nur aus Auftrag und
-  Abschlussbericht. Schreibe daraus wenige Notes und kennzeichne, was nur Claude behauptet.
+1. The hook is in `.claude/settings.json` (event `Stop`). It runs `scripts/sync.sh`.
+2. It needs `office-web` on the path, and `jq` and `python3`.
+3. The hook is harmless when `office-web` is missing: it ends without an error and does nothing.
+4. Check with `office-web whoami`.
 
-Danach arbeitet der curator: [references/curator.yaml](references/curator.yaml). Er macht aus den
-freigegebenen Quellen Wiki-Seiten. Du schreibst keine Seiten.
+## Your role: the note-taker after the fact
 
-## Drei Arten von Einträgen
+You are the note-taker of the Office, only later: you write the sources of a session from its log,
+not live. The rules are in the hub template and apply to you:
+[references/note-taker.yaml](references/note-taker.yaml). Read them before you write. The link
+points to the file in the main code, so the current state always applies once `main` is merged
+into this branch. Do not copy the rules.
 
-**Note** (`office-web note add --session S --tag T`). Das ist der Normalfall. Eine Note ist atomar:
-Die Überschrift nennt die Aussage, sie ist ohne die Session verständlich, sie nennt das Datum und
-endet mit den Event-IDs der Quellsätze (Regeln: `<notes>` der Vorlage). Sie hält einen Fakt, einen
-Grund, eine verworfene Alternative, eine Randbedingung, eine Lehre oder eine offene Frage fest.
-Schreibe sie, sobald etwas Merkenswertes da ist. Vorher `note list`: kein Duplikat.
+What is different for you than for the live note-taker:
 
-**Minutes** sind das laufende Protokoll der Session, am Ende der Arbeit oder auf Zuruf. Aufbau und
-Regeln stehen unter `<minutes>` der Vorlage: ein Punkt je abgeschlossenem Gedanken, genau ein
-Sprecher, Event-IDs, eine Überschrift je Thema, am Ende Decisions, Tasks und Open points.
-`minutes update` ersetzt den ganzen Text: Beginne mit dem Text des letzten `minutes.updated` im
-Log. Schreibe den Text in eine Datei F und führe aus:
+- You rely only on the log of the session (`office-web meeting events --session S`), as the live
+  note-taker relies only on what was said. Do not ask Oliver back. Write "unclear".
+- You say nothing in the session, you do not correct sentences with `utterance_correct`, and you
+  write no tasks.
+- You write decisions only as guidelines (next section), not every decision.
+- You read the event IDs for the source sentences from the log. Imported sessions have them too.
+- When an orchestrator agent started a session, the log holds only the brief and the final
+  report. Write a few notes from it and mark what only Claude claims.
+
+After you, the curator works: [references/curator.yaml](references/curator.yaml). It turns the
+released sources into wiki pages. You write no pages.
+
+## Three kinds of entries
+
+**Note** (`office-web note add --session S --tag T`). This is the normal case. A note is atomic:
+the heading states the claim, the note is clear without the session, it names the date, and it
+ends with the event IDs of the source sentences (rules: `<notes>` of the template). It records one
+fact, one reason, one rejected alternative, one constraint, one lesson or one open question.
+Write it as soon as something is worth remembering. Run `note list` first: no duplicates.
+
+**Minutes** are the running record of the session, written at the end of the work or on request.
+Structure and rules are under `<minutes>` of the template: one item per finished thought, exactly
+one speaker, event IDs, one heading per topic, and at the end decisions, tasks and open points.
+`minutes update` replaces the whole text. Start with the text of the last `minutes.updated` in the
+log. Write the text to a file F and run:
 `office-web meeting join S --no-browser`, `office-web minutes update --session S --file F`,
-`office-web meeting leave --session S`. Das beendet die Session nicht. Beende sie nie: Das Ende
-einer Session ohne registrierten Menschen gibt alles sofort frei, auch ohne Olivers Prüfung. Erst
-mit dem Ende werden aus dem laufenden Protokoll die gespeicherten Minutes, und das entscheidet
-Oliver.
+`office-web meeting leave --session S`. This does not end the session. Never end it: the end of a
+session without a registered human releases everything at once, even without Oliver's review. Only
+the end turns the running record into the stored minutes, and Oliver decides on that.
 
-**Decision** (`office-web decision record --session S`). Sie hält eine **Leitlinie** fest, keine
-einzelne Entscheidung. Die Regeln stehen im nächsten Abschnitt. Schreibe sie nach Michael Nygard
-(Vorlage `<records>`): `--title` ist ein kurzer Name, der Text ist die Entscheidung in einem Satz,
-`--context` nennt Grund und Quelle, `--consequences` nennt die Folgen. Ändern kannst du sie mit
-`decision change` und musst dann alle Teile erneut angeben. Ist `office-web` älter als der Hub,
-baue es neu (`go build ./client`, siehe Makefile).
+**Decision** (`office-web decision record --session S`). It records a **guideline**, not a single
+decision. The rules are in the next section. Write it after Michael Nygard (template `<records>`):
+`--title` is a short name, the text is the decision in one sentence, `--context` names the reason
+and the source, `--consequences` names the consequences. You can change it with `decision change`;
+then give all parts again. If `office-web` is older than the hub, rebuild it (`go build ./client`,
+see the Makefile).
 
-Tags (englisch): `architecture`, `stage`, `portal`, `cli`, `hub`, `multi-tenant`, `import`, `wiki`,
-`agents`, `release`, `speech`, `testing`, `operations`, `product`, `process`. Ein Tag kommt neu dazu,
-wenn keiner passt. Pro Note ein bis drei Tags. Die älteren Notes tragen deutsche Tags (`architektur`,
-`agenten`, `betrieb`, `produkt`, `prozess`, `sprache-ears`); suche bei Bedarf unter beiden.
+Tags: `architecture`, `stage`, `portal`, `cli`, `hub`, `multi-tenant`, `import`, `wiki`, `agents`,
+`release`, `speech`, `testing`, `operations`, `product`, `process`. Add a new tag only if none
+fits. Use one to three tags per note. The older notes carry German tags (`architektur`, `agenten`,
+`betrieb`, `produkt`, `prozess`, `sprache-ears`); search under both when needed.
 
-## Leitlinien (Decisions)
+## Guidelines (decisions)
 
-Eine Leitlinie ist eine große Linie des Projekts. Sie bestimmt, wie viele Bausteine gebaut werden,
-und nicht, wie einer von ihnen aussieht. Beispiele, die schon gelten (lies sie mit `decision list`):
+A guideline is a big line of the project. It decides how many building blocks are built, not how
+one of them looks. Examples that already hold (read them with `decision list`):
 
-- Agenten und Menschen sind gleichberechtigte Teilnehmer.
-- Alle Daten liegen lokal vor, als Dateien in Git, damit Agenten mit ihren normalen Werkzeugen
-  darauf arbeiten.
-- Rohe Transkripte werden nicht geteilt oder als Repository repliziert.
-- Menschen entscheiden über Veröffentlichung und Rollen.
-- Vor dem Vertagen von Aufwändigem klären wir, dass die Architektur dazu passt.
+- Agents and humans are equal participants.
+- All data is local, as files in Git, so that agents work on it with their normal tools.
+- Raw transcripts are not shared or replicated as a repository.
+- Humans decide on publication and roles.
+- Before we postpone something costly, we check that the architecture fits it.
 
-Schreibe eine Decision nur, wenn alle vier Fragen mit Ja zu beantworten sind:
+Write a decision only when you can answer all four questions with yes:
 
-1. **Gemeinsam und endgültig?** Oliver hat es in eigenen Worten gesagt oder ausdrücklich bestätigt
-   ("Accepted", "genau so"). Ob die Architektur die Entscheidung schon als `accepted` führt,
-   prüfst du nicht: Dass sie dort noch `proposed` steht, ist in Ordnung. Eine Zustimmung, die
-   offen lässt, ob es gelten soll, reicht nicht.
-2. **Große Linie?** Würde die Regel mehrere Bausteine oder Bereiche prägen? Würde jemand, der neu
-   dazukommt, sie sonst verletzen? Ein Feature, eine Option, ein Name, eine Konfiguration, ein
-   Werkzeug oder eine Einzellösung ist keine Leitlinie. Die stehen in Commits, Issues und PRs.
-3. **Passt zu den bestehenden?** Lies vorher `decision list`. Bei einem Widerspruch frage Oliver,
-   bevor du schreibst.
-4. **Quelle in Olivers Worten?** Du kannst Datum und kurzen Wortlaut nennen.
+1. **Shared and final?** Oliver said it in his own words or confirmed it explicitly ("Accepted",
+   "exactly so"). You do not check whether the architecture already lists the decision as
+   `accepted`: it is fine if it still says `proposed` there. An agreement that leaves open whether
+   it should apply is not enough.
+2. **Big line?** Would the rule shape several building blocks or areas? Would a newcomer break it
+   otherwise? A feature, an option, a name, a configuration, a tool or a single solution is not a
+   guideline. Those belong in commits, issues and pull requests.
+3. **Fits the existing ones?** Read `decision list` first. If there is a conflict, ask Oliver
+   before you write.
+4. **Source in Oliver's words?** You can name the date and a short quote.
 
-Der Kontext nennt den Grund und die Quelle (`Oliver, <Datum>`, kurzer Wortlaut), dazu wenn
-vorhanden den `dec-`Verweis der Architektur. Steht eine Entscheidung schon als `dec-` in
-Kapitel 9 der Architektur, ist sie nur dann eine Decision im Office, wenn sie diese Leitlinie
-ausdrückt. Im Zweifel schreibst du eine Note, die den Grund festhält.
+The context names the reason and the source (`Oliver, <date>`, short quote) and, if there is one,
+the `dec-` reference of the architecture. If a decision already stands as a `dec-` in chapter 9 of
+the architecture, it is a decision in the Office only when it expresses this guideline. When in
+doubt, write a note that records the reason.
 
-Sage Oliver nach jeder Decision in einem Satz, was du geschrieben hast. Er kann sie ändern
-(`decision change`) oder entfernen (`decision remove`).
+After each decision, tell Oliver in one sentence what you wrote. He can change it
+(`decision change`) or remove it (`decision remove`).
 
-## Vorschau für Oliver
+## Preview for Oliver
 
-Nach jedem Schreiben und immer, wenn Oliver das Ergebnis sehen will:
+After each write, and whenever Oliver wants to see the result:
 
-1. `office-web stage link --session S` (24 Stunden gültig, nur lesen) und
-   `office-web portal link` (einmalig, wenige Minuten gültig).
-2. Beide Links ausgeben und in einem Satz sagen, was neu ist.
+1. `office-web stage link --session S` (valid 24 hours, read only) and
+   `office-web portal link` (single use, valid a few minutes).
+2. Print both links and say in one sentence what is new.
 
-Alles bleibt im Staging und ist die Vorschau. Bis dahin korrigierst oder entfernst du Einträge mit
-`note change`, `decision change` und den `remove`-Befehlen.
+Everything stays in staging and is the preview. Until release, correct or remove entries with
+`note change`, `decision change` and the `remove` commands.
 
-## Skripte
+## Scripts
 
-- `scripts/sync.sh`: Stop-Hook, der die laufende Claude-Code-Session ins Office bringt (in
-  `.claude/settings.json` eingetragen). Bei einer beendeten oder nicht fortsetzbaren Session legt er eine neue an.
-- `scripts/cc2office.py`: wandelt ein lokales Claude-Code-Transkript in das Import-Format. Es behält nur
-  Nachrichten, deren Herkunft `human` ist (nicht die Meldungen von Unteragenten und Hinweise des Systems),
-  und jeweils die letzte Antwort davor.
-- `scripts/release-all.sh`: tritt den importierten Sessions mit Olivers Schlüssel bei, beendet sie
-  und gibt sie frei.
+- `scripts/sync.sh`: Stop hook that brings the running Claude Code session into the Office
+  (registered in `.claude/settings.json`). For an ended or non-resumable session, it creates a new
+  one.
+- `scripts/cc2office.py`: converts a local Claude Code transcript to the import format. It keeps
+  only messages whose origin is `human` (not messages of sub-agents or system notices), and the
+  last answer before each.
+- `scripts/export2office.py <export.json> "<title>" "<source>"`: converts an export file to the
+  import format for `office session import`. Use it when a session cannot be read directly (it is
+  locked, or the shared link is refused). Oliver exports the session as JSON of the form
+  `{entries:[{input, previousAssistantOutput:{time,text}, time}]}`. The script writes the import
+  JSON to standard output. The handbook has the steps ("Export file").
+- `scripts/release-all.sh`: joins the imported sessions with Oliver's key, ends them and releases
+  them.
 
-## Nicht tun
+## Do not
 
-- Parallele Agenten nie im selben Arbeitsverzeichnis laufen lassen: jeder bekommt einen eigenen Worktree
-  (Agent-Tool: `isolation: "worktree"`) und einen eigenen Ordner.
-- Keine Session beenden und nichts freigeben. Das entscheidet Oliver. (Nur auf seine ausdrückliche
-  Anweisung beendest du Sessions, und dir ist klar, dass eine Session ohne registrierten Menschen
-  dann sofort freigegeben wird.)
-- Nichts per Git in das Archiv pushen, das umgeht die Freigabe.
-- Kein eigenes Wissen in der lokalen Erinnerung halten. Es gehört ins Office.
+- Never run parallel agents in the same working directory: each one gets its own worktree
+  (Agent tool: `isolation: "worktree"`) and its own folder.
+- Do not end a session and do not release anything. Oliver decides that. (Only on his explicit
+  instruction do you end sessions, and you know that a session without a registered human is then
+  released at once.)
+- Never push anything into the archive with Git. That bypasses the release.
+- Do not keep your own knowledge in local memory. It belongs in the Office.

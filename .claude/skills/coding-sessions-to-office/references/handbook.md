@@ -1,82 +1,122 @@
-# Handbuch: eine Coding-Session ins Office bringen
+# Handbook: bring a coding session into the Office
 
-Der Weg einer Session hat fünf Schritte. Jeder Schritt hat hier seine Befehle und seine Fallen. Die Vorlagen der
-Prompts liegen in `prompts/`. Die Pfade darin sind Beispiele: ersetze sie.
+The path of a session has five steps. Each step lists its commands and its pitfalls here. The
+prompt templates are in `prompts/`. The paths in them are examples: replace them.
 
-## 1. Holen
+## 1. Fetch
 
-- **Laufende Session:** Der Stop-Hook `scripts/sync.sh` macht das selbst (siehe Schritt 5).
-- **Ältere oder fremde Session** (Claude Code Remote): nur über das Tool `list_events`, nicht aus der Shell.
-  `list_events` liefert zuerst die neuesten Ereignisse; mit `before_id = first_id` blättert man zurück, bis
-  `has_more` fehlt. Der Filter `kinds` wirkt erst nach dem Lesen der Seite, eine Seite kann also leer sein.
-- Pro Session ein kleiner Agent (Haiku reicht, er rechnet nur) mit [prompts/extract.md](prompts/extract.md). Die
-  Regel: echte Nachrichten von Oliver (String-Inhalt, `client_platform` ios oder web_claude_ai, nicht
-  synthetisch, nicht von einer anderen Session), jeweils die letzte Antwort von Claude davor, am Ende die letzte
-  Antwort; bei Sessions, die ein Orchestrator startete, der Auftrag als `orchestrator`. Alles andere fällt weg.
-- **Fallen:** Meldungen von Unteragenten ("Another Claude session sent a message") sehen wie Nachrichten eines
-  Menschen aus. Nicht von Hand abtippen lassen, was als Datei kommt. Eine Session kann mit
-  `elevated_session_untrusted_device` gesperrt sein: dann nichts versuchen, Oliver muss sie vom vertrauten Gerät
-  öffnen. Geheimnisse und Links mit Token maskieren.
+- **Running session:** The Stop hook `scripts/sync.sh` does this by itself (see step 5).
+- **Older or foreign session** (Claude Code Remote): only through the tool `list_events`, not from
+  the shell. `list_events` returns the newest events first. Page back with `before_id = first_id`
+  until `has_more` is missing. The filter `kinds` works only after the page is read, so a page can
+  be empty.
+- Use one small agent per session (Haiku is enough, it only extracts) with
+  [prompts/extract.md](prompts/extract.md). The rule: real messages of Oliver (string content,
+  `client_platform` ios or web_claude_ai, not synthetic, not from another session), the last answer
+  of Claude before each, and the last answer at the end. For sessions that an orchestrator started,
+  keep the brief as `orchestrator`. Drop everything else.
+- **Pitfalls:** Messages of sub-agents ("Another Claude session sent a message") look like messages
+  of a human. Do not let anyone retype by hand what comes as a file. A session can be locked with
+  `elevated_session_untrusted_device`: then try nothing. Oliver must open it on the trusted device,
+  or export it (next step). Mask secrets and links with a token.
 
-## 2. Importieren
+### Export file
 
-- `office-web session import <datei> --session ccr-<id>` (der Titel ohne Zusätze wie "started by ...").
-- Danach das Log mit Event-IDs holen: `office-web meeting events --session S --json` (Seiten zu 1000, `--after`).
-  Die IDs der Äußerungen gehören in die `Source:`-Zeilen der Notes.
-- **Falle:** Wechselt der Hub das Session-Schema, setzt er alte Sessions nicht fort. Eine neuere Version migriert
-  sie beim ersten Schreibzugriff selbst. Zuerst `office-web` aus `main` neu bauen
-  (`go build -o bin/office ./client` mit den CGO-Flags aus dem Makefile).
+Use this step when a session cannot be read directly: it is locked, or the shared link is refused.
 
-## 3. Schreiben
+1. Oliver exports the session as JSON. The file has this form:
+   `{entries:[{input, previousAssistantOutput:{time,text}, time}]}`.
+   Each entry holds a message of Oliver (`input`, `time`) and the answer of the agent right before
+   it (`previousAssistantOutput`).
+2. Convert it:
+   `scripts/export2office.py <export.json> "<title>" "<source>" > conversation.json`.
+   The script masks secrets. The answer after the last message is not part of the export.
+3. Import the result (step 2).
 
-- Notes und Minutes schreibt je Session ein Agent (Sonnet oder Fable) mit
-  [prompts/notes-and-minutes.md](prompts/notes-and-minutes.md). Notes sind atomar, die Überschrift nennt die
-  Aussage, `Source: [IDs]` am Ende. Minutes: ein Punkt je Sprecher und Gedanken, Event-IDs, Decisions, Tasks, Open
-  points. Das Schreiben: `office-web note add --session S --tag T --file F`, dann `office-web meeting join S
-  --no-browser`, `office-web minutes update --session S --file F`, `office-web meeting leave --session S`.
-- Prüfen (kleines Skript): jede Note hat eine Überschrift mit `#`, eine `Source:`-Zeile, nur Event-IDs aus dem Log,
-  keine Schlüssel oder Links mit Token, keine doppelten Überschriften.
-- Decisions nur als Leitlinien, siehe SKILL.md.
-- **Worktrees:** Jeder parallele Agent arbeitet in einem **eigenen Git-Worktree**. Beim Start über das Agent-Tool
-  setzt man `isolation: "worktree"`; der Agent bekommt dann einen eigenen Checkout und kann keine Datei eines
-  anderen überschreiben. Zusätzlich legt er seine Dateien in einen eigenen Ordner. Ein gemeinsames
-  Arbeitsverzeichnis vertauscht Dateien (so landeten Notes der falschen Session). Für Dateien eines Tenants gilt
-  dasselbe: Änderungen nur in einem Worktree des Klons, nie im Hauptverzeichnis.
-- **Fallen:** Ein Agent liest sich nach dem Schreiben die Notes selbst nicht zurück: prüfe sie.
-  Abgetippte Seiten können Fehler enthalten.
+## 2. Import
 
-## 4. Freigeben
+- `office-web session import <file> --session ccr-<id>` (the title without additions such as
+  "started by ...").
+- Then fetch the log with event IDs: `office-web meeting events --session S --json` (pages of 1000,
+  `--after`). The IDs of the utterances belong in the `Source:` lines of the notes.
+- **Pitfall:** When the hub changes the session schema, it does not continue old sessions. A newer
+  version migrates them itself on the first write. First rebuild `office-web` from `main`
+  (`go build -o bin/office ./client` with the CGO flags from the Makefile).
 
-- Das Ende einer Session gibt alles frei, wenn kein registrierter Mensch dabei war. Mit Mensch läuft eine Frist von
-  24 Stunden. Freigegebene Notes und Minutes ändern sich nie mehr (eine Korrektur ist eine neue Note).
-- Vorher alles prüfen und die Minutes schreiben. Danach `office-web meeting join S --no-browser`, `office-web
-  meeting end --session S`. Oder Oliver führt `scripts/release-all.sh` mit seinem Schlüssel aus.
-- **Falle:** Wer eine Session beendet, gibt auch das frei, was darin noch gestaged war. Mach das nur auf Olivers
-  Anweisung.
+## 3. Write
 
-## 5. Pflegen
+- One agent per session (Sonnet or Fable) writes the notes and the minutes with
+  [prompts/notes-and-minutes.md](prompts/notes-and-minutes.md). Notes are atomic, the heading
+  states the claim, and `Source: [IDs]` ends the note. Minutes: one item per speaker and thought,
+  event IDs, decisions, tasks, open points. To write:
+  `office-web note add --session S --tag T --file F`, then `office-web meeting join S --no-browser`,
+  `office-web minutes update --session S --file F`, `office-web meeting leave --session S`.
+- Check (small script): every note has a heading with `#`, a `Source:` line, only event IDs from the
+  log, no keys or links with a token, and no duplicate headings.
+- Write decisions only as guidelines, see SKILL.md.
+- **Worktrees:** Every parallel agent works in its **own git worktree**. When you start it with the
+  Agent tool, set `isolation: "worktree"`. The agent then gets its own checkout and cannot
+  overwrite a file of another agent. It also puts its files in its own folder. A shared working
+  directory mixes up files (this is how notes landed in the wrong session). The same holds for the
+  files of a tenant: change them only in a worktree of the clone, never in the main directory.
+- **Pitfalls:** An agent does not read its notes back after writing: check them yourself. Retyped
+  pages can contain errors.
 
-- **Der curator** macht aus den freigegebenen Quellen Wiki-Seiten. Als Team-Agent legt ihn ein Tenant-Admin an
-  (`office team-agent create curator --template curator`); **starten darf ihn nur ein Mensch**
-  (`scripts/run-curator.sh`, Harness Claude Code über `npx -y @agentclientprotocol/claude-agent-acp`, Modell über
-  `ANTHROPIC_MODEL`). Keine Definition kann ein Agent ändern. Wo kein Mensch startet, läuft der curator als
-  Unteragent mit der Rolle aus `references/curator.yaml` und schreibt dann unter dem Namen des Agenten.
-- Die Seiten schreibt er unter `documents/<Bereich>/`. Pro Bereich ein Lauf ([prompts/curator-area.md](prompts/curator-area.md)),
-  danach ein Lauf für Quellen ohne Seite ([prompts/curator-uncited.md](prompts/curator-uncited.md)), dann Karte,
-  Querverweise und Prüfung ([prompts/curator-lint.md](prompts/curator-lint.md)).
-- **Der Hook** `scripts/sync.sh` bringt die laufende Session nach jedem Zug ins Office (`cc2-<id>`; ist die Session
-  beendet oder nicht fortsetzbar, startet er `…-2`). Er gehört in die Cloud-Umgebung oder die Einstellungen des
-  Repos, in dem gearbeitet wird; im Repo des Office selbst gehört er nicht in `main`.
+## 4. Release
 
-## Fallstricke auf einen Blick
+- The end of a session releases everything when no registered human took part. With a human, a
+  grace period of 24 hours runs. Released notes and minutes never change again (a correction is a
+  new note).
+- Check everything first and write the minutes. Then run `office-web meeting join S --no-browser`
+  and `office-web meeting end --session S`. Or Oliver runs `scripts/release-all.sh` with his key.
+- **Pitfall:** Whoever ends a session also releases what is still staged in it. Do this only on
+  Oliver's instruction.
 
-| Falle | Folge | Gegenmaßnahme |
+## 5. Maintain
+
+- **The curator** turns the released sources into wiki pages. A tenant admin creates it as a team
+  agent (`office team-agent create curator --template curator`). **Only a human may start it**
+  (`scripts/run-curator.sh`, harness Claude Code through
+  `npx -y @agentclientprotocol/claude-agent-acp`, model through `ANTHROPIC_MODEL`). No agent can
+  change a definition. Where no human starts it, the curator runs as Fable sub-agents under
+  `claude-web` with the role from `references/curator.yaml`. It then writes under the name of that
+  agent.
+- It writes the pages under `documents/<area>/`. One run per area
+  ([prompts/curator-area.md](prompts/curator-area.md)), then one run for sources without a page
+  ([prompts/curator-uncited.md](prompts/curator-uncited.md)), then the map, cross-links and lint
+  ([prompts/curator-lint.md](prompts/curator-lint.md)).
+- **The hook** `scripts/sync.sh` brings the running session into the Office after every turn
+  (`cc2-<id>`). If the session has ended or cannot be continued, it starts `-2`, then `-3`. It
+  belongs in the cloud environment or in the settings of the repository in which you work. In the
+  repository of the Office itself, it does not belong in `main`.
+
+## Facts that hold now
+
+- Any member of the tenant can join an imported session.
+- A human can release a session.
+- When an agent joins and leaves, the hub releases the session.
+- Ending an imported session that has no human member releases it at once.
+- Released notes and minutes never change. Record new ones.
+- After an end, the Stop hook starts a new session with the suffix `-2`, `-3`.
+- The curator runs as Fable sub-agents under `claude-web` when an agent cannot start the team agent.
+- Every parallel agent works in its own git worktree.
+
+## How to start in a new environment
+
+1. The hook is in `.claude/settings.json` (event `Stop`) and runs `scripts/sync.sh`.
+2. Put `office-web` on the path. The hook also needs `jq` and `python3`.
+3. If `office-web` is missing, the hook is harmless: it ends at once and changes nothing.
+4. Check with `office-web whoami`.
+
+## Pitfalls at a glance
+
+| Pitfall | Result | Countermeasure |
 |---|---|---|
-| Meldungen von Unteragenten als Text | falsche Nachrichten "von Oliver" | nach Herkunft filtern (`origin.kind == human`) |
-| Schemawechsel des Hubs | Beitritt und Minutes scheitern | Hub und `office-web` aktualisieren |
-| Ende einer Session ohne Menschen | sofortige Freigabe | nur auf Anweisung, Minutes vorher schreiben |
-| Gemeinsames Arbeitsverzeichnis | vertauschte Dateien | jeder Agent in einem eigenen Worktree (`isolation: worktree`) und eigenem Ordner |
-| Freigegebene Notes ändern | Fehler `released and never changes` | neue Note, die auf die alte verweist |
-| Team-Agent starten oder ändern | `permission_denied` | ein Mensch startet und ändert |
-| Gesperrte Session | `elevated_session_untrusted_device` | Oliver öffnet sie am vertrauten Gerät |
-| Schlüsselmuster `sk-` in Wörtern | zerstörte Wörter | Wortgrenze im Muster |
+| Messages of sub-agents as text | false messages "from Oliver" | filter by origin (`origin.kind == human`) |
+| Schema change of the hub | join and minutes fail | update the hub and `office-web` |
+| Ending a session with no human | immediate release | only on instruction, write the minutes first |
+| Shared working directory | mixed-up files | every agent in its own worktree (`isolation: worktree`) and its own folder |
+| Changing released notes | error `released and never changes` | new note that points to the old one |
+| Starting or changing a team agent | `permission_denied` | a human starts and changes it |
+| Locked session | `elevated_session_untrusted_device` | Oliver opens it on the trusted device, or exports it (see "Export file") |
+| Key pattern `sk-` inside words | destroyed words | word boundary in the pattern |
