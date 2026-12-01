@@ -19,5 +19,11 @@
 <p class="note">Keep this page open. It goes on to the meeting by itself when a member lets you in.</p>
 <noscript><p class="note">This page needs JavaScript.</p></noscript>
 </div>
+<section id="agent" class="client" aria-label="While you wait">
+<h2 class="rail-title">While you wait</h2>
+<p class="note">In the meeting you can type in this browser. To speak, you need the office client on your computer. A coding agent can set it up for you now: give it this prompt. After a member let you in, this page gives you one command to finish.</p>
+<pre id="agent-prompt" class="client-command" tabindex="0">{{.Prompt}}</pre>
+<div class="say-row"><button id="agent-copy" class="db-button" data-size="small" data-wrap="false" type="button">Copy</button></div>
+</section>
 <script>{{.Script}}</script>
 {{end}}</main></body></html>

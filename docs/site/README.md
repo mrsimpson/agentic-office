@@ -41,6 +41,8 @@ The architecture (arc42) is not part of this structure. The site links to it as 
   `hub/tenant/templates/`, with the names from `hub/tenant/templates.go`.
 - The architecture is the output of `arc42 build`, added to `dist/architecture/` by
   `scripts/architecture.mjs`, with a link back to the site.
+- `agent/guest-setup.md` is the guide for an agent that prepares the computer of a guest of one
+  meeting; `llms.txt` links it, and the page of a meeting names `llms.txt` to a guest.
 - `agent/llms.txt` and `agent/agent-setup.md` are the index and the setup guide for agents. The
   build writes them to the root of the site.
 
