@@ -62,7 +62,8 @@ The architecture (arc42) is not part of this structure. The site links to it as 
 
 `src/styles/theme.css` gives the site the colours of the demo videos: a dark ground with a soft
 violet and green light, and one gradient from violet to green. The light theme keeps the gradient
-on white. `media/logo.svg` is the mark, also the icon of the browser tab. The start page
+on white. `media/logo.svg` is the mark. `media/favicon.svg` is the icon of the browser tab, with a PNG
+copy for browsers that show no SVG icon and one for the home screen of a phone. The start page
 (`start-page.mdx`) has classes of its own, which start with `ao-`. Text in JSX is typeset: write a
 command with two hyphens in braces, as the start page does.
 

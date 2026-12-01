@@ -11,7 +11,12 @@ export default defineConfig({
       title: "Agentic Office",
       // The mark and the colours of the demo videos (src/styles/theme.css).
       logo: { src: "./media/logo.svg", alt: "" },
-      favicon: "/media/logo.svg",
+      // A square icon for the tab of a browser. Safari shows no SVG icon, so there is a PNG too.
+      favicon: "/media/favicon.svg",
+      head: [
+        { tag: "link", attrs: { rel: "icon", type: "image/png", sizes: "32x32", href: `${base}/media/favicon.png` } },
+        { tag: "link", attrs: { rel: "apple-touch-icon", href: `${base}/media/apple-touch-icon.png` } },
+      ],
       customCss: ["./src/styles/theme.css"],
       description:
         "A headless office for teams of humans and agents: user guide, command reference, developer documentation and architecture.",
