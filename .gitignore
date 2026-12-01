@@ -11,3 +11,8 @@ docs/site/public/
 # The tool that builds the base style sheet (scripts/ui-css): its dependencies.
 scripts/ui-css/node_modules/
 scripts/ui-css/db/node_modules/
+# The tool that films the demo videos (scripts/demo-video): its dependencies.
+scripts/demo-video/node_modules/
+# The demo videos of the docsite are not in the repository: they are files of the release
+# "demo-videos", and the build of the site fetches them (scripts/demo-video/README.md).
+docs/site/media/*.mp4

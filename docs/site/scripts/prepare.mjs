@@ -10,7 +10,7 @@
 // without a page, fails the build. Links between these files work on GitHub and on the site: this
 // script rewrites them for the site.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import GithubSlugger from "github-slugger";
@@ -263,7 +263,29 @@ for (const [repoPath, source] of sources) {
   const readme = readSource("README.md");
   const intro = readme.split("\n").slice(2).join("\n").split(/\n\s*\n/)[0].replace(/\n/g, " ");
   if (!/office/i.test(intro)) fail("the first paragraph of README.md changed: check the start page");
-  const template = readFileSync(path.join(siteDir, "start-page.mdx"), "utf8");
+  let template = readFileSync(path.join(siteDir, "start-page.mdx"), "utf8");
+
+  // The demo videos are not in the repository. Each still picture in media/ stands for one film:
+  // its video is a file of the release "demo-videos", fetched here unless it is there already
+  // (make demo-video writes it). Without every video, the start page has no film section.
+  const media = path.join(siteDir, "media");
+  const films = existsSync(media) ? readdirSync(media).filter((f) => f.endsWith(".jpg")).map((f) => f.replace(/\.jpg$/, ".mp4")) : [];
+  for (const film of films) {
+    const file = path.join(media, film);
+    if (existsSync(file)) continue;
+    const url = `${repository}/releases/download/demo-videos/${film}`;
+    try {
+      execFileSync("curl", ["-fsSL", "-m", "300", "-o", file, url], { stdio: "pipe" });
+    } catch (e) {
+      rmSync(file, { force: true });
+      console.warn(`docs: could not fetch ${url}: ${String(e.stderr || e.message).trim().split("\n").pop()}`);
+    }
+  }
+  const missing = films.filter((film) => !existsSync(path.join(media, film)));
+  if (missing.length || !films.length) {
+    console.warn(`docs: the start page has no films: ${missing.join(", ") || "no still pictures"} not found (release "demo-videos")`);
+    template = template.replace(/\{\/\* films \*\/\}[\s\S]*?\{\/\* end of films \*\/\}\n/, "");
+  }
   write("index.mdx", template.replaceAll("{{base}}", base).replace("{{intro}}", intro));
 }
 
@@ -279,6 +301,9 @@ for (const [repoPath, source] of sources) {
     const text = readFileSync(path.join(siteDir, "agent", name), "utf8");
     writeFileSync(path.join(publicDir, name), text.replaceAll("{{site}}", `${origin}${base}`));
   }
+  // The demo videos and their still pictures, served as they are (see the start page above).
+  const media = path.join(siteDir, "media");
+  if (existsSync(media)) cpSync(media, path.join(publicDir, "media"), { recursive: true });
 }
 
 // ---------------------------------------------------------------------------------------------

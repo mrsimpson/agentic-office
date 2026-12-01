@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.11](https://github.com/mrsimpson/agentic-office/compare/v0.4.10...v0.4.11) (2026-12-01)
+
+
+### Features
+
+* **cli:** show the session in the terminal on meeting join ([#388](https://github.com/mrsimpson/agentic-office/issues/388)) ([188c3cc](https://github.com/mrsimpson/agentic-office/commit/188c3cc1a10dd277da2dcc16c43192eff89e733a)), closes [#387](https://github.com/mrsimpson/agentic-office/issues/387) [#277](https://github.com/mrsimpson/agentic-office/issues/277)
+* **hub:** expose the hub version at GET /version ([#390](https://github.com/mrsimpson/agentic-office/issues/390)) ([b82e8c8](https://github.com/mrsimpson/agentic-office/commit/b82e8c8f4a4a4a4edab50fc54a114aa30de4e5fe))
+
 ## [0.4.10](https://github.com/mrsimpson/agentic-office/compare/v0.4.9...v0.4.10) (2026-12-01)
 
 

@@ -1,0 +1,14 @@
+{
+  "name": "agentic-office-demo-video",
+  "private": true,
+  "description": "Records the product demo video of the agentic office against a local hub. Development tooling, not a component.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "shoot": "node shoot.js",
+    "render": "node render.js"
+  },
+  "dependencies": {
+    "@xterm/xterm": "5.5.0",
+    "playwright": "1.63.0"
+  }
+}

@@ -24,6 +24,9 @@ as in the example (the default command is `-data-dir /data -addr 0.0.0.0:8740 -s
 platform has to accept the self-signed certificate: the Kubernetes probe `httpGet` with
 `scheme: HTTPS` does.
 
+**Version.** `GET /version` answers with `{"version":"<version>"}`, also without a login. The
+image build sets it from the `VERSION` build argument.
+
 ## Next
 
 [Give the participants the fingerprint](give-the-fingerprint.md), then [create a tenant and register the participants](create-a-tenant.md).
