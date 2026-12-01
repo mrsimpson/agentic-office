@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.10](https://github.com/mrsimpson/agentic-office/compare/v0.4.9...v0.4.10) (2026-12-01)
+
+
+### Features
+
+* guests in a session, typing on the stage, end with the last member ([#369](https://github.com/mrsimpson/agentic-office/issues/369)) ([80c6d43](https://github.com/mrsimpson/agentic-office/commit/80c6d437b257d6e4740e774a120c4f30b9f04fe3))
+* **session:** migrate sessions of an older schema to the schema of the hub ([#371](https://github.com/mrsimpson/agentic-office/issues/371)) ([e4491bd](https://github.com/mrsimpson/agentic-office/commit/e4491bd5e5e57b201d8e8afd83beaf3a73ac5eb1))
+* **stage:** give a guest a prompt for a coding agent, and a guide for guests ([#386](https://github.com/mrsimpson/agentic-office/issues/386)) ([2f6199e](https://github.com/mrsimpson/agentic-office/commit/2f6199e525fa10f7043c653514178cc12d06ad1f))
+
 ## [0.4.9](https://github.com/mrsimpson/agentic-office/compare/v0.4.8...v0.4.9) (2026-11-30)
 
 
