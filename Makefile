@@ -2,7 +2,7 @@
 GO ?= go
 BIN := $(abspath bin)
 VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -X github.com/mrsimpson/agentic-office/client/cli.Version=$(VERSION)
+LDFLAGS := -X github.com/mrsimpson/agentic-office/client/cli.Version=$(VERSION) -X github.com/mrsimpson/agentic-office/hub/health.Version=$(VERSION)
 
 # whisper.cpp for the ears (cgo). The office binary links it statically.
 WHISPER_DIR := $(abspath third_party/whisper.cpp)

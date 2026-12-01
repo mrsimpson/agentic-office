@@ -228,6 +228,7 @@ First start: the hub needs a signing key and the first system admin, who runs th
   tenants, the administration, the error pages) and pages of a tenant without a theme have the
   built-in neutral look.
 - GET /healthz answers 200 and "ok" without a login, for a container probe.
+- GET /version answers 200 and {"version":"..."} without a login.
 
 Files in the data directory (-data-dir):
   tls.crt, tls.key       TLS certificate and key
@@ -428,6 +429,7 @@ func main() {
 	}))
 	// The health check needs no token and reads no state, so a container probe can use it.
 	mux.Handle("GET "+health.Path, health.Handler())
+	mux.Handle("GET "+health.VersionPath, health.VersionHandler())
 	// Git access serves the artifact repository of each tenant at /git/<tenant>. It checks the
 	// token (the password of Basic) and the membership itself, then hands the request to Git.
 	gitHandler, err := gitaccess.New(gitaccess.Options{

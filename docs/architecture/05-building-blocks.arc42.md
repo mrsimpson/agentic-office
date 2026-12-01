@@ -652,7 +652,8 @@ path: hub/stage/web
 
 A plain address for container platforms and load balancers. It needs no token, reads no state and
 has no side effects. It answers through the same secure connection as the rest of the hub, so it
-shows that the hub serves requests, not only that its port is open.
+shows that the hub serves requests, not only that its port is open. A second address, also
+without a token, tells the version of the running hub.
 
 ```arc42
 :::interface

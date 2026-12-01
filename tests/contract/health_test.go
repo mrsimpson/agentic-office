@@ -5,6 +5,7 @@ package contract
 // contract, so the tests spell it out.
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -68,5 +69,24 @@ func TestHealthLeavesOtherAddressesAlone(t *testing.T) {
 		if res.StatusCode != http.StatusNotFound {
 			t.Errorf("GET %s: status %d, want 404", p, res.StatusCode)
 		}
+	}
+}
+
+// The version is public, JSON, and not empty.
+func TestVersionAnswersWithoutLogin(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	res, body := fetch(t, srv.HTTPClient(t), srv.URL+"/version")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET /version: status %d, want 200", res.StatusCode)
+	}
+	if ct := res.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		t.Fatalf("content type %q, want application/json", ct)
+	}
+	var v struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal([]byte(body), &v); err != nil || v.Version == "" {
+		t.Fatalf("body %q: want JSON with a non-empty version (err %v)", body, err)
 	}
 }
