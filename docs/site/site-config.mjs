@@ -112,6 +112,6 @@ export const nav = [
   },
   {
     label: "For developers",
-    items: ["developers/build-and-test", "developers/testing", "developers/contributing"],
+    items: ["developers/build-and-test", "developers/testing", "developers/contributing", "developers/demo-videos"],
   },
 ];

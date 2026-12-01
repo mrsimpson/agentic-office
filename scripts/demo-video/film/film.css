@@ -1,0 +1,121 @@
+:root {
+  --ink: #f4f5fa;
+  --muted: #9aa1bd;
+  --violet: #af87ff;
+  --blue: #87afff;
+  --cyan: #5fd7ff;
+  --green: #5fd7a7;
+  --sans: "Inter Display", "Inter", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #07080d; }
+#film {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, #141829 0%, #0a0c14 55%, #07080d 100%);
+  font-family: var(--sans); color: var(--ink);
+}
+/* Soft lights. Gradients, not blur filters: a filter costs time in every picture. */
+.glow { position: absolute; width: 1700px; height: 1700px; border-radius: 50%; }
+#glow-a { background: radial-gradient(closest-side, rgba(124,92,255,0.30), rgba(124,92,255,0.12) 45%, transparent 100%); }
+#glow-b { background: radial-gradient(closest-side, rgba(31,184,166,0.26), rgba(31,184,166,0.10) 45%, transparent 100%); }
+#grid {
+  position: absolute; inset: 0; opacity: 0.5;
+  background-image: linear-gradient(rgba(255,255,255,0.028) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.028) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(80% 70% at 50% 40%, #000 30%, transparent 100%);
+}
+/* Film grain against colour bands in the dark gradients: one picture, drawn once (film.js). */
+#grain { position: absolute; inset: 0; opacity: 0.05; pointer-events: none; }
+
+/* Windows: a title bar and the picture of a camera. */
+.window {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; border-radius: 14px; overflow: hidden;
+  background: #0e1018; box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 40px 90px rgba(0,0,0,0.6), 0 8px 24px rgba(0,0,0,0.45);
+}
+.window .bar {
+  height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px;
+  background: #1a1d2a; border-bottom: 1px solid rgba(255,255,255,0.07);
+  font: 500 15px var(--sans); color: #a4abc6; white-space: nowrap;
+}
+.window .dot { width: 12px; height: 12px; border-radius: 50%; background: #3a3f55; flex: none; }
+.window .label { margin-left: 10px; overflow: hidden; text-overflow: ellipsis; }
+.window.browser .bar { background: #eceef4; color: #4d5266; border-bottom-color: #d5d8e2; }
+.window.browser .dot { background: #c5c9d6; }
+.window.browser .label { flex: 1; margin: 0 60px 0 18px; padding: 4px 14px; border-radius: 8px; background: #fff; font: 14px var(--sans); }
+.window img { display: block; }
+.window .who { margin-left: auto; padding: 3px 10px; border-radius: 999px; font: 600 12px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; background: rgba(175,135,255,0.16); color: #c9b3ff; }
+
+#headline { position: absolute; left: 64px; top: 44px; width: 1150px; }
+#kicker { font: 700 17px var(--sans); letter-spacing: 0.22em; text-transform: uppercase; background: linear-gradient(90deg, var(--violet), var(--cyan), var(--green)); -webkit-background-clip: text; color: transparent; display: inline-block; }
+#title { margin-top: 8px; font: 700 48px/1.1 var(--sans); letter-spacing: -0.02em; }
+#sub { margin-top: 12px; font: 400 24px/1.3 var(--sans); color: var(--muted); }
+
+#voice {
+  position: absolute; right: 60px; top: 46px; width: 600px; padding: 16px 20px 18px; border-radius: 18px;
+  background: rgba(20,23,36,0.86); box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 20px 50px rgba(0,0,0,0.45);
+}
+#voice-head { display: flex; align-items: center; gap: 12px; font: 600 17px var(--sans); }
+#voice-initials { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--sans); background: #fff; color: #111; box-shadow: 0 0 0 3px #ff4d6d; }
+#voice-bars { display: inline-flex; align-items: center; gap: 3px; height: 26px; margin-left: 4px; }
+#voice-bars i { width: 4px; border-radius: 2px; background: linear-gradient(var(--cyan), var(--violet)); }
+#voice-tag { margin-left: auto; font: 500 13px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+#voice-text { margin-top: 10px; min-height: 62px; font: 500 25px/1.25 var(--sans); }
+#voice-text span { color: rgba(244,245,250,0.22); }
+#voice-text span.said { color: var(--ink); }
+
+#key { position: absolute; left: 0; right: 0; bottom: 96px; display: flex; justify-content: center; align-items: center; gap: 18px; font: 600 26px var(--sans); }
+#key-who { padding: 14px 22px; border-radius: 14px; background: rgba(20,23,36,0.92); box-shadow: 0 0 0 1px rgba(255,255,255,0.12); }
+#key kbd { min-width: 76px; height: 76px; display: grid; place-items: center; border-radius: 16px; font: 700 34px var(--mono); color: #111; background: linear-gradient(#fff, #d9dcea); box-shadow: 0 6px 0 #8a8fa8, 0 18px 40px rgba(0,0,0,0.5); }
+
+#skip { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); padding: 12px 22px; border-radius: 999px; font: 600 22px var(--sans); color: var(--ink); background: rgba(20,23,36,0.94); box-shadow: 0 0 0 1px rgba(255,255,255,0.14), 0 16px 40px rgba(0,0,0,0.5); }
+
+#cursor { position: absolute; left: 0; top: 0; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4)); }
+#ripple { position: absolute; left: -22px; top: -22px; width: 52px; height: 52px; border-radius: 50%; border: 3px solid var(--violet); }
+
+.card { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: radial-gradient(90% 80% at 50% 45%, rgba(10,12,20,0.55), rgba(7,8,13,0.97)); }
+.card > div { position: absolute; left: 0; right: 0; }
+#hook { top: 420px; font: 600 68px/1.25 var(--sans); letter-spacing: -0.02em; }
+#hook div:last-child { color: var(--muted); }
+#brand { top: 380px; }
+#brand-name { font: 700 120px/1 var(--sans); letter-spacing: -0.04em; }
+.mark, #brand-text { background: linear-gradient(90deg, var(--violet), var(--blue), var(--cyan), var(--green)); -webkit-background-clip: text; color: transparent; }
+.mark { font-family: var(--mono); letter-spacing: -0.1em; }
+#tagline { margin-top: 36px; font: 400 38px var(--sans); color: var(--muted); }
+#claim { top: 250px; font: 700 84px/1.15 var(--sans); letter-spacing: -0.03em; }
+#claim div:last-child { background: linear-gradient(90deg, var(--violet), var(--cyan), var(--green)); -webkit-background-clip: text; color: transparent; }
+#cta { top: 560px; }
+#cta-label { font: 600 20px var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+#command { display: inline-block; margin-top: 22px; padding: 22px 34px; border-radius: 16px; font: 500 30px var(--mono); color: var(--ink); background: #10131e; box-shadow: 0 0 0 1px rgba(255,255,255,0.14), 0 24px 60px rgba(0,0,0,0.5); }
+#command::before { content: "$ "; color: var(--violet); }
+#link { margin-top: 30px; font: 500 28px var(--sans); color: var(--ink); }
+#note { top: 990px; font: 400 19px var(--sans); color: #6f7691; }
+
+#progress { position: absolute; left: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, var(--violet), var(--cyan), var(--green)); }
+
+/* The player: the film in a browser, with controls. Not in the rendered video. */
+body.player { height: 100vh; overflow: hidden; display: grid; place-items: center; background: #000; }
+body.player #film { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; }
+#controls { position: fixed; left: 0; right: 0; bottom: 0; display: none; align-items: center; gap: 14px; padding: 14px 20px; font: 500 14px var(--sans); color: #fff; background: linear-gradient(transparent, rgba(0,0,0,0.75)); opacity: 0; transition: opacity 0.2s; }
+body.player #controls { display: flex; }
+body.player:hover #controls, body.player.paused #controls { opacity: 1; }
+#controls button { width: 40px; height: 40px; border: 0; border-radius: 50%; font-size: 16px; color: #111; background: #fff; cursor: pointer; }
+#controls input { flex: 1; accent-color: #af87ff; }
+#chapters { display: flex; gap: 6px; }
+#chapters a { padding: 4px 10px; border-radius: 999px; color: #cfd3e6; background: rgba(255,255,255,0.12); cursor: pointer; }
+#chapters a.on { color: #111; background: #fff; }
+
+/* Who meets whom: the title card that introduces the people of the film. A circle is a human, a
+   square is an agent, as on the stage. */
+#cast { top: 200px; opacity: 0; }
+#cast-kicker { font: 700 18px var(--sans); letter-spacing: 0.22em; text-transform: uppercase; background: linear-gradient(90deg, var(--violet), var(--cyan), var(--green)); -webkit-background-clip: text; color: transparent; display: inline-block; }
+#cast-title { margin-top: 14px; font: 700 64px/1.1 var(--sans); letter-spacing: -0.02em; }
+#cast-line { margin-top: 18px; font: 400 30px var(--sans); color: var(--muted); }
+#cast-people { margin-top: 64px; display: flex; justify-content: center; gap: 28px; }
+.person { width: 380px; padding: 34px 28px 30px; border-radius: 22px; text-align: center; background: rgba(20,23,36,0.86); box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 24px 60px rgba(0,0,0,0.45); }
+.person .face { width: 92px; height: 92px; margin: 0 auto; display: grid; place-items: center; font: 700 32px var(--sans); color: #111; background: #fff; border-radius: 50%; box-shadow: 0 0 0 4px #ff4d6d; }
+.person.agent .face { border-radius: 18px; box-shadow: 0 0 0 4px var(--violet); }
+.person .name { margin-top: 22px; font: 700 32px var(--sans); }
+.person .kind { margin-top: 8px; font: 600 15px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan); }
+.person.agent .kind { color: var(--violet); }
+.person .does { margin-top: 16px; font: 400 23px/1.35 var(--sans); color: var(--muted); }

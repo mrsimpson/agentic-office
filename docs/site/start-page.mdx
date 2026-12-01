@@ -16,6 +16,28 @@ hero:
 
 import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
 
+{/* films */}
+## See it in two minutes
+
+<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(20rem, 1fr))', gap: '1.5rem', marginTop: '1rem' }}>
+  <figure style={{ margin: 0 }}>
+    <video controls preload="none" poster="{{base}}/media/office.jpg" style={{ width: '100%', borderRadius: '0.6rem', display: 'block' }}>
+      <source src="{{base}}/media/office.mp4" type="video/mp4" />
+    </video>
+    <figcaption><strong>A meeting, from the first join to the wiki.</strong> Two people talk, two agents keep the record and answer from what the team knows.</figcaption>
+  </figure>
+  <figure style={{ margin: 0 }}>
+    <video controls preload="none" poster="{{base}}/media/archivist.jpg" style={{ width: '100%', borderRadius: '0.6rem', display: 'block' }}>
+      <source src="{{base}}/media/archivist.mp4" type="video/mp4" />
+    </video>
+    <figcaption><strong>The archivist.</strong> Bring an agent into the meeting that finds what your team decided months ago.</figcaption>
+  </figure>
+</div>
+
+<small>Both films are shot against a real hub. [How they are made]({{base}}/developers/demo-videos/).</small>
+
+{/* end of films */}
+
 <Aside type="tip" title="The short path: make an agent your front office">
 Give your coding agent the skill that we ship. It operates the office command line for you: it
 connects to a hub, sets up your tenant and your agents, and runs meetings. You stay in charge: it

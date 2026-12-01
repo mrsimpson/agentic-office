@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"regexp"
 	"sync"
 
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
@@ -82,7 +83,13 @@ func (r *onceReporter) write(key, text string) {
 	r.lg.Print(text)
 }
 
-func (r *onceReporter) report(text string) { r.write(text, text) }
+// report writes a problem unless it is the one written last. Two texts are the same problem when
+// they differ only in a measured time: Git says how long a failed connection took ("after 0 ms",
+// then "after 1 ms"), and that must not make the problem a new one.
+func (r *onceReporter) report(text string) { r.write(measuredTime.ReplaceAllString(text, ""), text) }
+
+// measuredTime matches a time span in a message, such as "0 ms" or "1.5 s".
+var measuredTime = regexp.MustCompile(`\b\d+(\.\d+)? ?(ns|µs|ms|s)\b`)
 
 func (r *onceReporter) ok() {
 	r.mu.Lock()

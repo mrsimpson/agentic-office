@@ -17,7 +17,7 @@ export CGO_LDFLAGS := -O2 -g -L$(WHISPER_BUILD)/src -L$(WHISPER_BUILD)/ggml/src 
 # Models of the ears: a multilingual Whisper model, the Silero VAD model and the speaker model.
 MODEL_DIR ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/agentic-office/models
 
-.PHONY: all build build-fake build-fakerelease arch test contract e2e e2e-all e2e-vet performance ui-dev ui-preview ui-theme-db ui-css docs docs-serve lint generate check-generated whisper models clean
+.PHONY: all build build-fake build-fakerelease arch test contract e2e e2e-all e2e-vet performance ui-dev ui-preview ui-theme-db ui-css docs docs-serve demo-video demo-video-publish lint generate check-generated whisper models clean
 all: build
 
 build:
@@ -128,6 +128,27 @@ docs: build
 
 docs-serve: docs
 	cd docs/site && npm run preview
+
+# The product demo videos (scripts/demo-video, Node.js, development time only): the shoot plays a
+# screenplay against a real hub on this computer and films it, the render cuts the film. The voices
+# come from WAV files and the stand-in for Whisper, so it needs office-fakewhisper. FILM selects
+# one film, for example make demo-video FILM=archivist. The films land in $(BIN)/demo-video, each as
+# a video file and as a web page. A smaller copy of each video and a still picture of it go to
+# docs/site/media, for the start page of the docsite. The pictures are committed. The videos are
+# not: make demo-video-publish uploads them to the release "demo-videos", from where the build of
+# the docsite fetches them. It needs the GitHub CLI with write access.
+# Needs Node.js, ffmpeg and the browser of Playwright (see scripts/demo-video/README.md).
+FILMS := office archivist
+demo-video: build build-fake
+	cd scripts/demo-video && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund
+	cd scripts/demo-video && for film in $(or $(FILM),$(FILMS)); do \
+		OFFICE_BIN_DIR=$(BIN) node shoot.js $$film && OFFICE_BIN_DIR=$(BIN) node render.js $$film && \
+		OFFICE_BIN_DIR=$(BIN) node render.js $$film --web && \
+		OFFICE_BIN_DIR=$(BIN) node render.js $$film --site || exit 1; \
+	done
+
+demo-video-publish:
+	scripts/demo-video/publish.sh
 
 lint:
 	buf lint
