@@ -1,0 +1,134 @@
+/* The look of the documentation site. It takes the colours and the mark of the demo videos
+   (scripts/demo-video/film/film.css): a dark ground with a soft violet and green light, and one
+   gradient from violet over blue and cyan to green. The light theme keeps the gradient on a
+   white ground. Classes that start with "ao-" belong to the start page (start-page.mdx). */
+
+:root {
+  --ao-violet: #af87ff;
+  --ao-blue: #87afff;
+  --ao-cyan: #5fd7ff;
+  --ao-green: #5fd7a7;
+  --ao-gradient: linear-gradient(90deg, var(--ao-violet), var(--ao-blue) 40%, var(--ao-cyan) 70%, var(--ao-green));
+  --sl-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --sl-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+/* Dark theme: the ground of the films. */
+:root {
+  --sl-color-accent-low: #241a4d;
+  --sl-color-accent: #af87ff;
+  --sl-color-accent-high: #ddd0ff;
+  --sl-color-white: #f4f5fa;
+  --sl-color-gray-1: #e6e8f3;
+  --sl-color-gray-2: #c0c5db;
+  --sl-color-gray-3: #9aa1bd;
+  --sl-color-gray-4: #596080;
+  --sl-color-gray-5: #272b40;
+  --sl-color-gray-6: #141724;
+  --sl-color-black: #0a0c14;
+  --ao-panel: rgba(20, 23, 36, 0.78);
+  --ao-line: rgba(255, 255, 255, 0.1);
+  --ao-ink-on-gradient: #0a0c14;
+}
+
+/* Light theme: the same gradient, darker, on white. */
+:root[data-theme="light"] {
+  --ao-violet: #7446e8;
+  --ao-blue: #3f6fe0;
+  --ao-cyan: #0b8fc4;
+  --ao-green: #0f9d74;
+  --sl-color-accent-low: #e9e0ff;
+  --sl-color-accent: #6a3fe0;
+  --sl-color-accent-high: #35207f;
+  --sl-color-white: #12141f;
+  --sl-color-gray-1: #1d2030;
+  --sl-color-gray-2: #343850;
+  --sl-color-gray-3: #555b78;
+  --sl-color-gray-4: #8189a8;
+  --sl-color-gray-5: #c3c8dc;
+  --sl-color-gray-6: #eef0f8;
+  --sl-color-gray-7: #f7f8fc;
+  --sl-color-black: #ffffff;
+  --ao-panel: rgba(255, 255, 255, 0.85);
+  --ao-line: rgba(18, 20, 31, 0.12);
+  --ao-ink-on-gradient: #ffffff;
+}
+
+/* The ground: two soft lights behind every page. */
+body {
+  background:
+    radial-gradient(60rem 40rem at 12% -10%, color-mix(in srgb, var(--ao-violet) 16%, transparent), transparent 70%),
+    radial-gradient(55rem 40rem at 100% 35%, color-mix(in srgb, var(--ao-green) 10%, transparent), transparent 70%),
+    var(--sl-color-black);
+  background-attachment: fixed;
+}
+header.header {
+  background: color-mix(in srgb, var(--sl-color-black) 78%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ao-line);
+}
+.sidebar-pane, .right-sidebar { background: transparent; }
+
+/* The name of the site, next to the mark, in the gradient. */
+.site-title { gap: 0.6rem; font-weight: 700; letter-spacing: -0.02em; }
+.site-title span { background: var(--ao-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.site-title img { height: 1.5rem; width: auto; }
+
+/* Headings and links of the pages. */
+.sl-markdown-content :is(h1, h2, h3, h4) { letter-spacing: -0.02em; }
+h1#_top { letter-spacing: -0.03em; }
+.sl-markdown-content a:not(:where(.not-content *)) { text-decoration-color: color-mix(in srgb, var(--sl-color-accent) 45%, transparent); text-underline-offset: 0.2em; }
+.sl-markdown-content a:not(:where(.not-content *)):hover { text-decoration-color: var(--sl-color-accent); }
+nav.sidebar a[aria-current="page"] { background: var(--ao-gradient); color: var(--ao-ink-on-gradient); font-weight: 600; }
+.sl-markdown-content table { border-radius: 0.6rem; overflow: hidden; }
+.sl-markdown-content :is(th) { background: var(--sl-color-gray-6); }
+
+/* The start page: the hero. */
+.hero { padding-block: clamp(2rem, 6vw, 4.5rem) 1rem; }
+.hero h1 { font-weight: 800; letter-spacing: -0.04em; background: var(--ao-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .tagline { color: var(--sl-color-gray-2); }
+.hero img { width: min(60%, 15rem); height: auto; filter: drop-shadow(0 1.5rem 3rem color-mix(in srgb, var(--ao-violet) 45%, transparent)); }
+.sl-link-button.primary { background: var(--ao-gradient); border-color: transparent; color: var(--ao-ink-on-gradient); font-weight: 600; }
+.sl-link-button.primary:hover { filter: brightness(1.08); color: var(--ao-ink-on-gradient); }
+
+/* The start page: its sections. */
+.ao-kicker { display: inline-block; margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; background: var(--ao-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ao-section { margin-top: 4.5rem !important; }
+.ao-section > h2 { margin-top: 0.4rem !important; font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 750; }
+.ao-section > .ao-lead { margin-top: 0.6rem !important; max-width: 46rem; color: var(--sl-color-gray-2); font-size: 1.1rem; }
+
+.ao-films { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1.5rem; margin-top: 1.75rem !important; }
+.ao-films figure { margin: 0 !important; }
+.ao-films video { display: block; width: 100%; border-radius: 0.9rem; background: #07080d; box-shadow: 0 0 0 1px var(--ao-line), 0 1.5rem 3.5rem rgba(0, 0, 0, 0.45); }
+.ao-films figcaption { margin-top: 0.9rem; color: var(--sl-color-gray-2); }
+.ao-films figcaption strong { display: block; color: var(--sl-color-white); font-size: 1.1rem; }
+
+.ao-pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem; margin-top: 1.75rem !important; }
+.ao-pillars > div { margin: 0 !important; padding: 1.5rem; border-radius: 1rem; background: var(--ao-panel); box-shadow: 0 0 0 1px var(--ao-line); }
+.ao-pillars svg { color: var(--ao-cyan); }
+.ao-pillars h3 { margin-top: 0.9rem !important; font-size: 1.25rem; }
+.ao-pillars p { margin-top: 0.4rem !important; color: var(--sl-color-gray-2); }
+
+/* One line to start: the command, as in a terminal of the films. */
+.ao-start { margin-top: 1.75rem !important; padding: 1.5rem; border-radius: 1rem; background: #0e1018; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1.5rem 3.5rem rgba(0, 0, 0, 0.35); }
+.ao-start code { display: block; padding: 0; background: none; border: 0; color: #f4f5fa; font-size: clamp(0.85rem, 2vw, 1.15rem); overflow-x: auto; white-space: nowrap; }
+.ao-start code::before { content: "$ "; color: #af87ff; }
+.ao-start p { margin-top: 0.9rem !important; color: #9aa1bd; font-size: 0.95rem; }
+.ao-start p a { color: #ddd0ff; }
+
+/* Find your way: three panels, one for each reason to come here, with their pages as rows. */
+.ao-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.25rem; margin-top: 1.75rem !important; align-items: start; }
+.ao-way { position: relative; margin: 0 !important; padding: 1.5rem 1.5rem 0.75rem; border-radius: 1rem; background: var(--ao-panel); box-shadow: 0 0 0 1px var(--ao-line); overflow: hidden; }
+.ao-way::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--ao-gradient); }
+.ao-way h3 { margin: 0 !important; font-size: 1.35rem; }
+.ao-way > p { margin-top: 0.3rem !important; color: var(--sl-color-gray-3); font-size: 0.95rem; }
+.ao-way ul { list-style: none; margin: 1rem 0 0 !important; padding: 0; }
+.ao-way li { margin: 0 !important; border-top: 1px solid var(--ao-line); }
+.ao-way a { display: grid; grid-template-columns: 1fr auto; gap: 0 0.75rem; padding: 0.85rem 0; color: var(--sl-color-white); text-decoration: none; }
+.ao-way a strong { font-weight: 600; }
+.ao-way a span { grid-column: 1; color: var(--sl-color-gray-3); font-size: 0.9rem; }
+.ao-way a::after { content: "→"; grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--sl-color-gray-4); transition: transform 0.15s, color 0.15s; }
+.ao-way a:hover strong { background: var(--ao-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ao-way a:hover::after { transform: translateX(0.25rem); color: var(--ao-cyan); }
+
+.ao-footnote { margin-top: 1rem !important; color: var(--sl-color-gray-3); font-size: 0.9rem; }
