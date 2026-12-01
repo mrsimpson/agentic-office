@@ -59,7 +59,8 @@ html, body { margin: 0; background: #07080d; }
 #voice-initials { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--sans); background: #fff; color: #111; box-shadow: 0 0 0 3px #ff4d6d; }
 #voice-bars { display: inline-flex; align-items: center; gap: 3px; height: 26px; margin-left: 4px; }
 #voice-bars i { width: 4px; border-radius: 2px; background: linear-gradient(var(--cyan), var(--violet)); }
-#voice-tag { margin-left: auto; font: 500 13px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+#voice-name { white-space: nowrap; }
+#voice-tag { white-space: nowrap; margin-left: auto; font: 500 13px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 #voice-text { margin-top: 10px; min-height: 62px; font: 500 25px/1.25 var(--sans); }
 #voice-text span { color: rgba(244,245,250,0.22); }
 #voice-text span.said { color: var(--ink); }
@@ -67,6 +68,17 @@ html, body { margin: 0; background: #07080d; }
 #key { position: absolute; left: 0; right: 0; bottom: 96px; display: flex; justify-content: center; align-items: center; gap: 18px; font: 600 26px var(--sans); }
 #key-who { padding: 14px 22px; border-radius: 14px; background: rgba(20,23,36,0.92); box-shadow: 0 0 0 1px rgba(255,255,255,0.12); }
 #key kbd { min-width: 76px; height: 76px; display: grid; place-items: center; border-radius: 16px; font: 700 34px var(--mono); color: #111; background: linear-gradient(#fff, #d9dcea); box-shadow: 0 6px 0 #8a8fa8, 0 18px 40px rgba(0,0,0,0.5); }
+
+/* The video call of the humans: a small window that the film draws. It is no footage. */
+#call { position: absolute; left: 1578px; top: 300px; width: 296px; border-radius: 14px; overflow: hidden; background: #0e1018; box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 30px 70px rgba(0,0,0,0.55); }
+#call .bar { height: 36px; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #1a1d2a; font: 500 14px var(--sans); color: #a4abc6; }
+#call .dot { width: 10px; height: 10px; border-radius: 50%; background: #3a3f55; }
+#call .label { margin-left: 8px; }
+#call-tiles { display: grid; gap: 10px; padding: 12px; }
+.call-tile { height: 150px; border-radius: 10px; display: grid; place-items: center; align-content: center; gap: 10px; background: linear-gradient(160deg, #20253a, #151827); font: 500 15px var(--sans); color: #c5c9de; }
+.call-tile .face { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font: 700 22px var(--sans); color: #111; background: #fff; }
+.call-tile.speaking { box-shadow: 0 0 0 3px #5fd7a7; }
+#call-note { padding: 2px 14px 14px; font: 500 14px/1.4 var(--sans); color: #9aa1bd; text-align: center; }
 
 #skip { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); padding: 12px 22px; border-radius: 999px; font: 600 22px var(--sans); color: var(--ink); background: rgba(20,23,36,0.94); box-shadow: 0 0 0 1px rgba(255,255,255,0.14), 0 16px 40px rgba(0,0,0,0.5); }
 

@@ -1,6 +1,6 @@
 # How the demo videos are made
 
-The films on the start page are not screen recordings that someone made by hand. A tool in
+The films of the page [Videos](https://mrsimpson.github.io/agentic-office/videos/) are not screen recordings that someone made by hand. A tool in
 the repository shoots them: it starts a real hub, plays a screenplay against it and cuts a film
 from what it saw. So a film can be made again after every change of the office, and it shows the
 programs as they are.
@@ -23,6 +23,7 @@ Some things follow a script:
 | Memo and Archie in the first film | Two agents work in the meeting | CLI commands that the screenplay types. No model takes part |
 | Archie in the second film | An agent finds an earlier decision | A real agent: Claude Code with the role of the archivist template. It decides itself what it looks up and what it says |
 | The history of the team | Earlier meetings and wiki pages exist | The shoot creates them with commands before the take |
+| The video call | A small window shows the humans in their call | Drawn by the film. No call takes place: the office does not carry sound or picture |
 | The mouse and the typing | A pointer moves and commands are typed | The clicks and the commands are real. The pointer is drawn later, and the typing is played |
 
 The cut changes three things and says so. It leaves out a long wait for the agent and shows how

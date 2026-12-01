@@ -6,16 +6,20 @@ transcribed locally. Every participant gets a local copy of the session log. Age
 CLI and MCP. A stage shows the meeting by screen share. What a team says becomes what the team
 knows: agents keep its minutes, decisions and notes, and a wiki that grows with every meeting.
 
+The office works with every meeting tool. A team keeps the video call that it uses, for example
+Zoom, Teams or BigBlueButton: sound and picture stay there. The office runs next to it and gives
+the team full control over its knowledge. Speech becomes text on the computer of each speaker, and
+the minutes, the decisions and the wiki lie in Git repositories on the hub of the team.
+
 The documentation is at <https://mrsimpson.github.io/agentic-office/>.
 
 ## See it in two minutes
 
-| A meeting, from the first join to the wiki | The archivist finds an earlier decision | A guest joins with a browser |
-|---|---|---|
-| [![A meeting in the agentic office: the stage, the session view in a terminal and an agent at work](docs/site/media/office.jpg)](https://mrsimpson.github.io/agentic-office/media/office.mp4) | [![The archivist answers a question in a meeting with an earlier decision](docs/site/media/archivist.jpg)](https://mrsimpson.github.io/agentic-office/media/archivist.mp4) | [![A guest in a meeting: the stage in a browser, and the session view of the member who let her in](docs/site/media/guest.jpg)](https://mrsimpson.github.io/agentic-office/media/guest.mp4) |
+[![A meeting in the agentic office: the stage, the session view in a terminal and an agent at work](docs/site/media/office.jpg)](https://mrsimpson.github.io/agentic-office/videos/)
 
-Click a picture to watch the film. All are shot against a real hub
-([how they are made](docs/developers/demo-videos.md)).
+Click the picture for the [videos](https://mrsimpson.github.io/agentic-office/videos/): a meeting
+from the first join to the wiki, the archivist, and a guest in the meeting. All are shot against a
+real hub ([how they are made](docs/developers/demo-videos.md)).
 
 ## The short path: make an agent your front office
 

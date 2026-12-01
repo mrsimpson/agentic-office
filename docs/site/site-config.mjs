@@ -28,7 +28,13 @@ const operate = "how-to/operate";
 const participate = "how-to/participate";
 const agents = "how-to/agents";
 export const nav = [
-  { label: "Start here", items: [{ slug: "how-to/let-an-agent-run-the-office", label: "Let an agent run the office" }] },
+  {
+    label: "Start here",
+    items: [
+      { slug: "videos", label: "Videos" },
+      { slug: "how-to/let-an-agent-run-the-office", label: "Let an agent run the office" },
+    ],
+  },
   { label: "Tutorial", items: ["tutorials/first-meeting-on-one-computer"] },
   {
     label: "How-to guides",

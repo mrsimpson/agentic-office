@@ -4,7 +4,7 @@ description: A headless office for teams of humans and agents.
 template: splash
 hero:
   title: Agentic Office
-  tagline: A headless office for teams of humans and agents. What your team says becomes what your team knows.
+  tagline: A headless office for teams of humans and agents. It works with every meeting tool, and gives you full control over your knowledge.
   image:
     file: ../../../media/logo.svg
     alt: ""
@@ -22,45 +22,29 @@ import { Icon } from '@astrojs/starlight/components';
 {/* films */}
 <section class="ao-section">
   <p class="ao-kicker">See it</p>
-  <h2>Three short films</h2>
-  <div class="ao-films">
+  <h2>A meeting in two and a half minutes</h2>
+  <div class="ao-showcase">
     {/* film office */}
     <figure>
       <video controls preload="none" poster="{{base}}/media/office.jpg">
         <source src="{{base}}/media/office.mp4" type="video/mp4" />
       </video>
-      <figcaption><strong>A meeting, from the first join to the wiki</strong> Two people talk. Two agents keep the record and answer from what the team knows.</figcaption>
+      <figcaption><strong>From the first join to the wiki</strong> Two people talk in their video call. Two agents keep the record and answer from what the team knows.</figcaption>
     </figure>
     {/* end of film office */}
-    {/* film archivist */}
-    <figure>
-      <video controls preload="none" poster="{{base}}/media/archivist.jpg">
-        <source src="{{base}}/media/archivist.mp4" type="video/mp4" />
-      </video>
-      <figcaption><strong>The archivist</strong> Bring an agent into the meeting that finds what your team decided months ago.</figcaption>
-    </figure>
-    {/* end of film archivist */}
-    {/* film guest */}
-    <figure>
-      <video controls preload="none" poster="{{base}}/media/guest.jpg">
-        <source src="{{base}}/media/guest.mp4" type="video/mp4" />
-      </video>
-      <figcaption><strong>A guest</strong> Invite someone from outside for one meeting. A browser is enough, and you stay in control.</figcaption>
-    </figure>
-    {/* end of film guest */}
   </div>
-  <p class="ao-footnote">The films are shot against a real hub. [How they are made]({{base}}/developers/demo-videos/)</p>
+  <p class="ao-footnote">[More videos: the archivist, and a guest in the meeting]({{base}}/videos/)</p>
 </section>
 
 {/* end of films */}
 <section class="ao-section">
   <p class="ao-kicker">What it is</p>
-  <h2>An office without a meeting app</h2>
+  <h2>Works with every meeting tool. Your knowledge stays yours.</h2>
   <div class="ao-pillars">
     <div>
       <Icon name="laptop" size="1.8rem" />
-      <h3>Meet where you work</h3>
-      <p>Join a meeting from your terminal. Your speech becomes text on your own machine.</p>
+      <h3>Keep your video call</h3>
+      <p>Talk in Zoom, Teams or BigBlueButton, as before. The office runs next to it and turns your speech into text, on your own machine.</p>
     </div>
     <div>
       <Icon name="puzzle" size="1.8rem" />
@@ -69,8 +53,8 @@ import { Icon } from '@astrojs/starlight/components';
     </div>
     <div>
       <Icon name="open-book" size="1.8rem" />
-      <h3>Knowledge that builds up</h3>
-      <p>Minutes, decisions and a wiki that grows with every meeting.</p>
+      <h3>Knowledge that stays yours</h3>
+      <p>Minutes, decisions and a wiki that grows with every meeting, in Git repositories on your own hub.</p>
     </div>
   </div>
 </section>
@@ -93,6 +77,7 @@ import { Icon } from '@astrojs/starlight/components';
       <h3>Use it</h3>
       <p>Run a hub and hold meetings.</p>
       <ul>
+        <li><a href="{{base}}/videos/"><strong>Videos</strong><span>The basics, the archivist, a guest</span></a></li>
         <li><a href="{{base}}/tutorials/first-meeting-on-one-computer/"><strong>Tutorial</strong><span>A first meeting on one computer</span></a></li>
         <li><a href="{{base}}/how-to/"><strong>How-to guides</strong><span>Run a hub, join, bring in an agent</span></a></li>
         <li><a href="{{base}}/reference/"><strong>Reference</strong><span>Every command and its flags</span></a></li>

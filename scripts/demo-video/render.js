@@ -26,7 +26,7 @@ const FPS = sp.film.fps || 30;
 // of a headline, render again; a new shoot is not needed.
 function texts() {
   const scenes = {};
-  for (const b of sp.take) if (b.scene) scenes[b.scene] = { kicker: b.kicker, title: b.title, sub: b.sub };
+  for (const b of sp.take) if (b.scene) scenes[b.scene] = { kicker: b.kicker, title: b.title, sub: b.sub, call: b.call };
   const keys = sp.take.filter(b => b.label).map(b => ({ label: b.label, why: b.why }));
   return { film: sp.film, cast: sp.cast, scenes, keys };
 }
