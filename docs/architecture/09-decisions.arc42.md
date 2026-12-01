@@ -1900,7 +1900,9 @@ when its last human member leaves (`dec-end-with-last-member`), so a guest never
 guest hears and reads everything in the session, so members and their agents decide what it
 contains (`risk-guest-in-session`). The link is the credential until a guest opens it, and a member
 admits the guest by name (`risk-guest-link`). The participant client gets a guest mode with the
-implementation. **Rejected:** a guest role in a tenant (every part that checks a membership would
+implementation. This decision narrows `dec-off-the-record` for a guest (no grace period) and
+`dec-session-trim-delete` and `dec-web-portal` (only human members trim, delete and release).
+**Rejected:** a guest role in a tenant (every part that checks a membership would
 need a second kind of member, and a role in the tenant reaches the released artifacts and the
 wiki); a registered user with a key (a browser has none, and every guest would leave a record that
 is never removed, `concept-multi-tenancy`); an invitation that the meeting session signs and checks
@@ -1913,7 +1915,7 @@ id: dec-guest-access
 title: A guest takes part in one session without a membership
 status: proposed
 date: 2026-11-30
-addresses: qg-confidentiality, qg-usability, risk-guest-in-session, risk-guest-link
+addresses: qg-confidentiality, qg-usability, risk-guest-in-session, risk-guest-link, dec-off-the-record, dec-session-trim-delete, dec-web-portal
 :::
 ```
 
@@ -1932,7 +1934,8 @@ remark (`concept-participant-model`). A page opened by a read-only link shows no
 hub checks the rights as for any caller. A member who shares the stage on a screen shows the page
 with their identity; the people who watch the screen cannot type into it, and the address on the
 screen is useless after the first opening. A member who does not want this asks for the read-only
-link. **Rejected:** a message box on the read-only link (no author, and everyone who sees the link
+link. This decision changes the stage link that `dec-web-portal` and `dec-auth-keypair` describe:
+the link of a member carries the identity unless it is made read-only. **Rejected:** a message box on the read-only link (no author, and everyone who sees the link
 could write); the link with an identity only on request (the way that cannot act should not be the
 default for a member); a separate chat page (a second view of one session).
 
@@ -1942,7 +1945,7 @@ id: dec-stage-input
 title: The stage lets a participant with an identity type text
 status: proposed
 date: 2026-11-30
-addresses: qg-usability
+addresses: qg-usability, dec-web-portal, dec-auth-keypair
 :::
 ```
 
@@ -1958,7 +1961,8 @@ same step, so the grace period of the release starts (`concept-session-release`)
 connection drops without a leave counts as in the session. Guests and agents never count; the
 session ends whatever they do. **Consequences:** A guest cannot stay in a meeting that no member
 attends (`dec-guest-access`). A session is never opened again, so a last member who leaves by
-mistake ends the session; a later meeting is a new session. **Rejected:** a delay before the end
+mistake ends the session; a later meeting is a new session. This decision adds a second way to end a session next to
+`dec-session-end-milestone`. **Rejected:** a delay before the end
 (a second rule that depends on time; add it if members lose meetings by a short leave); the end when
 nobody is left at all (an agent would keep a session open for ever); the end by a rule for sessions
 with a guest only (two kinds of sessions that end differently).
@@ -1969,6 +1973,6 @@ id: dec-end-with-last-member
 title: A session ends when its last human member leaves
 status: proposed
 date: 2026-11-30
-addresses: qg-confidentiality, qg-usability
+addresses: qg-confidentiality, qg-usability, dec-session-end-milestone
 :::
 ```
