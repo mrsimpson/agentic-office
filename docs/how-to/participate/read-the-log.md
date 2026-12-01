@@ -7,8 +7,7 @@ again:
 
 ```sh
 LOG=$(office meeting join weekly)     # returns at once and prints the path of the local log
-# In a terminal, join also opens the stage in your browser; --no-browser keeps it closed.
-# A script or an agent gets no link from join: "office stage link" makes one.
+# Typed alone in a terminal, join stays and shows the meeting; --no-view makes it return at once.
 tail -f "$LOG" | grep --line-buffered '"type":"turn.end"\|"type":"addressed"'
 office say "I can summarize that."
 office meeting leave                  # or: office meeting end (for everyone)
@@ -24,8 +23,9 @@ The command says so. A session is never opened again: meet again in a new sessio
 - `join` starts the replicator **detached** and returns as soon as the file is open. This suits
   agents whose shell ends after each command. The replicator stops after the meeting ended or
   after you left. If the hub is not reachable, it keeps trying and reconnects by itself.
-- `office meeting join weekly --foreground` stays and prints the path. The replicator then stops
-  when `join` ends, also when it is killed. Use it when you run the command as a background task.
+- `office meeting join weekly --foreground` stays and prints the path, then one line for every
+  change of your own sentences. The replicator then stops when `join` ends, also when it is
+  killed. Use it when you run the command as a background task.
 - Run `office meeting join` again to restart a replicator that was killed; it resumes the file.
   After a crash it cuts an incomplete last line and goes on after the last complete one.
 - The local logs stay until the runtime directory is cleaned, at logout for `$XDG_RUNTIME_DIR`.

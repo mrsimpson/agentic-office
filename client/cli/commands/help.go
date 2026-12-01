@@ -298,7 +298,7 @@ that the effective strategy does not use.`,
 
 	// Meeting.
 	{Name: "meeting join", Group: groupMeeting, Summary: "join a meeting, start the local log and print its path",
-		Usage: "meeting join <session | link for a guest> [--name N] [--foreground] [--no-browser] [--mic | --wav FILE] [ears flags]",
+		Usage: "meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic | --wav FILE] [ears flags]",
 		Details: `Joins the session (it exists as soon as someone joins), starts the log replicator and prints
 the path of your local log: <runtime dir>/<session>/<participant>.jsonl, one compact JSON line
 per event, append-only. A participant joins once; joining again, also from a second device,
@@ -313,7 +313,7 @@ and participant. The runtime directory also holds the join state, the PID of the
 and its output. It is cleaned at logout for $XDG_RUNTIME_DIR.
 
 With --mic or --wav FILE the client joins as captured: the ears transcribe your own speech
-locally with Whisper and the gateway view shows each sentence. Only text leaves your computer.
+locally with Whisper and the view shows each sentence. Only text leaves your computer.
 Use a headset, or make a voice print first ("office voice enrol"): then the ears drop the voices
 of other people, and you can use loudspeakers. A missing speech model is downloaded once; before join, the ears check the
 models, the WAV file or the recorder, and if something is missing you do not join. "office help
@@ -325,12 +325,26 @@ is printed for it; a problem (hub away, commits of your own in main, no access) 
 meeting and is written once to the output of the replicator. In any other directory join does
 nothing extra.
 
-When a person is at the terminal (stderr is one), join also opens the stage of the session in
-your default browser. The stage opens with your identity: its page has a message box, and what
-you type there is a typed remark of yours in the meeting. The link works once, so join does not
-print it; it prints it only if the browser does not open. If the link cannot be created, join
-still succeeds and says so on stderr. Agents, scripts and pipes never open a browser and get no
-link: use "office stage link". Use --no-browser to keep the browser closed.
+For a human at a terminal, join shows the session view and stays in the foreground, with or without a
+microphone: who is in the session and what each one does, what needs attention (raised hands,
+replies of agents that nobody heard, guests who wait), the transcript, and the names of the
+artifacts with their log. On a small terminal it shows only the transcript; tab swaps it for the
+rest. The view does not show the content of an artifact: "office stage link" makes a link to the
+stage. Keys:
+
+- m mutes you, m again unmutes. o marks your last sentence off the record.
+- j copies the join command of this session to the clipboard. g copies an invitation link for one
+  guest. a admits a guest who waits, or sends them away.
+- p opens the portal in your browser.
+- l leaves the session. q quits the view: you stay in the session, and joining again brings the
+  view back. Both ask first.
+- The arrow keys, page up, page down, home and end scroll the transcript. ? shows the keys.
+
+Without a terminal (a script, a pipe), for an agent, with --json and with --no-view there is no
+session view: join returns at once. With --foreground, --mic or --wav it stays and prints one line per change of your
+own sentences: "#<event> <status> <text>", the status being final, sent or off_the_record, and a
+line when you are muted or unmuted, when you leave and when the session ends. There the keys are
+bytes on stdin: m mutes or unmutes, o marks your last sent sentence off the record, q quits.
 
 A session ends when its last human member leaves ("office help meeting leave").
 
@@ -344,8 +358,8 @@ As a guest, you have no key and no account. Give join the link instead of a sess
   in your browser (or prints "stage: <url>" on stderr without a terminal).
 
 As a guest you keep no local log and no replicator runs: stdout stays empty. With --mic or --wav
-the ears transcribe your speech and the view shows your sentences; p pauses, o marks your last
-sentence off the record, q leaves. Without them join stays until you press Ctrl+C; type on the
+the ears transcribe your speech and join prints your sentences, one line per change; m mutes, o
+marks your last sentence off the record, q leaves. A guest gets no session view. Without them join stays until you press Ctrl+C; type on the
 stage. You are in the meeting only while join runs: when it ends, you leave. If the hub has a
 self-signed certificate, pass its file with --ca-cert. --json prints {"sessionId",
 "participantId", "displayName", "guest", "event", "duplicate"} and, with an invitation link,
@@ -357,15 +371,6 @@ self-signed certificate, pass its file with --ca-cert. --json prints {"sessionId
 		Usage:    "meeting log",
 		Details:  "Prints the path of the local log of the session that you joined on this machine. Without --json it prints the path only; --json adds the session, the participant and whether a replicator runs.",
 		Examples: []string{`tail -f "$(office meeting log)" | grep --line-buffered '"type":"turn.end"'`}},
-	{Name: "meeting view", Group: groupMeeting, Summary: "gateway view of your own utterances",
-		Usage: "meeting view",
-		Details: `Shows your own utterances with their status (final, sent, off_the_record) and whether you are
-paused, as a filtered view of the local log. It prints one line per change and ends with the
-session. Keys: p pauses or resumes, o marks the last sent sentence off the record, q quits.
-With --json it prints one object per change, for example
-{"utterance":{"eventId":12,"commandId":"...","text":"...","status":"sent"}}, {"paused":true}
-and {"ended":true}.`,
-		Examples: []string{"office meeting view"}},
 	{Name: "meeting events", Group: groupMeeting, Summary: "read events after a cursor from the hub",
 		Usage: "meeting events [--after N] [--limit N]",
 		Details: `Reads the events after the event ID N (default 0) from the hub, in the line format of the local
@@ -609,8 +614,7 @@ By default the link carries your identity: https://<hub>/stage/<session>?code=..
 once and for a few minutes. The browser that opens it first gets the stage with a message box:
 what is typed there is a typed remark of yours in the meeting. The address is useless afterwards,
 also when it shows on a shared screen. The opened stage stays usable for 24 hours (hub flag
--stage-link-ttl). Open the link yourself; do not hand it on. "office meeting join" opens the same
-stage in your browser by itself.
+-stage-link-ttl). Open the link yourself; do not hand it on.
 
 --read-only prints https://<hub>/stage/<session>?token=... instead: a link without an identity,
 for a screen or for people without a client. Its page has no message box and cannot send

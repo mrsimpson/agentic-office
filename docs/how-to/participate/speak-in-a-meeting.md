@@ -9,14 +9,15 @@ office meeting join weekly --mic
 ```
 
 - Joining with the microphone means that you agree that your speech is transcribed and stored.
-- The terminal shows each of your sentences: `final` when Whisper has the text, `sent` when it is
-  in the meeting log. Only text leaves your computer, never audio.
-- `p` pauses and resumes the microphone. `o` marks your last sentence as off the record: the
-  others then see a placeholder instead of the text. `q` leaves.
+- The terminal shows the meeting (see [Follow the meeting in your terminal](follow-in-the-terminal.md)).
+  Your own sentence appears in grey while Whisper works on it, and in full when it is in the
+  meeting log. Only text leaves your computer, never audio.
+- `m` mutes and unmutes the microphone. `o` marks your last sentence as off the record: the
+  others then see a placeholder instead of the text. `l` leaves the meeting.
 - On macOS, the system asks once whether your terminal may use the microphone.
 - A sentence ends after a short silence (500 ms). When you stay silent for longer after your last
   sentence (1.8 seconds), the ears end your turn: agents that wait for the end of a turn wake up
-  then. While you are paused, nothing is transcribed and no turn ends.
+  then. While you are muted, nothing is transcribed and no turn ends.
 - When the network drops, the ears keep transcribing and send the sentences in order when the
   network is back. Sentences that are still waiting when you quit are lost; the client says how
   many.
@@ -29,5 +30,5 @@ office meeting join weekly --mic
 
 `office help ears` lists every flag and variable of the ears.
 
-Without a microphone, join with `office meeting join weekly` and write instead of speaking:
-`office say "I agree"`. `office meeting view` shows your own sentences with their status.
+Without a microphone, join with `office meeting join weekly` and write instead of speaking, in a
+second terminal: `office say "I agree"`.

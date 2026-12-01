@@ -270,7 +270,7 @@ func (r *replicator) follow(ctx context.Context) (got bool, reason control.Reaso
 		case ev.GetType() == events.SessionEnded:
 			return got, control.Ended, nil
 		case r.ParticipantID != "" && ev.GetType() == events.ParticipantLeft &&
-			ev.GetParticipantLeft().GetParticipantId() == r.ParticipantID:
+			ev.GetParticipantLeft().GetParticipantId() == r.ParticipantID && ev.GetId() > r.JoinEventID:
 			if r.endedWithLeave(ctx) {
 				return got, control.Ended, nil
 			}

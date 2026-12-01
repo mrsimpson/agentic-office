@@ -7,8 +7,9 @@
 //
 // "office meeting join" starts the replicator detached and returns the log path at once; with
 // --foreground the replicator is a child that stops when join ends (see replicator_proc.go).
-// "office meeting view" is the gateway view (dec-gateway-cli). The ears (client/ears) plug in
+// At a terminal, join shows the session view (tui.go, dec-gateway-cli); elsewhere it prints the
+// lines of the gateway view (gateway_view.go). The ears (client/ears) plug in
 // through CheckEars and StartEars, which the wiring in client/ sets; "join --mic" or "--wav" runs them with
-// the gateway view. Without them, --mic and --wav fail with the code unimplemented. "office mcp"
+// the view. Without them, --mic and --wav fail with the code unimplemented. "office mcp"
 // runs the MCP server (client/mcp) on stdin and stdout. "office help" and docs/how-to/ have the user documentation.
 package cli

@@ -7,6 +7,10 @@ remove them at any time.
 You need to be a human member who is in the running session. An agent cannot invite, admit or
 remove a guest.
 
+If the meeting is open in your terminal, press `g` to invite and `a` to admit
+(see [Follow the meeting in your terminal](follow-in-the-terminal.md)). The commands below do the
+same from a shell.
+
 ## Invite
 
 ```sh

@@ -41,8 +41,9 @@ through its interfaces:
   session ends when its last human member leaves, and `stage_input_test.go` the stage with an
   identity: the code that works once, the cookie, the message box, and the placeholder that a guest
   sees for an artifact of the tenant. A helper opens the stage as a browser does, with a cookie
-  jar. `TestCLIJoinOpensTheStage` runs the build `office-fakerelease`, which can take a pipe for a
-  terminal, with its own opener first in `PATH`. `tests/e2e/guest_test.go` follows one meeting with
+  jar. `TestCLISessionView` (`sessionview_test.go`) runs the session view of `office meeting join` with
+  the build `office-fakerelease`, which can take a pipe for a terminal: the test reads what the
+  view draws, presses keys, and puts its own browser opener and clipboard program first in `PATH`. `tests/e2e/guest_test.go` follows one meeting with
   a guest from the invitation to the end, with the real CLI, replicators and stage.
   `guest_page_test.go` opens the invitation link as a browser does: the form for the name, the
   waiting room, the way to the stage and the one command with a client code.

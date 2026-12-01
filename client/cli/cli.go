@@ -80,7 +80,6 @@ func init() {
 		"voice delete":              cmdVoiceDelete,
 		"meeting log":               cmdLogPath,
 		"meeting events":            cmdEvents,
-		"meeting view":              cmdView,
 		"meeting leave":             cmdLeave,
 		"meeting pause":             cmdSimple("pause", coreapi.Client.Pause),
 		"meeting resume":            cmdSimple("resume", coreapi.Client.Resume),

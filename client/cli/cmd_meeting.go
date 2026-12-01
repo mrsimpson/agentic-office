@@ -17,8 +17,7 @@ import (
 )
 
 // errEarsNotImplemented is returned by join --mic and --wav in a build without the ears.
-var errEarsNotImplemented = errors.New("--mic and --wav need the ears, which are not built in; " +
-	"join without them and run \"office meeting view\" for the gateway view")
+var errEarsNotImplemented = errors.New("--mic and --wav need the ears, which are not built in; join without them")
 
 // EarsOptions tell the ears what to listen to. Empty fields mean the environment or the default
 // of the ears.
@@ -115,7 +114,7 @@ var StartEars func(ctx context.Context, c coreapi.Speaker, sessionID string, opt
 func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 	name := fs.String("name", "", "display name in this session (default: the registered name); a guest with an invitation link must give it")
 	fg := fs.Bool("foreground", false, "stay in the foreground; the replicator stops when this process ends")
-	mic := fs.Bool("mic", false, "transcribe the microphone and show the gateway view")
+	mic := fs.Bool("mic", false, "transcribe the microphone")
 	wav := fs.String("wav", "", "like --mic, but play a WAV file in real time")
 	var eo EarsOptions
 	fs.StringVar(&eo.Model, "model", "", "Whisper model for --mic/--wav: a name of \"office models list\" or a file (env OFFICE_WHISPER_MODEL)")
@@ -132,10 +131,11 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&eo.VoicePrint, "voice-print", "", "voice print file (env OFFICE_VOICE_PRINT, default <data dir>/voiceprint.json, if it is there)")
 	fs.BoolVar(&eo.Debug, "debug", false, "report the measurements of the voice print for every sentence (env OFFICE_EARS_DEBUG)")
 	fs.BoolVar(&eo.NoVoicePrint, "no-voice-print", false, "ignore the voice print: the ears then need a headset")
-	noBrowser := fs.Bool("no-browser", false, "do not open the stage in the browser (it opens only when a person is at the terminal)")
+	noView := fs.Bool("no-view", false, "at a terminal: do not show the session view; join returns at once, as it does for a script")
+	noBrowser := fs.Bool("no-browser", false, "as a guest: do not open the stage in the browser (it opens only when a person is at the terminal)")
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("usage: office meeting join <session | link for a guest> [--name N] [--foreground] [--no-browser] [--mic | --wav FILE] " +
+			return usagef("usage: office meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic | --wav FILE] " +
 				"[--language L] [--fast] [--model NAME|FILE] [--vocabulary FILE] [--context] [--vad-model F] [--threads N] " +
 				"[--end-silence D] [--turn-silence D] [--voice-print FILE | --no-voice-print] [--debug]")
 		}
@@ -175,7 +175,12 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		rep, err := startReplicator(e, j, *fg || ears)
+		// A person at a terminal gets the session view (dec-gateway-cli). Scripts and pipes get
+		// lines, and --json always does. So does an agent, also when its harness gives it a
+		// terminal: nobody reads the view there.
+		agent := j.Result.GetEvent().GetParticipantJoined().GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT
+		view := !e.json && !*noView && !agent && e.atTerminal()
+		rep, err := startReplicator(e, j, *fg || ears || view, view)
 		if err != nil {
 			return err
 		}
@@ -186,36 +191,13 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 			// Stdout stays the path of the log, so that LOG=$(office meeting join ...) works.
 			fmt.Fprintln(e.stdout, j.Paths.Log)
 		}
-		// When a person is at the terminal, the stage opens in the browser with the identity of
-		// the participant (dec-stage-input). The link works once, so join does not print it: the
-		// browser takes it. The stage is a convenience: a failure never stops the join. Agents,
-		// scripts and pipes get no link; "office stage link" makes one.
-		if !*noBrowser && e.interactive() {
-			e.openStage(c, j.SessionID)
+		switch {
+		case view:
+			return runSessionTUI(e, c, j, eo, ears, rep)
+		case *fg || ears:
+			return runGateway(e, c, j, eo, ears, rep)
 		}
-		if !*fg && !ears {
-			return nil
-		}
-		if ears {
-			return runEarsGateway(e, c, j, eo, rep)
-		}
-		return rep.wait(e.ctx)
-	}
-}
-
-// openStage opens the stage of a session in the browser, with the identity of the participant. A
-// participant without a key of its own, a team agent with a token, gets the read-only stage. If
-// the browser does not open, the link is printed instead: it is still unused.
-func (e *env) openStage(c coreapi.Client, sessionID string) {
-	sl, err := c.StageLink(e.ctx, sessionID, c.KeyID() == "")
-	if err != nil {
-		e.progress(fmt.Sprintf("no stage link: %v", err))
-		return
-	}
-	link := e.withPortalAddress(sl.GetUrl(), sessionID)
-	if err := openBrowser(link); err != nil {
-		e.progress(fmt.Sprintf("could not open the stage in the browser: %v", err))
-		fmt.Fprintf(e.stderr, "stage: %s\n", link)
+		return nil
 	}
 }
 
@@ -378,30 +360,49 @@ func (e *env) joinAsGuest(inv coreapi.Invitation, name string, noBrowser, ears, 
 	return err
 }
 
-// runEarsGateway runs the ears and the gateway view in the foreground (join --mic or --wav).
-// The view stays when the audio of a WAV file is over; q or the end of the session stops it.
-// If the ears fail, join stops with their error.
-func runEarsGateway(e *env, c coreapi.Client, j *coreapi.Joined, opts EarsOptions, rep *replicatorProc) error {
+// runGateway runs the gateway view in the foreground: the line output of join --foreground,
+// --mic and --wav without a terminal or with --json. With ears it also runs the ears; the view
+// stays when the audio of a WAV file is over. It ends with q, with the session, when the
+// participant leaves, or when the replicator stops. If the ears fail, join stops with their error.
+func runGateway(e *env, c coreapi.Client, j *coreapi.Joined, opts EarsOptions, ears bool, rep *replicatorProc) error {
 	ctx, cancel := context.WithCancel(e.ctx)
 	defer cancel()
-	local := make(chan localStatus, 64)
-	gw := &gatewayView{e: e, c: c, sid: j.SessionID, pid: j.ParticipantID, log: j.Paths.Log, local: local}
-	opts.Report = gw.earsReport
-	opts.Names = followNames(ctx, j.Paths.Log)
+	gw := &gatewayView{e: e, c: c, sid: j.SessionID, pid: j.ParticipantID, log: j.Paths.Log, joinEventID: j.Result.GetEvent().GetId()}
 	earsErr := make(chan error, 1)
-	go func() {
-		err := StartEars(ctx, c, j.SessionID, opts, func(cmdID, text string, s coreapi.Status) {
-			select {
-			case local <- localStatus{cmdID, text, s}:
-			case <-ctx.Done():
+	if ears {
+		local := make(chan localStatus, 64)
+		gw.local = local
+		opts.Report = gw.earsReport
+		opts.Names = followNames(ctx, j.Paths.Log)
+		go func() {
+			err := StartEars(ctx, c, j.SessionID, opts, func(cmdID, text string, s coreapi.Status) {
+				select {
+				case local <- localStatus{cmdID, text, s}:
+				case <-ctx.Done():
+				}
+			}, gw.paused.Load)
+			if err != nil && ctx.Err() == nil {
+				earsErr <- fmt.Errorf("ears: %w", err)
+				cancel()
 			}
-		}, gw.paused.Load)
-		if err != nil && ctx.Err() == nil {
-			earsErr <- fmt.Errorf("ears: %w", err)
-			cancel()
+		}()
+	}
+	viewDone := make(chan error, 1)
+	go func() { viewDone <- gw.run(ctx) }()
+	repDone := make(chan error, 1)
+	go func() { repDone <- rep.wait(ctx) }()
+	var err error
+	select {
+	case err = <-viewDone:
+	case err = <-repDone:
+		// The replicator stops after the last event of this participant. Let the view show it.
+		if err == nil {
+			select {
+			case err = <-viewDone:
+			case <-time.After(2 * time.Second):
+			}
 		}
-	}()
-	err := gw.run(ctx)
+	}
 	cancel()
 	rep.stop()
 	select {
@@ -483,24 +484,6 @@ func cmdLeave(e *env, fs *flag.FlagSet) func([]string) error {
 			fmt.Fprintln(e.stderr, "You were the last human member in the session: the session has ended.")
 		}
 		return e.printResult(res.GetResult())
-	}
-}
-
-func cmdView(e *env, fs *flag.FlagSet) func([]string) error {
-	return func(args []string) error {
-		if err := noArgs(args); err != nil {
-			return err
-		}
-		c, sid, pid, err := e.joined()
-		if err != nil {
-			return err
-		}
-		p, err := c.Config().Paths(sid, pid)
-		if err != nil {
-			return err
-		}
-		gw := &gatewayView{e: e, c: c, sid: sid, pid: pid, log: p.Log}
-		return gw.run(e.ctx)
 	}
 }
 

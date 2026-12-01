@@ -192,6 +192,37 @@ func TestReplicatorStopsOnSessionEnded(t *testing.T) {
 	}
 }
 
+// TestReplicatorPassesAnEarlierLeave: a replicator that starts behind an earlier leave of its
+// participant copies on to the events of the new join. Only a leave after the join stops it.
+func TestReplicatorPassesAnEarlierLeave(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	ada := m.user("ada", "Ada", "human")
+	bob := m.user("bob", "Bob", "human")
+	sid := newSession()
+	bob.join(sid) // keeps the session open while ada is away
+	j := ada.join(sid)
+	// The replicator dies, so the local log misses the leave.
+	_ = syscall.Kill(j.ReplicatorPID, syscall.SIGKILL)
+	waitUntil(t, patience, "replicator is gone", func() bool { return !alive(j.ReplicatorPID) })
+	_, left := eventOf(t, ada.ok("meeting", "leave"))
+
+	again := ada.join(sid)
+	_, said := eventOf(t, ada.ok("say", "after the second join"))
+	lines := waitLog(t, again.LogPath, said.GetId())
+	if l := lines[left.GetId()-1].ev; l.GetType() != events.ParticipantLeft {
+		t.Fatalf("line %d is not the leave: %v", left.GetId(), l)
+	}
+	if !alive(again.ReplicatorPID) {
+		t.Fatal("the replicator stopped at the earlier leave")
+	}
+	_, left2 := eventOf(t, ada.ok("meeting", "leave"))
+	waitUntil(t, patience, "replicator stops after the second leave", func() bool { return !alive(again.ReplicatorPID) })
+	if lines = readLog(t, again.LogPath); lines[len(lines)-1].ev.GetId() != left2.GetId() {
+		t.Fatalf("last line: %s", lines[len(lines)-1].raw)
+	}
+}
+
 func TestReplicatorStopsWhenParentDies(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t)

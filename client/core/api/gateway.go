@@ -46,9 +46,12 @@ type Change struct {
 // the local status with Local. It is not safe for concurrent use.
 type Gateway struct {
 	ParticipantID string
-	Paused        bool
-	Ended         bool
-	Left          bool
+	// JoinEventID is the ID of the participant.joined event of the current join. An own
+	// participant.left with a lower ID is history: the participant joined again after it.
+	JoinEventID uint32
+	Paused      bool
+	Ended       bool
+	Left        bool
 
 	utts    []*Utterance
 	byCmd   map[string]*Utterance
@@ -126,7 +129,7 @@ func (g *Gateway) Apply(ev *sessionstreamv1.Event) []Change {
 			return []Change{{Paused: ptr(false)}}
 		}
 	case events.ParticipantLeft:
-		if ev.GetParticipantLeft().GetParticipantId() == me {
+		if ev.GetParticipantLeft().GetParticipantId() == me && ev.GetId() > g.JoinEventID {
 			g.Left = true
 			return []Change{{Left: true}}
 		}

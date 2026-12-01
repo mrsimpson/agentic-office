@@ -145,6 +145,10 @@ type Client interface {
 	// WaitingGuests returns the guests who wait for the admission. Only a human member who is in
 	// the session sees them; everybody else gets none.
 	WaitingGuests(ctx context.Context, sessionID string) ([]*sessionactivityv1.WaitingGuest, error)
+	// WatchActivity calls fn with what the participants of a session do right now and with its
+	// waiting room, at once and after every change. Neither is part of the session log. It
+	// follows until ctx ends, and connects again after a drop.
+	WatchActivity(ctx context.Context, sessionID string, fn func(SessionActivity)) error
 	// AdmitGuest admits a guest who waits, by the ID of the guest.
 	AdmitGuest(ctx context.Context, sessionID, guestID string) error
 	// RemoveGuest sends a waiting guest away or removes an admitted one. The result is set when
@@ -256,6 +260,26 @@ type Client interface {
 	GetTask(ctx context.Context, ref string) (*taskv1.Task, error)
 	ListTasks(ctx context.Context, f TaskFilter) ([]*taskv1.Task, string, error)
 	UpdateTask(ctx context.Context, ref string, ch TaskChange) (*taskv1.UpdateTaskResponse, error)
+}
+
+// Activity is what one participant of a session does right now (dec-agent-activity).
+type Activity struct {
+	ParticipantID string
+	// Working is true while the participant works; for an agent, while a turn runs.
+	Working bool
+	// Tool is the short name of the tool that a working participant calls, or empty.
+	Tool string
+	// UnspokenReply is true when an agent ended its turn with a reply that nobody in the meeting
+	// heard.
+	UnspokenReply bool
+}
+
+// SessionActivity is the short-lived state of a session next to its log: the activities of its
+// participants and the guests in its waiting room (dec-guest-access). Only a human member who is
+// in the session gets waiting guests.
+type SessionActivity struct {
+	Activities    []Activity
+	WaitingGuests []*sessionactivityv1.WaitingGuest
 }
 
 // DecisionSections are the optional parts of a decision after Michael Nygard's Architecture
