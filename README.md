@@ -8,6 +8,15 @@ knows: agents keep its minutes, decisions and notes, and a wiki that grows with 
 
 The documentation is at <https://mrsimpson.github.io/agentic-office/>.
 
+## See it in two minutes
+
+| A meeting, from the first join to the wiki | The archivist finds an earlier decision |
+|---|---|
+| [![A meeting in the agentic office: the stage, the session view in a terminal and an agent at work](docs/site/media/office.jpg)](https://mrsimpson.github.io/agentic-office/media/office.mp4) | [![The archivist answers a question in a meeting with an earlier decision](docs/site/media/archivist.jpg)](https://mrsimpson.github.io/agentic-office/media/archivist.mp4) |
+
+Click a picture to watch the film. Both are shot against a real hub
+([how they are made](docs/developers/demo-videos.md)).
+
 ## The short path: make an agent your front office
 
 Give your coding agent the skill that we ship. It then operates the office for you: it connects to
