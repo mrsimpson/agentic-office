@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -18,6 +19,13 @@ import (
 	guestcommandsv1 "github.com/mrsimpson/agentic-office/hub/session/guestapi"
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
+)
+
+// docsSite is the documentation site, and agentPrompt the start of the prompt that the guest page
+// gives a guest for a coding agent.
+const (
+	docsSite    = "https://mrsimpson.github.io/agentic-office"
+	agentPrompt = "Prepare this computer to join an agentic-office meeting as a guest. Read " + docsSite + "/llms.txt and follow the guide for guests."
 )
 
 // waitState waits until the wait stream of a guest page sent the state.
@@ -78,6 +86,19 @@ func TestGuestPage(t *testing.T) {
 	if res.StatusCode != http.StatusOK || res.Request.URL.RawQuery != "" || len(findAll(parseDoc(t, body), withAttr("id", "waiting"))) != 1 {
 		t.Fatalf("after the name: status %d at %s, want the waiting room: %s", res.StatusCode, res.Request.URL, body)
 	}
+	// While the guest waits, the page gives a prompt for a coding agent: the guide of the site, to
+	// prepare the computer, and no command and no code yet.
+	prompt := findAll(parseDoc(t, body), withAttr("id", "agent-prompt"))
+	if len(prompt) != 1 || !strings.HasPrefix(text(prompt[0]), agentPrompt) || !strings.Contains(text(prompt[0]), "stop before you join") && !strings.Contains(text(prompt[0]), "Stop before you join") {
+		t.Fatalf("prompt of the waiting room: %v", prompt)
+	}
+	if p := text(prompt[0]); strings.Contains(p, "office meeting join") || strings.Contains(p, "code=") || strings.Contains(p, "client=") || strings.Contains(p, "/guest/") {
+		t.Errorf("the prompt of the waiting room holds a command or a code: %q", p)
+	}
+	// The site that the prompt names is the one that the client names in its help.
+	if help, _, _ := contracttest.Run(t, "office", nil, "help"); !strings.Contains(help, docsSite+"/") {
+		t.Errorf("office help does not name the documentation site %s of the guest page", docsSite)
+	}
 	u, _ := url.Parse(base)
 	var cookie *http.Cookie
 	for _, c := range jar.Cookies(u) {
@@ -126,7 +147,8 @@ func TestGuestPage(t *testing.T) {
 		t.Fatalf("way to the stage: status %d at %s", res.StatusCode, res.Request.URL)
 	}
 	page := &stagePage{t: t, srv: srv, hc: hc, base: res.Request.URL.String(), body: body, doc: parseDoc(t, body)}
-	if f := page.form(); f == nil || attrOf(f, "data-guest") != "true" || len(findAll(page.doc, withAttr("id", "client"))) != 1 {
+	if f := page.form(); f == nil || attrOf(f, "data-guest") != "true" || len(findAll(page.doc, withAttr("id", "client"))) != 1 ||
+		len(findAll(page.doc, withAttr("id", "client-prompt"))) != 1 {
 		t.Fatalf("the stage of the guest has no message box and no place for the command: %s", body)
 	}
 
@@ -137,9 +159,18 @@ func TestGuestPage(t *testing.T) {
 	command := func() string {
 		t.Helper()
 		res, body := b.do(http.MethodPost, base+"/client-code", url.Values{}, stageHeader)
-		m := regexp.MustCompile(`^office meeting join '(` + regexp.QuoteMeta(base) + `\?client=[A-Za-z0-9_-]+)' --mic\n$`).FindStringSubmatch(body)
-		if res.StatusCode != http.StatusOK || m == nil {
+		var v struct{ Command, Prompt string }
+		if res.StatusCode != http.StatusOK || json.Unmarshal([]byte(body), &v) != nil {
 			t.Fatalf("client command: status %d: %q", res.StatusCode, body)
+		}
+		m := regexp.MustCompile(`^office meeting join '(` + regexp.QuoteMeta(base) + `\?client=[A-Za-z0-9_-]+)' --mic$`).FindStringSubmatch(v.Command)
+		if m == nil {
+			t.Fatalf("client command: %q", v.Command)
+		}
+		// The prompt for an agent: the guide for guests of the site, and the same command.
+		if !strings.HasPrefix(v.Prompt, agentPrompt) || !strings.HasSuffix(v.Prompt, "Run exactly this command, with my microphone: "+v.Command) ||
+			strings.Count(v.Prompt, "client=") != 1 {
+			t.Fatalf("prompt for an agent: %q, want the guide and the command %q", v.Prompt, v.Command)
 		}
 		return m[1]
 	}

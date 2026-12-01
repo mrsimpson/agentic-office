@@ -9,6 +9,12 @@
     "ended": "The meeting has ended.",
     "refused": "This invitation does not work any more. Ask a member of the meeting for a new one."
   };
+  var prompt = document.getElementById("agent-prompt");
+  document.getElementById("agent-copy").addEventListener("click", function () {
+    if (navigator.clipboard) { navigator.clipboard.writeText(prompt.textContent); }
+    var range = document.createRange(); range.selectNodeContents(prompt);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  });
   var es = new EventSource(box.getAttribute("data-wait"));
   es.addEventListener("state", function (e) {
     state.setAttribute("data-state", e.data);

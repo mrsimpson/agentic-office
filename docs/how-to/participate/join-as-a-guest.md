@@ -51,6 +51,14 @@ You join at once, under the name you gave. You do not wait again: you are admitt
 
 Keep the page open while you speak: it is where you read the meeting.
 
+### Let a coding agent set it up
+
+If you work with a coding agent, it can prepare your computer while you wait. The waiting room
+shows a prompt: copy it to your agent. The agent installs the client and checks the microphone
+with the [guide for guests](https://mrsimpson.github.io/agentic-office/guest-setup.md), and then
+stops. After a member let you in, the page shows a second prompt that holds the command: give it
+to the agent, or run the command yourself.
+
 ## Without the page
 
 You can also give the invitation link to the client directly, with your name:

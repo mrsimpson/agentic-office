@@ -1,7 +1,8 @@
-// Checks the files for agents in the built site (dist/): llms.txt and the setup guide.
+// Checks the files for agents in the built site (dist/): llms.txt, the setup guide and the guide
+// for guests.
 //
 //   1. Both files are in dist/, at the root of the site.
-//   2. Every command that the guide names exists in the help of the programs: "office <command>"
+//   2. Every command that a guide names exists in the help of the programs: "office <command>"
 //      in "office help", the flags of the command in "office help <command>", and "office-hub"
 //      with its flags in "office-hub -h". The guide must name at least one command.
 //   3. Every link of the two files to this site leads to a page (and to an anchor) of dist/.
@@ -11,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { agentFiles, base, origin } from "../site-config.mjs";
+import { agentFiles, agentGuides, base, origin } from "../site-config.mjs";
 
 const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.resolve(siteDir, "../..");
@@ -32,7 +33,6 @@ for (const name of agentFiles) {
   if (texts.get(name)?.includes("{{")) problem(`dist/${name} has an unresolved {{placeholder}}`);
 }
 const llms = texts.get("llms.txt");
-const guide = texts.get(guideName);
 if (llms !== undefined) {
   const lines = llms.split("\n");
   if (!/^# \S/.test(lines[0])) problem("llms.txt must start with a title: '# Name'");
@@ -86,7 +86,8 @@ function codeOf(text) {
 
 const flagsOf = (text) => [...text.matchAll(/(?<![\w-])--[a-z][a-z0-9-]*/g)].map((m) => m[0]);
 
-if (guide !== undefined) {
+const guideNames = Object.keys(agentGuides).filter((name) => texts.has(name));
+if (guideNames.length > 0) {
   const names = commandNames(help("office", ["help"]));
   if (names.size < 10) problem("could not read the commands from 'office help'");
   const helpCache = new Map();
@@ -95,6 +96,8 @@ if (guide !== undefined) {
     return helpCache.get(command);
   };
   const hubHelp = help("office-hub", ["-h"], true);
+  for (const name of guideNames) {
+  const guide = texts.get(name);
   let checked = 0;
 
   for (const raw of codeOf(guide)) {
@@ -137,8 +140,9 @@ if (guide !== undefined) {
       }
     }
   }
-  if (checked < 10) problem(`the guide names only ${checked} commands: the check cannot find them`);
-  else console.log(`docs: ${guideName}: ${checked} commands and their flags exist`);
+  if (checked < agentGuides[name]) problem(`${name} names only ${checked} commands: the check cannot find them`);
+  else console.log(`docs: ${name}: ${checked} commands and their flags exist`);
+  }
 }
 
 // --- 3. The links to this site ---------------------------------------------------------------
@@ -168,4 +172,4 @@ if (problems.length > 0) {
   for (const p of problems) console.error(`  - ${p}`);
   process.exit(1);
 }
-console.log(`docs: llms.txt and ${guideName} are in dist/, and their links work`);
+console.log(`docs: ${agentFiles.join(", ")} are in dist/, and their links work`);

@@ -73,7 +73,7 @@ func Preview(t *web.Templates) ([]PreviewPage, error) {
 		{"guest-name.html", "Guest page: the guest gives a name", map[string]any{"Session": "supplier-call",
 			"Action": web.GuestPath("supplier-call"), "Code": "preview", "Name": "", "Error": ""}},
 		{"guest-waiting.html", "Guest page: the waiting room", map[string]any{"Session": "supplier-call",
-			"Wait": web.GuestPath("supplier-call") + "/wait", "Enter": web.GuestPath("supplier-call") + "/enter", "Script": template.JS("")}},
+			"Wait": web.GuestPath("supplier-call") + "/wait", "Enter": web.GuestPath("supplier-call") + "/enter", "Prompt": web.AgentPromptWaiting, "Script": template.JS("")}},
 	} {
 		var b bytes.Buffer
 		if err := t.GuestPage.Execute(&b, f.data); err != nil {

@@ -8,6 +8,10 @@ To set up the office for a human and their agents, read the setup guide first an
 
 - [Setup guide for agents]({{site}}/agent-setup.md): one-time procedure to install the client, connect to a hub, create and register keys, and bring in the human's agents, with a check after each step
 
+## Join a meeting as a guest
+
+- [Guide for guests]({{site}}/guest-setup.md): prepare the computer of a human who was invited to one meeting as a guest (the client and the recorder), then run the one command that the page of the meeting shows after the admission; no key and no account
+
 ## Documentation
 
 - [How-to guides]({{site}}/how-to/): get the software, run a hub, join a meeting, bring in an agent
