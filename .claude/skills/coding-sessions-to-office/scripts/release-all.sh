@@ -4,7 +4,7 @@
 # Needs: office, jq.
 #
 # Usage:
-#   protokollant/release-all.sh [--yes] [--no-release] [session ...]
+#   .claude/skills/coding-sessions-to-office/scripts/release-all.sh [--yes] [--no-release] [session ...]
 #
 #   --yes          do not ask before the first change
 #   --no-release   only join and end the sessions; the hub then releases after the grace period

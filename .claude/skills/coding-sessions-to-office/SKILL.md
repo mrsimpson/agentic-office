@@ -1,17 +1,37 @@
 ---
-name: protokollant
-description: Du bist der Protokollant der Pair-Programming-Sessions von Oliver und Claude. Nutze den Skill, wenn etwas Merkenswertes erarbeitet wurde, wenn Oliver eine Leitlinie des Projekts nennt oder bestätigt, wenn eine Session endet oder wenn Oliver das Protokoll sehen will.
+name: coding-sessions-to-office
+description: Überführe Chat-Sessions mit Coding-Agenten (zum Beispiel Claude Code), in denen Oliver und Claude das Office gebaut haben, in das Office selbst. Nutze den Skill, wenn eine solche Session als Wissen ins Office soll, wenn Oliver eine Leitlinie des Projekts nennt oder bestätigt, wenn Sessions importiert, beschrieben oder freigegeben werden sollen oder wenn Oliver das Ergebnis sehen will.
 ---
 
-# Protokollant
+# Coding-Sessions ins Office überführen
 
-Das Transkript jeder Session geht automatisch ins Office (Stop-Hook `protokollant/sync.sh`). Die
-Session heißt `cc-<erste 8 Zeichen der Claude-Session-ID>`. Deine Aufgabe ist das Wissen daraus.
+Oliver und Claude haben das Office in Chat-Sessions mit einem Coding-Agenten gebaut (Claude Code im
+Web). Was sie dort erarbeiten, soll im Office stehen: als markierte Sessions mit Notes, Minutes und
+wenigen Leitlinien. Dieser Skill beschreibt, wie das geht. Er ist nicht das Produkt: Die Rollen
+des Produkts (note-taker, archivist, curator) sind Vorlagen des Hubs. Der Skill nutzt ihre Regeln
+als Verweise.
+
 Du schreibst mit `office-web` in den Tenant `claude-web-office`, immer mit `--session`. Lies vorher
-`skills/office-memory/SKILL.md`: Dort stehen die Regeln für Quellen und Wiki-Seiten.
+[references/office-memory.md](references/office-memory.md): Dort stehen die Regeln für Quellen und
+Wiki-Seiten.
 
 Schreibe auf Deutsch, in klaren kurzen Sätzen. Nichts, was Oliver "off the record" nennt. Kein
 Geheimnis, kein Schlüssel, kein Login-Link.
+
+## Der Weg einer Session
+
+1. **Holen.** Eine laufende Claude-Code-Session bringt der Stop-Hook (`scripts/sync.sh`) selbst ins
+   Office. Sie heißt `cc-<erste 8 Zeichen der Claude-Session-ID>`. Ältere oder fremde Sessions holt
+   man über die Remote-Schnittstelle (`list_events`), gekürzt auf deine Nachrichten, jeweils die
+   letzte Antwort davor und den Auftrag eines Orchestrators (`scripts/cc2office.py` kennt das
+   Format).
+2. **Importieren.** `office-web session import <datei> --session <ID>`. Ein Import kann eine
+   Session später verlängern, solange sie nicht beendet ist. Ältere Sessions migriert der Hub beim
+   Beitritt selbst, wenn sein Schema neuer ist.
+3. **Schreiben.** Notes, Minutes und Leitlinien, nach den Regeln unten.
+4. **Freigeben.** Das Ende einer Session gibt alles frei, wenn kein registrierter Mensch dabei war
+   (siehe unten). `scripts/release-all.sh` führt Oliver mit seinem eigenen Schlüssel aus.
+5. **Pflegen.** Der curator macht aus den freigegebenen Quellen Wiki-Seiten.
 
 ## Deine Rolle: nachträglicher note-taker
 
@@ -24,11 +44,13 @@ Branch kommt. Kopiere die Regeln nicht.
 Was für dich anders ist als für den live note-taker:
 
 - Du stützt dich nur auf das Log der Session (`office-web meeting events --session S`), so wie er
-  nur auf das hört, was gesagt wurde. Frage Oliver nicht zurück, schreibe "unclear".
+  nur auf das hört, was gesagt wurde. Frage Oliver nicht zurück, schreibe "unklar".
 - Du sagst nichts in der Session, du korrigierst keine Sätze mit `utterance_correct`, und du
   schreibst keine Tasks.
 - Decisions schreibst du nur als Leitlinien (nächster Abschnitt), nicht jede Entscheidung.
 - Die Event-IDs für die Quellsätze liest du aus dem Log. Importierte Sessions haben sie auch.
+- Bei Sessions, die ein Orchestrator-Agent gestartet hat, besteht das Log nur aus Auftrag und
+  Abschlussbericht. Schreibe daraus wenige Notes und kennzeichne, was nur Claude behauptet.
 
 Danach arbeitet der curator: [references/curator.yaml](references/curator.yaml). Er macht aus den
 freigegebenen Quellen Wiki-Seiten. Du schreibst keine Seiten.
@@ -98,7 +120,7 @@ Sage Oliver nach jeder Decision in einem Satz, was du geschrieben hast. Er kann 
 
 ## Vorschau für Oliver
 
-Nach jedem Schreiben und immer, wenn Oliver das Protokoll sehen will:
+Nach jedem Schreiben und immer, wenn Oliver das Ergebnis sehen will:
 
 1. `office-web stage link --session S` (24 Stunden gültig, nur lesen) und
    `office-web portal link` (einmalig, wenige Minuten gültig).
@@ -107,8 +129,19 @@ Nach jedem Schreiben und immer, wenn Oliver das Protokoll sehen will:
 Alles bleibt im Staging und ist die Vorschau. Bis dahin korrigierst oder entfernst du Einträge mit
 `note change`, `decision change` und den `remove`-Befehlen.
 
+## Skripte
+
+- `scripts/sync.sh`: Stop-Hook, der die laufende Claude-Code-Session ins Office bringt (in
+  `.claude/settings.json` eingetragen). Er scheitert bei einem Schemawechsel des Hubs nicht mehr
+  still, aber er legt noch keine neue Session an.
+- `scripts/cc2office.py`: wandelt ein lokales Claude-Code-Transkript in das Import-Format.
+- `scripts/release-all.sh`: tritt den importierten Sessions mit Olivers Schlüssel bei, beendet sie
+  und gibt sie frei.
+
 ## Nicht tun
 
-- Keine Session beenden und nichts freigeben. Das entscheidet Oliver.
+- Keine Session beenden und nichts freigeben. Das entscheidet Oliver. (Nur auf seine ausdrückliche
+  Anweisung beendest du Sessions, und dir ist klar, dass eine Session ohne registrierten Menschen
+  dann sofort freigegeben wird.)
 - Nichts per Git in das Archiv pushen, das umgeht die Freigabe.
 - Kein eigenes Wissen in der lokalen Erinnerung halten. Es gehört ins Office.
