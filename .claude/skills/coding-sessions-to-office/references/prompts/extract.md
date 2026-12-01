@@ -4,6 +4,9 @@ Do not summarize or interpret; only extract. You work alone in your own folder.
 
 ## Where to work (important)
 
+- You run in your own git worktree (the caller started you with isolation). Work only there and in your own
+  folder. Never touch the files of another run.
+
 - Your own folder is given in your task. Run `mkdir -p <folder> && cd <folder>` as the FIRST command, and check
   with `pwd` that you are there. Never write files into /home/user/agentic-office.
 - Use absolute paths for every file.

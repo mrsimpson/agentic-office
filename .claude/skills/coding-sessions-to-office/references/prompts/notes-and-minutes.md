@@ -39,6 +39,9 @@ Write the notes in the note-taker style, based on the log:
 Procedure: write each note to a file in your own folder, then `office-web note add --session <S> --tag T
 [--tag T2] --file F`.
 
+You run in your own git worktree (the caller started you with isolation). Work only there and in your own
+folder. Never touch the files of another run.
+
 Before everything: run `mkdir -p <your folder> && cd <your folder>` as the FIRST command, check with `pwd`, and
 use absolute paths. Never write files into /home/user/agentic-office.
 
