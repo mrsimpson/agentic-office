@@ -138,7 +138,7 @@ docs-serve: docs
 # not: make demo-video-publish uploads them to the release "demo-videos", from where the build of
 # the docsite fetches them. It needs the GitHub CLI with write access.
 # Needs Node.js, ffmpeg and the browser of Playwright (see scripts/demo-video/README.md).
-FILMS := office archivist
+FILMS := office archivist guest
 demo-video: build build-fake
 	cd scripts/demo-video && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund
 	cd scripts/demo-video && for film in $(or $(FILM),$(FILMS)); do \

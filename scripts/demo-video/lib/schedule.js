@@ -25,6 +25,9 @@ function lengthOf(b) {
   if (b.answer) return 0.6;
   if (b.browse) return 1.5;
   if (b.click) return b.scroll ? 3.0 : 1.3;
+  if (b.fill) return b.text.length / 16 + 0.8;
+  if (b.arrive) return 1.5;
+  if (b.run) return 0.5;
   if (b.join) return 1.0;
   return 0;
 }

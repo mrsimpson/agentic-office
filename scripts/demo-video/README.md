@@ -20,6 +20,7 @@ The films land in `bin/demo-video/`, each in two forms: `<film>.mp4`, a video fi
 |---|---|
 | `office` | A meeting from the first join to the wiki: the ears, the stage, the note taker, off the record, the release, the portal |
 | `archivist` | How a team creates the archivist from a template and starts it into a meeting, and how it finds an earlier decision in the wiki |
+| `guest` | How a member invites someone from outside for one meeting, how the guest joins with a browser, and how the member lets her in and removes her |
 
 A film of two minutes takes about two minutes to shoot and about five minutes to render.
 
