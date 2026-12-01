@@ -2,7 +2,11 @@
 
 // GitHub Pages serves the repository at https://<owner>.github.io/<repo>/.
 export const origin = "https://mrsimpson.github.io";
-export const base = "/agentic-office";
+// A preview of a pull request lies in a folder of its own: DOCSITE_BASE names its path.
+export const base = process.env.DOCSITE_BASE || "/agentic-office";
+// Where the demo videos come from. A preview takes them from the published site (DOCSITE_MEDIA),
+// so that no preview holds a copy of them.
+export const mediaBase = process.env.DOCSITE_MEDIA || base;
 export const repository = "https://github.com/mrsimpson/agentic-office";
 export const branch = "main";
 

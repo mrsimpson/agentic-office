@@ -84,6 +84,21 @@ command with two hyphens in braces, as the start page does.
 (`.github/workflows/architecture-review.yml`) publishes its review site there. The script refuses a
 site that contains a `pr-*` folder and retries when a push is rejected.
 
+## Preview of a pull request
+
+`.github/workflows/docs-preview.yml` builds the site of a pull request that changes what the site
+shows, publishes it in the folder `pr-<number>-docs/` of the branch `gh-pages` and writes the link
+as a comment on the pull request. The folder goes away when the pull request closes. The build
+gets the path of the preview in `DOCSITE_BASE`, and `DOCSITE_MEDIA` names the published site: the
+preview shows its demo videos and holds no copy of them. A pull request from a fork gets no
+preview.
+
+To see such a build on your computer:
+
+```sh
+DOCSITE_BASE=/agentic-office/pr-1-docs DOCSITE_MEDIA=https://mrsimpson.github.io/agentic-office make docs
+```
+
 ## Versions
 
 The versions of Astro, Starlight and the link validator are pinned in `package.json` and
