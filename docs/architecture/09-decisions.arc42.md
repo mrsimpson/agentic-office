@@ -1028,7 +1028,7 @@ far too much. Humans want to delete such a session, or cut it off at a chosen se
 session only grows and is signed (`dec-merkle-log`). **Decision:** A trim and a delete are recorded
 in the log, like every other change of a session. Readers apply them; the log itself stays as it
 was. Both can be undone. They apply to an ended session that is not released, and they never end a
-session. Human human members who took part and tenant admins may do them; agents and guests may not. What the session
+session. Human members who took part and tenant admins may do them; agents and guests may not. What the session
 already staged or released stays as it is. **Consequences:** The log, its signatures and the
 restore from peers stay valid. The cut-off sentences stay in the session log, which only the
 participants, the importer and the tenant admins read (`concept-session-release`); the tenant never
@@ -1877,7 +1877,8 @@ is a participant of exactly one session. The way in has three steps.
 A guest token opens one interface: the guest commands (`if-guest-commands`), which the meeting
 session provides. It holds waiting for the admission, join, leave, text and voice utterances, the
 end of a turn, pause and resume of the own capture, raising a hand, marking an own sentence off the
-record, a stage link for the own session, and a client code once admitted. A guest does not correct, set the focus, or change
+record, a stage link for the own session, and a client code once admitted. A guest marks an own sentence off the record only while the session runs: with the end of the
+session this interaction ends too, and the guest has no grace period for it. A guest does not correct, set the focus, or change
 minutes or artifacts, and never releases, objects, trims, deletes or restores a session. Every
 other interface refuses a guest token: Identity lets it pass only to the guest commands, as it
 lets a stage token pass only to the reads of the stage today. A guest keeps no copy of the log, so
@@ -1890,7 +1891,8 @@ that depends on the session: the admission, the removal of a guest by a human me
 session, which works at once, and the end. It refuses every call of a guest after the end of the
 session, because Identity cannot know the end (the meeting session depends on Identity). A code that
 is opened after the end gives a token that opens nothing.
-**Consequences:** No key and no membership for a guest. A guest cannot enter without a human
+**Consequences:** No key and no membership for a guest. A sentence of a guest that a staged
+artifact quotes after the end cannot be marked by the guest any more. A guest cannot enter without a human
 member who sees the name and says yes. The ears of a guest work as those of a member
 (`dec-consent-by-mic`). Three parts know guests: Identity, the meeting session and the stage; the
 records, documents, slides, archive, Git access and wiki never see a guest token. The session ends
@@ -1903,9 +1905,7 @@ need a second kind of member, and a role in the tenant reaches the released arti
 wiki); a registered user with a key (a browser has none, and every guest would leave a record that
 is never removed, `concept-multi-tenancy`); an invitation that the meeting session signs and checks
 itself (a second place of authentication); one interface for members and guests with a check in
-every command (a forgotten check is a leak). OPEN: whether a guest may mark a sentence off the
-record in the grace period after the end (`dec-off-the-record`); today a guest can mark only while
-the session runs.
+every command (a forgotten check is a leak).
 
 ```arc42
 :::decision
