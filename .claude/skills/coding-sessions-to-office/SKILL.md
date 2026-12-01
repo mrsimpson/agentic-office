@@ -22,7 +22,8 @@ was Oliver "off the record" nennt. Kein Geheimnis, kein Schlüssel, kein Login-L
 ## Der Weg einer Session
 
 1. **Holen.** Eine laufende Claude-Code-Session bringt der Stop-Hook (`scripts/sync.sh`) selbst ins
-   Office. Sie heißt `cc-<erste 8 Zeichen der Claude-Session-ID>`. Ältere oder fremde Sessions holt
+   Office. Sie heißt `cc2-<erste 8 Zeichen der Claude-Session-ID>`. Kann der Hub sie nicht fortsetzen (sie ist beendet
+   oder hat ein anderes Schema), legt der Hook mit dem nächsten Lauf `…-2`, `…-3` an. Ältere oder fremde Sessions holt
    man über die Remote-Schnittstelle (`list_events`), gekürzt auf deine Nachrichten, jeweils die
    letzte Antwort davor und den Auftrag eines Orchestrators (`scripts/cc2office.py` kennt das
    Format).
@@ -134,9 +135,10 @@ Alles bleibt im Staging und ist die Vorschau. Bis dahin korrigierst oder entfern
 ## Skripte
 
 - `scripts/sync.sh`: Stop-Hook, der die laufende Claude-Code-Session ins Office bringt (in
-  `.claude/settings.json` eingetragen). Er scheitert bei einem Schemawechsel des Hubs nicht mehr
-  still, aber er legt noch keine neue Session an.
-- `scripts/cc2office.py`: wandelt ein lokales Claude-Code-Transkript in das Import-Format.
+  `.claude/settings.json` eingetragen). Bei einer beendeten oder nicht fortsetzbaren Session legt er eine neue an.
+- `scripts/cc2office.py`: wandelt ein lokales Claude-Code-Transkript in das Import-Format. Es behält nur
+  Nachrichten, deren Herkunft `human` ist (nicht die Meldungen von Unteragenten und Hinweise des Systems),
+  und jeweils die letzte Antwort davor.
 - `scripts/release-all.sh`: tritt den importierten Sessions mit Olivers Schlüssel bei, beendet sie
   und gibt sie frei.
 
