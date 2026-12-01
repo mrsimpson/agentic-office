@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- A terminal for the camera: xterm.js fed by the director (shoot.js). No input, no network. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+<style>
+  html, body { margin: 0; background: #0e1018; }
+  #wrap { display: inline-block; padding: 14px 16px; background: #0e1018; }
+  .xterm-viewport { overflow: hidden !important; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="term"></div></div>
+<script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  const term = new Terminal({
+    cols: Number(q.get('cols') || 100),
+    rows: Number(q.get('rows') || 30),
+    fontSize: Number(q.get('size') || 16),
+    lineHeight: 1.2,
+    fontFamily: '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace',
+    cursorBlink: false,
+    cursorStyle: 'bar',
+    allowProposedApi: true,
+    scrollback: 0,
+    theme: {
+      background: '#0e1018', foreground: '#d7dae6', cursor: '#d7dae6',
+      black: '#1b1e2b', red: '#ff6b81', green: '#5fd7a7', yellow: '#ffd75f',
+      blue: '#87afff', magenta: '#af87ff', cyan: '#5fd7ff', white: '#d7dae6',
+      brightBlack: '#6c7391', brightWhite: '#ffffff',
+    },
+  });
+  term.open(document.getElementById('term'));
+  // feed writes bytes (base64) and resolves when the terminal has taken them.
+  window.feed = b64 => new Promise(done => {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    term.write(bytes, done);
+  });
+  window.size = () => {
+    const r = document.getElementById('wrap').getBoundingClientRect();
+    return { width: Math.ceil(r.width), height: Math.ceil(r.height) };
+  };
+  window.ready = document.fonts.ready.then(() => true);
+</script>
+</body>
+</html>
