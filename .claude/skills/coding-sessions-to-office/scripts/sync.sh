@@ -20,7 +20,7 @@ for n in 2 3 4 5 6; do
     echo "$name" > "$state"; printf '%s\n' "$out" >> "$log"; exit 0
   fi
   printf '%s: %s\n' "$name" "$out" >> "$log"
-  printf '%s' "$out" | grep -qiE "failed_precondition|ended|schema" || exit 0
+  printf '%s' "$out" | grep -qiE "failed_precondition|ended|schema|bad input|differs" || exit 0
   name="${base}-${n}"
 done
 exit 0
