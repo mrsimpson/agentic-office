@@ -17,6 +17,8 @@ computer, and the hub keeps the log, the minutes, the decisions, the tasks and t
 - [Speak in a meeting](speak-in-a-meeting.md)
 - [Read the log and act from a shell](read-the-log.md)
 - [Show the stage](show-the-stage.md)
+- [Invite a guest to a meeting](invite-a-guest.md)
+- [Join a meeting as a guest](join-as-a-guest.md)
 - [Show slides](slides.md)
 
 ## What a meeting leaves behind

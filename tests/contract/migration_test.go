@@ -453,7 +453,9 @@ func TestMigrationKeepsASessionWithoutParticipantsRunning(t *testing.T) {
 		}
 	}
 	m := newMeetingArgs(t, "-archive-interval", "1h")
-	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN)
+	// An agent: a session ends when its last human member leaves (dec-end-with-last-member), and
+	// this session must stay open with nobody in it.
+	ada := m.join("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT)
 	m.say(ada, "Before the update.")
 	if _, err := m.s(ada).Leave(m.ctx(), &sessioncommandsv1.LeaveRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID(), ParticipantId: ada}); err != nil {
 		t.Fatal(err)

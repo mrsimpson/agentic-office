@@ -7,12 +7,16 @@ again:
 
 ```sh
 LOG=$(office meeting join weekly)     # returns at once and prints the path of the local log
-# stderr also shows "stage: <url>", a read-only link to the stage (see "office help stage link").
-# In a terminal, join opens it in your browser; --no-browser keeps it closed.
+# In a terminal, join also opens the stage in your browser; --no-browser keeps it closed.
+# A script or an agent gets no link from join: "office stage link" makes one.
 tail -f "$LOG" | grep --line-buffered '"type":"turn.end"\|"type":"addressed"'
 office say "I can summarize that."
 office meeting leave                  # or: office meeting end (for everyone)
 ```
+
+A session ends when its last human member leaves. If you are a human and no other human member is
+in the meeting, `office meeting leave` ends the session for everyone, also for agents and guests.
+The command says so. A session is never opened again: meet again in a new session.
 
 - The file is `<runtime directory>/<session>/<participant>.jsonl`. The runtime directory is
   `$XDG_RUNTIME_DIR/agentic-office`, else `/tmp/agentic-office-<uid>`, and private to you. Nobody

@@ -10,7 +10,7 @@ package sessionstreamv1
 // events, of their encoding or of their stored line (package logfile), for example a new field in
 // an event, and add the step to Migrations. A new Protobuf package (office.sessionstream.v2)
 // starts again at revision 1. The schema guard of the contract tests fails without this.
-const Schema = "office.sessionstream.v1/4"
+const Schema = "office.sessionstream.v1/5"
 
 // Migration is one step from a schema to the next one.
 type Migration struct {
@@ -25,11 +25,13 @@ type Migration struct {
 //   - /1 to /2: the events of the release.
 //   - /2 to /3: a correction can be a placeholder (off_the_record).
 //   - /3 to /4: session.migrated.
+//   - /4 to /5: the join of a guest carries guest and admitted_by (dec-guest-access).
 var Migrations = []Migration{
 	{From: "office.session.v1/1", To: "office.sessionstream.v1/1"},
 	{From: "office.sessionstream.v1/1", To: "office.sessionstream.v1/2"},
 	{From: "office.sessionstream.v1/2", To: "office.sessionstream.v1/3"},
 	{From: "office.sessionstream.v1/3", To: "office.sessionstream.v1/4"},
+	{From: "office.sessionstream.v1/4", To: "office.sessionstream.v1/5"},
 }
 
 // NextSchema returns the schema that a session of the given schema migrates to, if a step exists.

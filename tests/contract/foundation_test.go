@@ -32,7 +32,7 @@ func TestServerMountsEveryInterface(t *testing.T) {
 	if _, err := c.Commands.Join(ctx, &sessioncommandsv1.JoinRequest{SessionId: "s", CommandId: "c"}); err != nil {
 		t.Errorf("session commands: %v", err)
 	}
-	if _, err := c.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{SessionId: "s", CommandId: "c"}); err != nil {
+	if _, err := c.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s", CommandId: "c"}); err != nil {
 		t.Errorf("auth API: %v", err)
 	}
 	if _, err := c.Decision.ListDecisions(ctx, &decisionv1.ListDecisionsRequest{}); err != nil {

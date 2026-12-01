@@ -314,6 +314,18 @@ func tokenFileName(s string) string {
 type participant struct {
 	name string
 	kind string // "human" or "agent"
+	// guest is set for a guest (dec-guest-access): a human who is no member of the tenant. The
+	// prompt says so, because the agent treats text from a guest as text from outside
+	// (risk-guest-in-session).
+	guest bool
+}
+
+// label is the kind of the participant as the prompt names it.
+func (p participant) label() string {
+	if p.guest {
+		return p.kind + ", a guest and no member of the team"
+	}
+	return p.kind
 }
 
 // runner is the state of one run.
@@ -634,7 +646,7 @@ func (r *runner) learn(ev *sessionstreamv1.Event) {
 		if name == "" {
 			name = j.GetParticipantId()
 		}
-		r.names[j.GetParticipantId()] = participant{name: name, kind: kind}
+		r.names[j.GetParticipantId()] = participant{name: name, kind: kind, guest: j.GetGuest()}
 	}
 }
 

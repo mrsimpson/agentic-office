@@ -11,13 +11,18 @@
 // - WatchActivity sends the current activities of a session at once, then again after every
 //   change, until the caller goes away or the session ends.
 //
+// Next to the activities, the hub keeps the waiting room of the session (dec-guest-access): the
+// guests who wait for the admission of a human member. It is short-lived in the same way and never
+// part of the log. WatchActivity sends it to the human members who are in the session, with the
+// activities and after every change.
+//
 // The activity names a tool by a short name only (a lowercase word with letters, digits and
 // underscores), never by its arguments: those can carry sentences that are off the record.
 //
 // Every call needs an access token (see identity.proto). ReportActivity needs a participant token:
 // participant_id must be the participant of the token, who must have joined the session and not
-// left it; a stage link cannot report. WatchActivity takes a participant token of the tenant or a
-// stage link for this session.
+// left it; a stage link and a guest cannot report. WatchActivity takes a participant token of the
+// tenant or a stage link for this session.
 //
 // Error codes: a missing or wrong field is invalid_argument; a participant_id that is not the
 // caller, a stage link that reports or watches another session, are permission_denied; a report
@@ -285,7 +290,11 @@ type WatchActivityResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// activities are the current activities of the session, one per participant, ordered by
 	// participant_id. A participant without an activity is not listed.
-	Activities    []*Activity `protobuf:"bytes,1,rep,name=activities,proto3" json:"activities,omitempty"`
+	Activities []*Activity `protobuf:"bytes,1,rep,name=activities,proto3" json:"activities,omitempty"`
+	// waiting_guests are the guests in the waiting room of the session (dec-guest-access), in the
+	// order they came. Only a human member who is in the session gets them; for every other caller
+	// the list is empty.
+	WaitingGuests []*WaitingGuest `protobuf:"bytes,2,rep,name=waiting_guests,json=waitingGuests,proto3" json:"waiting_guests,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -327,6 +336,78 @@ func (x *WatchActivityResponse) GetActivities() []*Activity {
 	return nil
 }
 
+func (x *WatchActivityResponse) GetWaitingGuests() []*WaitingGuest {
+	if x != nil {
+		return x.WaitingGuests
+	}
+	return nil
+}
+
+// WaitingGuest is a guest who waits for the admission of a human member. A member admits the
+// guest or sends them away with the session commands (AdmitGuest, RemoveGuest).
+type WaitingGuest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// guest_id is the participant ID that the guest will have in the session.
+	GuestId string `protobuf:"bytes,1,opt,name=guest_id,json=guestId,proto3" json:"guest_id,omitempty"`
+	// display_name is the name that the guest gave.
+	DisplayName string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// since is when the guest came into the waiting room.
+	Since         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitingGuest) Reset() {
+	*x = WaitingGuest{}
+	mi := &file_office_sessionactivity_v1_activity_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitingGuest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitingGuest) ProtoMessage() {}
+
+func (x *WaitingGuest) ProtoReflect() protoreflect.Message {
+	mi := &file_office_sessionactivity_v1_activity_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitingGuest.ProtoReflect.Descriptor instead.
+func (*WaitingGuest) Descriptor() ([]byte, []int) {
+	return file_office_sessionactivity_v1_activity_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *WaitingGuest) GetGuestId() string {
+	if x != nil {
+		return x.GuestId
+	}
+	return ""
+}
+
+func (x *WaitingGuest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *WaitingGuest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
 type Activity struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ParticipantId string                 `protobuf:"bytes,1,opt,name=participant_id,json=participantId,proto3" json:"participant_id,omitempty"`
@@ -341,7 +422,7 @@ type Activity struct {
 
 func (x *Activity) Reset() {
 	*x = Activity{}
-	mi := &file_office_sessionactivity_v1_activity_proto_msgTypes[4]
+	mi := &file_office_sessionactivity_v1_activity_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -353,7 +434,7 @@ func (x *Activity) String() string {
 func (*Activity) ProtoMessage() {}
 
 func (x *Activity) ProtoReflect() protoreflect.Message {
-	mi := &file_office_sessionactivity_v1_activity_proto_msgTypes[4]
+	mi := &file_office_sessionactivity_v1_activity_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -366,7 +447,7 @@ func (x *Activity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Activity.ProtoReflect.Descriptor instead.
 func (*Activity) Descriptor() ([]byte, []int) {
-	return file_office_sessionactivity_v1_activity_proto_rawDescGZIP(), []int{4}
+	return file_office_sessionactivity_v1_activity_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Activity) GetParticipantId() string {
@@ -421,11 +502,16 @@ const file_office_sessionactivity_v1_activity_proto_rawDesc = "" +
 	"\x03ttl\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\"5\n" +
 	"\x14WatchActivityRequest\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\"\\\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"\xac\x01\n" +
 	"\x15WatchActivityResponse\x12C\n" +
 	"\n" +
 	"activities\x18\x01 \x03(\v2#.office.sessionactivity.v1.ActivityR\n" +
-	"activities\"\xde\x01\n" +
+	"activities\x12N\n" +
+	"\x0ewaiting_guests\x18\x02 \x03(\v2'.office.sessionactivity.v1.WaitingGuestR\rwaitingGuests\"~\n" +
+	"\fWaitingGuest\x12\x19\n" +
+	"\bguest_id\x18\x01 \x01(\tR\aguestId\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x120\n" +
+	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xde\x01\n" +
 	"\bActivity\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x12>\n" +
 	"\x05state\x18\x02 \x01(\x0e2(.office.sessionactivity.v1.ActivityStateR\x05state\x12\x12\n" +
@@ -453,33 +539,36 @@ func file_office_sessionactivity_v1_activity_proto_rawDescGZIP() []byte {
 }
 
 var file_office_sessionactivity_v1_activity_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_office_sessionactivity_v1_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_office_sessionactivity_v1_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_office_sessionactivity_v1_activity_proto_goTypes = []any{
 	(ActivityState)(0),             // 0: office.sessionactivity.v1.ActivityState
 	(*ReportActivityRequest)(nil),  // 1: office.sessionactivity.v1.ReportActivityRequest
 	(*ReportActivityResponse)(nil), // 2: office.sessionactivity.v1.ReportActivityResponse
 	(*WatchActivityRequest)(nil),   // 3: office.sessionactivity.v1.WatchActivityRequest
 	(*WatchActivityResponse)(nil),  // 4: office.sessionactivity.v1.WatchActivityResponse
-	(*Activity)(nil),               // 5: office.sessionactivity.v1.Activity
-	(*durationpb.Duration)(nil),    // 6: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil),  // 7: google.protobuf.Timestamp
+	(*WaitingGuest)(nil),           // 5: office.sessionactivity.v1.WaitingGuest
+	(*Activity)(nil),               // 6: office.sessionactivity.v1.Activity
+	(*durationpb.Duration)(nil),    // 7: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil),  // 8: google.protobuf.Timestamp
 }
 var file_office_sessionactivity_v1_activity_proto_depIdxs = []int32{
-	0, // 0: office.sessionactivity.v1.ReportActivityRequest.state:type_name -> office.sessionactivity.v1.ActivityState
-	5, // 1: office.sessionactivity.v1.ReportActivityResponse.activity:type_name -> office.sessionactivity.v1.Activity
-	6, // 2: office.sessionactivity.v1.ReportActivityResponse.ttl:type_name -> google.protobuf.Duration
-	5, // 3: office.sessionactivity.v1.WatchActivityResponse.activities:type_name -> office.sessionactivity.v1.Activity
-	0, // 4: office.sessionactivity.v1.Activity.state:type_name -> office.sessionactivity.v1.ActivityState
-	7, // 5: office.sessionactivity.v1.Activity.since:type_name -> google.protobuf.Timestamp
-	1, // 6: office.sessionactivity.v1.SessionActivityService.ReportActivity:input_type -> office.sessionactivity.v1.ReportActivityRequest
-	3, // 7: office.sessionactivity.v1.SessionActivityService.WatchActivity:input_type -> office.sessionactivity.v1.WatchActivityRequest
-	2, // 8: office.sessionactivity.v1.SessionActivityService.ReportActivity:output_type -> office.sessionactivity.v1.ReportActivityResponse
-	4, // 9: office.sessionactivity.v1.SessionActivityService.WatchActivity:output_type -> office.sessionactivity.v1.WatchActivityResponse
-	8, // [8:10] is the sub-list for method output_type
-	6, // [6:8] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: office.sessionactivity.v1.ReportActivityRequest.state:type_name -> office.sessionactivity.v1.ActivityState
+	6,  // 1: office.sessionactivity.v1.ReportActivityResponse.activity:type_name -> office.sessionactivity.v1.Activity
+	7,  // 2: office.sessionactivity.v1.ReportActivityResponse.ttl:type_name -> google.protobuf.Duration
+	6,  // 3: office.sessionactivity.v1.WatchActivityResponse.activities:type_name -> office.sessionactivity.v1.Activity
+	5,  // 4: office.sessionactivity.v1.WatchActivityResponse.waiting_guests:type_name -> office.sessionactivity.v1.WaitingGuest
+	8,  // 5: office.sessionactivity.v1.WaitingGuest.since:type_name -> google.protobuf.Timestamp
+	0,  // 6: office.sessionactivity.v1.Activity.state:type_name -> office.sessionactivity.v1.ActivityState
+	8,  // 7: office.sessionactivity.v1.Activity.since:type_name -> google.protobuf.Timestamp
+	1,  // 8: office.sessionactivity.v1.SessionActivityService.ReportActivity:input_type -> office.sessionactivity.v1.ReportActivityRequest
+	3,  // 9: office.sessionactivity.v1.SessionActivityService.WatchActivity:input_type -> office.sessionactivity.v1.WatchActivityRequest
+	2,  // 10: office.sessionactivity.v1.SessionActivityService.ReportActivity:output_type -> office.sessionactivity.v1.ReportActivityResponse
+	4,  // 11: office.sessionactivity.v1.SessionActivityService.WatchActivity:output_type -> office.sessionactivity.v1.WatchActivityResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_office_sessionactivity_v1_activity_proto_init() }
@@ -493,7 +582,7 @@ func file_office_sessionactivity_v1_activity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_office_sessionactivity_v1_activity_proto_rawDesc), len(file_office_sessionactivity_v1_activity_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

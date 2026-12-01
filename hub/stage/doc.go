@@ -9,6 +9,39 @@
 //   - The token must be a stage link token for this session (Identity creates the link). No
 //     token, or an unknown or expired token, gives 401 with an error page. A participant token or
 //     a link for another session gives 403. The error pages show no session data.
+//   - Two kinds of links (dec-stage-input). A read-only link carries its token in the address
+//     (?token=…); its page passes the token on to its stream and its artifacts and cannot act. A
+//     link with an identity carries a code (?code=…) that works once: the stage swaps it at
+//     Identity (if-auth-api) for a token, keeps the token in an HttpOnly cookie whose name holds the
+//     session (web.CookieName), and redirects to the page without the code. The token of the
+//     address wins over the cookie, so a read-only link stays read-only in every browser.
+//   - The message box: a page that came through a link with an identity has the form #say. The
+//     script posts a typed remark to <page>/say with a command ID that it creates and a token that
+//     is derived from the cookie; the stage refuses a post of another origin or without that
+//     token. It sends the remark as a text utterance with the token of the page: for a member
+//     through the session commands (TypedRemark), for a guest through the guest commands. The hub
+//     checks the rights as for any caller, so a member who is not in the session gets a refusal.
+//   - The guest page (dec-guest-access, guest.go): the stage answers the address of an invitation
+//     link, /guest/<session>?code=…. The first opening shows a form for the name and does not use
+//     the code. The form swaps the code at Identity for a guest token, which the stage keeps in an
+//     HttpOnly cookie (web.GuestCookieName), and leads to the waiting room. The waiting room reads
+//     the wait stream (/wait, server-sent events "state"): while it is open, the stage holds
+//     WaitForAdmission of the guest commands open, so the guest is in the waiting room. After the
+//     admission the page goes to /enter, which asks the guest commands for a stage link and
+//     redirects to the stage. The stage of a guest shows, next to the message box, a button for
+//     the one command that joins with the client: POST /client-code makes a client code with the
+//     guest commands and answers "office meeting join '<link>' --mic". The post must carry the
+//     header web.StageHeader, which another site cannot send. A guest who types joins in the
+//     browser with the first message, without a microphone; a guest who is in the session already
+//     gets that join back.
+//   - Guests (dec-guest-access): the stage link of a guest comes from the guest commands. The page
+//     of a guest shows the content of an artifact only when it comes from the staging area of the
+//     session; every other artifact, focused or opened for the own focus, is a placeholder with its
+//     path (data-placeholder="guest"). The stream of a guest ends when a member removes the guest.
+//     Every page marks a guest among the participants (data-guest) and names the member who
+//     admitted them. The page of a human member who is in the session lists the guests who wait
+//     for the admission under "Needs attention" (data-need="guest"); the hub sends them to nobody
+//     else.
 //   - The stage is a view of everything that happens inside a session. For every open page it
 //     subscribes to the session stream in-process, through the token check, with the token of
 //     the link. So it has exactly the rights of the link. It builds its view from the events and
@@ -47,8 +80,8 @@
 //   - Needs attention (region needs): the raised hands with their topic and the agents whose
 //     last reply stayed in their own chat. The region is empty, and the page shows nothing, while
 //     neither exists. The bot feed (region bots) lists each agent with its activity and the latest
-//     utterances of agents; its lines carry data-bot-line, not data-utterance. The page is
-//     read-only: no form, no field, no submit button.
+//     utterances of agents; its lines carry data-bot-line, not data-utterance. A page that
+//     was opened by a read-only link is read-only: no form, no field, no submit button.
 //   - Minutes: the text of the last minutes.updated. The minutes are the first tab; the address
 //     of an artifact answers the minutes for the reserved path "minutes", and the tab carries a
 //     version of the text so a page that shows the minutes for its own focus reloads them. Utterances: the last 500 that are not

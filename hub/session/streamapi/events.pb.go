@@ -1273,8 +1273,15 @@ type ParticipantJoined struct {
 	// definition_version is the version of the definition of the team agent that its agent launcher
 	// confirmed, and empty for every other participant.
 	DefinitionVersion string `protobuf:"bytes,7,opt,name=definition_version,json=definitionVersion,proto3" json:"definition_version,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// guest is true for a guest (dec-guest-access): a human who takes part in this session only and
+	// is no member of the tenant. The participant_id of a guest starts with "guest:", which no
+	// registered participant ID can.
+	Guest bool `protobuf:"varint,8,opt,name=guest,proto3" json:"guest,omitempty"`
+	// admitted_by is the participant ID of the human member who admitted the guest, and empty for
+	// every other participant.
+	AdmittedBy    string `protobuf:"bytes,9,opt,name=admitted_by,json=admittedBy,proto3" json:"admitted_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ParticipantJoined) Reset() {
@@ -1352,6 +1359,20 @@ func (x *ParticipantJoined) GetAgentLauncher() string {
 func (x *ParticipantJoined) GetDefinitionVersion() string {
 	if x != nil {
 		return x.DefinitionVersion
+	}
+	return ""
+}
+
+func (x *ParticipantJoined) GetGuest() bool {
+	if x != nil {
+		return x.Guest
+	}
+	return false
+}
+
+func (x *ParticipantJoined) GetAdmittedBy() string {
+	if x != nil {
+		return x.AdmittedBy
 	}
 	return ""
 }
@@ -2094,7 +2115,7 @@ const file_office_sessionstream_v1_events_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\tR\aversion\"?\n" +
 	"\x0fArtifactChanged\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\tR\aversion\"\xa9\x02\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\"\xe0\x02\n" +
 	"\x11ParticipantJoined\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
@@ -2102,7 +2123,10 @@ const file_office_sessionstream_v1_events_proto_rawDesc = "" +
 	"\bcaptured\x18\x04 \x01(\bR\bcaptured\x12\x1a\n" +
 	"\bimported\x18\x05 \x01(\bR\bimported\x12%\n" +
 	"\x0eagent_launcher\x18\x06 \x01(\tR\ragentLauncher\x12-\n" +
-	"\x12definition_version\x18\a \x01(\tR\x11definitionVersion\"8\n" +
+	"\x12definition_version\x18\a \x01(\tR\x11definitionVersion\x12\x14\n" +
+	"\x05guest\x18\b \x01(\bR\x05guest\x12\x1f\n" +
+	"\vadmitted_by\x18\t \x01(\tR\n" +
+	"admittedBy\"8\n" +
 	"\x0fParticipantLeft\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\":\n" +
 	"\x11ParticipantPaused\x12%\n" +

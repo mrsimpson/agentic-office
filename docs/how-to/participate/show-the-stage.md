@@ -20,24 +20,50 @@ The transcript is there to check what the ears heard.
   changes. If the session then focuses another artifact, its tab pulses; click it to follow the
   session again. Below is the artifact log, closed until you open it: who created, changed or
   focused which artifact.
-- **Right:** three parts. **Needs attention** lists raised hands with their topics and replies of
-  an agent that nobody heard; it takes no space when there is nothing. **Bots** shows what each
+- **Right:** three parts. **Needs attention** lists raised hands with their topics, replies of
+  an agent that nobody heard and, on your own stage, guests who wait to join (see
+  [Invite a guest](invite-a-guest.md)); it takes no space when there is nothing. **Bots** shows what each
   agent does and what agents said. The **transcript** is closed and shows the last sentence;
   open it to read the whole text. It scrolls on its own and follows new sentences while you are
   at its end. If you scroll up to read, it keeps your place and shows **New messages**, which
   takes you back to the end.
 
-The stage only shows. It has no message box, because a stage link names no user.
+A guest in the meeting has the word "guest" on the sign. The card of the sign names the member
+who admitted the guest.
 
 On a narrow screen the parts stand in one column: minutes, needs attention, bots, transcript.
+The stage is dark or light, as your computer is set.
 
-The stage is dark or light, as your computer is set. One person creates a link, opens it in a
-browser and shares the window in your meeting tool (Zoom, Teams, Meet, Jitsi):
+## Your own stage: read and type
+
+`office meeting join` opens the stage in your browser when you run it in a terminal. To open it
+at another time, create a link and open it yourself:
 
 ```sh
 office stage link --session weekly
 ```
 
-The link is read only and works for 24 hours (`-stage-link-ttl` of the hub), for this one session.
+This stage knows who you are. Below the bots it has a message box. What you type there is a typed
+remark of yours in the meeting, like `office say`. Press Enter to send, and Shift+Enter for a new
+line. You must be in the meeting to send.
+
+The link works once and for a few minutes. After the first opening the address is useless, also
+when it shows on a shared screen. The opened stage stays usable for 24 hours (`-stage-link-ttl` of
+the hub). Do not hand this link on.
+
+## A stage for a screen: read only
+
+For a shared screen, or for people without a client, create a read-only link:
+
+```sh
+office stage link --read-only --session weekly
+```
+
+Open it in a browser and share the window in your meeting tool (Zoom, Teams, Meet, Jitsi). This
+stage only shows: it has no message box and cannot send anything. The link works for 24 hours, for
+this one session, and can be opened many times.
+
+## What the stage leaves out
+
 Sentences that are off the record are not shown. A hand stays raised until its participant speaks,
 raises it again or leaves.

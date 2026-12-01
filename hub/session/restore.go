@@ -331,7 +331,7 @@ func (s *Service) OfferLog(ctx context.Context, req *sessioncommandsv1.OfferLogR
 	if err != nil {
 		return nil, err
 	}
-	if caller.ParticipantID == "" {
+	if caller.ParticipantID == "" || caller.StageSessionID != "" || caller.GuestSessionID != "" {
 		return nil, connect.NewError(connect.CodePermissionDenied, "a stage link cannot offer a copy")
 	}
 	head := req.GetTreeHead()

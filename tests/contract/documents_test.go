@@ -127,7 +127,7 @@ func TestDocumentRefuses(t *testing.T) {
 	wantCode(t, "no command_id", err, connect.CodeInvalidArgument)
 	wantCode(t, "no token", create(srv.Anonymous(t), "documents/a.md", "x"), connect.CodeUnauthenticated)
 	join(t, ada.Clients, "s")
-	link, err := ada.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

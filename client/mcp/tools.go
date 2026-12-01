@@ -94,10 +94,11 @@ func (s *Server) addTools(srv *sdk.Server) {
 	sessionTool(srv, s, tools.MeetingLeave,
 		func(in tools.SessionIn) string { return in.Session },
 		func(ctx context.Context, c coreapi.Client, sid string, _ tools.SessionIn) (*sessioncommandsv1.CommandResult, error) {
-			res, err := c.Leave(ctx, sid)
+			left, err := c.Leave(ctx, sid)
 			if err != nil {
 				return nil, err
 			}
+			res := left.GetResult()
 			// The replicator stops after it wrote participant.left. Wait for it, so that a join
 			// right after this starts a new one.
 			if pid, err := c.ParticipantID(ctx); err == nil {
@@ -256,7 +257,8 @@ func (s *Server) addTools(srv *sdk.Server) {
 			if err != nil {
 				return nil, err
 			}
-			res, err := c.StageLink(ctx, sid)
+			// The tool gives the read-only link: it is for people without a client.
+			res, err := c.StageLink(ctx, sid, true)
 			if err != nil {
 				return nil, err
 			}

@@ -1,0 +1,21 @@
+package stage
+
+import (
+	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
+	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
+)
+
+// TypedRemark builds the session command for a remark that a member types in the message box of
+// the stage (dec-stage-input). It is a text utterance like any other typed remark. The command ID
+// comes from the page, so a repeated send has no extra effect (dec-idempotent-commands).
+//
+// A guest types through the guest commands instead (dec-guest-access); see Handler.say.
+func TypedRemark(sessionID, commandID, participantID, text string) *sessioncommandsv1.SubmitUtteranceRequest {
+	return &sessioncommandsv1.SubmitUtteranceRequest{
+		SessionId:     sessionID,
+		CommandId:     commandID,
+		ParticipantId: participantID,
+		Text:          text,
+		Modality:      sessionstreamv1.Modality_MODALITY_TEXT,
+	}
+}

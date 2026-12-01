@@ -81,7 +81,7 @@ func (s *Service) ImportConversation(ctx context.Context, req *sessionimportv1.I
 	if err != nil {
 		return nil, err
 	}
-	if caller.ParticipantID == "" {
+	if caller.ParticipantID == "" || caller.StageSessionID != "" || caller.GuestSessionID != "" {
 		return nil, connect.NewError(connect.CodePermissionDenied, "a stage link cannot import")
 	}
 	if req.GetParticipantId() != caller.ParticipantID {

@@ -35,6 +35,20 @@ through its interfaces:
   tests read the models from the model directory (`make models` fills it, also with the speaker
   model of the voice print) and skip without them; no test downloads a model from the internet,
   except `models_test.go`, which downloads from a local mirror.
+- `tests/contract/guest_test.go` drives the guest access through the interfaces (`dec-guest-access`):
+  the invitation and the guest token of Identity, the guest commands, the waiting room, and that a
+  guest token opens nothing else, the Git access included. `lastmember_test.go` checks that a
+  session ends when its last human member leaves, and `stage_input_test.go` the stage with an
+  identity: the code that works once, the cookie, the message box, and the placeholder that a guest
+  sees for an artifact of the tenant. A helper opens the stage as a browser does, with a cookie
+  jar. `TestCLIJoinOpensTheStage` runs the build `office-fakerelease`, which can take a pipe for a
+  terminal, with its own opener first in `PATH`. `tests/e2e/guest_test.go` follows one meeting with
+  a guest from the invitation to the end, with the real CLI, replicators and stage.
+  `guest_page_test.go` opens the invitation link as a browser does: the form for the name, the
+  waiting room, the way to the stage and the one command with a client code.
+  `TestCLIGuestJoins` runs `office meeting join <link>` as a guest without a key.
+  `TestGuestSpeaksWithTheClient` (end-to-end, slow, needs the VAD model) runs the ears of a guest
+  with the stand-in for Whisper.
 - `tests/contract/stub_example_test.go` shows a test against a stub service.
 - `tests/contract/mcp_test.go` starts `office mcp` and talks to it over stdio with the MCP Go SDK
   client: every tool and its result, the log path that receives the events of all participants,

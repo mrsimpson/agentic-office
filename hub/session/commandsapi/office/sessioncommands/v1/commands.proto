@@ -11,7 +11,10 @@
 //
 // Every call needs an access token (see identity.proto). The participant ID in a session is the
 // participant of the token. Every participant_id in a request must be that participant, or the
-// call fails with permission_denied. A stage link token cannot call these commands.
+// call fails with permission_denied. A read-only stage link token cannot call these commands. The
+// token of a stage link with the identity of a member can call SubmitUtterance with typed text for
+// its session and nothing else (dec-stage-input). A guest token cannot call these commands: a
+// guest uses the guest commands (guest.proto).
 syntax = "proto3";
 
 package office.sessioncommands.v1;
@@ -26,6 +29,12 @@ service SessionCommandsService {
   // join, with the same or a new command_id, returns the first join with duplicate set, as long
   // as the participant has not left.
   rpc Join(JoinRequest) returns (JoinResponse);
+  // Leave appends participant.left. When a human member leaves and no other human member is in
+  // the session, the hub ends the session itself, as EndSession does (dec-end-with-last-member):
+  // it stores the minutes, appends session.ended without an actor and without a command_id, and
+  // the grace period of the release starts. Guests and agents do not count. A session in which no
+  // human member ever leaves does not end by this rule, and a member whose connection drops
+  // without a leave is still in the session. This is the one command that can create two events.
   rpc Leave(LeaveRequest) returns (LeaveResponse);
   // SubmitUtterance appends an utterance.final event.
   rpc SubmitUtterance(SubmitUtteranceRequest) returns (SubmitUtteranceResponse);
@@ -86,6 +95,27 @@ service SessionCommandsService {
   // permission_denied.
   rpc GetRelease(GetReleaseRequest) returns (GetReleaseResponse);
 
+  // InviteGuest returns an invitation link for one guest (dec-guest-access). Only a human member
+  // who is in the running session may invite; an agent, a guest and a stage link get
+  // permission_denied, a member who has not joined not_found. The link names the session and holds
+  // a code that works once and lives until the session ends, at most 24 hours. Whoever opens it
+  // first can ask to join: the guest waits in the waiting room until a human member admits them
+  // (guest.proto). The waiting room is not part of the log, so InviteGuest creates no event; it is
+  // idempotent by command_id while the hub runs.
+  rpc InviteGuest(InviteGuestRequest) returns (InviteGuestResponse);
+  // AdmitGuest admits a guest who waits in the waiting room. Who may admit: as for InviteGuest.
+  // The human members in the session see the waiting guests with their names in
+  // SessionActivityService.WatchActivity. A guest who does not wait is not_found; a guest who was
+  // sent away or removed is failed_precondition. It creates no event: the join of the guest names
+  // the member who admitted them. Admitting an admitted guest again changes nothing.
+  rpc AdmitGuest(AdmitGuestRequest) returns (AdmitGuestResponse);
+  // RemoveGuest sends a waiting guest away, or removes an admitted guest from the session. Who
+  // may remove: as for InviteGuest. It works at once: the hub refuses every later call of the
+  // guest and ends what the guest reads. If the guest is in the session, it appends
+  // participant.left for the guest, with the member as the actor, and returns it; else it creates
+  // no event and result is empty. An unknown guest is not_found.
+  rpc RemoveGuest(RemoveGuestRequest) returns (RemoveGuestResponse);
+
   // GetTreeHead, GetConsistencyProof and GetInclusionProof answer only who may read the
   // session, as the session stream decides (stream.proto); everybody else gets not_found.
   // GetTreeHead returns the signed tree head of the session log (dec-merkle-log): for the current
@@ -145,6 +175,9 @@ message LeaveRequest {
 
 message LeaveResponse {
   CommandResult result = 1;
+  // session_ended is set when the leave ended the session: the participant was the last human
+  // member in it (dec-end-with-last-member).
+  bool session_ended = 2;
 }
 
 message SubmitUtteranceRequest {
@@ -335,6 +368,41 @@ message ObjectToReleaseRequest {
 }
 
 message ObjectToReleaseResponse {
+  CommandResult result = 1;
+}
+
+message InviteGuestRequest {
+  string session_id = 1;
+  string command_id = 2;
+  string participant_id = 3;
+}
+
+message InviteGuestResponse {
+  // url is the invitation link: <server>/guest/<session_id>?code=<code>. The guest gives it to
+  // "office meeting join".
+  string url = 1;
+  // expires_at is when the code expires if the session does not end before.
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message AdmitGuestRequest {
+  string session_id = 1;
+  string participant_id = 2;
+  // guest_id is the ID of the guest, as WatchActivity lists it.
+  string guest_id = 3;
+}
+
+message AdmitGuestResponse {}
+
+message RemoveGuestRequest {
+  string session_id = 1;
+  string command_id = 2;
+  string participant_id = 3;
+  string guest_id = 4;
+}
+
+message RemoveGuestResponse {
+  // result is set if the guest was in the session: the participant.left event.
   CommandResult result = 1;
 }
 

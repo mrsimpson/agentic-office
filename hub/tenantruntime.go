@@ -13,6 +13,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/archive"
 	"github.com/mrsimpson/agentic-office/hub/archive/watch"
 	"github.com/mrsimpson/agentic-office/hub/documents"
+	"github.com/mrsimpson/agentic-office/hub/identity/invitation"
 	"github.com/mrsimpson/agentic-office/hub/identity/tokencheck"
 	"github.com/mrsimpson/agentic-office/hub/records"
 	"github.com/mrsimpson/agentic-office/hub/session"
@@ -46,8 +47,11 @@ type tenantRuntime struct {
 
 // runtimes holds the runtime of every tenant that has been used, and opens one on first use.
 type runtimes struct {
-	repos           *archive.Repos
-	kinds           tokencheck.Kinds
+	repos *archive.Repos
+	kinds tokencheck.Kinds
+	// invitations returns the guest invitation of Identity for the sessions of a tenant
+	// (if-guest-invitation).
+	invitations     func(tenant string) invitation.Issuer
 	signingKey      ed25519.PrivateKey
 	archiveInterval time.Duration
 	restoreWait     time.Duration
@@ -57,8 +61,8 @@ type runtimes struct {
 	m  map[string]*tenantRuntime
 }
 
-func newRuntimes(repos *archive.Repos, kinds tokencheck.Kinds, key ed25519.PrivateKey, interval, restoreWait, gracePeriod time.Duration) *runtimes {
-	return &runtimes{repos: repos, kinds: kinds, signingKey: key, archiveInterval: interval, restoreWait: restoreWait,
+func newRuntimes(repos *archive.Repos, kinds tokencheck.Kinds, invitations func(string) invitation.Issuer, key ed25519.PrivateKey, interval, restoreWait, gracePeriod time.Duration) *runtimes {
+	return &runtimes{repos: repos, kinds: kinds, invitations: invitations, signingKey: key, archiveInterval: interval, restoreWait: restoreWait,
 		gracePeriod: gracePeriod, m: map[string]*tenantRuntime{}}
 }
 
@@ -129,6 +133,8 @@ func (r *runtimes) get(ctx context.Context, tenant string) (*tenantRuntime, erro
 	logf("%d decisions, %d minutes, %d notes, %d local drafts, %d decks, %d artifacts in the wiki", nd, nm, nn,
 		rt.tasks.Count(), rt.slides.Count(), rt.wiki.Count())
 	rt.sessions = session.New(session.NewMemoryStore(), session.TokenCheck(), rt.records, r.signingKey)
+	// The meeting session asks Identity for the links of its guests (dec-guest-access).
+	rt.sessions.UseGuests(r.invitations(tenant))
 	// The records, the slides and the documents route a write that names a session by its release
 	// status (if-session-release).
 	rt.records.UseSessions(rt.sessions.Releases())

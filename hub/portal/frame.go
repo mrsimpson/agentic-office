@@ -217,6 +217,8 @@ type sessionRow struct {
 type participantChip struct {
 	ParticipantId, Name string
 	Agent, Imported     bool
+	// Guest is set for a guest of the session (dec-guest-access).
+	Guest bool
 }
 
 // sessionRows turns the sessions of the list into rows. Times are UTC.
@@ -232,7 +234,7 @@ func sessionRows(tenant string, ss []*sessionlistv1.Session) []sessionRow {
 		}
 		for _, p := range s.GetParticipants() {
 			row.Participants = append(row.Participants, participantChip{ParticipantId: p.GetParticipantId(), Name: p.GetDisplayName(),
-				Agent: p.GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, Imported: p.GetImported()})
+				Agent: p.GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, Imported: p.GetImported(), Guest: p.GetGuest()})
 		}
 		rows = append(rows, row)
 	}

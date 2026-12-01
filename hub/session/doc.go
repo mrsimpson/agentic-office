@@ -106,7 +106,32 @@
 //   - Who reads a session (mayRead in list.go, concept-multi-tenancy): Subscribe, GetEvents, the
 //     tree heads and proofs and WatchActivity answer only everyone who ever joined the session, the
 //     participant who imported it, a tenant admin, and a stage link of the session. Everybody
-//     else gets NotFound, as for a session that does not exist.
+//     else gets NotFound, as for a session that does not exist. The stage link of a guest reads
+//     while the session runs and the guest is admitted.
+//   - The end with the last human member (dec-end-with-last-member): Leave ends the session when
+//     the participant is a human member and no other human member is in the session. It stores
+//     the minutes and the deadline of the release first, as EndSession does, then appends
+//     participant.left and session.ended in one step. That session.ended is an event of the hub: it
+//     has no actor and no command ID. Guests, agents and imported speakers do not count, so a
+//     session of agents only stays open; a member who did not leave counts as in the session.
+//   - Guests (dec-guest-access, guest.go): a guest is a human who takes part in one session and
+//     is no member of the tenant. The Service realizes the guest commands (if-guest-commands,
+//     Guests) and keeps the waiting room next to the activities: in memory only, never in the log.
+//     A human member who is in the session invites (InviteGuest asks Identity for the link through
+//     if-guest-invitation), admits (AdmitGuest) and removes (RemoveGuest). A guest who waits has an
+//     open WaitForAdmission stream; WatchActivity sends the waiting guests to the human members in
+//     the session only. Every guest command passes checkGuest before anything else: the session
+//     of the token, the end of the session, the admission and the removal. So a guest gets a
+//     refusal for every call after the end, also for a repeated command. The join of a guest
+//     carries guest and admitted_by; a guest is no reader of the staging area, never counts as a
+//     human for the release at the end, and reads the session only through the stage link that
+//     CreateStageLink gives, while the session runs and the admission holds. CreateClientCode gives
+//     an admitted guest a client code, which the client swaps at Identity for a token of the same
+//     guest: the waiting room knows the guest by the ID, so the client needs no second admission.
+//     The token of the stage link of a guest may join and send typed text, nothing else. A removal appends
+//     participant.left for a guest who is in the session, with the member as the actor, and ends
+//     the open streams of the guest. The waiting room is lost when the hub restarts, as the guest
+//     tokens are.
 //   - Session list (dec-web-portal, list.go): the Service also realizes the session list
 //     (if-session-list). It summarizes every session in memory from the Store, and every ended
 //     session that only the archive holds from its stored log, after that log verified against its

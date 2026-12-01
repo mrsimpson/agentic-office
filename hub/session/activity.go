@@ -35,7 +35,11 @@ type activities struct {
 
 type sessionActivities struct {
 	byParticipant map[string]activityEntry
-	changed       chan struct{} // closed and replaced at every change
+	// guests is the waiting room of the session (dec-guest-access, guest.go): every guest who asked
+	// to be admitted. invites are the answers to the InviteGuest commands, by command ID.
+	guests  map[string]*guestEntry
+	invites map[string]*invite
+	changed chan struct{} // closed and replaced at every change, also of the waiting room
 }
 
 type activityEntry struct {
@@ -78,7 +82,9 @@ func (as *activities) drop(sid, pid string) {
 		return
 	}
 	if pid == "" {
+		// The session ended: the waiting room ends with it.
 		clear(sa.byParticipant)
+		sa.guests, sa.invites = nil, nil
 	} else if _, ok := sa.byParticipant[pid]; !ok {
 		return
 	} else {
@@ -87,10 +93,10 @@ func (as *activities) drop(sid, pid string) {
 	sa.notify()
 }
 
-// snapshot returns the current activities of a session ordered by participant, the channel that
-// is closed at the next change, and the time of the next expiry (zero: none). It drops the
-// activities that have expired.
-func (as *activities) snapshot(sid string, now time.Time) ([]*sessionactivityv1.Activity, <-chan struct{}, time.Time) {
+// snapshot returns the current activities of a session ordered by participant, the guests who
+// wait for the admission, the channel that is closed at the next change, and the time of the next
+// expiry (zero: none). It drops the activities that have expired.
+func (as *activities) snapshot(sid string, now time.Time) ([]*sessionactivityv1.Activity, []*sessionactivityv1.WaitingGuest, <-chan struct{}, time.Time) {
 	as.mu.Lock()
 	defer as.mu.Unlock()
 	sa := as.session(sid)
@@ -115,7 +121,7 @@ func (as *activities) snapshot(sid string, now time.Time) ([]*sessionactivityv1.
 		}
 		return 0
 	})
-	return out, sa.changed, next
+	return out, sa.waiting(), sa.changed, next
 }
 
 // endActivities ends activities after an event of the log: the activity of a participant who
@@ -157,8 +163,8 @@ func (s *Service) ReportActivity(ctx context.Context, req *sessionactivityv1.Rep
 	if err != nil {
 		return nil, err
 	}
-	if caller.ParticipantID == "" {
-		return nil, connect.NewError(connect.CodePermissionDenied, "a stage link cannot report an activity")
+	if caller.ParticipantID == "" || caller.StageSessionID != "" || caller.GuestSessionID != "" {
+		return nil, connect.NewError(connect.CodePermissionDenied, "a stage link and a guest cannot report an activity")
 	}
 	if pid != caller.ParticipantID {
 		return nil, connect.NewError(connect.CodePermissionDenied, "participant_id must be the participant of the access token")
@@ -203,18 +209,23 @@ func (s *Service) WatchActivity(ctx context.Context, req *sessionactivityv1.Watc
 	if err != nil {
 		return err
 	}
-	if err := mayRead(caller, st); err != nil {
+	if err := s.mayRead(sid, caller, st); err != nil {
 		st.mu.Unlock()
 		return err
 	}
 	ended := st.ended
+	// Only a human member who is in the session sees the waiting room.
+	seesGuests := caller.GuestSessionID == "" && st.inSession(caller.ParticipantID).humanMember()
 	st.mu.Unlock()
 	if err := stream.SendHeaders(); err != nil {
 		return err
 	}
 	for {
-		as, changed, next := s.activity.snapshot(sid, time.Now())
-		if err := stream.Send(&sessionactivityv1.WatchActivityResponse{Activities: as}); err != nil {
+		as, waiting, changed, next := s.activity.snapshot(sid, time.Now())
+		if !seesGuests {
+			waiting = nil
+		}
+		if err := stream.Send(&sessionactivityv1.WatchActivityResponse{Activities: as, WaitingGuests: waiting}); err != nil {
 			return err
 		}
 		if ended {
@@ -247,6 +258,14 @@ func (s *Service) WatchActivity(ctx context.Context, req *sessionactivityv1.Watc
 			return err
 		}
 		ended = st.ended
+		seesGuests = caller.GuestSessionID == "" && st.inSession(caller.ParticipantID).humanMember()
+		if caller.GuestSessionID != "" && !ended {
+			// The stage of a guest stops when a member removes the guest.
+			if err := s.checkGuest(sid, caller, st); err != nil {
+				st.mu.Unlock()
+				return err
+			}
+		}
 		st.mu.Unlock()
 	}
 }

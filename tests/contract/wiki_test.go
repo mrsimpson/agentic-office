@@ -391,7 +391,7 @@ func TestWikiTenantsAndTokens(t *testing.T) {
 
 	sid := "s-" + coreapi.NewCommandID()
 	join2(t, m.ada, sid)
-	link, err := m.ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	link, err := m.ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

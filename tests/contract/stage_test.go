@@ -35,7 +35,7 @@ import (
 // stageLink creates a stage link for sid as a.
 func stageLink(t *testing.T, a *contracttest.Actor, sid string) string {
 	t.Helper()
-	res, err := a.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	res, err := a.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatalf("create stage link: %v", err)
 	}
@@ -178,14 +178,21 @@ type stageStream struct {
 
 func openStage(t *testing.T, srv *contracttest.Hub, link string) *stageStream {
 	t.Helper()
+	return openStageWith(t, srv.HTTPClient(t), eventsURL(t, link))
+}
+
+// openStageWith reads the event stream at an address with a client, for example one that holds
+// the cookie of a stage link with an identity.
+func openStageWith(t *testing.T, hc *http.Client, events string) *stageStream {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, eventsURL(t, link), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, events, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Accept", "text/event-stream")
-	res, err := srv.HTTPClient(t).Do(req)
+	res, err := hc.Do(req)
 	if err != nil {
 		t.Fatalf("open event stream: %v", err)
 	}

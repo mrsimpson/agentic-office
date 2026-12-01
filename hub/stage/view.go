@@ -46,6 +46,34 @@ type view struct {
 	imported    *importView // set when the log starts with session.imported
 	live        bool        // the stream delivered its first events or is caught up
 	stopped     string      // why the live view stopped, if it did
+	// guest is set for the page of a guest (dec-guest-access): it shows the content of the
+	// artifacts that the session staged, and a placeholder for every other artifact.
+	guest bool
+	// waiting are the guests in the waiting room, as the activity stream sends them to a human
+	// member who is in the session. Every other page has none.
+	waiting []waitingView
+}
+
+// waitingView is a guest who waits for the admission of a human member.
+type waitingView struct {
+	ID, Name string
+}
+
+// setWaiting replaces the guests in the waiting room (if-session-activity). They are not part of
+// the log.
+func (v *view) setWaiting(gs []*sessionactivityv1.WaitingGuest) {
+	v.waiting = nil
+	for _, g := range gs {
+		v.waiting = append(v.waiting, waitingView{ID: g.GetGuestId(), Name: g.GetDisplayName()})
+	}
+}
+
+// WaitingGuests returns the guests who wait for the admission. An ended session has none.
+func (v *view) WaitingGuests() []waitingView {
+	if v.ended {
+		return nil
+	}
+	return v.waiting
 }
 
 // importView says where an imported session comes from (dec-session-import).
@@ -56,15 +84,20 @@ type importView struct {
 }
 
 type participantView struct {
-	ID, Name  string
-	Agent     bool
-	imported  bool
-	hand      int // the place in the queue of raised hands, 0 if the hand is down
-	handTopic string
-	captured  bool
-	paused    bool
-	left      bool
-	activity  *sessionactivityv1.Activity // what the participant does right now, or nil
+	ID, Name string
+	Agent    bool
+	// Guest is set for a guest of the session (dec-guest-access); admittedBy is the participant
+	// ID of the human member who admitted the guest.
+	Guest      bool
+	admittedBy string
+	view       *view
+	imported   bool
+	hand       int // the place in the queue of raised hands, 0 if the hand is down
+	handTopic  string
+	captured   bool
+	paused     bool
+	left       bool
+	activity   *sessionactivityv1.Activity // what the participant does right now, or nil
 }
 
 // activityView is the activity of a participant as the audience reads it (dec-agent-activity).
@@ -176,6 +209,17 @@ func (p *participantView) Initials() string {
 	return string(out)
 }
 
+// AdmittedBy is the name of the human member who admitted the guest, or "" for a member.
+func (p *participantView) AdmittedBy() string {
+	if !p.Guest || p.admittedBy == "" {
+		return ""
+	}
+	if by := p.view.byID[p.admittedBy]; by != nil && by.Name != "" {
+		return by.Name
+	}
+	return p.admittedBy
+}
+
 // StatusText is the status as the audience reads it.
 func (p *participantView) StatusText() string { return strings.ReplaceAll(p.Status(), "-", " ") }
 
@@ -186,7 +230,7 @@ type handView struct {
 
 type artifactView struct {
 	ID        string
-	Kind      string // "slides", "document", "data" or "file"
+	Kind      string // "slides", "document", "data", "file" or, for a guest, "placeholder"
 	MediaType string
 	Content   string // the HTML document, embedded in a sandboxed iframe
 	Note      string // why the artifact cannot be shown
@@ -221,7 +265,7 @@ func (v *view) participant(id string) *participantView {
 	if p := v.byID[id]; p != nil {
 		return p
 	}
-	p := &participantView{ID: id, Name: id}
+	p := &participantView{ID: id, Name: id, view: v}
 	v.byID[id] = p
 	v.participants = append(v.participants, p)
 	return p
@@ -242,6 +286,7 @@ func (v *view) apply(ev *sessionstreamv1.Event) {
 		}
 		pt.Agent = j.GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT
 		pt.imported = j.GetImported()
+		pt.Guest, pt.admittedBy = j.GetGuest(), j.GetAdmittedBy()
 		pt.captured, pt.paused, pt.left = j.GetCaptured(), false, false
 	case *sessionstreamv1.Event_ParticipantLeft:
 		v.participant(p.ParticipantLeft.GetParticipantId()).left = true
@@ -419,7 +464,13 @@ func (v *view) refresh(ctx context.Context, session string, decks Slides, files 
 		return
 	}
 	v.loaded = key
-	v.artifact = loadArtifact(ctx, session, v.focus, decks, files)
+	v.artifact = loadArtifact(ctx, session, v.focus, decks, files, v.guest)
+}
+
+// guestPlaceholder is what a guest sees for an artifact that the session did not stage: its path
+// and no content.
+func guestPlaceholder(id string) artifactView {
+	return artifactView{ID: id, Kind: "placeholder", Note: "The artifact " + id + " belongs to the team. A guest does not see its content."}
 }
 
 // slidesPrefix starts the artifact ID of a deck, for example "slides/42".
@@ -428,11 +479,14 @@ const slidesPrefix = "slides/"
 // loadArtifact loads a shown artifact for the stage of a session. The part of its ID before the
 // first slash names its type; the stage shows decks of the slides interface and gives a note for
 // every other ID. A staged artifact of another session shows as its stub.
-func loadArtifact(ctx context.Context, session, id string, decks Slides, files Artifacts) artifactView {
+//
+// For a guest (dec-guest-access), only an artifact that the session staged shows its content. Every
+// other artifact is an artifact of the tenant and shows as a placeholder with its path.
+func loadArtifact(ctx context.Context, session, id string, decks Slides, files Artifacts, guest bool) artifactView {
 	av := artifactView{ID: id, Kind: "slides"}
 	if !strings.HasPrefix(id, slidesPrefix) {
 		if p := path.Ext(id); p == ".md" || p == ".yaml" || p == ".yml" {
-			return loadFile(ctx, session, id, files)
+			return loadFile(ctx, session, id, files, guest)
 		}
 		av.Kind = ""
 		av.Note = "The stage cannot show the artifact " + id + "."
@@ -450,6 +504,8 @@ func loadArtifact(ctx context.Context, session, id string, decks Slides, files A
 		av.Note = "The artifact " + id + " could not be loaded."
 	case d.GetStub():
 		av.Note = "The artifact " + id + " waits for the release of another session."
+	case guest && !(d.GetStaged() && d.GetSessionId() == session):
+		av = guestPlaceholder(id)
 	case !strings.HasPrefix(d.GetMediaType(), "text/html"):
 		av.MediaType = d.GetMediaType()
 		av.Note = "The stage cannot show artifacts of type " + d.GetMediaType() + "."
@@ -545,8 +601,11 @@ func (v *view) Unspoken() []*participantView {
 	return out
 }
 
-// NeedsAttention reports whether a raised hand or an unspoken reply waits for a human.
-func (v *view) NeedsAttention() bool { return len(v.hands) > 0 || len(v.Unspoken()) > 0 }
+// NeedsAttention reports whether a raised hand, an unspoken reply or a waiting guest waits for a
+// human.
+func (v *view) NeedsAttention() bool {
+	return len(v.hands) > 0 || len(v.Unspoken()) > 0 || len(v.WaitingGuests()) > 0
+}
 
 // botView is an agent of the session with what it does right now.
 type botView struct {

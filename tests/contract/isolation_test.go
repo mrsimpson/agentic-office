@@ -153,7 +153,7 @@ func TestTenantAccess(t *testing.T) {
 		return err
 	}(), connect.CodeNotFound)
 	wantCode(t, "bob creates a stage link for acme", func() error {
-		_, err := as(m.bobKey, "acme").Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
+		_, err := as(m.bobKey, "acme").Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s", CommandId: coreapi.NewCommandID()})
 		return err
 	}(), connect.CodeNotFound)
 	// The answers for a tenant that exists and one that does not are the same.
@@ -185,7 +185,7 @@ func TestStageLinkBelongsToTheTenant(t *testing.T) {
 	join2(t, m.ada, "weekly")
 	join2(t, m.bob, "weekly")
 	m.srv.Participant(t, "viewer", "Viewer", human)
-	link, err := m.ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()})
+	link, err := m.ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "weekly", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
