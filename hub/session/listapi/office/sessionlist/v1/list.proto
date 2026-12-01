@@ -59,4 +59,6 @@ message Participant {
   office.sessionstream.v1.ParticipantKind kind = 3;
   // imported is set for a speaker of an imported conversation.
   bool imported = 4;
+  // guest is set for a guest of the session (dec-guest-access).
+  bool guest = 5;
 }

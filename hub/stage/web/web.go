@@ -3,14 +3,43 @@
 //
 // Addresses:
 //
-//	GET /stage/<escaped session>?token=<token>         the page
-//	GET /stage/<escaped session>/events?token=<token>  server-sent events for the page
-//	GET /stage/<escaped session>/artifact?token=<token>&path=<path>
-//	                                                   the artifact region for one artifact of the
+//	GET /stage/<escaped session>?code=<code>           the entry of a stage link with an identity:
+//	                                                   swaps the code for a cookie (CookieName) and
+//	                                                   redirects to the page; the code works once
+//	GET /stage/<escaped session>                       the page
+//	GET /stage/<escaped session>/events                server-sent events for the page
+//	GET /stage/<escaped session>/artifact?path=<path>  the artifact region for one artifact of the
 //	                                                   session, for the own focus of a browser
+//	GET /guest/<escaped session>?code=<code>           the address of an invitation link: a form
+//	                                                   where the guest gives a name
+//	POST /guest/<escaped session>                      the form (fields code, name): swaps the code
+//	                                                   for a guest token in a cookie
+//	                                                   (GuestCookieName) and redirects to the page
+//	GET /guest/<escaped session>                       the waiting room of the guest
+//	GET /guest/<escaped session>/wait                  server-sent events "state": waiting, admitted,
+//	                                                   sent-away, removed, ended or refused
+//	GET /guest/<escaped session>/enter                 for an admitted guest: redirects to the stage
+//	                                                   with a stage link of the guest
+//	POST /guest/<escaped session>/client-code          for an admitted guest: JSON {"command",
+//	                                                   "prompt"}: the command that joins with the
+//	                                                   client, and the prompt for a coding agent
+//	                                                   that holds the same command; needs the
+//	                                                   header StageHeader
+//	POST /stage/<escaped session>/say                  a typed remark of the participant of the
+//	                                                   page (form fields text, id, csrf); only with
+//	                                                   the cookie of a link with an identity
 //	GET /stage/assets/<name>                           a style sheet of the page (Assets); no token
 //	GET /stage/assets/theme/<hash>/theme.css           the style sheet of a theme (ThemePath); no token
 //	GET /stage/assets/theme/<hash>/fonts/<file>.woff2  a font file of a theme; no token
+//
+// The page, the stream and the artifact take the token of the link from the cookie. A read-only
+// link has no cookie: its token is the parameter token of every address, and its page has no
+// message box.
+//
+// A page with an identity (dec-stage-input) has a message box: the form #say with the field
+// #say-text. The script sends it to the say address with a command ID that it creates, so a
+// repeated send has no extra effect. The answer is 204, or an error status with a plain message
+// that the page shows. A read-only page has no form, no field and no submit button.
 //
 // The page has regions (Regions). Every event of the stream is named after a region and carries
 // the inner HTML of that region; the one inline script (Script) only replaces the region. An
@@ -33,11 +62,66 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"net/url"
 	"strings"
 )
 
 // PathPrefix is where the stage is mounted. Identity creates links <public-url>/stage/<session>.
 const PathPrefix = "/stage/"
+
+// SessionPath returns the address of the page of a session. Its event stream, its artifacts and
+// its typed remarks lie below it.
+func SessionPath(session string) string { return PathPrefix + url.PathEscape(session) }
+
+// GuestPrefix is where the stage answers invitation links (dec-guest-access): Identity creates
+// links <public-url>/guest/<session>?code=<code>.
+const GuestPrefix = "/guest/"
+
+// GuestPath returns the address of the guest page of a session. Its wait stream (/wait), its way
+// on to the stage (/enter) and its client code (/client-code) lie below it.
+func GuestPath(session string) string { return GuestPrefix + url.PathEscape(session) }
+
+// GuestCookieName returns the name of the cookie that holds the guest token of a session. The
+// stage sets it below GuestPrefix, HttpOnly, when it swaps the code of an invitation; the page
+// cannot read it.
+func GuestCookieName(session string) string {
+	sum := sha256.Sum256([]byte(session))
+	return "office_guest_" + hex.EncodeToString(sum[:8])
+}
+
+// DocsSite is the address of the documentation site. The guest page names its index for agents
+// (DocsSite + "/llms.txt") in the prompt that a guest gives to a coding agent. It is the only place
+// of the hub that holds the address; the build of the site has it in docs/site/site-config.mjs.
+const DocsSite = "https://mrsimpson.github.io/agentic-office"
+
+// agentPrompt starts the prompt that a guest gives to a coding agent, in the waiting room and after
+// the admission: the agent prepares the computer with the guide for guests of the site.
+const agentPrompt = "Prepare this computer to join an agentic-office meeting as a guest. Read " + DocsSite +
+	"/llms.txt and follow the guide for guests."
+
+// AgentPromptWaiting is the prompt of the waiting room. The guest is not admitted yet, so there is
+// no command and no code: the agent prepares the computer and stops.
+const AgentPromptWaiting = agentPrompt + " Stop before you join: I will give you a command after the host admits me."
+
+// AgentPromptAdmitted returns the prompt of an admitted guest: the same preparation, and the one
+// command with the client code. command is the command as the page shows it on its own, so the two
+// blocks of the page cannot differ.
+func AgentPromptAdmitted(command string) string {
+	return agentPrompt + " The host admitted me. Run exactly this command, with my microphone: " + command
+}
+
+// StageHeader is the request header that the scripts of the pages send with every POST that acts
+// for a guest. Another site cannot send it, so such a request comes from a page of the stage.
+const StageHeader = "X-Office-Stage"
+
+// CookieName returns the name of the cookie that holds the token of a stage link with an identity
+// for a session (dec-stage-input). The stage sets it below PathPrefix, HttpOnly, when it swaps the
+// code of the link; the page cannot read it. The name holds a hash of the session ID, so a browser
+// keeps the stages of several sessions apart.
+func CookieName(session string) string {
+	sum := sha256.Sum256([]byte(session))
+	return "office_stage_" + hex.EncodeToString(sum[:8])
+}
 
 // AssetPrefix is where the static files of the page are served. They need no token: they hold no
 // session data.
@@ -125,6 +209,11 @@ type Templates struct {
 	Regions *template.Template
 	// Script is the one inline script of the page.
 	Script string
+	// GuestPage is the page of an invitation link. With Code it is the form where the guest gives a
+	// name (fields Session, Action, Code, Name, Error); without, it is the waiting room (fields
+	// Session, Wait, Enter, Prompt, Script). GuestScript is the one inline script of the waiting room.
+	GuestPage   *template.Template
+	GuestScript string
 	// Assets are the static files of the page, served at AssetPrefix.
 	Assets []Asset
 }
@@ -194,6 +283,12 @@ func Load(fsys fs.FS) (*Templates, error) {
 	if t.Script, err = read("script.js"); err != nil {
 		return nil, err
 	}
+	if t.GuestPage, err = parse("guest.html", funcs); err != nil {
+		return nil, err
+	}
+	if t.GuestScript, err = read("guest.js"); err != nil {
+		return nil, err
+	}
 	return t, nil
 }
 
@@ -243,6 +338,20 @@ var Page = embedded.Page
 // in a frame bring their own style blocks (a frame with srcdoc takes the policy of the page).
 var PageCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src " + scriptHash +
 	"; connect-src 'self'; base-uri 'none'; form-action 'none'"
+
+// GuestPage is the page of an invitation link, and GuestScript the script of its waiting room.
+var (
+	GuestPage   = embedded.GuestPage
+	GuestScript = embedded.GuestScript
+)
+
+// GuestCSP is the Content-Security-Policy of the guest page: its form posts to the same origin,
+// and its script, allowed by its hash, reads the wait stream of the same origin.
+var GuestCSP = func() string {
+	h := sha256.Sum256([]byte(GuestScript))
+	return "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'sha256-" +
+		base64.StdEncoding.EncodeToString(h[:]) + "'; connect-src 'self'; base-uri 'none'; form-action 'self'"
+}()
 
 // ErrorCSP is the Content-Security-Policy of the error page.
 const ErrorCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'"

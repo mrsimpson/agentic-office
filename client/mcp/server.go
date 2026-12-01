@@ -135,7 +135,7 @@ func (s *Server) startReplicator(c coreapi.Client, j *coreapi.Joined) (int, erro
 		}
 	}
 	r := s.NewReplicator(control.Options{Commands: c.Commands(), Stream: c.Stream(), SessionID: j.SessionID,
-		ParticipantID: j.ParticipantID, Path: p.Log, Logf: s.log.Printf})
+		ParticipantID: j.ParticipantID, JoinEventID: j.Result.GetEvent().GetId(), Path: p.Log, Logf: s.log.Printf})
 	if err := r.Open(); err != nil {
 		if errors.Is(err, control.ErrRunning) {
 			return readPID(p.PID), nil

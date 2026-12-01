@@ -147,7 +147,7 @@ func (e *env) canAsk() bool {
 // noHint lists the commands that never show the hint: they run long, are read by a program, are
 // started by Git, or are the update itself.
 var noHint = map[string]bool{"update": true, "mcp": true, "agent run": true, "replicator run": true, "meeting join": true,
-	"meeting events": true, "meeting view": true, "sync follow": true, "sync credential": true}
+	"meeting events": true, "sync follow": true, "sync credential": true}
 
 // hintWait is how long a command that has ended waits for the answer of a check that is running.
 const hintWait = time.Second

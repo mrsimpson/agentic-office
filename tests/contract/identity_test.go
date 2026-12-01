@@ -240,7 +240,7 @@ func TestSessionRejectsCallsWithoutValidToken(t *testing.T) {
 			},
 			"subscribe": func() error { return streamErr(t, c, "s", nil) },
 			"stage link": func() error {
-				_, err := c.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{SessionId: "s", CommandId: cmd()})
+				_, err := c.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s", CommandId: cmd()})
 				return err
 			},
 		}
@@ -417,7 +417,7 @@ func TestIdentityTokenExpires(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixed := srv.WithToken(t, token)
-	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "s", CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,7 +469,7 @@ func TestStageLinkIsReadOnly(t *testing.T) {
 	sid := "team meeting/1"
 	join(t, ada.Clients, sid)
 
-	req := &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}
+	req := &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: sid, CommandId: coreapi.NewCommandID()}
 	link, err := ada.Identity.CreateStageLink(ctx, req)
 	if err != nil {
 		t.Fatal(err)
@@ -482,7 +482,7 @@ func TestStageLinkIsReadOnly(t *testing.T) {
 	if err != nil || again.GetUrl() != link.GetUrl() {
 		t.Fatalf("repeated stage link: %v, %v", again, err)
 	}
-	_, err = ada.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{CommandId: coreapi.NewCommandID()})
+	_, err = ada.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{ReadOnly: true, CommandId: coreapi.NewCommandID()})
 	wantCode(t, "stage link without session_id", err, connect.CodeInvalidArgument)
 
 	stage := srv.WithToken(t, stageToken(t, link.GetUrl()))
@@ -514,7 +514,7 @@ func TestStageLinkIsReadOnly(t *testing.T) {
 	wantCode(t, "utterance with a stage link", err, connect.CodePermissionDenied)
 	_, err = stage.Commands.EndSession(ctx, &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: cmd(), ParticipantId: "ada"})
 	wantCode(t, "end with a stage link", err, connect.CodePermissionDenied)
-	_, err = stage.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: cmd()})
+	_, err = stage.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: sid, CommandId: cmd()})
 	wantCode(t, "stage link with a stage link", err, connect.CodePermissionDenied)
 	_, err = stage.User.CreateUser(ctx, &userv1.CreateUserRequest{CommandId: cmd(), UserId: "x",
 		DisplayName: "X", Kind: human, PublicKey: auth.PublicKey(newKey(t))})
@@ -627,4 +627,84 @@ func TestPortalLink(t *testing.T) {
 	if _, err := srv.WithToken(t, res.GetAccessToken()).User.ListUsers(ctx, &userv1.ListUsersRequest{}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("ListUsers with the token of a member: %v, want permission_denied", err)
 	}
+}
+
+// The stage link of a member carries the identity by default (dec-stage-input): it holds a code
+// that works once. The token it gives reads its session and opens nothing else of the hub.
+func TestStageLinkCarriesTheIdentity(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	ada := srv.Participant(t, "ada", "Ada", human)
+	ctx := testCtx(t)
+	sid := "team meeting/1"
+	join(t, ada.Clients, sid)
+
+	req := &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()}
+	link, err := ada.Identity.CreateStageLink(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := srv.URL + "/stage/" + url.PathEscape(sid) + "?code="
+	if !strings.HasPrefix(link.GetUrl(), want) {
+		t.Fatalf("stage link %q, want %s<code>", link.GetUrl(), want)
+	}
+	again, err := ada.Identity.CreateStageLink(ctx, req)
+	if err != nil || again.GetUrl() != link.GetUrl() {
+		t.Fatalf("repeated stage link: %v, %v", again, err)
+	}
+	u, err := url.Parse(link.GetUrl())
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := u.Query().Get("code")
+
+	// The code needs no token and works once.
+	anon := srv.Anonymous(t)
+	_, err = anon.Identity.ExchangeStageLink(ctx, &identityv1.ExchangeStageLinkRequest{})
+	wantCode(t, "exchange without a code", err, connect.CodeInvalidArgument)
+	_, err = anon.Identity.ExchangeStageLink(ctx, &identityv1.ExchangeStageLinkRequest{Code: "osc_unknown"})
+	wantCode(t, "exchange of an unknown code", err, connect.CodeUnauthenticated)
+	res, err := anon.Identity.ExchangeStageLink(ctx, &identityv1.ExchangeStageLinkRequest{Code: code})
+	if err != nil || res.GetAccessToken() == "" || res.GetSessionId() != sid {
+		t.Fatalf("exchange: %v, %v", res, err)
+	}
+	_, err = anon.Identity.ExchangeStageLink(ctx, &identityv1.ExchangeStageLinkRequest{Code: code})
+	wantCode(t, "second exchange of the code", err, connect.CodeUnauthenticated)
+
+	// The token reads its session only.
+	stage := srv.WithToken(t, res.GetAccessToken())
+	st, err := stage.Stream.Subscribe(ctx, &sessionstreamv1.SubscribeRequest{SessionId: sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := st.Receive()
+	st.Close()
+	if err != nil || first.GetEvent().GetParticipantJoined().GetParticipantId() != "ada" {
+		t.Fatalf("stage stream: %v, %v, want the join of ada", first, err)
+	}
+	wantCode(t, "stage link for another session", streamErr(t, stage, "other", nil), connect.CodePermissionDenied)
+
+	// It is no access token of the member: every other interface refuses it.
+	cmd := coreapi.NewCommandID
+	_, err = stage.Commands.Join(ctx, &sessioncommandsv1.JoinRequest{SessionId: sid, CommandId: cmd()})
+	wantCode(t, "join", err, connect.CodePermissionDenied)
+	_, err = stage.Commands.EndSession(ctx, &sessioncommandsv1.EndSessionRequest{SessionId: sid, CommandId: cmd(), ParticipantId: "ada"})
+	wantCode(t, "end", err, connect.CodePermissionDenied)
+	_, err = stage.Commands.FocusArtifact(ctx, &sessioncommandsv1.FocusArtifactRequest{SessionId: sid, CommandId: cmd(), ParticipantId: "ada", ArtifactId: "a.md"})
+	wantCode(t, "focus", err, connect.CodePermissionDenied)
+	_, err = stage.Identity.WhoAmI(ctx, &identityv1.WhoAmIRequest{})
+	wantCode(t, "who am I", err, connect.CodePermissionDenied)
+	_, err = stage.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: cmd()})
+	wantCode(t, "stage link", err, connect.CodePermissionDenied)
+	_, err = stage.Identity.CreatePortalLink(ctx, &identityv1.CreatePortalLinkRequest{CommandId: cmd()})
+	wantCode(t, "portal link", err, connect.CodePermissionDenied)
+	_, err = stage.Decision.ListDecisions(ctx, &decisionv1.ListDecisionsRequest{})
+	wantCode(t, "decisions", err, connect.CodePermissionDenied)
+
+	// The token ends with the key of the member. Ada keeps a second key, so the first can go.
+	srv.RegisterKey(t, "ada", "", human, newKey(t))
+	if _, err := srv.Admin(t).User.RevokeKey(ctx, &userv1.RevokeKeyRequest{CommandId: cmd(), KeyId: ada.KeyID}); err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, "stage link after the key was revoked", streamErr(t, stage, sid, nil), connect.CodeUnauthenticated)
 }

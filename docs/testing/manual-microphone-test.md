@@ -59,10 +59,10 @@ Use a new session name, for example `headset-<date>`.
 2. **Tester joins with the microphone.**
 
    ```sh
-   bin/office meeting join headset-<date> --mic 2> ears.log
+   bin/office meeting join headset-<date> --mic
    ```
 
-   Expect `listening` in `ears.log`. If join fails, note the error. It must fail before the
+   Expect `listening` below `EARS` in the view. If join fails, note the error. It must fail before the
    join, so the stage must not show you as captured.
 
 3. **Speak the three test sentences.** Speak normally, with a short pause after each one:
@@ -73,12 +73,12 @@ Use a new session name, for example `headset-<date>`.
 4. **Speak five free sentences** as you would in a meeting, for example about the weather, a
    date, a number and a name. Write down what you said.
 
-5. **Pause.** Press `p`. The view shows `-- paused`. Speak one sentence. Press `p` again. The
-   view shows `-- resumed`.
+5. **Mute.** Press `m`. The view shows `MUTED`. Speak one sentence. Press `m` again. The
+   view shows `ON AIR`.
 
-6. **Mark off the record.** Speak one more sentence, wait for `sent`, then press `o`.
+6. **Mark off the record.** Speak one more sentence, wait until it shows in full, then press `o`.
 
-7. **Quit.** Press `q`. Then run `bin/office meeting leave`.
+7. **Leave.** Press `l` and confirm with `y`.
 
 ## What to observe
 

@@ -1,0 +1,219 @@
+// Guest commands (if-guest-commands): everything that a guest of a session can do
+// (dec-guest-access). A guest token opens this interface and no other.
+//
+// A guest is a human who takes part in one session and is no member of the tenant. The way in:
+//
+//  1. A human member in the running session asks for an invitation link
+//     (SessionCommandsService.InviteGuest).
+//  2. The guest swaps the code of the link for a guest token and gives a display name
+//     (IdentityService.ExchangeInvitation). The token is bound to the session of the invitation.
+//  3. The guest calls WaitForAdmission and is in the waiting room of the session. The human
+//     members in the session see the name (SessionActivityService.WatchActivity) and admit the guest
+//     or send them away (SessionCommandsService.AdmitGuest, RemoveGuest).
+//  4. The admitted guest calls Join. The join event marks the participant as a guest and names the
+//     member who admitted them.
+//
+// Every call carries the guest token in the header "Authorization: Bearer <token>" and names the
+// session of the token; it names no tenant and no participant: the participant is the guest of the
+// token. The commands that write carry a command_id as the session commands do
+// (dec-idempotent-commands); a repeated command_id creates no new event.
+//
+// The interface has no command that reads the log, the artifacts or the tenant, and none that
+// changes an artifact, sets the focus, corrects an utterance, or ends, releases, trims or deletes a
+// session. A guest reads the session on the stage (CreateStageLink).
+//
+// The token of the stage link of a guest (CreateStageLink) calls Join and SubmitUtterance with typed
+// text only: a guest who types in the browser joins there, without a microphone.
+//
+// The meeting session checks the guest in every call. Error codes: a missing or wrong field is
+// invalid_argument; a session that is not the session of the token, a guest who is not admitted
+// yet, who was sent away or who was removed, are permission_denied; every call after the end of
+// the session, the repetition of an earlier command included, is failed_precondition; a command
+// of a guest who has not joined or has left is not_found or failed_precondition as for the session
+// commands.
+syntax = "proto3";
+
+package office.guestcommands.v1;
+
+import "google/protobuf/timestamp.proto";
+import "office/sessionstream/v1/events.proto";
+
+option go_package = "github.com/mrsimpson/agentic-office/hub/session/guestapi;guestcommandsv1";
+
+service GuestCommandsService {
+  // WaitForAdmission puts the guest into the waiting room of the session and sends the state of
+  // the admission: first the current state, then every change. The stream ends after a state that
+  // is final (sent away, removed, session ended). While the guest waits, the open stream is what
+  // keeps the guest in the waiting room: a guest whose stream closes before the admission leaves
+  // it. An admitted guest may close the stream; the admission stays.
+  rpc WaitForAdmission(WaitForAdmissionRequest) returns (stream WaitForAdmissionResponse);
+  // Join adds the admitted guest to the session. A repeated join returns the first join with
+  // duplicate set, as long as the guest has not left.
+  rpc Join(JoinRequest) returns (JoinResponse);
+  rpc Leave(LeaveRequest) returns (LeaveResponse);
+  // SubmitUtterance appends an utterance of the guest: typed text or transcribed speech.
+  rpc SubmitUtterance(SubmitUtteranceRequest) returns (SubmitUtteranceResponse);
+  // SubmitTurnEnd appends the end of a turn of the guest (turn.end).
+  rpc SubmitTurnEnd(SubmitTurnEndRequest) returns (SubmitTurnEndResponse);
+  // Pause and Resume stop and continue the capture of the guest's own speech.
+  rpc Pause(PauseRequest) returns (PauseResponse);
+  rpc Resume(ResumeRequest) returns (ResumeResponse);
+  rpc RaiseHand(RaiseHandRequest) returns (RaiseHandResponse);
+  // MarkOffTheRecord marks an own utterance off the record (dec-off-the-record), while the
+  // session runs.
+  rpc MarkOffTheRecord(MarkOffTheRecordRequest) returns (MarkOffTheRecordResponse);
+  // CreateStageLink returns a link to the stage of the session for the guest, who must be
+  // admitted. The link holds a code that works once and expires after a few minutes
+  // (IdentityService.ExchangeStageLink). The page shows the session and has a message box that
+  // sends typed remarks as the guest.
+  rpc CreateStageLink(CreateStageLinkRequest) returns (CreateStageLinkResponse);
+  // CreateClientCode returns a link with a client code for the admitted guest. The guest gives it
+  // to the client: "office meeting join <url>". The client swaps the code for a token of the same
+  // guest in the same session (IdentityService.ExchangeClientCode), so there is no second
+  // invitation and no second admission. The code works once and expires after a few minutes; a
+  // new call gives a new one. A stage link cannot call it.
+  rpc CreateClientCode(CreateClientCodeRequest) returns (CreateClientCodeResponse);
+}
+
+// Result is the result of a guest command that writes: the ID of its event in the log.
+message Result {
+  uint32 event_id = 1;
+  // duplicate is true if the command_id was already known and no new event was created.
+  bool duplicate = 2;
+}
+
+// AdmissionState is where a guest stands.
+enum AdmissionState {
+  ADMISSION_STATE_UNSPECIFIED = 0;
+  // ADMISSION_STATE_WAITING: the guest is in the waiting room.
+  ADMISSION_STATE_WAITING = 1;
+  // ADMISSION_STATE_ADMITTED: a human member admitted the guest, who may join.
+  ADMISSION_STATE_ADMITTED = 2;
+  // ADMISSION_STATE_SENT_AWAY: a human member sent the waiting guest away. Final.
+  ADMISSION_STATE_SENT_AWAY = 3;
+  // ADMISSION_STATE_REMOVED: a human member removed the admitted guest. Final.
+  ADMISSION_STATE_REMOVED = 4;
+  // ADMISSION_STATE_SESSION_ENDED: the session has ended. Final.
+  ADMISSION_STATE_SESSION_ENDED = 5;
+}
+
+message WaitForAdmissionRequest {
+  string session_id = 1;
+}
+
+message WaitForAdmissionResponse {
+  AdmissionState state = 1;
+}
+
+message JoinRequest {
+  string session_id = 1;
+  string command_id = 2;
+  // captured is true if the speech of the guest is transcribed.
+  bool captured = 3;
+}
+
+message JoinResponse {
+  // participant_id is the ID of the guest in the session.
+  string participant_id = 1;
+  Result result = 2;
+  // captured is the capture of the join that result names. For a repeated join it is the capture
+  // of the first join, which may differ from the request: a guest who joined in the browser is not
+  // captured. A client that wants the capture then leaves and joins again.
+  bool captured = 3;
+}
+
+message LeaveRequest {
+  string session_id = 1;
+  string command_id = 2;
+}
+
+message LeaveResponse {
+  Result result = 1;
+}
+
+message SubmitUtteranceRequest {
+  string session_id = 1;
+  string command_id = 2;
+  string text = 3;
+  // modality is required: text or voice.
+  office.sessionstream.v1.Modality modality = 4;
+  // transcribed_at is when the transcription was done. Optional.
+  google.protobuf.Timestamp transcribed_at = 5;
+  // overlap is the hint of the ears that another voice was in the room (dec-overlap-hint). Only
+  // for voice.
+  bool overlap = 6;
+}
+
+message SubmitUtteranceResponse {
+  Result result = 1;
+}
+
+message SubmitTurnEndRequest {
+  string session_id = 1;
+  string command_id = 2;
+}
+
+message SubmitTurnEndResponse {
+  Result result = 1;
+}
+
+message PauseRequest {
+  string session_id = 1;
+  string command_id = 2;
+}
+
+message PauseResponse {
+  Result result = 1;
+}
+
+message ResumeRequest {
+  string session_id = 1;
+  string command_id = 2;
+}
+
+message ResumeResponse {
+  Result result = 1;
+}
+
+message RaiseHandRequest {
+  string session_id = 1;
+  string command_id = 2;
+  string topic = 3;
+}
+
+message RaiseHandResponse {
+  Result result = 1;
+}
+
+message MarkOffTheRecordRequest {
+  string session_id = 1;
+  string command_id = 2;
+  // utterance_event_id is the event ID of an own utterance, as SubmitUtterance returned it.
+  uint32 utterance_event_id = 3;
+}
+
+message MarkOffTheRecordResponse {
+  Result result = 1;
+}
+
+message CreateStageLinkRequest {
+  string session_id = 1;
+}
+
+message CreateClientCodeRequest {
+  string session_id = 1;
+}
+
+message CreateClientCodeResponse {
+  // url has the form <server>/guest/<session_id>?client=<code>.
+  string url = 1;
+  // expires_at is when the code expires.
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message CreateStageLinkResponse {
+  // url has the form <server>/stage/<session_id>?code=<code>.
+  string url = 1;
+  // expires_at is when the code of the link expires.
+  google.protobuf.Timestamp expires_at = 2;
+}

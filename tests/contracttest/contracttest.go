@@ -49,6 +49,7 @@ import (
 	notev1connect "github.com/mrsimpson/agentic-office/hub/records/note/api/notev1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/activityapi/sessionactivityv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/commandsapi/sessioncommandsv1connect"
+	"github.com/mrsimpson/agentic-office/hub/session/guestapi/guestcommandsv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/importapi/sessionimportv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/listapi/sessionlistv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/streamapi/sessionstreamv1connect"
@@ -300,6 +301,11 @@ func (s *Hub) Anonymous(t testing.TB) Clients {
 	return NewClients(s.URL, s.HTTPClient(t))
 }
 
+// AsGuest returns clients that send a guest token and name no tenant: a guest belongs to none.
+func (s *Hub) AsGuest(t testing.TB, token string) Clients {
+	return NewClients(s.URL, s.HTTPClient(t), auth.StaticToken(token))
+}
+
 // WithToken returns clients that send a fixed token, for example the token of a stage link, and
 // name DefaultTenant (a stage link token has its own tenant and ignores the header).
 func (s *Hub) WithToken(t testing.TB, token string) Clients {
@@ -438,6 +444,7 @@ func (s *Hub) EnsureMember(t testing.TB, userID string) {
 // Clients holds a Connect client for every office interface.
 type Clients struct {
 	Commands sessioncommandsv1connect.SessionCommandsServiceClient
+	Guest    guestcommandsv1connect.GuestCommandsServiceClient
 	Stream   sessionstreamv1connect.SessionStreamServiceClient
 	Import   sessionimportv1connect.SessionImportServiceClient
 	Activity sessionactivityv1connect.SessionActivityServiceClient
@@ -465,6 +472,7 @@ func NewClients(baseURL string, hc *http.Client, interceptors ...connect.ClientI
 	c := connect.NewClient(connecthttp.NewTransport(hc, baseURL), interceptors...)
 	return Clients{
 		Commands: sessioncommandsv1connect.NewSessionCommandsServiceClient(c),
+		Guest:    guestcommandsv1connect.NewGuestCommandsServiceClient(c),
 		Stream:   sessionstreamv1connect.NewSessionStreamServiceClient(c),
 		Import:   sessionimportv1connect.NewSessionImportServiceClient(c),
 		Activity: sessionactivityv1connect.NewSessionActivityServiceClient(c),

@@ -91,7 +91,7 @@ func TestArchiveReadRefuses(t *testing.T) {
 	wantCode(t, "no token", read(anon, "slides/000001.yaml"), connect.CodeUnauthenticated)
 	sid := "team/1"
 	join(t, ada.Clients, sid)
-	link, err := ada.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{SessionId: sid, CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -38,7 +38,10 @@ var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
 // loadFile loads a Markdown or YAML file of the archive and renders it as an HTML document for a
 // sandboxed frame. A schema decides the rendering later (dec-artifacts); a Markdown file, such as
 // a note, is shown as text with formatting without its front matter, and a YAML file as it is.
-func loadFile(ctx context.Context, session, p string, files Artifacts) artifactView {
+//
+// For a guest, a file that does not come from the staging area of the session shows as a
+// placeholder (dec-guest-access).
+func loadFile(ctx context.Context, session, p string, files Artifacts, guest bool) artifactView {
 	av := artifactView{ID: p, Kind: "file"}
 	if files == nil {
 		av.Note = "The stage cannot read the archive."
@@ -55,6 +58,9 @@ func loadFile(ctx context.Context, session, p string, files Artifacts) artifactV
 	case err != nil:
 		av.Note = "The artifact " + p + " could not be loaded."
 		return av
+	}
+	if guest && !res.GetFile().GetStaged() {
+		return guestPlaceholder(p)
 	}
 	data := res.GetFile().GetContent()
 	var body string

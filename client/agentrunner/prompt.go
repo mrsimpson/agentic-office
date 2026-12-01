@@ -81,16 +81,16 @@ func (r *runner) writeBatch(b *strings.Builder, bt batch) {
 		}
 		if u.correctedBy != "" {
 			by := r.who(u.correctedBy)
-			hint += fmt.Sprintf(" (corrected by %s, %s)", by.name, by.kind)
+			hint += fmt.Sprintf(" (corrected by %s, %s)", by.name, by.label())
 		}
-		fmt.Fprintf(b, "[%d] %s %s (%s): %s%s\n", u.id, u.at.Local().Format(time.TimeOnly), p.name, p.kind,
+		fmt.Fprintf(b, "[%d] %s %s (%s): %s%s\n", u.id, u.at.Local().Format(time.TimeOnly), p.name, p.label(),
 			strings.Join(strings.Fields(u.text), " "), hint)
 	}
 	if len(bt.corrections) > 0 {
 		b.WriteString("\nCorrected afterwards, the text replaces what you got before:\n")
 		for _, c := range bt.corrections {
 			by := r.who(c.by)
-			fmt.Fprintf(b, "[%d] corrected by %s (%s): %s\n", c.id, by.name, by.kind, strings.Join(strings.Fields(c.text), " "))
+			fmt.Fprintf(b, "[%d] corrected by %s (%s): %s\n", c.id, by.name, by.label(), strings.Join(strings.Fields(c.text), " "))
 		}
 	}
 	if len(bt.offNotices) > 0 {
@@ -112,10 +112,10 @@ func (r *runner) wakePrompt(bt batch) string {
 	var facts []string
 	if bt.turnBy != "" {
 		p := r.who(bt.turnBy)
-		facts = append(facts, fmt.Sprintf("The turn of %s (%s) has ended.", p.name, p.kind))
+		facts = append(facts, fmt.Sprintf("The turn of %s (%s) has ended.", p.name, p.label()))
 	} else if n := len(bt.utterances); n > 0 {
 		p := r.who(bt.utterances[n-1].pid)
-		facts = append(facts, fmt.Sprintf("The turn of %s (%s) has not ended yet.", p.name, p.kind))
+		facts = append(facts, fmt.Sprintf("The turn of %s (%s) has not ended yet.", p.name, p.label()))
 	}
 	if bt.addressed != "" {
 		facts = append(facts, fmt.Sprintf("The model of the runner estimates that the speaker addressed: %s.", bt.addressed))

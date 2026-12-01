@@ -39,9 +39,16 @@ func MarshalLine(ev *sessionstreamv1.Event) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// UnmarshalLine parses one line (with or without the final newline).
+// oldArtifactShown is the key of the payload of an artifact.shown event in a log of schema 1
+// (dec-session-schema). The payload became artifact_focused with the same content and the same
+// leaf. No JSON string holds this text, because a quote inside a string is escaped.
+var oldArtifactShown, artifactFocused = []byte(`,"artifactShown":{`), []byte(`,"artifactFocused":{`)
+
+// UnmarshalLine parses one line (with or without the final newline). It also reads the line of an
+// artifact.shown event of schema 1: the event keeps its type, and its payload is artifact_focused.
 func UnmarshalLine(line []byte) (*sessionstreamv1.Event, error) {
 	ev := &sessionstreamv1.Event{}
+	line = bytes.Replace(line, oldArtifactShown, artifactFocused, 1)
 	if err := protojson.Unmarshal(bytes.TrimRight(line, "\n"), ev); err != nil {
 		return nil, err
 	}

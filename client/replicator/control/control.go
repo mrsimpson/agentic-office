@@ -31,6 +31,11 @@ type Options struct {
 	// ParticipantID is the participant the file belongs to. The replicator stops after it
 	// has written that participant's participant.left. Empty: stop only on session.ended.
 	ParticipantID string
+	// JoinEventID is the ID of the participant.joined event of the current join of the
+	// participant. A participant.left of the participant with a lower ID is history: the
+	// participant joined again after it, so the replicator copies on. Zero: every
+	// participant.left of the participant stops the replicator.
+	JoinEventID uint32
 	// Path is the local session log.
 	Path string
 	// TreeHeadPath is the file with the latest signed tree head over the local log

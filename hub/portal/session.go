@@ -434,7 +434,7 @@ func viewOf(sid string, evs []*sessionstreamv1.Event) sessionView {
 				name = j.GetParticipantId()
 			}
 			chip := participantChip{ParticipantId: j.GetParticipantId(), Name: name,
-				Agent: j.GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, Imported: j.GetImported()}
+				Agent: j.GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, Imported: j.GetImported(), Guest: j.GetGuest()}
 			names[j.GetParticipantId()] = chip
 			v.Participants = append(v.Participants, chip)
 		case *sessionstreamv1.Event_UtteranceFinal:

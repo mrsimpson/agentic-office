@@ -21,7 +21,9 @@
     load(p);
   }
   function load(p) {
-    fetch(main.getAttribute("data-artifact") + "&path=" + encodeURIComponent(p), { credentials: "same-origin" })
+    var u = new URL(main.getAttribute("data-artifact"), location.href);
+    u.searchParams.set("path", p);
+    fetch(u, { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
       .then(function (html) { if (own === p) { shown.innerHTML = html; } })
       .catch(function () { if (own === p) { shown.innerHTML = '<p class="note">This artifact cannot be shown here.</p>'; } });
@@ -42,6 +44,78 @@
   // A closed drawer has no height: the transcript goes to its end when the drawer opens.
   drawer.addEventListener("toggle", function () { if (drawer.open) { toEnd(); } });
   toEnd();
+  // The message box of a page with an identity. A message keeps its ID until it is sent, so a
+  // repeated send after an error has no extra effect.
+  var say = document.getElementById("say");
+  if (say) {
+    var field = document.getElementById("say-text");
+    var sayError = document.getElementById("say-error");
+    var button = say.querySelector("button");
+    var pending = null;
+    var newID = function () {
+      if (window.crypto && crypto.randomUUID) { return crypto.randomUUID(); }
+      return "m-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+    };
+    var send = function () {
+      var text = field.value.trim();
+      if (!text || button.disabled) { return; }
+      if (pending === null || pending.text !== text) { pending = { text: text, id: newID() }; }
+      button.disabled = true;
+      fetch(say.getAttribute("data-say"), {
+        method: "POST", credentials: "same-origin",
+        body: new URLSearchParams({ text: text, id: pending.id, csrf: say.getAttribute("data-csrf") })
+      }).then(function (r) {
+        if (r.ok) { return null; }
+        return r.text().then(function (t) { throw new Error(t || "Not sent (" + r.status + ")."); });
+      }).then(function () {
+        pending = null; field.value = ""; sayError.hidden = true; sayError.textContent = "";
+      }).catch(function (e) {
+        sayError.textContent = e && e.message && e.name !== "TypeError" ? e.message : "Not sent. Check the connection and send again.";
+        sayError.hidden = false;
+      }).then(function () { button.disabled = false; field.focus(); });
+    };
+    say.addEventListener("submit", function (e) { e.preventDefault(); send(); });
+    // Enter sends, Shift+Enter makes a new line.
+    field.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+    });
+  }
+  // A guest gets the command that joins with the client: one line to copy, new on request.
+  var client = document.getElementById("client");
+  if (client) {
+    var command = document.getElementById("client-command");
+    var clientError = document.getElementById("client-error");
+    var fresh = document.getElementById("client-new");
+    var copy = document.getElementById("client-copy");
+    var agent = document.getElementById("client-agent");
+    var agentPrompt = document.getElementById("client-prompt");
+    var select = function (el) {
+      if (navigator.clipboard) { navigator.clipboard.writeText(el.textContent); }
+      var range = document.createRange(); range.selectNodeContents(el);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    };
+    // One answer fills both blocks: the command, and the prompt for an agent with the same command.
+    fresh.addEventListener("click", function () {
+      fresh.disabled = true;
+      fetch(client.getAttribute("data-client"), { method: "POST", credentials: "same-origin", headers: { "X-Office-Stage": "1" } })
+        .then(function (r) {
+          if (r.ok) { return r.json(); }
+          return r.text().then(function (t) { throw new Error(t || "No command (" + r.status + ")."); });
+        })
+        .then(function (v) {
+          command.textContent = v.command; command.hidden = false; copy.hidden = false;
+          agentPrompt.textContent = v.prompt; agent.hidden = false;
+          clientError.hidden = true; fresh.textContent = "New command";
+        })
+        .catch(function (e) {
+          clientError.textContent = e && e.message && e.name !== "TypeError" && e.name !== "SyntaxError" ? e.message : "No command. Check the connection and try again.";
+          clientError.hidden = false;
+        })
+        .then(function () { fresh.disabled = false; });
+    });
+    copy.addEventListener("click", function () { select(command); });
+    document.getElementById("client-prompt-copy").addEventListener("click", function () { select(agentPrompt); });
+  }
   var es = new EventSource(main.getAttribute("data-events"));
   ["status", "origin", "participants", "artifactlog", "needs", "bots", "lastline"].forEach(function (name) {
     es.addEventListener(name, function (e) { document.getElementById(name).innerHTML = e.data; });

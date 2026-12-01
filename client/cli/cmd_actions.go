@@ -198,6 +198,7 @@ func (e *env) withPortalAddress(stageURL, sessionID string) string {
 }
 
 func cmdStageLink(e *env, fs *flag.FlagSet) func([]string) error {
+	readOnly := fs.Bool("read-only", false, "a link without your identity: its page has no message box and cannot send anything")
 	return func(args []string) error {
 		if err := noArgs(args); err != nil {
 			return err
@@ -210,15 +211,154 @@ func cmdStageLink(e *env, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		res, err := c.StageLink(e.ctx, sid)
+		res, err := c.StageLink(e.ctx, sid, *readOnly)
 		if err != nil {
 			return err
 		}
 		link := e.withPortalAddress(res.GetUrl(), sid)
 		if e.json {
-			e.printJSON(map[string]any{"url": link, "expiresAt": res.GetExpiresAt().AsTime().Format(time.RFC3339)})
+			e.printJSON(map[string]any{"url": link, "expiresAt": res.GetExpiresAt().AsTime().Format(time.RFC3339), "readOnly": *readOnly})
 		} else {
 			fmt.Fprintln(e.stdout, link)
+		}
+		return nil
+	}
+}
+
+// cmdMeetingInvite is "office meeting invite": an invitation link for one guest (dec-guest-access).
+func cmdMeetingInvite(e *env, fs *flag.FlagSet) func([]string) error {
+	return func(args []string) error {
+		if err := noArgs(args); err != nil {
+			return err
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		sid, err := e.sessionID(c)
+		if err != nil {
+			return err
+		}
+		res, err := c.InviteGuest(e.ctx, sid)
+		if err != nil {
+			return err
+		}
+		if e.json {
+			e.printJSON(map[string]any{"url": res.GetUrl(), "expiresAt": res.GetExpiresAt().AsTime().Format(time.RFC3339)})
+			return nil
+		}
+		fmt.Fprintln(e.stdout, res.GetUrl())
+		fmt.Fprintln(e.stderr, "Give this link to one guest. It works once and lets the guest ask to join; "+
+			"you admit the guest by name with \"office meeting admit\".")
+		return nil
+	}
+}
+
+// cmdMeetingGuests is "office meeting guests": the guests who wait for the admission
+// (dec-guest-access).
+func cmdMeetingGuests(e *env, fs *flag.FlagSet) func([]string) error {
+	return func(args []string) error {
+		if err := noArgs(args); err != nil {
+			return err
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		sid, err := e.sessionID(c)
+		if err != nil {
+			return err
+		}
+		gs, err := c.WaitingGuests(e.ctx, sid)
+		if err != nil {
+			return err
+		}
+		if e.json {
+			out := []map[string]any{}
+			for _, g := range gs {
+				out = append(out, map[string]any{"guestId": g.GetGuestId(), "displayName": g.GetDisplayName(),
+					"since": g.GetSince().AsTime().UTC().Format(time.RFC3339)})
+			}
+			e.printJSON(map[string]any{"waiting": out})
+			return nil
+		}
+		for _, g := range gs {
+			fmt.Fprintf(e.stdout, "%s\t%s\twaits since %s\n", g.GetGuestId(), g.GetDisplayName(), g.GetSince().AsTime().UTC().Format(time.RFC3339))
+		}
+		if len(gs) == 0 {
+			fmt.Fprintln(e.stderr, "Nobody waits. Only a human member who is in the session sees the waiting room.")
+		}
+		return nil
+	}
+}
+
+// guestID reads the ID of a guest from the arguments of "meeting admit" and "meeting remove".
+func guestID(args []string, use string) (string, error) {
+	if len(args) != 1 || !strings.HasPrefix(args[0], "guest:") {
+		return "", usagef("usage: office %s; the ID of a guest starts with \"guest:\": \"office meeting guests\" and your stage show it", use)
+	}
+	return args[0], nil
+}
+
+// cmdMeetingAdmit is "office meeting admit": it admits a guest who waits (dec-guest-access).
+func cmdMeetingAdmit(e *env, fs *flag.FlagSet) func([]string) error {
+	return func(args []string) error {
+		id, err := guestID(args, "meeting admit <guest ID>")
+		if err != nil {
+			return err
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		sid, err := e.sessionID(c)
+		if err != nil {
+			return err
+		}
+		if err := c.AdmitGuest(e.ctx, sid, id); err != nil {
+			return err
+		}
+		if e.json {
+			e.printJSON(map[string]any{"guestId": id, "admitted": true})
+		} else {
+			fmt.Fprintf(e.stdout, "admitted %s\n", id)
+		}
+		return nil
+	}
+}
+
+// cmdMeetingRemove is "office meeting remove": it sends a waiting guest away or removes an
+// admitted guest from the session (dec-guest-access).
+func cmdMeetingRemove(e *env, fs *flag.FlagSet) func([]string) error {
+	return func(args []string) error {
+		id, err := guestID(args, "meeting remove <guest ID>")
+		if err != nil {
+			return err
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		sid, err := e.sessionID(c)
+		if err != nil {
+			return err
+		}
+		res, err := c.RemoveGuest(e.ctx, sid, id)
+		if err != nil {
+			return err
+		}
+		if e.json {
+			out := map[string]any{"guestId": id, "removed": true}
+			if res.GetEvent() != nil {
+				out["event"], out["duplicate"] = eventJSON(res.GetEvent()), res.GetDuplicate()
+			}
+			e.printJSON(out)
+			return nil
+		}
+		if res.GetEvent() != nil {
+			fmt.Fprintf(e.stdout, "removed %s from the session (event %d)\n", id, res.GetEvent().GetId())
+		} else {
+			fmt.Fprintf(e.stdout, "sent %s away\n", id)
 		}
 		return nil
 	}

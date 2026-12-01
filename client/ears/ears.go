@@ -263,7 +263,9 @@ func (c *Config) prepareVoicePrint(ctx context.Context, progress func(string)) e
 // Ears connect one audio source to one participant in one session.
 type Ears struct {
 	Config
-	Client    coreapi.Client
+	// Client submits what the participant said: a member (coreapi.Client) or a guest
+	// (coreapi.Guest).
+	Client    coreapi.Speaker
 	SessionID string
 	// Status receives the local status of each utterance: final when Whisper has the text (the
 	// command ID is created then), before it is sent.

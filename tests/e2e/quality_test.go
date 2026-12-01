@@ -277,7 +277,7 @@ func TestQualitySpeech(t *testing.T) {
 	v := m.office(botEnv, "meeting", "join", m.sid)
 	m.t.Cleanup(func() { killPID(int(v["replicatorPid"].(float64))) })
 	bot := watchLog(t, v["logPath"].(string))
-	stage := openStageEvents(t, m.srv, m.office(append(botEnv, "OFFICE_SESSION="+m.sid), "stage", "link")["url"].(string))
+	stage := openStageEvents(t, m.srv, m.office(append(botEnv, "OFFICE_SESSION="+m.sid), "stage", "link", "--read-only")["url"].(string))
 
 	t.Logf("Ada speaks %d sentences, %v of audio", len(want), audioLen.Round(time.Second))
 
@@ -336,7 +336,7 @@ func TestQualitySpeech(t *testing.T) {
 		for _, status := range []string{"paused", "captured"} {
 			i := len(e.viewSnapshot())
 			pressed := time.Now()
-			e.key("p")
+			e.key("m")
 			shown := stage.waitCapture(t, "ada", status, pressed)
 			stageLat, stageLatStart = append(stageLat, shown.Sub(pressed)), append(stageLatStart, shown.Sub(pressed))
 			inView := e.waitViewAfter(status, i, func(v map[string]any) bool { return v["paused"] == (status == "paused") }, patience)

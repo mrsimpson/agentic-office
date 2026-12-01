@@ -405,7 +405,7 @@ func TestRecordsErrors(t *testing.T) {
 	_, err = ada.Note.AddNote(testCtx(t), n)
 	wantCode(t, "note of another author", err, connect.CodePermissionDenied)
 
-	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{SessionId: "s1", CommandId: coreapi.NewCommandID()})
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s1", CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

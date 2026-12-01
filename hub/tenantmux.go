@@ -23,6 +23,8 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/session/activityapi/sessionactivityv1connect"
 	commandsapi "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
 	"github.com/mrsimpson/agentic-office/hub/session/commandsapi/sessioncommandsv1connect"
+	guestapi "github.com/mrsimpson/agentic-office/hub/session/guestapi"
+	"github.com/mrsimpson/agentic-office/hub/session/guestapi/guestcommandsv1connect"
 	importapi "github.com/mrsimpson/agentic-office/hub/session/importapi"
 	"github.com/mrsimpson/agentic-office/hub/session/importapi/sessionimportv1connect"
 	listapi "github.com/mrsimpson/agentic-office/hub/session/listapi"
@@ -223,6 +225,124 @@ func (m commandsMux) OfferLog(ctx context.Context, req *commandsapi.OfferLogRequ
 		return nil, err
 	}
 	return rt.sessions.OfferLog(ctx, req)
+}
+
+func (m commandsMux) InviteGuest(ctx context.Context, req *commandsapi.InviteGuestRequest) (*commandsapi.InviteGuestResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.InviteGuest(ctx, req)
+}
+
+func (m commandsMux) AdmitGuest(ctx context.Context, req *commandsapi.AdmitGuestRequest) (*commandsapi.AdmitGuestResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.AdmitGuest(ctx, req)
+}
+
+func (m commandsMux) RemoveGuest(ctx context.Context, req *commandsapi.RemoveGuestRequest) (*commandsapi.RemoveGuestResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.RemoveGuest(ctx, req)
+}
+
+// guestMux serves the guest commands (if-guest-commands). The tenant of a call is the tenant of
+// the guest token: a guest names none.
+type guestMux struct{ *runtimes }
+
+var _ guestcommandsv1connect.GuestCommandsServiceHandler = guestMux{}
+
+func (m guestMux) WaitForAdmission(ctx context.Context, req *guestapi.WaitForAdmissionRequest, stream guestcommandsv1connect.GuestCommandsServiceWaitForAdmissionServerStream) error {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return err
+	}
+	return rt.sessions.Guests().WaitForAdmission(ctx, req, stream)
+}
+
+func (m guestMux) Join(ctx context.Context, req *guestapi.JoinRequest) (*guestapi.JoinResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().Join(ctx, req)
+}
+
+func (m guestMux) Leave(ctx context.Context, req *guestapi.LeaveRequest) (*guestapi.LeaveResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().Leave(ctx, req)
+}
+
+func (m guestMux) SubmitUtterance(ctx context.Context, req *guestapi.SubmitUtteranceRequest) (*guestapi.SubmitUtteranceResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().SubmitUtterance(ctx, req)
+}
+
+func (m guestMux) SubmitTurnEnd(ctx context.Context, req *guestapi.SubmitTurnEndRequest) (*guestapi.SubmitTurnEndResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().SubmitTurnEnd(ctx, req)
+}
+
+func (m guestMux) Pause(ctx context.Context, req *guestapi.PauseRequest) (*guestapi.PauseResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().Pause(ctx, req)
+}
+
+func (m guestMux) Resume(ctx context.Context, req *guestapi.ResumeRequest) (*guestapi.ResumeResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().Resume(ctx, req)
+}
+
+func (m guestMux) RaiseHand(ctx context.Context, req *guestapi.RaiseHandRequest) (*guestapi.RaiseHandResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().RaiseHand(ctx, req)
+}
+
+func (m guestMux) MarkOffTheRecord(ctx context.Context, req *guestapi.MarkOffTheRecordRequest) (*guestapi.MarkOffTheRecordResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().MarkOffTheRecord(ctx, req)
+}
+
+func (m guestMux) CreateStageLink(ctx context.Context, req *guestapi.CreateStageLinkRequest) (*guestapi.CreateStageLinkResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().CreateStageLink(ctx, req)
+}
+
+func (m guestMux) CreateClientCode(ctx context.Context, req *guestapi.CreateClientCodeRequest) (*guestapi.CreateClientCodeResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sessions.Guests().CreateClientCode(ctx, req)
 }
 
 type importMux struct{ *runtimes }

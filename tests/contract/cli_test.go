@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -121,7 +122,6 @@ type joined struct {
 	ReplicatorPID int             `json:"replicatorPid"`
 	Duplicate     bool            `json:"duplicate"`
 	Event         json.RawMessage `json:"event"`
-	StageURL      string          `json:"stageUrl"`
 }
 
 // join joins with --json. The replicator is killed when the test ends.
@@ -299,7 +299,9 @@ func TestCLIKeysAndAdmin(t *testing.T) {
 	nokey.fails(1, "no_key", "whoami")
 }
 
-func TestCLIJoinPrintsStageLink(t *testing.T) {
+// TestCLIStageLink: the stage link carries the identity by default and is read-only on request
+// (dec-stage-input). A join without a person at the terminal opens no browser and prints no link.
+func TestCLIStageLink(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t)
 	ada := m.user("ada", "Ada", "human")
@@ -312,19 +314,42 @@ func TestCLIJoinPrintsStageLink(t *testing.T) {
 	if strings.Count(out, "\n") != 1 || strings.Contains(out, "/stage/") {
 		t.Fatalf("stdout must stay the path of the log, got %q", out)
 	}
-	if !strings.Contains(errOut, "stage: ") || !strings.Contains(errOut, "/stage/") || !strings.Contains(errOut, "token=") {
-		t.Fatalf("join must print the stage link on stderr, got %q", errOut)
+	if strings.Contains(errOut, "/stage/") {
+		t.Fatalf("join without a terminal must print no stage link, got %q", errOut)
 	}
-	if j := ada.join(sid); !strings.Contains(j.StageURL, "/stage/") {
-		t.Fatalf("join --json must have the stage link as stageUrl, got %q", j.StageURL)
+	if v := ada.ok("meeting", "join", sid); v["stageUrl"] != nil {
+		t.Fatalf("join --json must not carry a stage link, got %v", v)
 	}
-	// The link carries the address of the portal page of the session, and no credential for it.
+
+	// By default the link carries the identity: a code, and the address of the portal page of the
+	// session without a credential for it.
 	link, _, code := ada.run("stage", "link")
 	if code != 0 || !strings.Contains(link, "portal=%2Fportal%2Ft%2F") || !strings.Contains(link, "%2Fs%2F"+url.QueryEscape(sid)) {
 		t.Fatalf("stage link must carry the portal address, got %q (exit %d)", link, code)
 	}
-	if strings.Count(link, "token=") != 1 || strings.Contains(link, "opl_") {
-		t.Fatalf("stage link must carry no portal credential, got %q", link)
+	if strings.Count(link, "code=") != 1 || strings.Contains(link, "token=") || strings.Contains(link, "opl_") {
+		t.Fatalf("stage link must carry a code and no token or portal credential, got %q", link)
+	}
+	// The browser that opens it gets the page of ada with the message box, and the link to the portal.
+	page := openStagePage(t, m.srv, strings.TrimSpace(link))
+	if page.form() == nil || len(findAll(page.doc, withAttr("id", "portal"))) != 1 {
+		t.Fatalf("the stage link of the CLI does not open a page with a message box and the portal link")
+	}
+	if status, body := page.say("typed on the stage", coreapi.NewCommandID()); status != http.StatusNoContent {
+		t.Fatalf("message on the stage: status %d: %s", status, body)
+	}
+
+	// On request the link is read-only: a token, a page without a message box.
+	ro := ada.ok("stage", "link", "--read-only")
+	roLink, _ := ro["url"].(string)
+	if ro["readOnly"] != true || strings.Count(roLink, "token=") != 1 || strings.Contains(roLink, "code=") || !strings.Contains(roLink, "portal=") {
+		t.Fatalf("stage link --read-only: %v", ro)
+	}
+	if res, body := get(t, m.srv, roLink); res.StatusCode != http.StatusOK || len(findAll(parseDoc(t, body), withAttr("id", "say"))) != 0 {
+		t.Fatalf("read-only stage link: status %d, want a page without a message box", res.StatusCode)
+	}
+	if v := ada.ok("stage", "link"); v["readOnly"] != false || !strings.Contains(v["url"].(string), "code=") {
+		t.Fatalf("stage link --json: %v", v)
 	}
 }
 
@@ -811,6 +836,8 @@ func TestCLILeaveAndRejoin(t *testing.T) {
 	}
 }
 
+// TestCLIGatewayView: without a terminal, join --foreground prints one line per change of the own
+// sentences and takes the keys as bytes on stdin (dec-gateway-cli).
 func TestCLIGatewayView(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t)
@@ -819,8 +846,7 @@ func TestCLIGatewayView(t *testing.T) {
 	j := ada.join(sid)
 	ada.ok("say", "an old sentence")
 
-	view := contracttest.Start(t, "office", ada.env, "meeting", "view", "--json")
-	next := func(what string) map[string]any {
+	next := func(view *contracttest.Process, what string) map[string]any {
 		t.Helper()
 		type res struct {
 			line string
@@ -852,12 +878,29 @@ func TestCLIGatewayView(t *testing.T) {
 		id, _ := u["eventId"].(float64)
 		return id, u["text"].(string), u["status"].(string)
 	}
-	// The view starts with the history of the log.
-	if _, text, st := utt(next("old sentence")); text != "an old sentence" || st != "sent" {
+	quit := func(view *contracttest.Process) {
+		t.Helper()
+		_, _ = view.Stdin.Write([]byte("q"))
+		select {
+		case <-view.Done():
+			if c := view.Cmd.ProcessState.ExitCode(); c != 0 {
+				t.Fatalf("view exit %d", c)
+			}
+		case <-time.After(patience):
+			t.Fatal("view did not quit on q")
+		}
+	}
+
+	// Joining again returns the first join; then the view starts with the history of the log.
+	view := contracttest.Start(t, "office", ada.env, "meeting", "join", sid, "--foreground", "--json")
+	if v := next(view, "the join"); v["sessionId"] != sid || v["duplicate"] != true {
+		t.Fatalf("join: %v", v)
+	}
+	if _, text, st := utt(next(view, "old sentence")); text != "an old sentence" || st != "sent" {
 		t.Fatalf("history: %q %s", text, st)
 	}
 	_, ev := eventOf(t, ada.ok("say", "a new sentence"))
-	id, text, st := utt(next("new sentence"))
+	id, text, st := utt(next(view, "new sentence"))
 	if uint32(id) != ev.GetId() || text != "a new sentence" || st != "sent" {
 		t.Fatalf("new sentence: %v %q %s", id, text, st)
 	}
@@ -870,7 +913,7 @@ func TestCLIGatewayView(t *testing.T) {
 	if _, err := view.Stdin.Write([]byte("o")); err != nil {
 		t.Fatal(err)
 	}
-	if id, _, st := utt(next("off_the_record")); uint32(id) != ev.GetId() || st != "off_the_record" {
+	if id, _, st := utt(next(view, "off_the_record")); uint32(id) != ev.GetId() || st != "off_the_record" {
 		t.Fatalf("after o: %v %s", id, st)
 	}
 	lines := readLog(t, j.LogPath)
@@ -880,52 +923,74 @@ func TestCLIGatewayView(t *testing.T) {
 		t.Fatalf("log after o: %s", lines[len(lines)-1].raw)
 	}
 
-	// p pauses, p again resumes.
-	_, _ = view.Stdin.Write([]byte("p"))
-	if v := next("paused"); v["paused"] != true {
-		t.Fatalf("after p: %v", v)
+	// m mutes, m again unmutes.
+	_, _ = view.Stdin.Write([]byte("m"))
+	if v := next(view, "muted"); v["paused"] != true {
+		t.Fatalf("after m: %v", v)
 	}
-	_, _ = view.Stdin.Write([]byte("p"))
-	if v := next("resumed"); v["paused"] != false {
-		t.Fatalf("after second p: %v", v)
+	_, _ = view.Stdin.Write([]byte("m"))
+	if v := next(view, "unmuted"); v["paused"] != false {
+		t.Fatalf("after the second m: %v", v)
 	}
-	// q quits.
-	_, _ = view.Stdin.Write([]byte("q"))
-	select {
-	case <-view.Done():
-		if c := view.Cmd.ProcessState.ExitCode(); c != 0 {
-			t.Fatalf("view exit %d", c)
-		}
-	case <-time.After(patience):
-		t.Fatal("view did not quit on q")
-	}
+	// q quits the view. Ada stays in the session.
+	quit(view)
+	ada.ok("say", "still here")
 
-	// The text form shows the status, and the view ends with the session. --session, because
-	// the end below can reach the local log before the view looks for the default session, and
-	// a session that ended is no longer the default.
-	view2 := contracttest.Start(t, "office", ada.env, "meeting", "view", "--session", sid)
+	// After a leave and a new join, the leave is history: the view stays and shows new sentences.
+	// Bob keeps the session open while ada is away.
+	bob := m.user("bob", "Bob", "human")
+	bob.join(sid)
+	ada.ok("meeting", "leave")
+	again := contracttest.Start(t, "office", ada.env, "meeting", "join", sid, "--foreground", "--json")
+	if v := next(again, "the second join"); v["sessionId"] != sid || v["duplicate"] != false {
+		t.Fatalf("second join: %v", v)
+	}
+	ada.ok("say", "after the second join")
+	for {
+		v := next(again, "a sentence after the second join")
+		if v["left"] == true || v["ended"] == true {
+			t.Fatalf("the view of the second join ended with the old leave: %v", v)
+		}
+		if u, ok := v["utterance"].(map[string]any); ok && u["text"] == "after the second join" {
+			break
+		}
+	}
+	quit(again)
+
+	// The text form shows the status, and the view ends with the session.
+	view2 := contracttest.Start(t, "office", ada.env, "meeting", "join", sid, "--foreground")
 	got := make(chan string, 1)
+	joined := make(chan struct{})
 	go func() {
 		var all strings.Builder
-		for {
+		for first := true; ; first = false {
 			l, err := view2.Stdout.ReadString('\n')
 			all.WriteString(l)
+			if first {
+				close(joined) // the path of the log: the join is done
+			}
 			if err != nil || strings.Contains(l, "session ended") {
 				got <- all.String()
 				return
 			}
 		}
 	}()
-	ada.ok("meeting", "end")
-	var s string
+	// End the session only after the join of view2: nobody joins a session that has ended.
 	select {
-	case s = <-got:
+	case <-joined:
+	case <-time.After(patience):
+		t.Fatalf("the text view did not join\n%s", view2.Stderr())
+	}
+	ada.ok("meeting", "end")
+	var out string
+	select {
+	case out = <-got:
 	case <-time.After(patience):
 		t.Fatalf("text view did not show the end of the session\n%s", view2.Stderr())
 	}
-	if !regexp.MustCompile(`(?m)^#\d+\s+off_the_record\s+a new sentence$`).MatchString(s) ||
-		!strings.Contains(s, "session ended") || strings.Contains(s, "not for the view") {
-		t.Fatalf("text view:\n%s", s)
+	if !regexp.MustCompile(`(?m)^#\d+\s+off_the_record\s+a new sentence$`).MatchString(out) ||
+		!strings.Contains(out, "session ended") || strings.Contains(out, "not for the view") {
+		t.Fatalf("text view:\n%s", out)
 	}
 	select {
 	case <-view2.Done():

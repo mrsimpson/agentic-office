@@ -17,8 +17,7 @@ import (
 )
 
 // errEarsNotImplemented is returned by join --mic and --wav in a build without the ears.
-var errEarsNotImplemented = errors.New("--mic and --wav need the ears, which are not built in; " +
-	"join without them and run \"office meeting view\" for the gateway view")
+var errEarsNotImplemented = errors.New("--mic and --wav need the ears, which are not built in; join without them")
 
 // EarsOptions tell the ears what to listen to. Empty fields mean the environment or the default
 // of the ears.
@@ -104,17 +103,18 @@ type ModelEntry struct {
 var ListModels func(o ModelOptions) (ModelList, error)
 
 // StartEars is the hook for the ears (client/ears). It runs until ctx ends or the audio is over.
+// c is the participant who speaks: a member or a guest.
 // It submits final utterances with c.SubmitUtterance under a command ID it creates, and reports
 // the local status of each utterance (partial, final) to status before it sends it. After the
 // turn silence it submits turn.end with c.SubmitTurnEnd. It must not transcribe or signal while
 // paused() is true. Nil means the ears are not built in.
-var StartEars func(ctx context.Context, c coreapi.Client, sessionID string, opts EarsOptions,
+var StartEars func(ctx context.Context, c coreapi.Speaker, sessionID string, opts EarsOptions,
 	status func(cmdID, text string, s coreapi.Status), paused func() bool) error
 
 func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
-	name := fs.String("name", "", "display name in this session (default: the registered name)")
+	name := fs.String("name", "", "display name in this session (default: the registered name); a guest with an invitation link must give it")
 	fg := fs.Bool("foreground", false, "stay in the foreground; the replicator stops when this process ends")
-	mic := fs.Bool("mic", false, "transcribe the microphone and show the gateway view")
+	mic := fs.Bool("mic", false, "transcribe the microphone")
 	wav := fs.String("wav", "", "like --mic, but play a WAV file in real time")
 	var eo EarsOptions
 	fs.StringVar(&eo.Model, "model", "", "Whisper model for --mic/--wav: a name of \"office models list\" or a file (env OFFICE_WHISPER_MODEL)")
@@ -131,12 +131,21 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&eo.VoicePrint, "voice-print", "", "voice print file (env OFFICE_VOICE_PRINT, default <data dir>/voiceprint.json, if it is there)")
 	fs.BoolVar(&eo.Debug, "debug", false, "report the measurements of the voice print for every sentence (env OFFICE_EARS_DEBUG)")
 	fs.BoolVar(&eo.NoVoicePrint, "no-voice-print", false, "ignore the voice print: the ears then need a headset")
-	noBrowser := fs.Bool("no-browser", false, "do not open the stage in the browser (it opens only when stderr is a terminal)")
+	noView := fs.Bool("no-view", false, "at a terminal: do not show the session view; join returns at once, as it does for a script")
+	noBrowser := fs.Bool("no-browser", false, "as a guest: do not open the stage in the browser (it opens only when a person is at the terminal)")
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("usage: office meeting join <session> [--name N] [--foreground] [--no-browser] [--mic | --wav FILE] " +
+			return usagef("usage: office meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic | --wav FILE] " +
 				"[--language L] [--fast] [--model NAME|FILE] [--vocabulary FILE] [--context] [--vad-model F] [--threads N] " +
 				"[--end-silence D] [--turn-silence D] [--voice-print FILE | --no-voice-print] [--debug]")
+		}
+		// A link for a guest instead of a session: an invitation, or the command that the page of
+		// the meeting shows to an admitted guest (dec-guest-access).
+		inv, invErr := coreapi.ParseInvitation(args[0])
+		isGuest := invErr == nil
+		if !isGuest && (strings.HasPrefix(args[0], "https://") || strings.HasPrefix(args[0], "http://")) {
+			return usagef("%q is no link for a guest: it must have the form https://<hub>/guest/<session>?code=... ; "+
+				"copy the whole link, in quotes", args[0])
 		}
 		sid := args[0]
 		ears := *mic || *wav != ""
@@ -155,6 +164,9 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 		}
+		if isGuest {
+			return e.joinAsGuest(inv, *name, *noBrowser, ears, *fg, eo)
+		}
 		c, err := e.client()
 		if err != nil {
 			return err
@@ -163,60 +175,164 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		rep, err := startReplicator(e, j, *fg || ears)
+		// A person at a terminal gets the session view (dec-gateway-cli). Scripts and pipes get
+		// lines, and --json always does. So does an agent, also when its harness gives it a
+		// terminal: nobody reads the view there.
+		agent := j.Result.GetEvent().GetParticipantJoined().GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT
+		view := !e.json && !*noView && !agent && e.atTerminal()
+		rep, err := startReplicator(e, j, *fg || ears || view, view)
 		if err != nil {
 			return err
 		}
-		// The stage link is a convenience: a failure to create it never stops the join.
-		stageURL := ""
-		if sl, err := c.StageLink(e.ctx, j.SessionID); err != nil {
-			e.progress(fmt.Sprintf("no stage link: %v", err))
-		} else {
-			stageURL = e.withPortalAddress(sl.GetUrl(), j.SessionID)
-		}
 		if e.json {
-			out := map[string]any{"sessionId": j.SessionID, "participantId": j.ParticipantID, "logPath": j.Paths.Log,
-				"replicatorPid": rep.pid, "event": eventJSON(j.Result.GetEvent()), "duplicate": j.Result.GetDuplicate()}
-			if stageURL != "" {
-				out["stageUrl"] = stageURL
-			}
-			e.printJSON(out)
+			e.printJSON(map[string]any{"sessionId": j.SessionID, "participantId": j.ParticipantID, "logPath": j.Paths.Log,
+				"replicatorPid": rep.pid, "event": eventJSON(j.Result.GetEvent()), "duplicate": j.Result.GetDuplicate()})
 		} else {
 			// Stdout stays the path of the log, so that LOG=$(office meeting join ...) works.
 			fmt.Fprintln(e.stdout, j.Paths.Log)
-			if stageURL != "" {
-				fmt.Fprintf(e.stderr, "stage: %s\n", stageURL)
-			}
 		}
-		// Opening the stage is a convenience too: a failure only says so.
-		if stageURL != "" && !*noBrowser && e.interactive() {
-			if err := openBrowser(stageURL); err != nil {
-				e.progress(fmt.Sprintf("could not open the stage in the browser: %v", err))
-			}
+		switch {
+		case view:
+			return runSessionTUI(e, c, j, eo, ears, rep)
+		case *fg || ears:
+			return runGateway(e, c, j, eo, ears, rep)
 		}
-		if !*fg && !ears {
-			return nil
-		}
-		if ears {
-			return runEarsGateway(e, c, j, eo, rep)
-		}
-		return rep.wait(e.ctx)
+		return nil
 	}
 }
 
-// runEarsGateway runs the ears and the gateway view in the foreground (join --mic or --wav).
-// The view stays when the audio of a WAV file is over; q or the end of the session stops it.
-// If the ears fail, join stops with their error.
-func runEarsGateway(e *env, c coreapi.Client, j *coreapi.Joined, opts EarsOptions, rep *replicatorProc) error {
+// joinAsGuest joins a session as a guest (dec-guest-access). With an invitation link, the guest
+// gives a name and waits here until a human member admits them. With the link of the command that
+// the page of the meeting shows, the guest is admitted already. The guest has no key, no local log
+// and no replicator; the token lives in this process, so the guest leaves when it ends. With the
+// ears, the gateway view runs; without them, the command stays until the guest leaves with
+// Ctrl+C, is removed, or the session ends.
+func (e *env) joinAsGuest(inv coreapi.Invitation, name string, noBrowser, ears, foreground bool, eo EarsOptions) error {
+	if DialGuest == nil {
+		return errors.New("no client core: the wiring of the participant client sets cli.DialGuest")
+	}
+	if !inv.Admitted() && strings.TrimSpace(name) == "" {
+		return usagef("give your name with --name: a member of the meeting sees it and lets you in")
+	}
+	// The code of the link works once. Everything that can fail on this computer was checked
+	// before: the options and the models of the ears.
+	g, err := DialGuest(e.ctx, coreapi.GuestConfig{Invitation: inv, DisplayName: name, CACert: e.cfg.CACert})
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithCancel(e.ctx)
 	defer cancel()
+	admitted := make(chan struct{})
+	type end struct {
+		last coreapi.Admission
+		err  error
+	}
+	ended := make(chan end, 1)
+	go func() {
+		var once sync.Once
+		last, err := g.Admission(ctx, func(a coreapi.Admission) {
+			switch a {
+			case coreapi.AdmissionWaiting:
+				e.progress(fmt.Sprintf("waiting room of %s: a member of the meeting sees the name %q and lets you in", g.SessionID(), g.DisplayName()))
+			case coreapi.AdmissionAdmitted:
+				once.Do(func() { close(admitted) })
+			}
+		})
+		ended <- end{last, err}
+	}()
+	refused := func(x end) error {
+		switch x.last {
+		case coreapi.AdmissionSentAway:
+			return errors.New("a member of the meeting did not let you in")
+		case coreapi.AdmissionRemoved:
+			return errors.New("a member of the meeting removed you from the meeting")
+		case coreapi.AdmissionEnded:
+			return errors.New("the meeting has ended")
+		}
+		if x.err != nil && e.ctx.Err() == nil {
+			return x.err
+		}
+		return nil
+	}
+	select {
+	case <-admitted:
+	case x := <-ended:
+		if err := refused(x); err != nil {
+			return err
+		}
+		return e.ctx.Err()
+	}
+	res, err := g.Join(ctx, ears)
+	if err != nil {
+		return err
+	}
+	// The guest leaves when this process ends: nothing else holds the token.
+	left := false
+	defer func() {
+		if left {
+			return
+		}
+		lctx, lcancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer lcancel()
+		_, _ = g.Leave(lctx)
+	}()
+	// A guest who came with the command of the page has the stage open there. A guest who came
+	// with the invitation link gets the stage now: in the browser when a person is at the terminal,
+	// else as a link on stderr.
+	stageURL := ""
+	if !inv.Admitted() {
+		if stageURL, err = g.StageLink(ctx); err != nil {
+			e.progress(fmt.Sprintf("no stage link: %v", err))
+		}
+	}
+	if e.json {
+		out := map[string]any{"sessionId": g.SessionID(), "participantId": g.ParticipantID(), "displayName": g.DisplayName(), "guest": true,
+			"event": eventJSON(res.GetEvent()), "duplicate": res.GetDuplicate()}
+		if stageURL != "" {
+			out["stageUrl"] = stageURL
+		}
+		e.printJSON(out)
+	} else {
+		fmt.Fprintf(e.stderr, "joined %s as %s (guest); Ctrl+C leaves\n", g.SessionID(), g.DisplayName())
+	}
+	if stageURL != "" {
+		opened := false
+		if !noBrowser && e.interactive() {
+			if err := openBrowser(stageURL); err != nil {
+				e.progress(fmt.Sprintf("could not open the stage in the browser: %v", err))
+			} else {
+				opened = true
+			}
+		}
+		if !opened && !e.json {
+			fmt.Fprintf(e.stderr, "stage: %s\n", stageURL)
+		}
+	}
+	over := func(x end) error {
+		left = x.last.Final()
+		if x.last == coreapi.AdmissionEnded {
+			e.progress("the meeting has ended")
+			return nil
+		}
+		return refused(x)
+	}
+	if !ears {
+		// Without a microphone the guest types on the stage. The command stays, because the guest
+		// is in the meeting only while it runs.
+		select {
+		case x := <-ended:
+			return over(x)
+		case <-e.ctx.Done():
+			return nil
+		}
+	}
 	local := make(chan localStatus, 64)
-	gw := &gatewayView{e: e, c: c, sid: j.SessionID, pid: j.ParticipantID, log: j.Paths.Log, local: local}
-	opts.Report = gw.earsReport
-	opts.Names = followNames(ctx, j.Paths.Log)
+	gw := &gatewayView{e: e, guest: g, sid: g.SessionID(), pid: g.ParticipantID(), local: local}
+	eo.Report = gw.earsReport
+	// A guest reads no log, so the ears of a guest get no names for the prompt of Whisper.
 	earsErr := make(chan error, 1)
 	go func() {
-		err := StartEars(ctx, c, j.SessionID, opts, func(cmdID, text string, s coreapi.Status) {
+		err := StartEars(ctx, g, g.SessionID(), eo, func(cmdID, text string, s coreapi.Status) {
 			select {
 			case local <- localStatus{cmdID, text, s}:
 			case <-ctx.Done():
@@ -227,7 +343,66 @@ func runEarsGateway(e *env, c coreapi.Client, j *coreapi.Joined, opts EarsOption
 			cancel()
 		}
 	}()
-	err := gw.run(ctx)
+	err = gw.run(ctx)
+	select {
+	case x := <-ended:
+		if oerr := over(x); oerr != nil {
+			return oerr
+		}
+	default:
+	}
+	cancel()
+	select {
+	case eerr := <-earsErr:
+		return eerr
+	default:
+	}
+	return err
+}
+
+// runGateway runs the gateway view in the foreground: the line output of join --foreground,
+// --mic and --wav without a terminal or with --json. With ears it also runs the ears; the view
+// stays when the audio of a WAV file is over. It ends with q, with the session, when the
+// participant leaves, or when the replicator stops. If the ears fail, join stops with their error.
+func runGateway(e *env, c coreapi.Client, j *coreapi.Joined, opts EarsOptions, ears bool, rep *replicatorProc) error {
+	ctx, cancel := context.WithCancel(e.ctx)
+	defer cancel()
+	gw := &gatewayView{e: e, c: c, sid: j.SessionID, pid: j.ParticipantID, log: j.Paths.Log, joinEventID: j.Result.GetEvent().GetId()}
+	earsErr := make(chan error, 1)
+	if ears {
+		local := make(chan localStatus, 64)
+		gw.local = local
+		opts.Report = gw.earsReport
+		opts.Names = followNames(ctx, j.Paths.Log)
+		go func() {
+			err := StartEars(ctx, c, j.SessionID, opts, func(cmdID, text string, s coreapi.Status) {
+				select {
+				case local <- localStatus{cmdID, text, s}:
+				case <-ctx.Done():
+				}
+			}, gw.paused.Load)
+			if err != nil && ctx.Err() == nil {
+				earsErr <- fmt.Errorf("ears: %w", err)
+				cancel()
+			}
+		}()
+	}
+	viewDone := make(chan error, 1)
+	go func() { viewDone <- gw.run(ctx) }()
+	repDone := make(chan error, 1)
+	go func() { repDone <- rep.wait(ctx) }()
+	var err error
+	select {
+	case err = <-viewDone:
+	case err = <-repDone:
+		// The replicator stops after the last event of this participant. Let the view show it.
+		if err == nil {
+			select {
+			case err = <-viewDone:
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}
 	cancel()
 	rep.stop()
 	select {
@@ -299,25 +474,16 @@ func cmdLeave(e *env, fs *flag.FlagSet) func([]string) error {
 				time.Sleep(20 * time.Millisecond)
 			}
 		}
-		return e.printResult(res)
-	}
-}
-
-func cmdView(e *env, fs *flag.FlagSet) func([]string) error {
-	return func(args []string) error {
-		if err := noArgs(args); err != nil {
-			return err
+		if e.json {
+			out := coreapi.ResultJSON(res.GetResult())
+			out["sessionEnded"] = res.GetSessionEnded()
+			e.printJSON(out)
+			return nil
 		}
-		c, sid, pid, err := e.joined()
-		if err != nil {
-			return err
+		if res.GetSessionEnded() {
+			fmt.Fprintln(e.stderr, "You were the last human member in the session: the session has ended.")
 		}
-		p, err := c.Config().Paths(sid, pid)
-		if err != nil {
-			return err
-		}
-		gw := &gatewayView{e: e, c: c, sid: sid, pid: pid, log: p.Log}
-		return gw.run(e.ctx)
+		return e.printResult(res.GetResult())
 	}
 }
 

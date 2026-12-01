@@ -26,7 +26,9 @@
 //     cursor has the root hash of the local log and follows the stream again. If the roots
 //     differ, or the hub rejects the copy, Run fails (control.ErrFork): the local log cannot go on.
 //   - Run stops after it has written session.ended, or participant.left of its own participant
-//     (the participant left, for example with "office meeting leave").
+//     (the participant left, for example with "office meeting leave"). When the hub ended the session
+//     with that leave (the participant was its last human member, dec-end-with-last-member), Run
+//     takes the session.ended that follows the leave into the log first.
 //   - Stopping when the parent process dies is the job of the process that runs the replicator:
 //     the CLI runs it as "office replicator run --parent-pid"; the MCP server runs it in its own
 //     process, so it ends with it.

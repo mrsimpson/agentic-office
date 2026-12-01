@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.4.10](https://github.com/mrsimpson/agentic-office/compare/v0.4.9...v0.4.10) (2026-12-01)
+
+
+### Features
+
+* guests in a session, typing on the stage, end with the last member ([#369](https://github.com/mrsimpson/agentic-office/issues/369)) ([80c6d43](https://github.com/mrsimpson/agentic-office/commit/80c6d437b257d6e4740e774a120c4f30b9f04fe3))
+* **session:** migrate sessions of an older schema to the schema of the hub ([#371](https://github.com/mrsimpson/agentic-office/issues/371)) ([e4491bd](https://github.com/mrsimpson/agentic-office/commit/e4491bd5e5e57b201d8e8afd83beaf3a73ac5eb1))
+* **stage:** give a guest a prompt for a coding agent, and a guide for guests ([#386](https://github.com/mrsimpson/agentic-office/issues/386)) ([2f6199e](https://github.com/mrsimpson/agentic-office/commit/2f6199e525fa10f7043c653514178cc12d06ad1f))
+
+## [0.4.9](https://github.com/mrsimpson/agentic-office/compare/v0.4.8...v0.4.9) (2026-11-30)
+
+
+### Features
+
+* **agent:** extra MCP servers and a startup command ([#363](https://github.com/mrsimpson/agentic-office/issues/363)) ([2f42407](https://github.com/mrsimpson/agentic-office/commit/2f42407b939706e59b370a7c803bf8f7d056cf9d))
+* **agent:** run one task without a session ([#356](https://github.com/mrsimpson/agentic-office/issues/356)) ([1fa0a69](https://github.com/mrsimpson/agentic-office/commit/1fa0a6996c74f987e2dd13dac150574b33050581))
+* **cli:** add --open to office portal link ([#348](https://github.com/mrsimpson/agentic-office/issues/348)) ([88f2faa](https://github.com/mrsimpson/agentic-office/commit/88f2faa943c9a365558642973ea3d8f6448a31ee))
+* **records:** add Nygard sections to decision records ([#359](https://github.com/mrsimpson/agentic-office/issues/359)) ([9e9227a](https://github.com/mrsimpson/agentic-office/commit/9e9227ae8bc1ba9388942e021a2dce7af25165f5)), closes [#355](https://github.com/mrsimpson/agentic-office/issues/355)
+* **session:** let a participant correct an utterance ([#357](https://github.com/mrsimpson/agentic-office/issues/357)) ([9e84692](https://github.com/mrsimpson/agentic-office/commit/9e84692e772e00884d95baad25b44a8a9ff2a9f5)), closes [#354](https://github.com/mrsimpson/agentic-office/issues/354)
+* **tenant:** ship agent templates and assign them to team agents ([#361](https://github.com/mrsimpson/agentic-office/issues/361)) ([4f35444](https://github.com/mrsimpson/agentic-office/commit/4f35444e8b5f718b9bbc3d20bb9197d9558237ca))
+
+
+### Documentation
+
+* make "give your agent the skill" the first advice ([#367](https://github.com/mrsimpson/agentic-office/issues/367)) ([c1735c0](https://github.com/mrsimpson/agentic-office/commit/c1735c0f36261a00f83be83edea10a480649f7c1))
+* structure the documentation after Diátaxis ([#365](https://github.com/mrsimpson/agentic-office/issues/365)) ([04c80bb](https://github.com/mrsimpson/agentic-office/commit/04c80bb2dea92a5fcf1c76a14f3de0a6dafc0dcc))
+
 ## [0.4.8](https://github.com/mrsimpson/agentic-office/compare/v0.4.7...v0.4.8) (2026-11-30)
 
 

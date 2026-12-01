@@ -124,4 +124,6 @@ For the first setup, follow https://mrsimpson.github.io/agentic-office/llms.txt.
 - Microphone: the human starts `office meeting join <session> --mic --language <language> --fast`
   in their own terminal.
 - A stage link (`office stage link --session <session>`) and an admin link (`office admin link`) give
-  access for a short time. Give them only to the human, and ask them not to share them.
+  access for a short time. Give them only to the human, and ask them not to share them. The stage
+  link works once and opens the stage as the human, with a message box. For a shared screen, use
+  `office stage link --read-only --session <session>`.

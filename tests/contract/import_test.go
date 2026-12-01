@@ -320,7 +320,7 @@ func TestImportRules(t *testing.T) {
 	live.fails(connect.CodeFailedPrecondition, &sessionimportv1.ImportConversationRequest{Utterances: []*sessionimportv1.ImportedUtterance{utt("ada", "Hi.")}})
 
 	// A stage link cannot import.
-	link, err := im.a.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID()})
+	link, err := im.a.Identity.CreateStageLink(ctx, &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: im.sid, CommandId: coreapi.NewCommandID()})
 	if err != nil {
 		t.Fatal(err)
 	}

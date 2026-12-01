@@ -35,6 +35,21 @@ through its interfaces:
   tests read the models from the model directory (`make models` fills it, also with the speaker
   model of the voice print) and skip without them; no test downloads a model from the internet,
   except `models_test.go`, which downloads from a local mirror.
+- `tests/contract/guest_test.go` drives the guest access through the interfaces (`dec-guest-access`):
+  the invitation and the guest token of Identity, the guest commands, the waiting room, and that a
+  guest token opens nothing else, the Git access included. `lastmember_test.go` checks that a
+  session ends when its last human member leaves, and `stage_input_test.go` the stage with an
+  identity: the code that works once, the cookie, the message box, and the placeholder that a guest
+  sees for an artifact of the tenant. A helper opens the stage as a browser does, with a cookie
+  jar. `TestCLISessionView` (`sessionview_test.go`) runs the session view of `office meeting join` with
+  the build `office-fakerelease`, which can take a pipe for a terminal: the test reads what the
+  view draws, presses keys, and puts its own browser opener and clipboard program first in `PATH`. `tests/e2e/guest_test.go` follows one meeting with
+  a guest from the invitation to the end, with the real CLI, replicators and stage.
+  `guest_page_test.go` opens the invitation link as a browser does: the form for the name, the
+  waiting room, the way to the stage and the one command with a client code.
+  `TestCLIGuestJoins` runs `office meeting join <link>` as a guest without a key.
+  `TestGuestSpeaksWithTheClient` (end-to-end, slow, needs the VAD model) runs the ears of a guest
+  with the stand-in for Whisper.
 - `tests/contract/stub_example_test.go` shows a test against a stub service.
 - `tests/contract/mcp_test.go` starts `office mcp` and talks to it over stdio with the MCP Go SDK
   client: every tool and its result, the log path that receives the events of all participants,
@@ -140,7 +155,14 @@ through its interfaces:
   `merkle` rejects a head of another schema; the hub rejects an offered copy of another schema.
   To get a stored session of another schema, the test stops the hub, signs the stored tree head
   again with the hub's signing key file but with another schema, and commits it to the archive.
-  After the restart the session is readable but not continued.
+  After the restart the session is readable but not continued, because no migration leads from
+  its schema to the one of the hub.
+- `tests/contract/migration_test.go` checks the migration of a session of an older schema
+  (`dec-session-schema`) with the stored sessions of the schema guard: the first write migrates an
+  ended session with one `session.migrated` event per step, a read does not; delete, restore and
+  trim work after it; the copy verifies; a peer with the old tree head follows the step; nothing
+  migrates twice. A session that still has participants in it is ended by the hub first, after
+  the copy of a peer was taken; a session without participants in it migrates and goes on.
   `tests/e2e/restore_test.go` does the same with two CLI participants and their replicators:
   the hub restores 4 events from the archive, a replicator fills in 5 to 7, and both local logs,
   the hub and the archive end with every event exactly once.
@@ -185,3 +207,36 @@ through its interfaces:
 - The programs that a test starts never see the `OFFICE_*` variables of your shell or your cloud
   session (`contracttest.Environ`), so a configured hub, tenant or key cannot change a test. A test
   sets the variables it needs itself.
+
+## Schema guard
+
+`tests/contract/schema_guard_test.go` keeps stored data usable across changes of a contract
+(`dec-session-schema`). It fails when a stored form changes without a new schema, and when this
+code no longer reads the stored data of an older schema. Its files lie in
+`tests/contract/testdata/schema/<schema>/`:
+
+- `contract.txt` is the recorded stored form of a schema: the messages, fields, JSON names and
+  enum values, and for the session also the dotted type of every event. Comments do not count.
+- `log.jsonl` and `tree-head.yaml` are a stored session of a session schema, written by a hub of
+  that schema.
+
+The guard covers the session schema and the schemas of the records (decision, minutes, note).
+
+When `TestSchemaGuardSessionContract` or `TestSchemaGuardRecordContracts` fails, you changed a
+stored form. Do this in the same change:
+
+1. Give the contract a new schema: the next revision of the session schema, or the next version
+   of the record schema. Never change the `contract.txt` of an existing schema.
+2. Ship the migration from the old schema to the new one, one step per schema: for the session
+   a step in `sessionstreamv1.Migrations`. `migration_test.go` then runs it on the stored session
+   of every older schema.
+3. Record the new schema: run `make build`, then
+   `OFFICE_BIN_DIR=bin OFFICE_UPDATE_SCHEMA=1 go test -count=1 -run TestSchemaGuard ./tests/contract/`.
+   It writes the `contract.txt` of the current schemas and the stored session of the current
+   session schema. Keep the files of the old schemas as they are.
+
+When `TestSchemaGuardStoredSessions` fails, this code no longer reads a stored session of an older
+schema, computes other leaves for it, or has no migration for it. Keep the old form readable, or
+let the migration read it.
+Do not change the stored session of an old schema. `firstSessionRevision` in the test is the oldest
+schema a store may still hold; only the maintainer raises it.

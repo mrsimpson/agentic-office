@@ -179,15 +179,14 @@ also when it fails. Agents can pipe it to jq.
 - An event has the same form as its line in the local log.
 - A session command prints {"event": {...}, "duplicate": false}.
 - "meeting join" prints {"sessionId", "participantId", "logPath", "replicatorPid", "event",
-  "duplicate", "stageUrl"}.
+  "duplicate"}.
 - On failure it prints {"error": {"code": "permission_denied", "message": "..."}}. The code is the
   Connect code of the hub (invalid_argument, not_found, failed_precondition, unimplemented, ...)
   or a code of the CLI: usage, no_key, no_session, error.
-- "meeting view --json" prints one JSON object per change, for example
-  {"utterance":{"eventId":12,"commandId":"...","text":"...","status":"sent"}}, {"paused":true}
-  and {"ended":true}.
-- "meeting join --mic --json" (or --wav) prints the join object, then the changes of the view,
-  one per line. The reports of the ears go to stderr as {"ears":{...}}.
+- "meeting join --foreground --json" (or --mic, or --wav) prints the join object, then one JSON
+  object per change of your own sentences, for example
+  {"utterance":{"eventId":12,"commandId":"...","text":"...","status":"sent"}}, {"paused":true},
+  {"left":true} and {"ended":true}. The reports of the ears go to stderr as {"ears":{...}}.
 - Progress lines go to stderr as {"progress": "..."}.
 
 The JSON of a command that has a result of its own is described in the help of that command.
@@ -263,7 +262,7 @@ a fragment such as #slide-2 shows that slide in the output.
 	"ears": strings.TrimLeft(`
 The ears: speak into the meeting
 
-"office meeting join <session> --mic" joins as captured, runs the ears and shows the gateway view.
+"office meeting join <session> --mic" joins as captured, runs the ears and shows the session view.
 The ears transcribe your own speech locally with Whisper. Only the text and its metadata go to the
 hub; the audio never leaves your computer.
 
@@ -273,10 +272,10 @@ hub; the audio never leaves your computer.
   submit turn.end for you, after the sentences of the turn. Agents that wait for the end of a turn
   wake up then. There is one turn.end per turn; the next one comes only after you spoke again.
   Typed text ("office say") does not end a turn; use "office signal turn-end".
-- p pauses: the microphone is closed and nothing is transcribed until you press p again. What you
-  said just before the pause and is not final yet is dropped. A pause also ends your turn without
-  turn.end, and the ears send no turn.end while you are paused. o marks your last sent sentence
-  off the record. q leaves.
+- m mutes: the microphone is closed and nothing is transcribed until you press m again. What you
+  said just before and is not final yet is dropped. Muting also ends your turn without turn.end,
+  and the ears send no turn.end while you are muted. o marks your last sent sentence off the
+  record. q quits the view and stops the ears; l leaves the session.
 - When the network drops, the ears keep transcribing and keep the sentences in a queue (in memory).
   They send them in order when the network is back. Sentences still queued when you quit are
   lost; the ears say how many.

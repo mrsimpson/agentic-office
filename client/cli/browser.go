@@ -15,6 +15,14 @@ func (e *env) interactive() bool {
 	return ok && isTerminal(f)
 }
 
+// atTerminal reports whether a person sits at the terminal of this process and can use a
+// full-screen view: stdin and stdout are a terminal that this process may use.
+func (e *env) atTerminal() bool {
+	in, ok1 := e.stdin.(*os.File)
+	out, ok2 := e.stdout.(*os.File)
+	return ok1 && ok2 && atTerminal(in) && atTerminal(out)
+}
+
 // openBrowser opens a web address in the default browser of the desktop. It starts the opener
 // and does not wait for it. Only http and https addresses are opened.
 func openBrowser(address string) error {

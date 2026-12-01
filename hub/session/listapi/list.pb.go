@@ -240,7 +240,9 @@ type Participant struct {
 	DisplayName   string                    `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	Kind          streamapi.ParticipantKind `protobuf:"varint,3,opt,name=kind,proto3,enum=office.sessionstream.v1.ParticipantKind" json:"kind,omitempty"`
 	// imported is set for a speaker of an imported conversation.
-	Imported      bool `protobuf:"varint,4,opt,name=imported,proto3" json:"imported,omitempty"`
+	Imported bool `protobuf:"varint,4,opt,name=imported,proto3" json:"imported,omitempty"`
+	// guest is set for a guest of the session (dec-guest-access).
+	Guest         bool `protobuf:"varint,5,opt,name=guest,proto3" json:"guest,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -303,6 +305,13 @@ func (x *Participant) GetImported() bool {
 	return false
 }
 
+func (x *Participant) GetGuest() bool {
+	if x != nil {
+		return x.Guest
+	}
+	return false
+}
+
 var File_office_sessionlist_v1_list_proto protoreflect.FileDescriptor
 
 const file_office_sessionlist_v1_list_proto_rawDesc = "" +
@@ -322,12 +331,13 @@ const file_office_sessionlist_v1_list_proto_rawDesc = "" +
 	"\fparticipants\x18\x05 \x03(\v2\".office.sessionlist.v1.ParticipantR\fparticipants\x12\x18\n" +
 	"\adeleted\x18\x06 \x01(\bR\adeleted\x123\n" +
 	"\x16trimmed_after_event_id\x18\a \x01(\rR\x13trimmedAfterEventId\x12B\n" +
-	"\x0flast_message_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\rlastMessageAt\"\xb1\x01\n" +
+	"\x0flast_message_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\rlastMessageAt\"\xc7\x01\n" +
 	"\vParticipant\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
 	"\x04kind\x18\x03 \x01(\x0e2(.office.sessionstream.v1.ParticipantKindR\x04kind\x12\x1a\n" +
-	"\bimported\x18\x04 \x01(\bR\bimported2}\n" +
+	"\bimported\x18\x04 \x01(\bR\bimported\x12\x14\n" +
+	"\x05guest\x18\x05 \x01(\bR\x05guest2}\n" +
 	"\x12SessionListService\x12g\n" +
 	"\fListSessions\x12*.office.sessionlist.v1.ListSessionsRequest\x1a+.office.sessionlist.v1.ListSessionsResponseBGZEgithub.com/mrsimpson/agentic-office/hub/session/listapi;sessionlistv1b\x06proto3"
 

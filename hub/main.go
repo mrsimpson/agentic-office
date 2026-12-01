@@ -1,9 +1,9 @@
 // Command office-hub runs the office hub (bb-office-hub).
 //
-// All services are mounted, and the stage at /stage/<session>?token=<stage link token>. The
+// All services are mounted, and the stage at /stage/<session> (opened by a stage link). The
 // artifact repository of a tenant is served over the Git smart protocol at /git/<tenant> (read
 // access only; the password of HTTP Basic is an access token). Every call
-// needs an access token from the identity block, except GetChallenge and ExchangeChallenge. The
+// needs an access token from the identity block, except the challenge and the swaps of link codes. The
 // server speaks only TLS.
 //
 // The hub serves several tenants (dec-multi-tenancy). The users, tenants and memberships are files
@@ -77,6 +77,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/records/note/api/notev1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/activityapi/sessionactivityv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/commandsapi/sessioncommandsv1connect"
+	"github.com/mrsimpson/agentic-office/hub/session/guestapi/guestcommandsv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/importapi/sessionimportv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/listapi/sessionlistv1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/streamapi/sessionstreamv1connect"
@@ -150,7 +151,7 @@ var (
 	firstAdmin      = flag.String("first-system-admin", "", "ID=PUBLIC_KEY of the first system admin; needed at the first start, ignored later")
 	publicURL       = flag.String("public-url", "", "base URL of the hub in stage links; default https://<listen address>")
 	tokenTTL        = flag.Duration("token-ttl", 15*time.Minute, "lifetime of access tokens; clients sign in again before they expire")
-	stageTTL        = flag.Duration("stage-link-ttl", 24*time.Hour, "lifetime of stage links (read-only links to the stage of one session)")
+	stageTTL        = flag.Duration("stage-link-ttl", 24*time.Hour, "lifetime of the token of a stage link: how long an opened stage of one session stays usable")
 	archiveInterval = flag.Duration("archive-interval", 30*time.Second, "time between two writes of changed sessions to the archive; sessions are also written when they end. Keep it above the usual commit time")
 	gitMaxPushMiB   = flag.Int64("git-max-push-mib", gitaccess.DefaultMaxPushBytes>>20, "largest push to the artifact repository, in MiB; a larger push is refused")
 	gitMaxFileKiB   = flag.Int64("git-max-file-kib", gitaccess.DefaultMaxFileBytes>>10, "largest artifact file in a push, in KiB; a larger file refuses the push")
@@ -359,7 +360,13 @@ func main() {
 		TenantFreeServices: []string{tenantv1connect.TenantServiceName},
 		StageProcedures: []string{sessionstreamv1connect.SessionStreamServiceSubscribeProcedure,
 			sessionstreamv1connect.SessionStreamServiceGetEventsProcedure,
-			sessionactivityv1connect.SessionActivityServiceWatchActivityProcedure}})
+			sessionactivityv1connect.SessionActivityServiceWatchActivityProcedure},
+		// A page of the stage with an identity sends a typed remark (dec-stage-input); a guest
+		// token opens the guest commands and nothing else (dec-guest-access).
+		MemberStageProcedures: []string{sessioncommandsv1connect.SessionCommandsServiceSubmitUtteranceProcedure},
+		GuestStageProcedures: []string{guestcommandsv1connect.GuestCommandsServiceSubmitUtteranceProcedure,
+			guestcommandsv1connect.GuestCommandsServiceJoinProcedure},
+		GuestServices: []string{guestcommandsv1connect.GuestCommandsServiceName}})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -370,7 +377,7 @@ func main() {
 	if *gracePeriod <= 0 {
 		log.Fatal("-release-grace-period must be positive")
 	}
-	rts := newRuntimes(repos, ids, signingKey, *archiveInterval, *restoreWait, *gracePeriod)
+	rts := newRuntimes(repos, ids, ids.Invitations, signingKey, *archiveInterval, *restoreWait, *gracePeriod)
 	tenants, err := ids.Tenants(context.Background())
 	if err != nil {
 		log.Fatal(err)
@@ -386,6 +393,7 @@ func main() {
 
 	cs := connect.NewServer(ids.Interceptor())
 	sessioncommandsv1connect.RegisterSessionCommandsServiceHandler(cs, commandsMux{rts})
+	guestcommandsv1connect.RegisterGuestCommandsServiceHandler(cs, guestMux{rts})
 	sessionstreamv1connect.RegisterSessionStreamServiceHandler(cs, streamMux{rts})
 	sessionimportv1connect.RegisterSessionImportServiceHandler(cs, importMux{rts})
 	sessionactivityv1connect.RegisterSessionActivityServiceHandler(cs, activityMux{rts})
@@ -436,9 +444,9 @@ func main() {
 	// The portal asks the interfaces in-process, with the token of the user (dec-web-portal).
 	mux.Handle(portalweb.PathPrefix, portal.New(portal.Options{Hub: connectinprocess.New(cs), Themes: themes}))
 	// The stage subscribes in-process through the token check, with the token of the link.
-	mux.Handle(web.PathPrefix, stage.New(stage.Options{
-		Session: connectinprocess.New(cs),
-		Themes:  themes,
+	stageHandler := stage.New(stage.Options{
+		Hub:    connectinprocess.New(cs),
+		Themes: themes,
 		StageSession: func(token string) (stage.StageLink, error) {
 			c, err := ids.CheckToken(token)
 			if err != nil || c.StageSessionID == "" {
@@ -449,10 +457,15 @@ func main() {
 			if err != nil {
 				return stage.StageLink{}, err
 			}
-			return stage.StageLink{SessionID: c.StageSessionID, TenantID: c.TenantID, Slides: rt.slides, Artifacts: rt.archiveRead,
+			// A link with an identity names its participant, a member or a guest (dec-stage-input).
+			return stage.StageLink{SessionID: c.StageSessionID, TenantID: c.TenantID, ParticipantID: c.ParticipantID,
+				DisplayName: c.DisplayName, Guest: c.GuestSessionID != "", Slides: rt.slides, Artifacts: rt.archiveRead,
 				Staging: rt.stagingWatcher}, nil
 		},
-	}))
+	})
+	mux.Handle(web.PathPrefix, stageHandler)
+	// The stage also answers the invitation links of guests (dec-guest-access).
+	mux.Handle(web.GuestPrefix, stageHandler)
 
 	p := new(http.Protocols)
 	p.SetHTTP1(true)

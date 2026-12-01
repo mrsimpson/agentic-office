@@ -298,7 +298,7 @@ that the effective strategy does not use.`,
 
 	// Meeting.
 	{Name: "meeting join", Group: groupMeeting, Summary: "join a meeting, start the local log and print its path",
-		Usage: "meeting join <session> [--name N] [--foreground] [--no-browser] [--mic | --wav FILE] [ears flags]",
+		Usage: "meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic | --wav FILE] [ears flags]",
 		Details: `Joins the session (it exists as soon as someone joins), starts the log replicator and prints
 the path of your local log: <runtime dir>/<session>/<participant>.jsonl, one compact JSON line
 per event, append-only. A participant joins once; joining again, also from a second device,
@@ -313,7 +313,7 @@ and participant. The runtime directory also holds the join state, the PID of the
 and its output. It is cleaned at logout for $XDG_RUNTIME_DIR.
 
 With --mic or --wav FILE the client joins as captured: the ears transcribe your own speech
-locally with Whisper and the gateway view shows each sentence. Only text leaves your computer.
+locally with Whisper and the view shows each sentence. Only text leaves your computer.
 Use a headset, or make a voice print first ("office voice enrol"): then the ears drop the voices
 of other people, and you can use loudspeakers. A missing speech model is downloaded once; before join, the ears check the
 models, the WAV file or the recorder, and if something is missing you do not join. "office help
@@ -325,27 +325,52 @@ is printed for it; a problem (hub away, commits of your own in main, no access) 
 meeting and is written once to the output of the replicator. In any other directory join does
 nothing extra.
 
-Join also creates a read-only stage link (see "office help stage link") and prints it to stderr
-as "stage: <url>", so stdout stays the path of the log. With --json the join object has it as
-"stageUrl". If the link cannot be created, join still succeeds and says so on stderr.
+For a human at a terminal, join shows the session view and stays in the foreground, with or without a
+microphone: who is in the session and what each one does, what needs attention (raised hands,
+replies of agents that nobody heard, guests who wait), the transcript, and the names of the
+artifacts with their log. On a small terminal it shows only the transcript; tab swaps it for the
+rest. The view does not show the content of an artifact: "office stage link" makes a link to the
+stage. Keys:
 
-When stderr is a terminal, join also opens the stage link in your default browser. Agents,
-scripts and pipes never open one. Use --no-browser to keep it closed.`,
+- m mutes you, m again unmutes. o marks your last sentence off the record.
+- j copies the join command of this session to the clipboard. g copies an invitation link for one
+  guest. a admits a guest who waits, or sends them away.
+- p opens the portal in your browser.
+- l leaves the session. q quits the view: you stay in the session, and joining again brings the
+  view back. Both ask first.
+- The arrow keys, page up, page down, home and end scroll the transcript. ? shows the keys.
+
+Without a terminal (a script, a pipe), for an agent, with --json and with --no-view there is no
+session view: join returns at once. With --foreground, --mic or --wav it stays and prints one line per change of your
+own sentences: "#<event> <status> <text>", the status being final, sent or off_the_record, and a
+line when you are muted or unmuted, when you leave and when the session ends. There the keys are
+bytes on stdin: m mutes or unmutes, o marks your last sent sentence off the record, q quits.
+
+A session ends when its last human member leaves ("office help meeting leave").
+
+As a guest, you have no key and no account. Give join the link instead of a session:
+
+- The command that the page of the meeting shows after a member let you in. Copy it as it is:
+  office meeting join '<link>' --mic. You are admitted already and join at once, with the name
+  you gave on the page. The link works once and for a few minutes; the page makes a new one.
+- The invitation link itself, with --name: office meeting join '<invitation link>' --name "Grace"
+  --mic. Then join waits here until a member of the meeting lets you in, and it opens the stage
+  in your browser (or prints "stage: <url>" on stderr without a terminal).
+
+As a guest you keep no local log and no replicator runs: stdout stays empty. With --mic or --wav
+the ears transcribe your speech and join prints your sentences, one line per change; m mutes, o
+marks your last sentence off the record, q leaves. A guest gets no session view. Without them join stays until you press Ctrl+C; type on the
+stage. You are in the meeting only while join runs: when it ends, you leave. If the hub has a
+self-signed certificate, pass its file with --ca-cert. --json prints {"sessionId",
+"participantId", "displayName", "guest", "event", "duplicate"} and, with an invitation link,
+"stageUrl".`,
 		Examples: []string{`LOG=$(office meeting join weekly)   # prints the path of the local log`,
-			"office meeting join weekly --mic --language english", "office meeting join weekly --foreground &"}},
+			"office meeting join weekly --mic --language english", "office meeting join weekly --foreground &",
+			`office meeting join 'https://hub.example.org/guest/weekly?client=...' --mic   # as a guest: the command of the meeting page`}},
 	{Name: "meeting log", Group: groupMeeting, Summary: "print the path of the local log",
 		Usage:    "meeting log",
 		Details:  "Prints the path of the local log of the session that you joined on this machine. Without --json it prints the path only; --json adds the session, the participant and whether a replicator runs.",
 		Examples: []string{`tail -f "$(office meeting log)" | grep --line-buffered '"type":"turn.end"'`}},
-	{Name: "meeting view", Group: groupMeeting, Summary: "gateway view of your own utterances",
-		Usage: "meeting view",
-		Details: `Shows your own utterances with their status (final, sent, off_the_record) and whether you are
-paused, as a filtered view of the local log. It prints one line per change and ends with the
-session. Keys: p pauses or resumes, o marks the last sent sentence off the record, q quits.
-With --json it prints one object per change, for example
-{"utterance":{"eventId":12,"commandId":"...","text":"...","status":"sent"}}, {"paused":true}
-and {"ended":true}.`,
-		Examples: []string{"office meeting view"}},
 	{Name: "meeting events", Group: groupMeeting, Summary: "read events after a cursor from the hub",
 		Usage: "meeting events [--after N] [--limit N]",
 		Details: `Reads the events after the event ID N (default 0) from the hub, in the line format of the local
@@ -355,13 +380,64 @@ cannot follow a file. A sentence that is off the record comes as a placeholder: 
 		Examples: []string{"office meeting events --session design-review --after 41 --limit 20",
 			`office meeting events --session design-review | jq -c 'select(.type == "utterance.final")'`}},
 	{Name: "meeting leave", Group: groupMeeting, Summary: "leave the meeting",
-		Usage: "meeting leave", Details: "The replicator of your local log stops after you left.", Examples: []string{"office meeting leave"}},
+		Usage: "meeting leave",
+		Details: `The replicator of your local log stops after you left.
+
+A session ends when its last human member leaves: if you are a human and no other human member
+of the tenant is in the session, the hub ends the session for everyone, as "meeting end" does. It
+stores the running minutes, and the grace period of the release starts. Agents and guests do not
+keep a session open. A session is never opened again; meet again in a new session. --json prints
+{"event", "duplicate", "sessionEnded"}.`,
+		Examples: []string{"office meeting leave"}},
 	{Name: "meeting pause", Group: groupMeeting, Summary: "pause your transcription",
 		Usage:    "meeting pause",
 		Details:  "Tells the others that you are not captured for now. With --mic you can press p in the view instead.",
 		Examples: []string{"office meeting pause"}},
 	{Name: "meeting resume", Group: groupMeeting, Summary: "resume your transcription",
 		Usage: "meeting resume", Details: "The counterpart of \"meeting pause\".", Examples: []string{"office meeting resume"}},
+	{Name: "meeting invite", Group: groupMeeting, Summary: "create an invitation link for one guest",
+		Usage: "meeting invite",
+		Details: `Prints an invitation link for one guest: a person who takes part in this one session and
+is no member of your tenant. Only a human member who is in the running session can invite.
+
+The link names the session and holds a code that works once. It lives 24 hours at most, and it
+lets nobody in after the session ended. The guest opens it in a browser, gives a name and waits in
+the waiting room. Nobody enters without you: "office meeting guests" and your stage (under "Needs
+attention") list who waits, with the ID of the guest. Admit with "office meeting admit <guest ID>"
+or send away with "office meeting remove <guest ID>". After the admission the page of the guest
+shows the meeting. The guest types there, or copies one command from the page that joins with
+the office client and the microphone.
+
+A guest speaks and types in the session and reads it on the stage. A guest reads no artifact of
+your tenant: an artifact that someone shows is a placeholder with its path for the guest, unless
+this session created it. Mind what you and your agents say and show while a guest is in the
+session. The session ends when its last human member leaves, so a guest never stays alone.
+--json prints {"url", "expiresAt"}.`,
+		Examples: []string{"office meeting invite", "office meeting invite --session weekly"}},
+	{Name: "meeting guests", Group: groupMeeting, Summary: "list the guests who wait to join",
+		Usage: "meeting guests",
+		Details: `Prints the guests in the waiting room of the session, one per line: the guest ID, the name
+that the guest gave, and since when the guest waits. Only a human member who is in the session
+sees the waiting room; everybody else gets an empty list. Your stage shows the same under "Needs
+attention". Admit with "office meeting admit <guest ID>". --json prints {"waiting": [{"guestId",
+"displayName", "since"}]}.`,
+		Examples: []string{"office meeting guests", "office meeting guests --session weekly"}},
+	{Name: "meeting admit", Group: groupMeeting, Summary: "admit a guest who waits to join",
+		Usage: "meeting admit <guest ID>",
+		Details: `Admits a guest from the waiting room of the session. The guest ID starts with "guest:"; "office
+meeting guests" and your stage show it next to the name that the guest gave. Only a human member who is in the session
+can admit. The join of the guest then names you as the member who admitted them, and everyone
+sees that on the stage. A guest who was sent away or removed needs a new invitation. --json
+prints {"guestId", "admitted"}.`,
+		Examples: []string{"office meeting admit guest:k3J9x2Lq0aZp"}},
+	{Name: "meeting remove", Group: groupMeeting, Summary: "send a waiting guest away, or remove a guest from the meeting",
+		Usage: "meeting remove <guest ID>",
+		Details: `Sends a guest away who waits, or removes a guest who was admitted. It works at once: the hub
+refuses every later call of the guest, and the stage of the guest stops. If the guest was in the
+session, the log gets participant.left for the guest with you as the actor. Only a human member
+who is in the session can remove. --json prints {"guestId", "removed"} and, if the guest was in
+the session, "event" and "duplicate".`,
+		Examples: []string{"office meeting remove guest:k3J9x2Lq0aZp"}},
 	{Name: "meeting end", Group: groupMeeting, Summary: "end the meeting for everyone",
 		Usage: "meeting end [--release]",
 		Details: `Stores the running minutes as the minutes of the session and writes session.ended. Use
@@ -530,15 +606,26 @@ read. It shows what your key may see: your tenants, the members of a tenant to i
 admins, and the users and keys, tenants and system admins to system admins, who also register
 and revoke keys there. Every page asks the hub with your rights.`,
 		Examples: []string{"office portal link", "office portal link --open", `office portal link --tenant ""   # the start page`}},
-	{Name: "stage link", Group: groupStage, Summary: "create a read-only link to the stage of a session",
-		Usage: "stage link",
-		Details: `Prints https://<hub>/stage/<session>?token=... for one session. The link is read only and
-lives 24 hours (hub flag -stage-link-ttl).
+	{Name: "stage link", Group: groupStage, Summary: "create a link to the stage of a session",
+		Usage: "stage link [--read-only]",
+		Details: `Prints a link to the stage of one session.
+
+By default the link carries your identity: https://<hub>/stage/<session>?code=... The code works
+once and for a few minutes. The browser that opens it first gets the stage with a message box:
+what is typed there is a typed remark of yours in the meeting. The address is useless afterwards,
+also when it shows on a shared screen. The opened stage stays usable for 24 hours (hub flag
+-stage-link-ttl). Open the link yourself; do not hand it on.
+
+--read-only prints https://<hub>/stage/<session>?token=... instead: a link without an identity,
+for a screen or for people without a client. Its page has no message box and cannot send
+anything. It lives 24 hours and can be opened many times. A team agent that runs with a token gets
+only this link.
+
 The link also carries the address of the portal page of the session in your tenant (parameter
 "portal"); the stage shows it as "Open in portal". It has no credential: the portal asks you
-to sign in with "office portal link". Open it in a browser and share that window in your
-meeting tool. The stage belongs to the tenant of the user who creates the link.`,
-		Examples: []string{"office stage link --session weekly"}},
+to sign in with "office portal link". The stage belongs to the tenant of the user who creates the
+link. --json prints {"url", "expiresAt", "readOnly"}.`,
+		Examples: []string{"office stage link --session weekly", "office stage link --read-only --session weekly"}},
 	{Name: "slides render", Group: groupStage, Summary: "render a slide deck and print its ID",
 		Usage: "slides render <deck.json | deck.md>",
 		Details: `The hub renders the deck into one self-contained HTML document for a screen share and prints

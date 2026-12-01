@@ -13,6 +13,7 @@ import (
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
+	sessionactivityv1 "github.com/mrsimpson/agentic-office/hub/session/activityapi"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
 	"github.com/mrsimpson/agentic-office/hub/session/commandsapi/sessioncommandsv1connect"
 	sessionlistv1 "github.com/mrsimpson/agentic-office/hub/session/listapi"
@@ -88,7 +89,7 @@ type Client interface {
 	// machine, or ErrNoSession.
 	DefaultSession(ctx context.Context) (string, error)
 	// Leave removes the participant from the session and deletes its join state.
-	Leave(ctx context.Context, sessionID string) (*sessioncommandsv1.CommandResult, error)
+	Leave(ctx context.Context, sessionID string) (*sessioncommandsv1.LeaveResponse, error)
 	// Say submits a typed utterance.
 	Say(ctx context.Context, sessionID, text string) (*sessioncommandsv1.CommandResult, error)
 	// SubmitUtterance submits an utterance with a command ID that the caller created. overlap is
@@ -134,7 +135,25 @@ type Client interface {
 	// that the session holds.
 	Import(ctx context.Context, sessionID string, conv *Conversation) (*Imported, error)
 
-	StageLink(ctx context.Context, sessionID string) (*identityv1.CreateStageLinkResponse, error)
+	// StageLink creates a link to the stage of a session (dec-stage-input). By default the link
+	// carries the identity of the participant: it works once, and its page can send typed remarks.
+	// With readOnly, the link carries no identity and its page cannot act.
+	StageLink(ctx context.Context, sessionID string, readOnly bool) (*identityv1.CreateStageLinkResponse, error)
+	// InviteGuest returns an invitation link for one guest of the session (dec-guest-access).
+	// Only a human member who is in the session may invite, admit and remove.
+	InviteGuest(ctx context.Context, sessionID string) (*sessioncommandsv1.InviteGuestResponse, error)
+	// WaitingGuests returns the guests who wait for the admission. Only a human member who is in
+	// the session sees them; everybody else gets none.
+	WaitingGuests(ctx context.Context, sessionID string) ([]*sessionactivityv1.WaitingGuest, error)
+	// WatchActivity calls fn with what the participants of a session do right now and with its
+	// waiting room, at once and after every change. Neither is part of the session log. It
+	// follows until ctx ends, and connects again after a drop.
+	WatchActivity(ctx context.Context, sessionID string, fn func(SessionActivity)) error
+	// AdmitGuest admits a guest who waits, by the ID of the guest.
+	AdmitGuest(ctx context.Context, sessionID, guestID string) error
+	// RemoveGuest sends a waiting guest away or removes an admitted one. The result is set when
+	// the guest was in the session: the participant.left event.
+	RemoveGuest(ctx context.Context, sessionID, guestID string) (*sessioncommandsv1.CommandResult, error)
 	// CreateUser registers a user with a first key (if-user-api). Only a system admin may call it.
 	CreateUser(ctx context.Context, req *userv1.CreateUserRequest) (*userv1.CreateUserResponse, error)
 	// AddKey adds a key to a user: for itself, or for anyone as a system admin.
@@ -241,6 +260,26 @@ type Client interface {
 	GetTask(ctx context.Context, ref string) (*taskv1.Task, error)
 	ListTasks(ctx context.Context, f TaskFilter) ([]*taskv1.Task, string, error)
 	UpdateTask(ctx context.Context, ref string, ch TaskChange) (*taskv1.UpdateTaskResponse, error)
+}
+
+// Activity is what one participant of a session does right now (dec-agent-activity).
+type Activity struct {
+	ParticipantID string
+	// Working is true while the participant works; for an agent, while a turn runs.
+	Working bool
+	// Tool is the short name of the tool that a working participant calls, or empty.
+	Tool string
+	// UnspokenReply is true when an agent ended its turn with a reply that nobody in the meeting
+	// heard.
+	UnspokenReply bool
+}
+
+// SessionActivity is the short-lived state of a session next to its log: the activities of its
+// participants and the guests in its waiting room (dec-guest-access). Only a human member who is
+// in the session gets waiting guests.
+type SessionActivity struct {
+	Activities    []Activity
+	WaitingGuests []*sessionactivityv1.WaitingGuest
 }
 
 // DecisionSections are the optional parts of a decision after Michael Nygard's Architecture

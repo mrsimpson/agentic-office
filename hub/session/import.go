@@ -81,7 +81,7 @@ func (s *Service) ImportConversation(ctx context.Context, req *sessionimportv1.I
 	if err != nil {
 		return nil, err
 	}
-	if caller.ParticipantID == "" {
+	if caller.ParticipantID == "" || caller.StageSessionID != "" || caller.GuestSessionID != "" {
 		return nil, connect.NewError(connect.CodePermissionDenied, "a stage link cannot import")
 	}
 	if req.GetParticipantId() != caller.ParticipantID {
@@ -103,10 +103,10 @@ func (s *Service) ImportConversation(ctx context.Context, req *sessionimportv1.I
 		}
 		return s.importResult(sid, st, req.GetCommandId(), prev.GetId(), true)
 	}
-	if err := st.checkSchema(); err != nil {
+	if err := st.checkRestored(); err != nil {
 		return nil, err
 	}
-	if err := st.checkRestored(); err != nil {
+	if err := s.migrate(ctx, sid, st); err != nil {
 		return nil, err
 	}
 	first := st.lastID == 0

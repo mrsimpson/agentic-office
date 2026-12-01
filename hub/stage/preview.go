@@ -45,7 +45,12 @@ func Preview(t *web.Templates) ([]PreviewPage, error) {
 		}
 		// The page has no script: it needs the event stream, which the preview does not have.
 		var b bytes.Buffer
-		if err := executePage(&b, t.Page, f.session, "preview", f.portal, "", "", regions, ""); err != nil {
+		p := pageData{session: f.session, token: "preview", portal: f.portal, regions: regions}
+		if f.me != "" {
+			// A page with an identity has a message box and no token in its addresses.
+			p.token, p.me, p.guest, p.csrf = "", f.me, f.guest, "preview"
+		}
+		if err := executePage(&b, t.Page, p); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", f.name, err))
 			continue
 		}
@@ -58,6 +63,24 @@ func Preview(t *web.Templates) ([]PreviewPage, error) {
 			continue
 		}
 		pages = append(pages, PreviewPage{Name: f.name, Title: f.title, HTML: b.Bytes()})
+	}
+	// The guest page of an invitation link: the form for the name, and the waiting room (without
+	// its script, which needs the wait stream).
+	for _, f := range []struct {
+		name, title string
+		data        map[string]any
+	}{
+		{"guest-name.html", "Guest page: the guest gives a name", map[string]any{"Session": "supplier-call",
+			"Action": web.GuestPath("supplier-call"), "Code": "preview", "Name": "", "Error": ""}},
+		{"guest-waiting.html", "Guest page: the waiting room", map[string]any{"Session": "supplier-call",
+			"Wait": web.GuestPath("supplier-call") + "/wait", "Enter": web.GuestPath("supplier-call") + "/enter", "Prompt": web.AgentPromptWaiting, "Script": template.JS("")}},
+	} {
+		var b bytes.Buffer
+		if err := t.GuestPage.Execute(&b, f.data); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", f.name, err))
+			continue
+		}
+		pages = append(pages, PreviewPage{Name: f.name, Title: f.title, Path: web.GuestPath("supplier-call"), HTML: b.Bytes()})
 	}
 	return pages, errors.Join(errs...)
 }

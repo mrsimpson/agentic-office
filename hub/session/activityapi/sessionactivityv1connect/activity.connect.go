@@ -11,13 +11,18 @@
 // - WatchActivity sends the current activities of a session at once, then again after every
 //   change, until the caller goes away or the session ends.
 //
+// Next to the activities, the hub keeps the waiting room of the session (dec-guest-access): the
+// guests who wait for the admission of a human member. It is short-lived in the same way and never
+// part of the log. WatchActivity sends it to the human members who are in the session, with the
+// activities and after every change.
+//
 // The activity names a tool by a short name only (a lowercase word with letters, digits and
 // underscores), never by its arguments: those can carry sentences that are off the record.
 //
 // Every call needs an access token (see identity.proto). ReportActivity needs a participant token:
 // participant_id must be the participant of the token, who must have joined the session and not
-// left it; a stage link cannot report. WatchActivity takes a participant token of the tenant or a
-// stage link for this session.
+// left it; a stage link and a guest cannot report. WatchActivity takes a participant token of the
+// tenant or a stage link for this session.
 //
 // Error codes: a missing or wrong field is invalid_argument; a participant_id that is not the
 // caller, a stage link that reports or watches another session, are permission_denied; a report

@@ -65,15 +65,26 @@
 //     no wait if ArchiveStateFile says that the hub stopped after a last write of every session.
 //     A stored log that does not verify is not used: its commands fail with DataLoss until a
 //     peer offers a whole copy.
-//   - Schema (dec-session-schema): a session belongs to the schema it was started with. A session
-//     this hub starts has sessionstreamv1.Schema; every tree head the hub signs for it carries the schema,
-//     and the signature covers it, so the archive keeps the schema in the tree head file. A restored
-//     session keeps the schema of its stored tree head. A stored log of another schema is used only
-//     if its signature verifies and the leaves this hub computes give its root hash; then it is
-//     readable (events, stream, tree heads with its own schema, proofs), but every new command and
-//     every OfferLog fails with FailedPrecondition, and the hub does not wait for peers to fill it
-//     in. A repeated command_id still returns its stored event. OfferLog also fails with
-//     FailedPrecondition for a copy whose tree head has another schema.
+//   - Schema (dec-session-schema): a running session belongs to the schema it was started with.
+//     A session this hub starts has sessionstreamv1.Schema; every tree head the hub signs for it
+//     carries the schema, and the signature covers it, so the archive keeps the schema in the tree
+//     head file. A restored session keeps the schema of its stored tree head. A stored log of
+//     another schema is used only if its signature verifies and the leaves this hub computes give
+//     its root hash; then it is readable (events, stream, tree heads with its own schema, proofs).
+//   - Migration (migrate): the first write to a session of an older schema moves it to the schema
+//     of the hub, if sessionstreamv1.Migrations has the steps. The hub appends one
+//     session.migrated event per step, with the tree head of the log before it, signed with the
+//     old schema; every later head has the new schema. The stored events stay as they are. A read
+//     never migrates, a command that the session refuses for another reason does not either, and
+//     a repeated command_id still returns its stored event. A session that
+//     has not ended and has a participant in it is ended by the hub first (session.ended with
+//     HubEndCommandID), so the command that caused it fails with FailedPrecondition; such a
+//     session without humans is released at its deadline. A session that has not ended and has
+//     no participant in it, such as an imported conversation, migrates and goes on. While the
+//     hub restores a session of an older schema, OfferLog takes a copy with a tree head of that
+//     schema; every other copy of another schema than the one of its session fails with
+//     FailedPrecondition. A session of a schema without steps takes no write: every new command
+//     fails with FailedPrecondition, and the hub does not wait for its peers.
 //   - Import (dec-session-import, import.go): the Service also realizes the session import
 //     (if-session-import). A page is checked as a whole, then written as ordinary events with the
 //     command ID of the page: session.imported first, participant.joined with imported set and the
@@ -95,7 +106,32 @@
 //   - Who reads a session (mayRead in list.go, concept-multi-tenancy): Subscribe, GetEvents, the
 //     tree heads and proofs and WatchActivity answer only everyone who ever joined the session, the
 //     participant who imported it, a tenant admin, and a stage link of the session. Everybody
-//     else gets NotFound, as for a session that does not exist.
+//     else gets NotFound, as for a session that does not exist. The stage link of a guest reads
+//     while the session runs and the guest is admitted.
+//   - The end with the last human member (dec-end-with-last-member): Leave ends the session when
+//     the participant is a human member and no other human member is in the session. It stores
+//     the minutes and the deadline of the release first, as EndSession does, then appends
+//     participant.left and session.ended in one step. That session.ended is an event of the hub: it
+//     has no actor and no command ID. Guests, agents and imported speakers do not count, so a
+//     session of agents only stays open; a member who did not leave counts as in the session.
+//   - Guests (dec-guest-access, guest.go): a guest is a human who takes part in one session and
+//     is no member of the tenant. The Service realizes the guest commands (if-guest-commands,
+//     Guests) and keeps the waiting room next to the activities: in memory only, never in the log.
+//     A human member who is in the session invites (InviteGuest asks Identity for the link through
+//     if-guest-invitation), admits (AdmitGuest) and removes (RemoveGuest). A guest who waits has an
+//     open WaitForAdmission stream; WatchActivity sends the waiting guests to the human members in
+//     the session only. Every guest command passes checkGuest before anything else: the session
+//     of the token, the end of the session, the admission and the removal. So a guest gets a
+//     refusal for every call after the end, also for a repeated command. The join of a guest
+//     carries guest and admitted_by; a guest is no reader of the staging area, never counts as a
+//     human for the release at the end, and reads the session only through the stage link that
+//     CreateStageLink gives, while the session runs and the admission holds. CreateClientCode gives
+//     an admitted guest a client code, which the client swaps at Identity for a token of the same
+//     guest: the waiting room knows the guest by the ID, so the client needs no second admission.
+//     The token of the stage link of a guest may join and send typed text, nothing else. A removal appends
+//     participant.left for a guest who is in the session, with the member as the actor, and ends
+//     the open streams of the guest. The waiting room is lost when the hub restarts, as the guest
+//     tokens are.
 //   - Session list (dec-web-portal, list.go): the Service also realizes the session list
 //     (if-session-list). It summarizes every session in memory from the Store, and every ended
 //     session that only the archive holds from its stored log, after that log verified against its

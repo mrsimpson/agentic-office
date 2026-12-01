@@ -104,8 +104,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		challenge(w)
 		return
 	}
-	// Gate 2: the tenant. A stage link token, a non-member and an unknown tenant look the same.
-	if tenant == "" || caller.StageSessionID != "" {
+	// Gate 2: the tenant. A stage link token, a guest, a non-member and an unknown tenant look the
+	// same.
+	if tenant == "" || caller.StageSessionID != "" || caller.GuestSessionID != "" {
 		notFound(w)
 		return
 	}

@@ -6,16 +6,16 @@ The office did not see this conversation happen. The hub's signature proves who 
 
 {{define "avatar"}}<span class="avatar{{if .Agent}} agent{{end}}" data-initials="{{.Initials}}" aria-hidden="true"></span>{{end}}
 
-{{define "name"}}<span class="name">{{.Name}}</span>{{if .Agent}} <span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-kind="agent">agent</span>{{end}}{{end}}
+{{define "name"}}<span class="name">{{.Name}}</span>{{if .Agent}} <span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-kind="agent">agent</span>{{end}}{{if .Guest}} <span class="db-badge" data-semantic="warning" data-emphasis="weak" data-kind="guest">guest</span>{{end}}{{end}}
 
 {{define "participants"}}<h2 class="sr-only">Participants</h2>
 {{if .Participants}}<ul class="people">
-{{range .Participants}}<li class="person {{.Status}}" tabindex="0" data-participant="{{.ID}}" data-kind="{{if .Agent}}agent{{else}}human{{end}}" data-capture="{{.Status}}"{{if .HandNumber}} data-hand="{{.HandNumber}}"{{end}}>{{template "avatar" .}}{{if .HandNumber}}<span class="db-badge hand" data-semantic="warning" data-emphasis="strong" data-placement="corner-top-right" aria-hidden="true">{{.HandNumber}}</span>{{end}}{{with .Activity}}<span class="act-dot {{.State}}" aria-hidden="true"></span>{{end}}<span class="card"><span class="nameline">{{template "name" .}}</span><span class="capture {{.Status}}">{{.StatusText}}</span>{{if .HandNumber}}<span class="topic">Raised hand {{.HandNumber}}{{if .HandTopic}}: {{.HandTopic}}{{end}}</span>{{end}}{{with .Activity}}<span class="activity {{.State}}" data-activity="{{.State}}"{{if .Tool}} data-tool="{{.Tool}}"{{end}}>{{.Text}}</span>{{end}}</span></li>
+{{range .Participants}}<li class="person {{.Status}}" tabindex="0" data-participant="{{.ID}}" data-kind="{{if .Agent}}agent{{else}}human{{end}}"{{if .Guest}} data-guest="true"{{end}} data-capture="{{.Status}}"{{if .HandNumber}} data-hand="{{.HandNumber}}"{{end}}>{{template "avatar" .}}{{if .HandNumber}}<span class="db-badge hand" data-semantic="warning" data-emphasis="strong" data-placement="corner-top-right" aria-hidden="true">{{.HandNumber}}</span>{{end}}{{with .Activity}}<span class="act-dot {{.State}}" aria-hidden="true"></span>{{end}}<span class="card"><span class="nameline">{{template "name" .}}</span><span class="capture {{.Status}}">{{.StatusText}}</span>{{with .AdmittedBy}}<span class="admitted" data-admitted-by="{{.}}">guest, admitted by {{.}}</span>{{end}}{{if .HandNumber}}<span class="topic">Raised hand {{.HandNumber}}{{if .HandTopic}}: {{.HandTopic}}{{end}}</span>{{end}}{{with .Activity}}<span class="activity {{.State}}" data-activity="{{.State}}"{{if .Tool}} data-tool="{{.Tool}}"{{end}}>{{.Text}}</span>{{end}}</span></li>
 {{end}}</ul>{{if .HandCount}}<span class="db-badge hands-count" data-semantic="warning" data-emphasis="strong" data-wrap="false" data-hands="{{.HandCount}}" title="Raised hands">&#9995; {{.HandCount}}</span>{{end}}{{else}}<p class="empty">Nobody has joined yet.</p>{{end}}{{end}}
 
 {{define "artifact"}}{{if .ShowsMinutes}}{{template "minutes-main" .}}{{else}}{{with .Artifact}}{{if .ID}}<div class="art-head"><span class="eyebrow">Now showing</span><span class="art-id">{{.ID}}</span></div>
 {{end}}{{if .Content}}<iframe title="{{.ID}}" data-artifact="{{.ID}}" sandbox="" referrerpolicy="no-referrer" srcdoc="{{.Content}}"></iframe>
-{{else if .ID}}<p class="note" data-artifact="{{.ID}}">{{.Note}}</p>
+{{else if .ID}}<p class="note" data-artifact="{{.ID}}"{{if eq .Kind "placeholder"}} data-placeholder="guest"{{end}}>{{.Note}}</p>
 {{else}}<p class="empty">Nothing is shown.</p>{{end}}{{end}}{{end}}{{end}}
 
 {{define "minutes-main"}}<div class="minutes-main">
@@ -38,6 +38,7 @@ The office did not see this conversation happen. The hub's signature proves who 
 <ul class="needs-list">
 {{range .Hands}}<li class="db-notification" data-semantic="warning" data-show-icon="false" data-need="hand"><div data-area="content"><span class="name">{{.Participant.Name}}</span> raised a hand{{if .Topic}}: {{.Topic}}{{end}}</div></li>
 {{end}}{{range .Unspoken}}<li class="db-notification" data-semantic="warning" data-show-icon="false" data-need="unspoken"><div data-area="content"><span class="name">{{.Name}}</span> answered only in its own chat. Nobody heard the reply.</div></li>
+{{end}}{{range .WaitingGuests}}<li class="db-notification" data-semantic="informational" data-show-icon="false" data-need="guest" data-guest-id="{{.ID}}"><div data-area="content"><span class="name">{{.Name}}</span> waits to join as a guest. Admit with <code>office meeting admit {{.ID}}</code>, or send away with <code>office meeting remove {{.ID}}</code>.</div></li>
 {{end}}</ul>{{end}}{{end}}
 
 {{define "bots"}}{{if or .Bots .BotLines}}<h2 class="rail-title">Bots</h2>

@@ -382,9 +382,26 @@ addresses: qg-usability
 
 ## Gateway as a CLI
 
-**Decision:** At first, the gateway is a CLI. It shows what was recorded and sent, and it lets the
-user pause and mark a sentence off the record. **Consequences:** There is no separate user interface. The display is a
-filtered view of the local log.
+**Decision:** The gateway is part of the office CLI. For a human at a terminal, joining a meeting
+shows the session in the terminal: the participants and what each one does, what needs attention,
+the transcript, and the names of the artifacts with their log. It does not show the content of an
+artifact; that stays with the stage. The person acts with single keys: mute and unmute, mark the
+last own sentence off the record, hand on the way into the session (the join command, an
+invitation for a guest, the admission of a waiting guest), open the portal, leave the session, and
+quit the view while staying in the session. Leaving and quitting ask first. On a small terminal
+the view shows only the transcript and the rest on demand.
+
+For an agent, and without a terminal, the gateway is a line output of the participant's own
+utterances with their status, and it takes the same commands for muting and marking off the record.
+A guest gets this line output, too.
+
+**Consequences:** There is no separate program for the user interface. The view is built from the
+local log and from the activities of the session, which the client core hands on; the CLI needs no
+further interface of the hub. Joining a meeting at a terminal stays in the foreground and no longer
+opens the stage by itself. A guest reads no session log, so a guest sees only the own utterances.
+**Considered:** a line output for everybody (shows only the own utterances; the member needs the
+stage and a second terminal for everything else); the stage as the only view of the session (needs
+a browser next to the terminal that captures the speech).
 
 ```arc42
 :::decision
@@ -900,22 +917,51 @@ addresses: risk-forged-copy, qg-confidentiality
 :::
 ```
 
-## A session belongs to exactly one schema
+## A session belongs to exactly one schema, and a change of the schema migrates old sessions
 
 **Context:** The leaves of the Merkle tree depend on the encoding of the events, and the encoding
 depends on the version of the session contract. A client with another version could compute
-other leaves and reject a correct copy. **Decision:** A session belongs to exactly one schema, the
-version of the session contract it was started with. The session records its schema. Changes of
-the schema are not taken over inside a running session: a hub with another schema does not
-continue a session of an older schema, and verifiers check a session with its own schema.
-**Consequences:** Copies and archived sessions stay verifiable after an update of the contract.
-An update of the hub ends the use of running sessions of the old schema for writing.
-**Rejected:** a leaf format that is independent of the contract (more work now, not needed yet).
+other leaves and reject a correct copy. Every change of the schema leaves sessions of the old
+schema behind. If the hub only reads them, they cannot be deleted, trimmed or corrected any more,
+and code for old schemas piles up. **Decision:** A session has one schema, the version of
+the session contract it was started with, and keeps it while a participant is in it, because the
+participants follow it with that schema. The session records its schema. A hub with another
+schema does not continue such a session. A session of an older schema that nobody follows moves
+to the schema of the hub by a migration: an ended session, and a session without a participant in
+it, such as an imported conversation. The hub appends one event that
+names the old schema and the size of the log, and signs every later head with the new schema. The
+migration does not rewrite events. It needs the leaf of every stored event to stay the same, so a
+change of the schema keeps the leaves of stored events; a change that cannot keep them carries the
+leaf hashes of the old events. The stored form of an old event must stay readable too; a change
+that gives a part of an event a new name says how the old form is read. Every change of the
+schema ships its migration, as one step from the schema before it; a session that is several
+schemas behind takes every step, with one event per step. A migration runs when something writes
+to the session for the first time after the update; reading a session does not migrate it. A
+released session migrates like any other: the event changes nothing that was released. A session
+of the old schema that still has a participant in it does not go on: the hub first takes the
+copies of its peers, as after every restart (`dec-restore-from-peers`), then ends the session and
+migrates it. A session without a participant in it migrates and goes on, so the importer of a
+conversation can still extend it.
+The migration event carries the last tree head of the old schema, signed by the hub. A session is
+verified with the schema of each stretch of its log: a verifier that holds a head of the old
+schema follows the migration events from that head to the new one, and accepts a change of the
+schema only there. **Consequences:** Copies and archived sessions stay verifiable after
+an update of the contract, and old sessions stay deletable, trimmable and open for minutes. An
+update of the hub ends every session of the old schema that still has a participant in it. Every
+change of the
+schema costs a migration and its test. The migration event is a new event, so it belongs to a
+schema revision itself. Each migration writes its events and one archive commit per session, when
+the session is first written. The code of a step is removed when the maintainer says that no
+store holds a session of its schema any more; until then a session that nobody writes keeps its
+old schema.
+**Rejected:** a leaf format that is independent of the contract (more work now, not needed yet);
+commands of the old schema on old sessions (the hub would keep every schema it ever had); a
+one-off rewrite of old logs (it breaks the signed chain and the copies of peers).
 
 ```arc42
 :::decision
 id: dec-session-schema
-title: A session belongs to exactly one schema
+title: A session belongs to exactly one schema, and a change of the schema migrates old sessions
 status: accepted
 date: 2026-11-07
 addresses: risk-forged-copy, qg-resumability
@@ -999,7 +1045,7 @@ far too much. Humans want to delete such a session, or cut it off at a chosen se
 session only grows and is signed (`dec-merkle-log`). **Decision:** A trim and a delete are recorded
 in the log, like every other change of a session. Readers apply them; the log itself stays as it
 was. Both can be undone. They apply to an ended session that is not released, and they never end a
-session. Humans who took part and tenant admins may do them; agents may not. What the session
+session. Human members who took part and tenant admins may do them; agents and guests may not. What the session
 already staged or released stays as it is. **Consequences:** The log, its signatures and the
 restore from peers stay valid. The cut-off sentences stay in the session log, which only the
 participants, the importer and the tenant admins read (`concept-session-release`); the tenant never
@@ -1361,7 +1407,7 @@ sign a challenge without more work. **Decision:** One web portal for every user 
 CLI. The link works once and expires after a few minutes. The portal swaps it for an access token
 of the key, which the page cannot read. Every page calls the interfaces of the hub with this token, so the portal has
 exactly the rights of the key. The portal reads only, except the administration of keys by system
-admins and the release of a session by a human who took part (`concept-session-release`). Writing
+admins and the release of a session by a human member who took part (`concept-session-release`). Writing
 content stays with the CLI, MCP and Git (`dec-artifact-sync`). The stage stays separate: it is
 opened by a link without login, for one session, for a screen share. The meeting session lists the
 sessions that a caller may see through an interface of its own (`if-session-list`).
@@ -1818,5 +1864,132 @@ title: A tenant chooses its look, with a checked theme bundle
 status: accepted
 date: 2026-11-29
 addresses: qg-usability, qg-confidentiality
+:::
+```
+
+## A guest takes part in one session without a membership
+
+**Context:** People from outside an organisation should take part in a meeting, also by voice.
+They are no members of the tenant and must read nothing of it. A call of a session needs a
+membership. The only access without one is the stage link, which cannot act. **Decision:** A guest
+is a participant of exactly one session. The way in has three steps.
+
+1. A human member who is in the running session asks the meeting session for an invitation. The
+   meeting session asks Identity for a code (`if-guest-invitation`). The link names the session and
+   is the address of a page of the stage. The code works once and lives 24 hours at most.
+2. The guest opens the link in a browser and gives a display name. Identity swaps the code for a
+   guest token that is bound to this session and lives at most 12 hours; the page keeps it in a
+   cookie that it cannot read. The guest now waits in the waiting room, which the page shows. The
+   meeting session keeps the name there and shows it to the human members in the session next to
+   the activities (`if-session-activity`). The waiting room is not part of the log.
+3. A human member who is in the session admits the guest or sends them away. Only an admitted
+   guest can join. The page then shows the stage and two ways to take part. The guest types in the
+   browser, or speaks with the client: the page shows one command to copy, which holds a client
+   code. The guest commands make the client code for the admitted guest; it works once and lives a
+   few minutes, and the page makes a new one on request. The client swaps it for a token of the
+   same guest in the same session, so there is no second invitation and no second admission. The
+   join event marks the participant as a guest and names the member who admitted them, so
+   everyone sees it.
+
+A guest token opens one interface: the guest commands (`if-guest-commands`), which the meeting
+session provides. It holds waiting for the admission, join, leave, text and voice utterances, the
+end of a turn, pause and resume of the own capture, raising a hand, marking an own sentence off the
+record, a stage link for the own session, and a client code once admitted. A guest marks an own sentence off the record only while the session runs: with the end of the
+session this interaction ends too, and the guest has no grace period for it. A guest does not correct, set the focus, or change
+minutes or artifacts, and never releases, objects, trims, deletes or restores a session. Every
+other interface refuses a guest token: Identity lets it pass only to the guest commands, as it
+lets a stage token pass only to the reads of the stage today. A guest keeps no copy of the log, so
+the client of a guest runs the ears and no replicator, no restore offer and no agent runner. A
+guest reads the session on the stage. The stage reads with its own rights and shows the content of
+the artifacts that the session staged; an artifact of the tenant that someone focuses shows as a
+placeholder. A guest is no reader of the staging area. The path of a focused tenant artifact is
+visible to a guest; the maintainer accepts this for now. The meeting session enforces everything
+that depends on the session: the admission, the removal of a guest by a human member in the
+session, which works at once, and the end. It refuses every call of a guest after the end of the
+session, because Identity cannot know the end (the meeting session depends on Identity). A code that
+is opened after the end gives a token that opens nothing.
+**Consequences:** No key and no membership for a guest. A sentence of a guest that a staged
+artifact quotes after the end cannot be marked by the guest any more. A guest cannot enter without a human
+member who sees the name and says yes. The ears of a guest work as those of a member
+(`dec-consent-by-mic`). Three parts know guests: Identity, the meeting session and the stage; the
+records, documents, slides, archive, Git access and wiki never see a guest token. The session ends
+when its last human member leaves (`dec-end-with-last-member`), so a guest never stays alone. A
+guest hears and reads everything in the session, so members and their agents decide what it
+contains (`risk-guest-in-session`). The link is the credential until a guest opens it, and a member
+admits the guest by name (`risk-guest-link`). The participant client gets a guest mode with the
+implementation. This decision narrows `dec-off-the-record` for a guest (no grace period) and
+`dec-session-trim-delete` and `dec-web-portal` (only human members trim, delete and release).
+**Rejected:** a guest role in a tenant (every part that checks a membership would
+need a second kind of member, and a role in the tenant reaches the released artifacts and the
+wiki); a registered user with a key (a browser has none, and every guest would leave a record that
+is never removed, `concept-multi-tenancy`); an invitation that the meeting session signs and checks
+itself (a second place of authentication); one interface for members and guests with a check in
+every command (a forgotten check is a leak).
+
+```arc42
+:::decision
+id: dec-guest-access
+title: A guest takes part in one session without a membership
+status: proposed
+date: 2026-11-30
+addresses: qg-confidentiality, qg-usability, risk-guest-in-session, risk-guest-link, dec-off-the-record, dec-session-trim-delete, dec-web-portal
+:::
+```
+
+## The stage lets a participant with an identity type text
+
+**Context:** The stage is read-only and its link carries no identity, so a person without a client
+cannot say anything, and a guest has no client at all. Typing is easier than speaking for many
+people. **Decision:** The stage link of a member carries the identity of the member by default, and
+a guest gets the stage through the stage link that the guest commands make after the admission
+(`dec-guest-access`). A read-only link without
+an identity is made only when the member asks for it. As in the portal, the code of the link works
+once and the hub swaps it for an access token that the page cannot read (`dec-web-portal`). A page
+with an identity has a message box that sends a text utterance as that participant, like any typed
+remark (`concept-participant-model`). A page opened by a read-only link shows no box.
+**Consequences:** The stage calls the session commands. The log gets no new event type, and the
+hub checks the rights as for any caller. A member who shares the stage on a screen shows the page
+with their identity; the people who watch the screen cannot type into it, and the address on the
+screen is useless after the first opening. A member who does not want this asks for the read-only
+link. This decision changes the stage link that `dec-web-portal` and `dec-auth-keypair` describe:
+the link of a member carries the identity unless it is made read-only. **Rejected:** a message box on the read-only link (no author, and everyone who sees the link
+could write); the link with an identity only on request (the way that cannot act should not be the
+default for a member); a separate chat page (a second view of one session).
+
+```arc42
+:::decision
+id: dec-stage-input
+title: The stage lets a participant with an identity type text
+status: proposed
+date: 2026-11-30
+addresses: qg-usability, dec-web-portal, dec-auth-keypair
+:::
+```
+
+## A session ends when its last human member leaves
+
+**Context:** A session ends only when a participant ends it. If everyone leaves without ending it,
+the session stays open, and a guest or an agent can stay in a meeting that nobody of the tenant
+attends. **Decision:** When a human member leaves a session and no other human member is in it, the
+meeting session ends the session itself, as the end by a participant does
+(`dec-session-end-milestone`). A session in which no human member ever leaves does not end by this
+rule: a session of agents only stays open, and so does an imported one. No human releases in the
+same step, so the grace period of the release starts (`concept-session-release`). A member whose
+connection drops without a leave counts as in the session. Guests and agents never count; the
+session ends whatever they do. **Consequences:** A guest cannot stay in a meeting that no member
+attends (`dec-guest-access`). A session is never opened again, so a last member who leaves by
+mistake ends the session; a later meeting is a new session. This decision adds a second way to end a session next to
+`dec-session-end-milestone`. **Rejected:** a delay before the end
+(a second rule that depends on time; add it if members lose meetings by a short leave); the end when
+nobody is left at all (an agent would keep a session open for ever); the end by a rule for sessions
+with a guest only (two kinds of sessions that end differently).
+
+```arc42
+:::decision
+id: dec-end-with-last-member
+title: A session ends when its last human member leaves
+status: proposed
+date: 2026-11-30
+addresses: qg-confidentiality, qg-usability, dec-session-end-milestone
 :::
 ```

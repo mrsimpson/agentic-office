@@ -32,8 +32,14 @@ port that `container` publishes listens on all network interfaces of your Mac, n
 
 ```sh
 scripts/try-local.sh up                              # prints the stage link; open it in a browser
-scripts/try-local.sh as bot meeting join weekly
-scripts/try-local.sh as ada meeting join weekly
+scripts/try-local.sh as bot meeting join weekly      # an agent: joins and returns at once
+scripts/try-local.sh as ada meeting join weekly      # a human: shows the meeting; leave it open
+```
+
+Ada's terminal now shows the meeting: the people, the transcript and the artifacts. Open a second
+terminal for the next commands and watch the first one:
+
+```sh
 scripts/try-local.sh as ada say "Good morning, everyone"
 scripts/try-local.sh as bot hand raise --topic "Budget"
 scripts/try-local.sh tail bot                        # what the agent reads; stop with Ctrl+C

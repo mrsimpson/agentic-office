@@ -1,0 +1,142 @@
+enum office.sessionstream.v1.Modality 000000 MODALITY_UNSPECIFIED
+enum office.sessionstream.v1.Modality 000001 MODALITY_VOICE
+enum office.sessionstream.v1.Modality 000002 MODALITY_TEXT
+enum office.sessionstream.v1.ParticipantKind 000000 PARTICIPANT_KIND_UNSPECIFIED
+enum office.sessionstream.v1.ParticipantKind 000001 PARTICIPANT_KIND_HUMAN
+enum office.sessionstream.v1.ParticipantKind 000002 PARTICIPANT_KIND_AGENT
+field google.protobuf.Duration 000001 seconds json=seconds type=int64
+field google.protobuf.Duration 000002 nanos json=nanos type=int32
+field google.protobuf.Timestamp 000001 seconds json=seconds type=int64
+field google.protobuf.Timestamp 000002 nanos json=nanos type=int32
+field office.sessionstream.v1.Addressed 000001 participant_id json=participantId type=string
+field office.sessionstream.v1.Addressed 000002 utterance_event_id json=utteranceEventId type=uint32
+field office.sessionstream.v1.ArtifactChanged 000001 path json=path type=string
+field office.sessionstream.v1.ArtifactChanged 000002 version json=version type=string
+field office.sessionstream.v1.ArtifactCreated 000001 path json=path type=string
+field office.sessionstream.v1.ArtifactCreated 000002 version json=version type=string
+field office.sessionstream.v1.ArtifactFocused 000001 artifact_id json=artifactId type=string
+field office.sessionstream.v1.Event 000001 id json=id type=uint32
+field office.sessionstream.v1.Event 000002 session_id json=sessionId type=string
+field office.sessionstream.v1.Event 000003 type json=type type=string
+field office.sessionstream.v1.Event 000004 time json=time type=google.protobuf.Timestamp
+field office.sessionstream.v1.Event 000005 command_id json=commandId type=string
+field office.sessionstream.v1.Event 000006 actor_participant_id json=actorParticipantId type=string
+field office.sessionstream.v1.Event 000007 leaf_hash json=leafHash type=bytes
+field office.sessionstream.v1.Event 000010 utterance_final json=utteranceFinal type=office.sessionstream.v1.UtteranceFinal oneof=payload
+field office.sessionstream.v1.Event 000011 utterance_off_the_record json=utteranceOffTheRecord type=office.sessionstream.v1.UtteranceOffTheRecord oneof=payload
+field office.sessionstream.v1.Event 000012 utterance_corrected json=utteranceCorrected type=office.sessionstream.v1.UtteranceCorrected oneof=payload
+field office.sessionstream.v1.Event 000020 turn_end json=turnEnd type=office.sessionstream.v1.TurnEnd oneof=payload
+field office.sessionstream.v1.Event 000021 silence_long json=silenceLong type=office.sessionstream.v1.SilenceLong oneof=payload
+field office.sessionstream.v1.Event 000022 addressed json=addressed type=office.sessionstream.v1.Addressed oneof=payload
+field office.sessionstream.v1.Event 000030 hand_raised json=handRaised type=office.sessionstream.v1.HandRaised oneof=payload
+field office.sessionstream.v1.Event 000031 minutes_updated json=minutesUpdated type=office.sessionstream.v1.MinutesUpdated oneof=payload
+field office.sessionstream.v1.Event 000032 artifact_focused json=artifactFocused type=office.sessionstream.v1.ArtifactFocused oneof=payload
+field office.sessionstream.v1.Event 000033 artifact_created json=artifactCreated type=office.sessionstream.v1.ArtifactCreated oneof=payload
+field office.sessionstream.v1.Event 000034 artifact_changed json=artifactChanged type=office.sessionstream.v1.ArtifactChanged oneof=payload
+field office.sessionstream.v1.Event 000040 participant_joined json=participantJoined type=office.sessionstream.v1.ParticipantJoined oneof=payload
+field office.sessionstream.v1.Event 000041 participant_left json=participantLeft type=office.sessionstream.v1.ParticipantLeft oneof=payload
+field office.sessionstream.v1.Event 000042 participant_paused json=participantPaused type=office.sessionstream.v1.ParticipantPaused oneof=payload
+field office.sessionstream.v1.Event 000043 participant_resumed json=participantResumed type=office.sessionstream.v1.ParticipantResumed oneof=payload
+field office.sessionstream.v1.Event 000044 session_ended json=sessionEnded type=office.sessionstream.v1.SessionEnded oneof=payload
+field office.sessionstream.v1.Event 000045 release_objected json=releaseObjected type=office.sessionstream.v1.ReleaseObjected oneof=payload
+field office.sessionstream.v1.Event 000046 session_released json=sessionReleased type=office.sessionstream.v1.SessionReleased oneof=payload
+field office.sessionstream.v1.Event 000047 session_trimmed json=sessionTrimmed type=office.sessionstream.v1.SessionTrimmed oneof=payload
+field office.sessionstream.v1.Event 000048 session_deleted json=sessionDeleted type=office.sessionstream.v1.SessionDeleted oneof=payload
+field office.sessionstream.v1.Event 000049 session_restored json=sessionRestored type=office.sessionstream.v1.SessionRestored oneof=payload
+field office.sessionstream.v1.Event 000050 session_imported json=sessionImported type=office.sessionstream.v1.SessionImported oneof=payload
+field office.sessionstream.v1.Event 000051 import_completed json=importCompleted type=office.sessionstream.v1.ImportCompleted oneof=payload
+field office.sessionstream.v1.Event 000052 session_migrated json=sessionMigrated type=office.sessionstream.v1.SessionMigrated oneof=payload
+field office.sessionstream.v1.HandRaised 000001 participant_id json=participantId type=string
+field office.sessionstream.v1.HandRaised 000002 topic json=topic type=string
+field office.sessionstream.v1.ImportCompleted 000001 utterances json=utterances type=uint32
+field office.sessionstream.v1.MinutesUpdated 000001 text json=text type=string
+field office.sessionstream.v1.ParticipantJoined 000001 participant_id json=participantId type=string
+field office.sessionstream.v1.ParticipantJoined 000002 display_name json=displayName type=string
+field office.sessionstream.v1.ParticipantJoined 000003 kind json=kind type=office.sessionstream.v1.ParticipantKind
+field office.sessionstream.v1.ParticipantJoined 000004 captured json=captured type=bool
+field office.sessionstream.v1.ParticipantJoined 000005 imported json=imported type=bool
+field office.sessionstream.v1.ParticipantJoined 000006 agent_launcher json=agentLauncher type=string
+field office.sessionstream.v1.ParticipantJoined 000007 definition_version json=definitionVersion type=string
+field office.sessionstream.v1.ParticipantJoined 000008 guest json=guest type=bool
+field office.sessionstream.v1.ParticipantJoined 000009 admitted_by json=admittedBy type=string
+field office.sessionstream.v1.ParticipantLeft 000001 participant_id json=participantId type=string
+field office.sessionstream.v1.ParticipantPaused 000001 participant_id json=participantId type=string
+field office.sessionstream.v1.ParticipantResumed 000001 participant_id json=participantId type=string
+field office.sessionstream.v1.SessionEnded 000001 tree_head json=treeHead type=office.sessionstream.v1.SignedTreeHead
+field office.sessionstream.v1.SessionImported 000001 source json=source type=string
+field office.sessionstream.v1.SessionImported 000002 title json=title type=string
+field office.sessionstream.v1.SessionImported 000003 importer_kind json=importerKind type=office.sessionstream.v1.ParticipantKind
+field office.sessionstream.v1.SessionMigrated 000001 from_tree_head json=fromTreeHead type=office.sessionstream.v1.SignedTreeHead
+field office.sessionstream.v1.SessionMigrated 000002 schema json=schema type=string
+field office.sessionstream.v1.SessionTrimmed 000001 last_event_id json=lastEventId type=uint32
+field office.sessionstream.v1.SignedTreeHead 000001 session_id json=sessionId type=string
+field office.sessionstream.v1.SignedTreeHead 000002 tree_size json=treeSize type=uint32
+field office.sessionstream.v1.SignedTreeHead 000003 root_hash json=rootHash type=bytes
+field office.sessionstream.v1.SignedTreeHead 000004 signature json=signature type=bytes
+field office.sessionstream.v1.SignedTreeHead 000005 public_key json=publicKey type=bytes
+field office.sessionstream.v1.SignedTreeHead 000006 schema json=schema type=string
+field office.sessionstream.v1.SilenceLong 000001 duration json=duration type=google.protobuf.Duration
+field office.sessionstream.v1.TurnEnd 000001 participant_id json=participantId type=string
+field office.sessionstream.v1.UtteranceCorrected 000001 utterance_event_id json=utteranceEventId type=uint32
+field office.sessionstream.v1.UtteranceCorrected 000002 text json=text type=string
+field office.sessionstream.v1.UtteranceCorrected 000003 off_the_record json=offTheRecord type=bool
+field office.sessionstream.v1.UtteranceFinal 000001 participant_id json=participantId type=string
+field office.sessionstream.v1.UtteranceFinal 000002 text json=text type=string
+field office.sessionstream.v1.UtteranceFinal 000003 modality json=modality type=office.sessionstream.v1.Modality
+field office.sessionstream.v1.UtteranceFinal 000004 transcribed_at json=transcribedAt type=google.protobuf.Timestamp
+field office.sessionstream.v1.UtteranceFinal 000005 off_the_record json=offTheRecord type=bool
+field office.sessionstream.v1.UtteranceFinal 000006 original_time json=originalTime type=google.protobuf.Timestamp
+field office.sessionstream.v1.UtteranceFinal 000007 overlap json=overlap type=bool
+field office.sessionstream.v1.UtteranceOffTheRecord 000001 utterance_event_id json=utteranceEventId type=uint32
+message google.protobuf.Duration
+message google.protobuf.Timestamp
+message office.sessionstream.v1.Addressed
+message office.sessionstream.v1.ArtifactChanged
+message office.sessionstream.v1.ArtifactCreated
+message office.sessionstream.v1.ArtifactFocused
+message office.sessionstream.v1.Event
+message office.sessionstream.v1.HandRaised
+message office.sessionstream.v1.ImportCompleted
+message office.sessionstream.v1.MinutesUpdated
+message office.sessionstream.v1.ParticipantJoined
+message office.sessionstream.v1.ParticipantLeft
+message office.sessionstream.v1.ParticipantPaused
+message office.sessionstream.v1.ParticipantResumed
+message office.sessionstream.v1.ReleaseObjected
+message office.sessionstream.v1.SessionDeleted
+message office.sessionstream.v1.SessionEnded
+message office.sessionstream.v1.SessionImported
+message office.sessionstream.v1.SessionMigrated
+message office.sessionstream.v1.SessionReleased
+message office.sessionstream.v1.SessionRestored
+message office.sessionstream.v1.SessionTrimmed
+message office.sessionstream.v1.SignedTreeHead
+message office.sessionstream.v1.SilenceLong
+message office.sessionstream.v1.TurnEnd
+message office.sessionstream.v1.UtteranceCorrected
+message office.sessionstream.v1.UtteranceFinal
+message office.sessionstream.v1.UtteranceOffTheRecord
+type addressed "addressed"
+type artifact_changed "artifact.changed"
+type artifact_created "artifact.created"
+type artifact_focused "artifact.focused"
+type hand_raised "hand.raised"
+type import_completed "import.completed"
+type minutes_updated "minutes.updated"
+type participant_joined "participant.joined"
+type participant_left "participant.left"
+type participant_paused "participant.paused"
+type participant_resumed "participant.resumed"
+type release_objected "release.objected"
+type session_deleted "session.deleted"
+type session_ended "session.ended"
+type session_imported "session.imported"
+type session_migrated "session.migrated"
+type session_released "session.released"
+type session_restored "session.restored"
+type session_trimmed "session.trimmed"
+type silence_long "silence.long"
+type turn_end "turn.end"
+type utterance_corrected "utterance.corrected"
+type utterance_final "utterance.final"
+type utterance_off_the_record "utterance.off_the_record"

@@ -43,7 +43,7 @@ type stagingFixture struct {
 func openStaging(t *testing.T, root string, create bool) *stagingFixture {
 	t.Helper()
 	ctx := context.Background()
-	r, err := archive.OpenRepos(ctx, root, archive.Options{Logf: t.Logf})
+	r, err := archive.OpenRepos(ctx, root, archive.Options{Logf: testLogf(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
