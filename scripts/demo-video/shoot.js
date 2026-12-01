@@ -252,6 +252,14 @@ function argsOf(cmd) {
   return args.slice(1);
 }
 
+// The ID of the guest of the take, from Ada's log of the session.
+function guestId() {
+  const file = path.join(P.work, 'rt', 'ada', sp.SESSION, 'ada.jsonl');
+  if (!fs.existsSync(file)) return '';
+  const ids = fs.readFileSync(file, 'utf8').match(/guest:[A-Za-z0-9_-]+/g) || [];
+  return ids.pop() || '';
+}
+
 // --- the take -------------------------------------------------------------------------------
 
 async function main() {
@@ -378,6 +386,7 @@ async function main() {
   await shell.write(prompt(shellOwner));
   footage.shellWho.push({ t: 0, who: shellOwner });
   footage.tuiTitle.push({ t: 0, text: 'ada · zsh' });
+  let keptLink = ''; // the link that a command with "keep" printed
   let live = null; // a command in the agent terminal that keeps running
   let liveText = ''; // all that it printed
   let offset = 0; // seconds that the take is behind the screenplay, after beats that wait
@@ -465,7 +474,7 @@ async function main() {
         footage.shellWho.push({ t: now(), who: b.shell });
         await sleep(250);
       }
-      const cmd = b.cmd.replace('{harness}', sp.harness ? sp.harness[AGENT] : '');
+      const cmd = b.cmd.replace('{harness}', sp.harness ? sp.harness[AGENT] : '').replace('{guest}', guestId());
       await shell.type(cmd);
       await sleep(180);
       await shell.write('\r\n');
@@ -524,7 +533,36 @@ async function main() {
       const session = b.shell === 'curator' ? undefined : sp.SESSION;
       const r = cmd.startsWith('office ') ? await office(b.shell, argsOf(cmd), { session }) : await plain(b.shell, cmd);
       if (r.code !== 0) fail(`${cmd} (as ${b.shell}) failed: ${r.err}`);
-      await shell.write(shown(b.shell, r.out + r.err) + prompt(b.shell));
+      if (b.keep) keptLink = ((r.out + r.err).match(/https:\/\/\S+/g) || []).pop() || '';
+      // A link with a one-time code is long: the terminal of the film shows its start.
+      const text = b.keep ? (r.out + r.err).replace(/(https:\/\/\S+\?code=\S{6})\S+/g, '$1…') : r.out + r.err;
+      await shell.write(shown(b.shell, text) + prompt(b.shell));
+    } else if (b.run) {
+      // A command off camera, for what the film needs but does not show.
+      const r = await office(b.run, argsOf(b.cmd), { session: sp.SESSION });
+      if (r.code !== 0) fail(`${b.cmd} (as ${b.run}) failed: ${r.err}`);
+    } else if (b.fill) {
+      // Type into a field of the page, letter by letter.
+      const field = web.locator(b.fill).first();
+      await field.waitFor({ state: 'visible', timeout: 8000 });
+      const box = await field.boundingBox();
+      footage.clicks.push({ t: now() + 0.05, x: box.x + 40, y: box.y + box.height / 2 });
+      await field.click();
+      for (const ch of b.text) {
+        await field.pressSequentially(ch);
+        await sleep((1000 / 16) * (0.6 + jitter() * 0.8));
+      }
+      await snap('browser', web);
+    } else if (b.arrive) {
+      // The page goes on by itself, for example from the waiting room into the meeting.
+      const start = now();
+      while (!web.url().includes(b.arrive)) {
+        if (now() - start > 20) fail(`the browser did not arrive at ${b.arrive}; it is at ${web.url()}`);
+        await sleep(100);
+      }
+      await web.waitForLoadState('networkidle').catch(() => {});
+      await snap('browser', web);
+      footage.urls.push({ t: now(), url: web.url().replace(/^https:\/\//, '').replace(/\?.*$/, '') });
     } else if (b.waitFor) {
       // Wait for something that takes as long as it takes: a line of the command in the agent
       // terminal, or an event in the log of the session. Later beats move by the time it took.
@@ -565,6 +603,10 @@ async function main() {
       let url;
       if (b.browse === 'stage') {
         url = await must('ada', ['stage', 'link', '--session', sp.SESSION]);
+      } else if (b.browse === 'link') {
+        // The link that a command of the take printed last (a beat with "keep: true").
+        if (!keptLink) fail('no command of the take has printed a link yet');
+        url = keptLink;
       } else {
         if (!portalOpen) {
           await web.goto(await must('ada', ['portal', 'link']));

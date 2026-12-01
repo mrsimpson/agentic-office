@@ -97,7 +97,7 @@ nav.sidebar a[aria-current="page"] { background: var(--ao-gradient); color: var(
 .ao-section > h2 { margin-top: 0.4rem !important; font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 750; }
 .ao-section > .ao-lead { margin-top: 0.6rem !important; max-width: 46rem; color: var(--sl-color-gray-2); font-size: 1.1rem; }
 
-.ao-films { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1.5rem; margin-top: 1.75rem !important; }
+.ao-films { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1.5rem; margin-top: 1.75rem !important; }
 .ao-films figure { margin: 0 !important; }
 .ao-films video { display: block; width: 100%; border-radius: 0.9rem; background: #07080d; box-shadow: 0 0 0 1px var(--ao-line), 0 1.5rem 3.5rem rgba(0, 0, 0, 0.45); }
 .ao-films figcaption { margin-top: 0.9rem; color: var(--sl-color-gray-2); }

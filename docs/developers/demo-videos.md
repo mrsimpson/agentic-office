@@ -1,6 +1,6 @@
 # How the demo videos are made
 
-The two films on the start page are not screen recordings that someone made by hand. A tool in
+The films on the start page are not screen recordings that someone made by hand. A tool in
 the repository shoots them: it starts a real hub, plays a screenplay against it and cuts a film
 from what it saw. So a film can be made again after every change of the office, and it shows the
 programs as they are.

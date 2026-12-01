@@ -22,22 +22,34 @@ import { Icon } from '@astrojs/starlight/components';
 {/* films */}
 <section class="ao-section">
   <p class="ao-kicker">See it</p>
-  <h2>Two films, two minutes each</h2>
+  <h2>Three short films</h2>
   <div class="ao-films">
+    {/* film office */}
     <figure>
       <video controls preload="none" poster="{{base}}/media/office.jpg">
         <source src="{{base}}/media/office.mp4" type="video/mp4" />
       </video>
       <figcaption><strong>A meeting, from the first join to the wiki</strong> Two people talk. Two agents keep the record and answer from what the team knows.</figcaption>
     </figure>
+    {/* end of film office */}
+    {/* film archivist */}
     <figure>
       <video controls preload="none" poster="{{base}}/media/archivist.jpg">
         <source src="{{base}}/media/archivist.mp4" type="video/mp4" />
       </video>
       <figcaption><strong>The archivist</strong> Bring an agent into the meeting that finds what your team decided months ago.</figcaption>
     </figure>
+    {/* end of film archivist */}
+    {/* film guest */}
+    <figure>
+      <video controls preload="none" poster="{{base}}/media/guest.jpg">
+        <source src="{{base}}/media/guest.mp4" type="video/mp4" />
+      </video>
+      <figcaption><strong>A guest</strong> Invite someone from outside for one meeting. A browser is enough, and you stay in control.</figcaption>
+    </figure>
+    {/* end of film guest */}
   </div>
-  <p class="ao-footnote">Both films are shot against a real hub. [How they are made]({{base}}/developers/demo-videos/)</p>
+  <p class="ao-footnote">The films are shot against a real hub. [How they are made]({{base}}/developers/demo-videos/)</p>
 </section>
 
 {/* end of films */}

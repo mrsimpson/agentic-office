@@ -41,9 +41,9 @@ The architecture (arc42) is not part of this structure. The site links to it as 
   `hub/tenant/templates/`, with the names from `hub/tenant/templates.go`.
 - The architecture is the output of `arc42 build`, added to `dist/architecture/` by
   `scripts/architecture.mjs`, with a link back to the site.
-- The demo videos on the start page are not in the repository. For every still picture in
-  `media/`, the build fetches the video of the same name from the release `demo-videos`. If one is
-  missing, the start page has no films and the build says so.
+- The demo videos on the start page are not in the repository. The start page marks each film,
+  and the build fetches its video from the release `demo-videos`. It leaves out a film whose video
+  is missing, and says so.
   `scripts/demo-video/README.md` says how to publish a new film.
 - `agent/guest-setup.md` is the guide for an agent that prepares the computer of a guest of one
   meeting; `llms.txt` links it, and the page of a meeting names `llms.txt` to a guest.

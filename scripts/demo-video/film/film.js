@@ -14,6 +14,7 @@
     'stage-shell': { browser: { x: 48, y: 212, w: 1090 }, shell: { x: 1160, y: 212, w: 720 }, tui: { x: 1160, y: 716, w: 470 } },
     stage: { browser: { x: 48, y: 212, w: 1150 }, tui: { x: 1226, y: 212, w: 646 }, shell: { x: 1180, y: 700, w: 700 } },
     browser: { browser: { x: 330, y: 204, w: 1260 } },
+    'browser-tui': { browser: { x: 48, y: 212, w: 1150 }, tui: { x: 1226, y: 212, w: 646 } },
     'browser-shell': { browser: { x: 48, y: 204, w: 1150 }, shell: { x: 1180, y: 330, w: 700 } },
     'tui-shell': { tui: { x: 48, y: 212, w: 1150 }, shell: { x: 1180, y: 700, w: 700 } },
   };

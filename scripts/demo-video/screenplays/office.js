@@ -116,6 +116,9 @@ The team agreed on this in the [kickoff](../minutes/000001.yaml).
 //   wait    nothing happens; the last beat ends the take
 // screenplays/archivist.js adds beats for an agent that "office agent run" starts: a command that
 // keeps running (live), an answer to its question (answer), and waiting for the agent (waitFor).
+// screenplays/guest.js adds beats for a page with a form: a command whose printed link the browser
+// opens (keep, then browse: 'link'), typing into a field (fill), a page that goes on by itself
+// (arrive), and a command off camera (run).
 const take = [
   { scene: 'join', layout: 'tui', kicker: 'Meet', title: 'Meet where you already work.', sub: 'Ada joins from her terminal. Her speech becomes text on her own machine, so no audio ever leaves it.' },
   { say: 'Ada joins from her terminal. There is no meeting app.' },

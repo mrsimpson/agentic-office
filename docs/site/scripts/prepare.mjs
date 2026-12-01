@@ -265,25 +265,33 @@ for (const [repoPath, source] of sources) {
   if (!/office/i.test(intro)) fail("the first paragraph of README.md changed: check the start page");
   let template = readFileSync(path.join(siteDir, "start-page.mdx"), "utf8");
 
-  // The demo videos are not in the repository. Each still picture in media/ stands for one film:
-  // its video is a file of the release "demo-videos", fetched here unless it is there already
-  // (make demo-video writes it). Without every video, the start page has no film section.
+  // The demo videos are not in the repository. The start page marks each film ("film <name>"): its
+  // video is a file of the release "demo-videos", fetched here unless it is there already (make
+  // demo-video writes it). A film without its video is left out, and without any video the start
+  // page has no film section.
   const media = path.join(siteDir, "media");
-  const films = existsSync(media) ? readdirSync(media).filter((f) => f.endsWith(".jpg")).map((f) => f.replace(/\.jpg$/, ".mp4")) : [];
+  const films = [...template.matchAll(/\{\/\* film (\S+) \*\/\}/g)].map((m) => m[1]);
+  let shown = 0;
   for (const film of films) {
-    const file = path.join(media, film);
-    if (existsSync(file)) continue;
-    const url = `${repository}/releases/download/demo-videos/${film}`;
-    try {
-      execFileSync("curl", ["-fsSL", "-m", "300", "-o", file, url], { stdio: "pipe" });
-    } catch (e) {
-      rmSync(file, { force: true });
-      console.warn(`docs: could not fetch ${url}: ${String(e.stderr || e.message).trim().split("\n").pop()}`);
+    const file = path.join(media, `${film}.mp4`);
+    if (!existsSync(file)) {
+      const url = `${repository}/releases/download/demo-videos/${film}.mp4`;
+      try {
+        execFileSync("curl", ["-fsSL", "-m", "300", "-o", file, url], { stdio: "pipe" });
+      } catch (e) {
+        rmSync(file, { force: true });
+        console.warn(`docs: could not fetch ${url}: ${String(e.stderr || e.message).trim().split("\n").pop()}`);
+      }
+    }
+    if (existsSync(file) && existsSync(path.join(media, `${film}.jpg`))) {
+      shown++;
+    } else {
+      console.warn(`docs: the start page leaves out the film "${film}": its video or its still picture is missing`);
+      template = template.replace(new RegExp(`[ \\t]*\\{\\/\\* film ${film} \\*\\/\\}[\\s\\S]*?\\{\\/\\* end of film ${film} \\*\\/\\}\\n`), "");
     }
   }
-  const missing = films.filter((film) => !existsSync(path.join(media, film)));
-  if (missing.length || !films.length) {
-    console.warn(`docs: the start page has no films: ${missing.join(", ") || "no still pictures"} not found (release "demo-videos")`);
+  if (!shown) {
+    console.warn("docs: the start page has no films");
     template = template.replace(/\{\/\* films \*\/\}[\s\S]*?\{\/\* end of films \*\/\}\n/, "");
   }
   write("index.mdx", template.replaceAll("{{base}}", base).replace("{{intro}}", intro));
