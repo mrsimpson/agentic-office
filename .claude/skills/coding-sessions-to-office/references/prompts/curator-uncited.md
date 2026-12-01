@@ -30,6 +30,9 @@ each remaining source needs a reason in your final message.
 3. Minutes `minutes/000001.yaml` (the first meeting `claude-meet`): split it by topic and put each part where it
    belongs (process, agents, operations, stage); do not repeat what a page already says.
 
+- You run in your own git worktree (the caller started you with isolation). Work only there and in your own
+  folder; never write into the clone of the tenant.
+
 ## Rules (as in the area runs)
 
 - Pages and text in English. Front matter: `schema: office.document.v1`, `title` (states the claim), `summary`,

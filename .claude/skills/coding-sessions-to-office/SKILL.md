@@ -146,6 +146,8 @@ Alles bleibt im Staging und ist die Vorschau. Bis dahin korrigierst oder entfern
 
 ## Nicht tun
 
+- Parallele Agenten nie im selben Arbeitsverzeichnis laufen lassen: jeder bekommt einen eigenen Worktree
+  (Agent-Tool: `isolation: "worktree"`) und einen eigenen Ordner.
 - Keine Session beenden und nichts freigeben. Das entscheidet Oliver. (Nur auf seine ausdrückliche
   Anweisung beendest du Sessions, und dir ist klar, dass eine Session ohne registrierten Menschen
   dann sofort freigegeben wird.)

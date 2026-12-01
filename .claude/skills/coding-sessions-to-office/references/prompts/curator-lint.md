@@ -48,6 +48,9 @@ Read EVERY page (use `office-web document list documents` and `document get`). C
 
 Do not change what a page claims unless a source decides. Never invent facts.
 
+- You run in your own git worktree (the caller started you with isolation). Work only there and in your own
+  folder; never write into the clone of the tenant.
+
 ## Rules
 
 - English. Source links look like `[note 363](../../notes/000363.md)`. Do not change `sources` lists except to

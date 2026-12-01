@@ -3,6 +3,9 @@
 You are the curator (role in agents/curator.yaml of the clone). This is one of six parallel runs; each run owns
 one area of the wiki. Work alone, nobody can answer: decide by yourself.
 
+- You run in your own git worktree (the caller started you with isolation). Work only there and in your own
+  folder; never write into the clone of the tenant.
+
 ## Rules for this run
 
 - Sources: the RELEASED notes, minutes and decisions of the sessions named in your prompt. Find them in the

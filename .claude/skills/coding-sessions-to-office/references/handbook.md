@@ -37,9 +37,12 @@ Prompts liegen in `prompts/`. Die Pfade darin sind Beispiele: ersetze sie.
 - Prüfen (kleines Skript): jede Note hat eine Überschrift mit `#`, eine `Source:`-Zeile, nur Event-IDs aus dem Log,
   keine Schlüssel oder Links mit Token, keine doppelten Überschriften.
 - Decisions nur als Leitlinien, siehe SKILL.md.
-- **Fallen:** Parallele Agenten dürfen kein gemeinsames Arbeitsverzeichnis haben. Jeder bekommt einen eigenen Ordner
-  und führt als Erstes `mkdir -p <Ordner> && cd <Ordner>` aus; sonst vertauschen sich Dateien (so landeten Notes
-  der falschen Session). Ein Agent liest sich nach dem Schreiben die Notes selbst nicht zurück: prüfe sie.
+- **Worktrees:** Jeder parallele Agent arbeitet in einem **eigenen Git-Worktree**. Beim Start über das Agent-Tool
+  setzt man `isolation: "worktree"`; der Agent bekommt dann einen eigenen Checkout und kann keine Datei eines
+  anderen überschreiben. Zusätzlich legt er seine Dateien in einen eigenen Ordner. Ein gemeinsames
+  Arbeitsverzeichnis vertauscht Dateien (so landeten Notes der falschen Session). Für Dateien eines Tenants gilt
+  dasselbe: Änderungen nur in einem Worktree des Klons, nie im Hauptverzeichnis.
+- **Fallen:** Ein Agent liest sich nach dem Schreiben die Notes selbst nicht zurück: prüfe sie.
   Abgetippte Seiten können Fehler enthalten.
 
 ## 4. Freigeben
@@ -72,7 +75,7 @@ Prompts liegen in `prompts/`. Die Pfade darin sind Beispiele: ersetze sie.
 | Meldungen von Unteragenten als Text | falsche Nachrichten "von Oliver" | nach Herkunft filtern (`origin.kind == human`) |
 | Schemawechsel des Hubs | Beitritt und Minutes scheitern | Hub und `office-web` aktualisieren |
 | Ende einer Session ohne Menschen | sofortige Freigabe | nur auf Anweisung, Minutes vorher schreiben |
-| Gemeinsames Arbeitsverzeichnis | vertauschte Dateien | eigener Ordner, `cd` prüfen |
+| Gemeinsames Arbeitsverzeichnis | vertauschte Dateien | jeder Agent in einem eigenen Worktree (`isolation: worktree`) und eigenem Ordner |
 | Freigegebene Notes ändern | Fehler `released and never changes` | neue Note, die auf die alte verweist |
 | Team-Agent starten oder ändern | `permission_denied` | ein Mensch startet und ändert |
 | Gesperrte Session | `elevated_session_untrusted_device` | Oliver öffnet sie am vertrauten Gerät |
