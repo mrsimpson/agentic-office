@@ -2,6 +2,7 @@ package stage
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -97,7 +98,7 @@ func (h *Handler) guestWaitingRoom(w http.ResponseWriter, sid string) {
 	w.Header().Set("Content-Security-Policy", web.GuestCSP)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = web.GuestPage.Execute(w, map[string]any{"Session": sid, "Wait": web.GuestPath(sid) + "/wait",
-		"Enter": web.GuestPath(sid) + "/enter", "Script": template.JS(web.GuestScript)})
+		"Enter": web.GuestPath(sid) + "/enter", "Prompt": web.AgentPromptWaiting, "Script": template.JS(web.GuestScript)})
 }
 
 // sameOrigin reports whether a post comes from a page of this server, as far as the browser says.
@@ -263,8 +264,9 @@ func (h *Handler) guestToStage(w http.ResponseWriter, r *http.Request, sid, toke
 	http.Redirect(w, r, web.SessionPath(sid)+"?"+url.Values{"code": {u.Query().Get("code")}}.Encode(), http.StatusSeeOther)
 }
 
-// guestClientCode answers the command that joins with the client, as plain text: "office meeting
-// join <link with a client code>". The code works once and lives a few minutes; every call makes a
+// guestClientCode answers the command that joins with the client, "office meeting join <link with a
+// client code> --mic", and the prompt for a coding agent that holds the same command, as JSON
+// {"command", "prompt"}. An error is plain text. The code works once and lives a few minutes; every call makes a
 // new one. The request must carry web.StageHeader, which only a page of this server can send.
 func (h *Handler) guestClientCode(w http.ResponseWriter, r *http.Request, sid, token string) {
 	answer := func(status int, msg string) {
@@ -289,7 +291,16 @@ func (h *Handler) guestClientCode(w http.ResponseWriter, r *http.Request, sid, t
 		}
 		return
 	}
-	answer(http.StatusOK, ClientCommand(res.GetUrl())+"\n")
+	// The command has one text: the prompt for an agent holds it as the page shows it.
+	cmd := ClientCommand(res.GetUrl())
+	body, err := json.Marshal(map[string]string{"command": cmd, "prompt": web.AgentPromptAdmitted(cmd)})
+	if err != nil {
+		answer(http.StatusInternalServerError, "No command. Try again.")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	_, _ = w.Write(body)
 }
 
 // ClientCommand is the one command that a guest copies to join with the client. The link is in

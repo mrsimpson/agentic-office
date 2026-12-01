@@ -20,8 +20,10 @@
 //	                                                   sent-away, removed, ended or refused
 //	GET /guest/<escaped session>/enter                 for an admitted guest: redirects to the stage
 //	                                                   with a stage link of the guest
-//	POST /guest/<escaped session>/client-code          for an admitted guest: the command that joins
-//	                                                   with the client, as plain text; needs the
+//	POST /guest/<escaped session>/client-code          for an admitted guest: JSON {"command",
+//	                                                   "prompt"}: the command that joins with the
+//	                                                   client, and the prompt for a coding agent
+//	                                                   that holds the same command; needs the
 //	                                                   header StageHeader
 //	POST /stage/<escaped session>/say                  a typed remark of the participant of the
 //	                                                   page (form fields text, id, csrf); only with
@@ -85,6 +87,27 @@ func GuestPath(session string) string { return GuestPrefix + url.PathEscape(sess
 func GuestCookieName(session string) string {
 	sum := sha256.Sum256([]byte(session))
 	return "office_guest_" + hex.EncodeToString(sum[:8])
+}
+
+// DocsSite is the address of the documentation site. The guest page names its index for agents
+// (DocsSite + "/llms.txt") in the prompt that a guest gives to a coding agent. It is the only place
+// of the hub that holds the address; the build of the site has it in docs/site/site-config.mjs.
+const DocsSite = "https://mrsimpson.github.io/agentic-office"
+
+// agentPrompt starts the prompt that a guest gives to a coding agent, in the waiting room and after
+// the admission: the agent prepares the computer with the guide for guests of the site.
+const agentPrompt = "Prepare this computer to join an agentic-office meeting as a guest. Read " + DocsSite +
+	"/llms.txt and follow the guide for guests."
+
+// AgentPromptWaiting is the prompt of the waiting room. The guest is not admitted yet, so there is
+// no command and no code: the agent prepares the computer and stops.
+const AgentPromptWaiting = agentPrompt + " Stop before you join: I will give you a command after the host admits me."
+
+// AgentPromptAdmitted returns the prompt of an admitted guest: the same preparation, and the one
+// command with the client code. command is the command as the page shows it on its own, so the two
+// blocks of the page cannot differ.
+func AgentPromptAdmitted(command string) string {
+	return agentPrompt + " The host admitted me. Run exactly this command, with my microphone: " + command
 }
 
 // StageHeader is the request header that the scripts of the pages send with every POST that acts
@@ -188,7 +211,7 @@ type Templates struct {
 	Script string
 	// GuestPage is the page of an invitation link. With Code it is the form where the guest gives a
 	// name (fields Session, Action, Code, Name, Error); without, it is the waiting room (fields
-	// Session, Wait, Enter, Script). GuestScript is the one inline script of the waiting room.
+	// Session, Wait, Enter, Prompt, Script). GuestScript is the one inline script of the waiting room.
 	GuestPage   *template.Template
 	GuestScript string
 	// Assets are the static files of the page, served at AssetPrefix.

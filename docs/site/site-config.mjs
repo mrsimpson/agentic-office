@@ -14,7 +14,11 @@ export const arc42 = ["-y", "@doctc/arc42@0.38.0"];
 
 // Files for agents, from docs/site/agent/ to the root of the site. In them, {{site}} stands for the
 // address of the site, because agents need absolute links.
-export const agentFiles = ["llms.txt", "agent-setup.md"];
+export const agentFiles = ["llms.txt", "agent-setup.md", "guest-setup.md"];
+
+// The guides among them: the build checks every command that a guide names. Each must name at
+// least this many commands, so that the check cannot pass on a guide that it does not understand.
+export const agentGuides = { "agent-setup.md": 10, "guest-setup.md": 3 };
 
 // The sidebar, in the four areas of Diataxis: tutorial, how-to guides, reference and background
 // (explanation), then the pages for developers. A string is the slug of a page, {slug, label} a

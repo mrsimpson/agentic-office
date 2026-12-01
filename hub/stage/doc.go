@@ -30,7 +30,10 @@
 //     admission the page goes to /enter, which asks the guest commands for a stage link and
 //     redirects to the stage. The stage of a guest shows, next to the message box, a button for
 //     the one command that joins with the client: POST /client-code makes a client code with the
-//     guest commands and answers "office meeting join '<link>' --mic". The post must carry the
+//     guest commands and answers "office meeting join '<link>' --mic", together with a prompt for
+//     a coding agent that holds the same command. The waiting room shows a prompt without a
+//     command: the agent prepares the computer with the guide for guests of the documentation
+//     site (web.DocsSite) while the guest waits. The post must carry the
 //     header web.StageHeader, which another site cannot send. A guest who types joins in the
 //     browser with the first message, without a microphone; a guest who is in the session already
 //     gets that join back.

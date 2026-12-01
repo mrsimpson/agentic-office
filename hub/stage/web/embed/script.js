@@ -87,25 +87,34 @@
     var clientError = document.getElementById("client-error");
     var fresh = document.getElementById("client-new");
     var copy = document.getElementById("client-copy");
+    var agent = document.getElementById("client-agent");
+    var agentPrompt = document.getElementById("client-prompt");
+    var select = function (el) {
+      if (navigator.clipboard) { navigator.clipboard.writeText(el.textContent); }
+      var range = document.createRange(); range.selectNodeContents(el);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    };
+    // One answer fills both blocks: the command, and the prompt for an agent with the same command.
     fresh.addEventListener("click", function () {
       fresh.disabled = true;
       fetch(client.getAttribute("data-client"), { method: "POST", credentials: "same-origin", headers: { "X-Office-Stage": "1" } })
-        .then(function (r) { return r.text().then(function (t) { if (!r.ok) { throw new Error(t || "No command (" + r.status + ")."); } return t; }); })
-        .then(function (t) {
-          command.textContent = t.trim(); command.hidden = false; copy.hidden = false;
+        .then(function (r) {
+          if (r.ok) { return r.json(); }
+          return r.text().then(function (t) { throw new Error(t || "No command (" + r.status + ")."); });
+        })
+        .then(function (v) {
+          command.textContent = v.command; command.hidden = false; copy.hidden = false;
+          agentPrompt.textContent = v.prompt; agent.hidden = false;
           clientError.hidden = true; fresh.textContent = "New command";
         })
         .catch(function (e) {
-          clientError.textContent = e && e.message && e.name !== "TypeError" ? e.message : "No command. Check the connection and try again.";
+          clientError.textContent = e && e.message && e.name !== "TypeError" && e.name !== "SyntaxError" ? e.message : "No command. Check the connection and try again.";
           clientError.hidden = false;
         })
         .then(function () { fresh.disabled = false; });
     });
-    copy.addEventListener("click", function () {
-      if (navigator.clipboard) { navigator.clipboard.writeText(command.textContent); }
-      var range = document.createRange(); range.selectNodeContents(command);
-      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
-    });
+    copy.addEventListener("click", function () { select(command); });
+    document.getElementById("client-prompt-copy").addEventListener("click", function () { select(agentPrompt); });
   }
   var es = new EventSource(main.getAttribute("data-events"));
   ["status", "origin", "participants", "artifactlog", "needs", "bots", "lastline"].forEach(function (name) {
