@@ -38,8 +38,10 @@ Plan about 30 minutes. You need a second person or a second terminal to watch th
    bin/office key create          # send the printed public key to an admin
    ```
 
-3. Check the headset is the default input. On Linux: `pactl info | grep 'Default Source'`. To use
-   another device, set `OFFICE_MIC_COMMAND`, for example
+3. Check the headset is the default input. On Linux: `pactl info | grep 'Default Source'`. On
+   macOS: System Settings, Sound, Input. The `listening` line names the input that the ears use.
+   To use another input, join with `--mic-device <name>` (or set `OFFICE_MIC_DEVICE`). To use
+   another program, set `OFFICE_MIC_COMMAND`, for example
    `OFFICE_MIC_COMMAND='parec --raw --rate=16000 --channels=1 --format=s16le --device=<source>'`.
 4. Write down the laptop: model, CPU, operating system, headset model, recorder program.
 

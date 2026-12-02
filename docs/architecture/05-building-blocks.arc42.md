@@ -123,6 +123,12 @@ flowchart LR
     bb_stage -->|if-guest-commands| bb_session_service
     bb_session_service -->|if-guest-invitation| bb_identity
     bb_stage -->|if-slides-render| bb_slides
+    bb_stage -->|if-artifact-render| bb_artifacts
+    bb_portal -->|if-artifact-render| bb_artifacts
+    bb_artifacts -->|if-records-render| bb_records
+    bb_artifacts -->|if-slides-render| bb_slides
+    bb_artifacts -->|if-tasks-render| bb_tasks
+    bb_artifacts -->|if-documents-render| bb_documents
     bb_stage -->|if-auth-api| bb_identity
     bb_stage -->|if-archive-read| bb_archive
     bb_stage -->|if-archive-watch| bb_archive
@@ -600,7 +606,9 @@ path: hub/portal/web
 Renders the portal on the server. It has no logic and no state of its own: every page asks the
 interfaces of the hub with the access token of the user and shows what it gets, so the portal has
 exactly the rights of the key (`dec-web-portal`). The wiki interface decides what is in the wiki and
-where a link leads; the portal only turns links between artifacts into links between its pages.
+where a link leads; the portal only turns links between artifacts into links between its pages. It
+shows the content of an artifact as the artifact render gives it (`if-artifact-render`) and adds no
+style of its own to it.
 The pages have the look of the tenant of the page, and the navigation names the tenant by its
 display name (`dec-tenant-theme`). The portal reads both through `if-tenant-theme`, and only after
 it knows that the user is a member of the tenant. A page without a tenant, and a page of a tenant
@@ -612,7 +620,7 @@ id: bb-portal
 title: Portal
 technology: Go, rendered by the hub
 parent: bb-office-hub
-requires: if-auth-api, if-user-api, if-tenant-api, if-tenant-theme, if-session-list, if-session-stream, if-session-commands, if-minutes-api, if-decision-api, if-note-api, if-task-api, if-slides-api, if-document-api, if-archive-read, if-wiki-api
+requires: if-auth-api, if-user-api, if-tenant-api, if-tenant-theme, if-session-list, if-session-stream, if-session-commands, if-minutes-api, if-decision-api, if-note-api, if-task-api, if-slides-api, if-document-api, if-archive-read, if-wiki-api, if-artifact-render
 implements: concept-session-release
 path: hub/portal
 :::
@@ -776,6 +784,20 @@ path: hub/records/describe
 :::
 ```
 
+#### Records render
+
+The rendering of a record for the artifact render (`if-artifact-render`): an HTML fragment of a decision, minutes or note, and the style rules of its classes (`dec-artifact-rendering`).
+
+```arc42
+:::interface
+id: if-records-render
+title: Records render
+provider: bb-records
+protocol: In-process Go call
+path: hub/records/render
+:::
+```
+
 ### Tasks part
 
 Keeps the tasks of the team behind the task interface (`dec-records-per-type`). Every change is
@@ -819,6 +841,20 @@ title: Tasks description
 provider: bb-tasks
 protocol: In-process Go call
 path: hub/tasks/describe
+:::
+```
+
+#### Tasks render
+
+The rendering of a task for the artifact render (`if-artifact-render`): an HTML fragment of a task, and the style rules of its classes (`dec-artifact-rendering`).
+
+```arc42
+:::interface
+id: if-tasks-render
+title: Tasks render
+provider: bb-tasks
+protocol: In-process Go call
+path: hub/tasks/render
 :::
 ```
 
@@ -869,6 +905,20 @@ title: Documents description
 provider: bb-documents
 protocol: In-process Go call
 path: hub/documents/describe
+:::
+```
+
+#### Documents render
+
+The rendering of a document for the artifact render (`if-artifact-render`): an HTML fragment of Markdown without raw HTML, and the style rules of its classes (`dec-artifact-rendering`). A Markdown file that names no schema is rendered here too, as the documents part describes it.
+
+```arc42
+:::interface
+id: if-documents-render
+title: Documents render
+provider: bb-documents
+protocol: In-process Go call
+path: hub/documents/render
 :::
 ```
 
@@ -1146,7 +1196,7 @@ id: bb-artifacts
 title: Artifacts
 technology: Go
 parent: bb-office-hub
-requires: if-records-check, if-slides-check, if-tasks-check, if-documents-check, if-tenants-check, if-records-describe, if-slides-describe, if-tasks-describe, if-documents-describe
+requires: if-records-check, if-slides-check, if-tasks-check, if-documents-check, if-tenants-check, if-records-describe, if-slides-describe, if-tasks-describe, if-documents-describe, if-records-render, if-slides-render, if-tasks-render, if-documents-render
 implements: concept-module-boundaries
 path: hub/artifacts
 :::
@@ -1174,6 +1224,20 @@ title: Artifact check
 provider: bb-artifacts
 protocol: In-process Go call
 path: hub/artifacts/check
+:::
+```
+
+#### Artifact render
+
+One interface for all types that turns the content of an artifact into the same HTML on the stage, in the portal and in the wiki (`dec-artifact-rendering`). A request takes the path, the content and the name of the schema, and may take two more things: the targets of relative links, as a map from the target path to the address that a link gets, and the title of the page that shows the artifact. The answer is an HTML fragment, and whether the content was cut at the size limit that this interface owns. The fragment has no script, no inline style and no raw HTML of the author. A relative link that the map names leads to its address; any other relative link shows only its text, and an absolute link or a link to a place on the page stays as it is. A first heading that repeats the title of the page is left out. The interface also gives the style sheet of the fragments, which each part that owns a type writes for its own classes. A caller serves the sheet from its own address. Each request goes to the part that owns the schema, like a check; a Markdown file without a schema goes to the documents part, and a file of another kind shows as its text. The artifacts part reads no field of a type itself. The stage and the portal decide who may see a file, and what a link does, before they call it.
+
+```arc42
+:::interface
+id: if-artifact-render
+title: Artifact render
+provider: bb-artifacts
+protocol: In-process Go call
+path: hub/artifacts/render
 :::
 ```
 
@@ -1209,8 +1273,9 @@ what happens inside a session and has no logic of its own. It builds the view fr
 and from the staging area of its own session, which it reads again when it changes
 (`if-archive-watch`), so the stage lists staged artifacts without a notice of the part that wrote
 them. It reads an artifact straight from the archive (`if-archive-read`) and renders it by its
-schema (`dec-artifacts`), never a path that another session staged. A deck is a file of the archive
-like any other; the stage asks the slides render for its fragment. A staged artifact of its own session shows its content; any other staged artifact
+schema through the artifact render (`if-artifact-render`, `dec-artifact-rendering`), never a path that
+another session staged. It adds no style of its own to the content. A deck is a file of the archive
+like any other; the stage asks for its fragment the same way. A staged artifact of its own session shows its content; any other staged artifact
 shows as its stub (`concept-session-release`).
 
 A viewer can open another artifact of the session in the own browser by its tab. That changes
@@ -1224,7 +1289,7 @@ id: bb-stage
 title: Stage
 technology: Go, rendered by the hub / server-sent events
 parent: bb-office-hub
-requires: if-session-stream, if-session-activity, if-session-commands, if-guest-commands, if-slides-render, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme
+requires: if-session-stream, if-session-activity, if-session-commands, if-guest-commands, if-slides-render, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme, if-artifact-render
 implements: concept-transparency, concept-session-release
 path: hub/stage
 :::

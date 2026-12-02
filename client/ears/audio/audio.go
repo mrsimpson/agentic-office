@@ -7,7 +7,8 @@
 //
 // The microphone is read through a recorder program that runs as the user and writes raw 16-bit
 // little-endian PCM, 16 kHz mono, to its standard output: parec, arecord, rec or (on macOS)
-// ffmpeg, in this order, or the command in OFFICE_MIC_COMMAND (FindRecorder). A WAV file must be
+// ffmpeg, in this order, or the command in OFFICE_MIC_COMMAND (FindRecorder). They record the
+// default input of the system, or the device of OFFICE_MIC_DEVICE. A WAV file must be
 // 16-bit PCM; stereo is mixed down and other rates are resampled (ReadWAV).
 package audio
 
@@ -15,6 +16,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -127,41 +129,151 @@ func (w *WAVSource) Run(ctx context.Context, out chan<- Frame, paused func() boo
 	return nil
 }
 
-// MicSource records the default microphone with a recorder program that writes raw 16-bit
+// Recorder is a recorder program and what the ears tell the user about the device it records.
+type Recorder struct {
+	// Command is the program and its arguments.
+	Command []string
+	// Env is added to the environment of the program.
+	Env []string
+	// Label says which device is recorded, for the user: "the microphone (MacBook Pro-Mikrofon)".
+	Label string
+}
+
+// MicSource records the microphone with a recorder program that writes raw 16-bit
 // little-endian PCM, 16 kHz mono, to stdout. The ears need no special rights: the recorder runs
 // as the user, like any audio application. While paused, the recorder is stopped, so the
 // device is closed and the system shows that the microphone is not in use.
-type MicSource struct{ Command []string }
+type MicSource struct{ Recorder }
+
+// recorderSpec builds the command of one recorder program for a device. An empty device is the
+// default input of the system.
+type recorderSpec struct {
+	program string
+	build   func(device string) (args, env []string)
+}
 
 // recorders are tried in this order when OFFICE_MIC_COMMAND is not set.
-var recorders = [][]string{
-	{"parec", "--raw", "--rate=16000", "--channels=1", "--format=s16le"},                          // PulseAudio or PipeWire
-	{"arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"},                      // ALSA
-	{"rec", "-q", "-t", "raw", "-r", "16000", "-c", "1", "-b", "16", "-e", "signed-integer", "-"}, // SoX (Linux, macOS)
+var recorders = []recorderSpec{
+	{"parec", func(d string) ([]string, []string) { // PulseAudio or PipeWire
+		a := []string{"parec", "--raw", "--rate=16000", "--channels=1", "--format=s16le"}
+		if d != "" {
+			a = append(a, "--device="+d)
+		}
+		return a, nil
+	}},
+	{"arecord", func(d string) ([]string, []string) { // ALSA
+		a := []string{"arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"}
+		if d != "" {
+			a = append(a, "-D", d)
+		}
+		return a, nil
+	}},
+	{"rec", func(d string) ([]string, []string) { // SoX (Linux, macOS): the device is in AUDIODEV
+		a := []string{"rec", "-q", "-t", "raw", "-r", "16000", "-c", "1", "-b", "16", "-e", "signed-integer", "-"}
+		if d != "" {
+			return a, []string{"AUDIODEV=" + d}
+		}
+		return a, nil
+	}},
 }
 
 func init() {
 	if runtime.GOOS == "darwin" {
-		recorders = append(recorders,
-			[]string{"ffmpeg", "-loglevel", "error", "-f", "avfoundation", "-i", ":0", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"})
+		recorders = append(recorders, recorderSpec{"ffmpeg", func(d string) ([]string, []string) { // AVFoundation
+			if d == "" {
+				d = "default" // follows the input that is chosen in the system settings
+			}
+			return []string{"ffmpeg", "-loglevel", "error", "-f", "avfoundation", "-i", ":" + d,
+				"-ac", "1", "-ar", "16000", "-f", "s16le", "-"}, nil
+		}})
 	}
 }
 
-// FindRecorder returns the recorder command: OFFICE_MIC_COMMAND (run with sh -c) or the first
-// recorder that is installed.
-func FindRecorder() ([]string, error) {
+// FindRecorder returns the recorder: OFFICE_MIC_COMMAND (run with sh -c) or the first recorder
+// that is installed. The first recorder records device, a name or, on macOS, an index of the list
+// of ffmpeg; an empty device means OFFICE_MIC_DEVICE, and if that is empty too, the default input
+// of the system. OFFICE_MIC_COMMAND wins over the device.
+func FindRecorder(device string) (Recorder, error) {
 	if c := strings.TrimSpace(os.Getenv("OFFICE_MIC_COMMAND")); c != "" {
-		return []string{"sh", "-c", c}, nil
+		return Recorder{Command: []string{"sh", "-c", c}, Label: "the microphone (OFFICE_MIC_COMMAND)"}, nil
+	}
+	device = strings.TrimSpace(device)
+	if device == "" {
+		device = strings.TrimSpace(os.Getenv("OFFICE_MIC_DEVICE"))
 	}
 	var names []string
 	for _, r := range recorders {
-		if _, err := exec.LookPath(r[0]); err == nil {
-			return r, nil
+		if _, err := exec.LookPath(r.program); err != nil {
+			names = append(names, r.program)
+			continue
 		}
-		names = append(names, r[0])
+		args, env := r.build(device)
+		return Recorder{Command: args, Env: env, Label: label(r.program, device)}, nil
 	}
-	return nil, fmt.Errorf("no audio recorder found (tried %s); install one, or set OFFICE_MIC_COMMAND "+
+	return Recorder{}, fmt.Errorf("no audio recorder found (tried %s); install one, or set OFFICE_MIC_COMMAND "+
 		"to a command that writes 16 kHz mono s16le PCM to stdout", strings.Join(names, ", "))
+}
+
+// label names the device for the user. On macOS it asks the system for the name behind the
+// default input or an index; it falls back to the plain facts if that fails.
+func label(program, device string) string {
+	if runtime.GOOS == "darwin" && program == "ffmpeg" {
+		if n := macInputName(device); n != "" {
+			return "the microphone (" + n + ")"
+		}
+	}
+	if device == "" {
+		return "the microphone (system default)"
+	}
+	return "the microphone (" + device + ")"
+}
+
+// macInputName returns the name of the input that ffmpeg records for device: the default input of
+// the system when device is empty, the entry of ffmpeg's list for an index, else device itself.
+// It returns "" when the name cannot be found.
+func macInputName(device string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	switch {
+	case device == "":
+		out, err := exec.CommandContext(ctx, "system_profiler", "SPAudioDataType", "-json").Output()
+		if err != nil {
+			return ""
+		}
+		var doc struct {
+			Groups []struct {
+				Items []struct {
+					Name    string `json:"_name"`
+					Default string `json:"coreaudio_default_audio_input_device"`
+				} `json:"_items"`
+			} `json:"SPAudioDataType"`
+		}
+		if json.Unmarshal(out, &doc) != nil {
+			return ""
+		}
+		for _, g := range doc.Groups {
+			for _, it := range g.Items {
+				if it.Default == "spaudio_yes" {
+					return it.Name
+				}
+			}
+		}
+		return ""
+	case strings.Trim(device, "0123456789") == "":
+		// ffmpeg prints its list on stderr and then fails, because there is no input.
+		out, _ := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", "").CombinedOutput()
+		inAudio := false
+		for _, line := range strings.Split(string(out), "\n") {
+			switch {
+			case strings.Contains(line, "AVFoundation audio devices"):
+				inAudio = true
+			case inAudio && strings.Contains(line, "] ["+device+"] "):
+				return line[strings.Index(line, "] ["+device+"] ")+len("] ["+device+"] "):]
+			}
+		}
+		return ""
+	}
+	return device
 }
 
 func (m *MicSource) Run(ctx context.Context, out chan<- Frame, paused func() bool) error {
@@ -185,6 +297,9 @@ func (m *MicSource) record(ctx context.Context, out chan<- Frame, paused func() 
 	rctx, stop := context.WithCancel(ctx)
 	defer stop()
 	cmd := exec.CommandContext(rctx, m.Command[0], m.Command[1:]...)
+	if len(m.Env) > 0 {
+		cmd.Env = append(os.Environ(), m.Env...)
+	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err

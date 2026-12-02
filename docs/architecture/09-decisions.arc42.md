@@ -1389,13 +1389,55 @@ scope:** a sandboxed exporter for PDF or a static site; it would be a building b
 with its own decision. OPEN: how a deck fits into a page without a frame (scoped rules, or a
 full-screen mode on the stage); today the stage still shows the fragment in its sandboxed frame.
 OPEN: which further parts of Slidev the subset takes, for example images that the tenant stores.
-OPEN: the render interface for all types (issue #404) will move the routing by schema into
+The render interface for all types (`dec-artifact-rendering`) routes the render by schema through
 `bb-artifacts`.
 
 ```arc42
 :::decision
 id: dec-slides-slidev
 title: Slide decks are Markdown in the Slidev format, rendered in Go
+status: proposed
+date: 2026-12-02
+addresses: qg-usability
+:::
+```
+
+## An artifact looks the same on the stage, in the portal and in the wiki
+
+**Context:** The stage, the portal session page and the wiki pages of the portal each turn the
+content of an artifact into HTML in their own way. The stage chooses the way by the name of the file,
+not by the schema, and shows a deck inside a frame. The portal renders Markdown only and shows every
+other file as plain text. The helpers that render Markdown and cut the front matter exist several
+times, and only the portal turns a link between artifacts into a working link. Two surfaces show the
+same file in two looks. `dec-artifacts` says that the schema decides how the stage renders an
+artifact, and a shared package is not allowed (`concept-module-boundaries`). **Decision:** The
+artifacts part offers one render interface for all types (`if-artifact-render`), next to the check and
+the description. The part that owns a type renders it, as it checks it; the artifacts part routes a
+request by the schema and reads no field of a type. The answer is an HTML fragment that the caller
+puts into its page: no frame, no script, no inline style and no raw HTML of the author. Text is
+escaped, and Markdown is rendered without raw HTML. The caller passes the targets of relative links;
+the renderer links those and leaves the text of all others. The interface owns the size limit and the
+style rules of the classes that a fragment uses, in the tokens of the design system
+(`dec-ui-base`) so that the theme of a tenant (`dec-tenant-theme`) reaches the content. The stage and
+the portal serve one sheet from their own origin. Who may see a file, a stub, a guest and what a link
+does stay with the caller, because they are rules of access and of the page. **Consequences:** One
+change of a look changes all surfaces. A new type adds a render next to its check and its
+description. The portal shows content that it cannot show today. The strict content security policy
+of the portal stays closed. The stage no longer needs inline styles for artifacts, which
+`dec-ui-base` assumes today. A format that needs a script cannot be rendered. **Rejected:** a frame
+for each artifact (a second document with its own styles, and the portal would need an address that
+serves content); a shared rendering package (`concept-module-boundaries`); a new building block that
+holds all renderers (it would learn every type, and the owner of a type owns its schema,
+`dec-artifact-sync`); a renderer that runs in the browser, such as reveal.js, Slidev or docsify
+(scripts and a frontend build, `dec-web-portal`, `dec-ui-base`); each surface decides what a link
+does (the same work, written three times); accepting the duplication (the looks drift apart).
+OPEN: How a deck fits into a page without a frame (`dec-slides-slidev`). OPEN: The owner of the style
+sheet: each part writes the rules of its classes and the artifacts part combines them (proposal).
+
+```arc42
+:::decision
+id: dec-artifact-rendering
+title: An artifact looks the same on the stage, in the portal and in the wiki
 status: proposed
 date: 2026-12-02
 addresses: qg-usability

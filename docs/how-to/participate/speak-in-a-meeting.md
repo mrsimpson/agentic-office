@@ -27,6 +27,12 @@ office meeting join weekly --mic
   missing, the join fails and you do not join. The client needs a recorder program that runs as
   your user; it tries `parec`, `arecord`, `rec` and, on macOS, `ffmpeg`. To use another one, set
   `OFFICE_MIC_COMMAND`.
+- The client records the input that your system has chosen. The first line of the ears names it:
+  `listening to the microphone (MacBook Pro-Mikrofon)`. To record another input, join with
+  `--mic-device NAME` (or set `OFFICE_MIC_DEVICE`). On macOS, list the names with
+  `ffmpeg -f avfoundation -list_devices true -i ''` and use the full name, for example
+  `--mic-device "HD Pro Webcam C920"`. If the microphone delivers only silence for 5 seconds,
+  the ears say so: see [Troubleshooting](../troubleshooting.md).
 
 `office help ears` lists every flag and variable of the ears.
 

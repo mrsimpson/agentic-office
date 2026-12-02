@@ -329,7 +329,8 @@ hub; the audio never leaves your computer.
   --voice-print   OFFICE_VOICE_PRINT        <data dir>/voiceprint.json, if it is there
   --no-voice-print                          off
   --debug         OFFICE_EARS_DEBUG         off (see "Debug output" below)
-                  OFFICE_MIC_COMMAND        the first recorder found (see below)
+  --mic-device    OFFICE_MIC_DEVICE         the input that the system has chosen (see "Microphone")
+                  OFFICE_MIC_COMMAND        the first recorder found (see "Microphone")
                   OFFICE_MODEL_URL          a mirror for model downloads
 
   <data dir> is ~/.local/share/agentic-office (or $XDG_DATA_HOME/agentic-office).
@@ -360,13 +361,26 @@ program that runs as your user and writes raw 16 kHz mono 16-bit PCM to stdout. 
 order: parec (PulseAudio, and PipeWire through pipewire-pulse; package pulseaudio-utils), arecord
 (ALSA; package alsa-utils), rec (SoX; package sox) and, on macOS, ffmpeg with AVFoundation (macOS
 asks once for permission to use the microphone for the terminal app). Your user must be allowed to
-use the audio device; on a server it may need the group "audio". Choose another device or program
-with OFFICE_MIC_COMMAND, which is run with "sh -c", for example
+use the audio device; on a server it may need the group "audio".
+By default the recorder records the input that the system has chosen (on macOS: System Settings,
+Sound, Input). The "listening" line names it, for example "listening to the microphone (MacBook
+Pro-Mikrofon)". Choose another input with --mic-device NAME or OFFICE_MIC_DEVICE=NAME. NAME is
+what the recorder knows: a source name for parec ("pactl list short sources"), an ALSA device for
+arecord ("arecord -L"), an audio device for rec (variable AUDIODEV of SoX). On macOS it is the full
+name from "ffmpeg -f avfoundation -list_devices true -i ''" (for example "HD Pro Webcam C920"), or
+the number in that list; a name is safer, because the numbers change when a device comes or goes.
+Choose another program with OFFICE_MIC_COMMAND, which is run with "sh -c" and wins over
+--mic-device, for example
   OFFICE_MIC_COMMAND='parec --raw --rate=16000 --channels=1 --format=s16le --device=my-headset'
+When the recorder delivers only silence for 5 seconds, the ears report "no signal" with the device
+and repeat it every minute. Typical causes: a virtual device such as a conferencing tool is the
+input, or, on macOS, the terminal has no permission for the microphone (System Settings, Privacy
+and Security, Microphone).
 
 What the ears report. On stderr, one line per step: listening, vocabulary, final (with the Whisper
 time), sent (with the time from the end of speech to the confirmed submit), turn-end, retry while
-the network is down, dropped, unsent and done (end of a WAV file). With --json each is an object
+the network is down, dropped, no-signal (the microphone delivers only silence), unsent and done
+(end of a WAV file). With --json each is an object
 {"ears":{"type":"sent","commandId":...,"speechEndToSubmitMs":...}}. Stdout keeps the changes of
 the view.
 `, "\n"),

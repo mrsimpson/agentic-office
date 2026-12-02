@@ -389,6 +389,7 @@ type earsReport struct {
 	Threshold      float64    `json:"threshold"`
 	Model          string     `json:"model"`
 	Language       string     `json:"language"`
+	Source         string     `json:"source"`
 	VocabularyFile string     `json:"vocabularyFile"`
 	Terms          int        `json:"terms"`
 	Names          int        `json:"names"`
@@ -894,6 +895,75 @@ func TestEarsMicMockRecorder(t *testing.T) {
 	}
 	sort.Slice(ws, func(i, j int) bool { return ws[i] < ws[j] })
 	t.Logf("mic (mock recorder): 3 sentences; whisper ms %v", ws)
+}
+
+// TestEarsMicDevice: --mic-device reaches the recorder, and the "listening" report names the
+// device. A stand-in for parec records its arguments and then plays the test sentences like a
+// recorder. Without --mic-device, parec gets no --device argument and the report says that the
+// system default is used (on Linux; a recorder of macOS is not tried, parec comes first).
+func TestEarsMicDevice(t *testing.T) {
+	t.Parallel()
+	models := fakeSpeech(t, testSentences(t)...)
+	m := newMeeting(t)
+	dir := t.TempDir()
+	raw := filepath.Join(dir, "mic.s16")
+	if err := os.WriteFile(raw, readPCM(t, testWAV).raw16k(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := filepath.Join(dir, "args")
+	bin := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\necho \"$@\" > '" + args + "'\ncat '" + raw + "'\nexec sleep 600\n"
+	if err := os.WriteFile(filepath.Join(bin, "parec"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := append(m.user("ada", "human", m.srv.URL), models...)
+	env = append(env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "OFFICE_MIC_COMMAND=")
+	bot := m.joinBot()
+
+	e := m.startEars(env, "--mic", "--mic-device", "my-headset")
+	l := e.wait("listening", 1, patience)[0]
+	if l.Source != "the microphone (my-headset)" {
+		t.Fatalf("listening source %q, want the device name", l.Source)
+	}
+	bot.waitUtterances(t, "ada", 1, patience)
+	got, err := os.ReadFile(args)
+	if err != nil || !strings.Contains(string(got), "--device=my-headset") {
+		t.Fatalf("recorder arguments %q (%v), want --device=my-headset", got, err)
+	}
+	e.quit()
+}
+
+// TestEarsNoSignal: a recorder that delivers only digital silence makes the ears report no-signal
+// with the device, once. When sound comes back, the ears report signal. The recorder writes the
+// audio at once (not in real time): the ears measure the length of the audio, so the test does not
+// wait for 5 seconds.
+func TestEarsNoSignal(t *testing.T) {
+	t.Parallel()
+	models := fakeSpeech(t, testSentences(t)...)
+	m := newMeeting(t)
+	raw := filepath.Join(t.TempDir(), "mic.s16")
+	if err := os.WriteFile(raw, readPCM(t, testWAV).raw16k(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := append(m.user("ada", "human", m.srv.URL), models...)
+	// 7 s of zeros at 16 kHz, 16 bit, then speech, then the recorder stays open.
+	env = append(env, "OFFICE_MIC_COMMAND=head -c 224000 /dev/zero; cat '"+raw+"'; exec sleep 600")
+	m.joinBot()
+
+	e := m.startEars(env, "--mic")
+	e.wait("listening", 1, patience)
+	r := e.wait("no-signal", 1, patience)[0]
+	if r.Source != "the microphone (OFFICE_MIC_COMMAND)" || r.AudioMs < 5000 {
+		t.Fatalf("no-signal report %+v, want the device and at least 5000 ms", r)
+	}
+	e.wait("signal", 1, patience)
+	if n := len(e.ofType("no-signal")); n != 1 {
+		t.Fatalf("%d no-signal reports, want 1", n)
+	}
+	e.quit()
 }
 
 // order returns, in the order of a log, the utterances of participant as "utterance N" (N is the
