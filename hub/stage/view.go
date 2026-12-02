@@ -18,12 +18,9 @@ import (
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
 )
 
-// recentUtterances is how many utterances the stage shows in its transcript, which scrolls. The
+// recentUtterances is how many utterances the stage shows in its messages, which scroll. The
 // stage sends the whole region on every change, so the number stays bounded.
 const recentUtterances = 500
-
-// recentBotLines is how many utterances of agents the bot feed shows, newest first.
-const recentBotLines = 12
 
 // view is what the stage knows about one session. It is built from the session stream only.
 type view struct {
@@ -242,6 +239,7 @@ type utteranceView struct {
 	Corrected    bool
 	CorrectedBy  *participantView // who made the last correction; set with Corrected
 	offTheRecord bool
+	typed        bool // the utterance was typed, not spoken
 }
 
 func newView() *view {
@@ -295,7 +293,8 @@ func (v *view) apply(ev *sessionstreamv1.Event) {
 		v.participant(p.ParticipantResumed.GetParticipantId()).paused = false
 	case *sessionstreamv1.Event_UtteranceFinal:
 		u := &utteranceView{EventID: ev.GetId(), Speaker: v.participant(p.UtteranceFinal.GetParticipantId()),
-			Text: p.UtteranceFinal.GetText(), offTheRecord: p.UtteranceFinal.GetOffTheRecord()}
+			Text: p.UtteranceFinal.GetText(), offTheRecord: p.UtteranceFinal.GetOffTheRecord(),
+			typed: p.UtteranceFinal.GetModality() == sessionstreamv1.Modality_MODALITY_TEXT}
 		if t := p.UtteranceFinal.GetOriginalTime(); t != nil {
 			u.OriginalTime = t.AsTime().UTC()
 		}
@@ -586,26 +585,51 @@ func (v *view) Bots() []botView {
 	return out
 }
 
-// BotLines returns the latest utterances of agents that are not off the record, newest first.
-func (v *view) BotLines() []*utteranceView {
-	var out []*utteranceView
-	for i := len(v.utterances) - 1; i >= 0 && len(out) < recentBotLines; i-- {
-		if u := v.utterances[i]; u.Speaker.Agent && !u.offTheRecord {
-			out = append(out, u)
+// runView is a run of spoken sentences between two typed lines: the stage shows who spoke, and the
+// sentences only when the reader opens the run.
+type runView struct {
+	ID       uint32 // the event ID of the first sentence of the run
+	Speakers []*participantView
+	Lines    []*utteranceView
+}
+
+// SpeakerNames lists the speakers of the run for a reader that cannot see the avatars.
+func (r *runView) SpeakerNames() string {
+	names := make([]string, len(r.Speakers))
+	for i, s := range r.Speakers {
+		names[i] = s.Name
+	}
+	return strings.Join(names, ", ")
+}
+
+// messageView is one entry of the messages: a typed line, or a run of spoken sentences.
+type messageView struct {
+	Line *utteranceView
+	Run  *runView
+}
+
+// Messages returns the conversation in the order of the log: every typed utterance is a line, and
+// the spoken sentences between two typed lines are one run. A sentence that is off the record is
+// not part of it.
+func (v *view) Messages() []messageView {
+	var out []messageView
+	var run *runView
+	for _, u := range v.Utterances() {
+		if u.typed {
+			run = nil
+			out = append(out, messageView{Line: u})
+			continue
+		}
+		if run == nil {
+			run = &runView{ID: u.EventID}
+			out = append(out, messageView{Run: run})
+		}
+		run.Lines = append(run.Lines, u)
+		if !slices.Contains(run.Speakers, u.Speaker) {
+			run.Speakers = append(run.Speakers, u.Speaker)
 		}
 	}
 	return out
-}
-
-// LastUtterance returns the latest utterance that is not off the record, or nil. It is the line
-// that the transcript shows while it is closed.
-func (v *view) LastUtterance() *utteranceView {
-	for i := len(v.utterances) - 1; i >= 0; i-- {
-		if !v.utterances[i].offTheRecord {
-			return v.utterances[i]
-		}
-	}
-	return nil
 }
 
 // Utterances returns the most recent utterances that are not off the record, oldest first.

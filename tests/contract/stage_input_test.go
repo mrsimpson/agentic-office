@@ -151,6 +151,22 @@ func saidBy(t *testing.T, a *contracttest.Actor, sid, pid string) []*sessionstre
 	return out
 }
 
+// endedTurnAfter checks that a participant ended the turn once after the utterance: a typed message
+// is a finished turn like a spoken one that the ears end, and an agent with the wake strategy
+// turn-end wakes only on a turn.end of another participant.
+func endedTurnAfter(t *testing.T, a *contracttest.Actor, sid, pid string, utterance *sessionstreamv1.Event) {
+	t.Helper()
+	var ends []*sessionstreamv1.Event
+	for _, ev := range guestLog(t, a, sid) {
+		if te := ev.GetTurnEnd(); te != nil && te.GetParticipantId() == pid && ev.GetId() > utterance.GetId() {
+			ends = append(ends, ev)
+		}
+	}
+	if len(ends) != 1 || ends[0].GetActorParticipantId() != pid {
+		t.Errorf("turn.end of %s after the typed message: %v, want exactly one, sent by %s", pid, ends, pid)
+	}
+}
+
 // The stage link of a member carries the identity: its code works once, the token stays in a
 // cookie that the page cannot read, and the page has a message box that sends a text utterance as
 // the member. A read-only link gives a page without a box that cannot send.
@@ -219,6 +235,8 @@ func TestStageMessageBox(t *testing.T) {
 		said[0].GetActorParticipantId() != "ada" {
 		t.Fatalf("utterances of ada: %v, want one typed utterance with the ID of the message", said)
 	}
+	// The message ends the turn of ada, once, although it was sent twice.
+	endedTurnAfter(t, ada, sid, "ada", said[0])
 	stream.wait("utterances", "the message in the transcript", func(n *html.Node) bool {
 		return strings.Contains(text(n), "Hello from the stage")
 	})
@@ -364,9 +382,11 @@ func TestStageOfAGuest(t *testing.T) {
 	if status, body := page.say("We deliver in week 12.", coreapi.NewCommandID()); status != http.StatusNoContent {
 		t.Fatalf("message of the guest: status %d: %s", status, body)
 	}
-	if said := saidBy(t, ada, sid, g.id); len(said) != 1 || said[0].GetUtteranceFinal().GetText() != "We deliver in week 12." {
+	said := saidBy(t, ada, sid, g.id)
+	if len(said) != 1 || said[0].GetUtteranceFinal().GetText() != "We deliver in week 12." {
 		t.Fatalf("utterances of the guest: %v", said)
 	}
+	endedTurnAfter(t, ada, sid, g.id, said[0])
 
 	focus := func(path string) {
 		t.Helper()

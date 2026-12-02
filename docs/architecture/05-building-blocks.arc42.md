@@ -631,9 +631,10 @@ path: hub/portal
 A browser view of one session, opened by a link, in the design of the portal (`dec-ui-base`). The
 page follows the session through a stream of its regions. The minutes come first, as the first of
 the artifacts of the session. Next to them, one block lists what needs a human (raised hands and
-replies that an agent gave only in its own chat) and takes no space when nothing does. A feed shows
-what the bots say and do. The transcript is a closed drawer with the last sentence, there to check
-the transcription. Opened by a read-only stage link, the page is read-only: it has no message box and no button that changes the
+replies that an agent gave only in its own chat) and takes no space when nothing does. A list shows
+what the agents do. The conversation is one list in the order of the log: typed text is a line, and
+the sentences that people spoke between two typed lines are one run that shows only who spoke and opens
+on a click, so that the spoken text can be checked. Opened by a read-only stage link, the page is read-only: it has no message box and no button that changes the
 session. Opened with an identity, as a member or as a guest, it has a message box that sends a typed
 remark as that participant (`dec-stage-input`). It can also read one artifact of the session at a time, for the own focus of the
 browser; that read changes nothing in the session. The page has the look of the tenant of its

@@ -368,7 +368,10 @@ func TestGuestJoinsAgainWithTheCapture(t *testing.T) {
 	if len(captures) != 3 || captures[0] || !captures[1] || captures[2] {
 		t.Errorf("captures of the joins of the guest: %v, want false, true, false", captures)
 	}
-	want := "participant.joined utterance.final participant.left participant.joined utterance.final participant.left participant.joined utterance.final"
+	// A message typed in the browser ends the turn of the guest; the sentence of the client was
+	// spoken, so the client ends that turn itself (dec-stage-input).
+	want := "participant.joined utterance.final turn.end participant.left participant.joined utterance.final participant.left " +
+		"participant.joined utterance.final turn.end"
 	if got := strings.Join(types, " "); got != want {
 		t.Errorf("events of the guest:\n got %s\nwant %s", got, want)
 	}

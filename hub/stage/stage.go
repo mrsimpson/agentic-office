@@ -361,8 +361,16 @@ func (h *Handler) say(w http.ResponseWriter, r *http.Request, sid, token string,
 			_, err = g.SubmitUtterance(ctx, &guestcommandsv1.SubmitUtteranceRequest{
 				SessionId: sid, CommandId: id, Text: text, Modality: sessionstreamv1.Modality_MODALITY_TEXT})
 		}
+		if err == nil {
+			// The remark ends the turn of the guest. If this fails, the page sends the same
+			// message again: the commands with the same IDs have no further effect.
+			_, err = g.SubmitTurnEnd(ctx, &guestcommandsv1.SubmitTurnEndRequest{SessionId: sid, CommandId: "turn-" + id})
+		}
 	} else {
-		_, err = sessioncommandsv1connect.NewSessionCommandsServiceClient(cc).SubmitUtterance(ctx, TypedRemark(sid, id, link.ParticipantID, text))
+		s := sessioncommandsv1connect.NewSessionCommandsServiceClient(cc)
+		if _, err = s.SubmitUtterance(ctx, TypedRemark(sid, id, link.ParticipantID, text)); err == nil {
+			_, err = s.SubmitSignal(ctx, EndOfRemark(sid, "turn-"+id, link.ParticipantID))
+		}
 	}
 	if err == nil {
 		w.WriteHeader(http.StatusNoContent)

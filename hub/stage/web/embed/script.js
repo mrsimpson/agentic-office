@@ -36,13 +36,27 @@
   // The tab of the minutes carries a version of the minutes: the own focus on the minutes reloads when it changes.
   function minutesVersion() { var m = tabs.querySelector('.tab[data-artifact="minutes"]'); return m ? m.getAttribute("data-version") : null; }
   var jump = document.getElementById("jump");
-  var drawer = document.getElementById("transcript");
   function atEnd() { return log.scrollHeight - log.scrollTop - log.clientHeight < 32; }
   function toEnd() { log.scrollTop = log.scrollHeight; jump.hidden = true; }
   log.addEventListener("scroll", function () { if (atEnd()) { jump.hidden = true; } });
   jump.addEventListener("click", toEnd);
-  // A closed drawer has no height: the transcript goes to its end when the drawer opens.
-  drawer.addEventListener("toggle", function () { if (drawer.open) { toEnd(); } });
+  // A run of spoken sentences opens and closes on a click. The region is replaced on every change,
+  // so the page remembers which runs are open and applies that again.
+  var openRuns = {};
+  function applyRuns() {
+    log.querySelectorAll(".run").forEach(function (run) {
+      var on = openRuns[run.getAttribute("data-run")] === true;
+      run.querySelector(".run-toggle").setAttribute("aria-expanded", String(on));
+      run.querySelector(".run-lines").hidden = !on;
+    });
+  }
+  log.addEventListener("click", function (e) {
+    var t = e.target.closest(".run-toggle");
+    if (!t) { return; }
+    var id = t.parentNode.getAttribute("data-run");
+    openRuns[id] = openRuns[id] !== true;
+    applyRuns();
+  });
   toEnd();
   // The message box of a page with an identity. A message keeps its ID until it is sent, so a
   // repeated send after an error has no extra effect.
@@ -117,7 +131,7 @@
     document.getElementById("client-prompt-copy").addEventListener("click", function () { select(agentPrompt); });
   }
   var es = new EventSource(main.getAttribute("data-events"));
-  ["status", "origin", "participants", "artifactlog", "needs", "bots", "lastline"].forEach(function (name) {
+  ["status", "origin", "participants", "artifactlog", "needs", "bots"].forEach(function (name) {
     es.addEventListener(name, function (e) { document.getElementById(name).innerHTML = e.data; });
   });
   es.addEventListener("artifacts", function (e) {
@@ -138,6 +152,7 @@
   es.addEventListener("utterances", function (e) {
     var stay = atEnd(), top = log.scrollTop;
     log.innerHTML = e.data;
+    applyRuns();
     if (stay) { toEnd(); } else { log.scrollTop = top; jump.hidden = false; }
   });
   es.addEventListener("end", function () { es.close(); });

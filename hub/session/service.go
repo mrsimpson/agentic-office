@@ -491,8 +491,8 @@ type command struct {
 	// guest is set for a command that came through the guest commands (if-guest-commands). Only
 	// such a command accepts a guest, and it accepts nobody else (dec-guest-access).
 	guest bool
-	// stageInput is set for the one command that the token of a stage link with an identity may
-	// send: a typed remark (dec-stage-input).
+	// stageInput is set for the commands that the token of a stage link with an identity may
+	// send: a typed remark and the end of the turn of its own participant (dec-stage-input).
 	stageInput bool
 	build      func(st *state, c Caller) (*sessionstreamv1.Event, error)
 	// then, if set, runs after the event of the command is in the log. An event that it returns
@@ -930,6 +930,9 @@ func (s *Service) SubmitSignal(ctx context.Context, req *sessioncommandsv1.Submi
 	res, err := s.run(ctx, command{
 		sessionID: req.GetSessionId(), commandID: req.GetCommandId(), participantID: req.GetParticipantId(),
 		types: []string{events.TurnEnd, events.SilenceLong, events.Addressed},
+		// A stage link ends the turn of its own participant after a typed remark, and sends
+		// no other signal (dec-stage-input).
+		stageInput: req.GetTurnEnd() != nil && req.GetTurnEnd().GetParticipantId() == req.GetParticipantId(),
 		build: func(st *state, _ Caller) (*sessionstreamv1.Event, error) {
 			switch sig := req.GetSignal().(type) {
 			case *sessioncommandsv1.SubmitSignalRequest_TurnEnd:

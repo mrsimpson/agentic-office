@@ -41,16 +41,17 @@ The office did not see this conversation happen. The hub's signature proves who 
 {{end}}{{range .WaitingGuests}}<li class="db-notification" data-semantic="informational" data-show-icon="false" data-need="guest" data-guest-id="{{.ID}}"><div data-area="content"><span class="name">{{.Name}}</span> waits to join as a guest. Admit with <code>office meeting admit {{.ID}}</code>, or send away with <code>office meeting remove {{.ID}}</code>.</div></li>
 {{end}}</ul>{{end}}{{end}}
 
-{{define "bots"}}{{if or .Bots .BotLines}}<h2 class="rail-title">Bots</h2>
-{{if .Bots}}<ul class="bot-status">
+{{define "bots"}}{{if .Bots}}<h2 class="rail-title">Agents</h2>
+<ul class="bot-status">
 {{range .Bots}}<li data-bot="{{.Agent.ID}}">{{template "avatar" .Agent}}<span class="name">{{.Agent.Name}}</span>{{with .Activity}}<span class="db-tag" data-semantic="{{.Semantic}}" data-emphasis="weak" data-bot-activity="{{.State}}">{{.Text}}</span>{{end}}</li>
-{{end}}</ul>{{end}}
-{{if .BotLines}}<ol class="bot-feed">
-{{range .BotLines}}<li data-bot-line="{{.EventID}}">{{template "avatar" .Speaker}}<span class="line"><span class="name">{{.Speaker.Name}}</span> <span class="text">{{.Text}}</span>{{if .Corrected}} <span class="corrected">(corrected by {{.CorrectedBy.Name}})</span>{{end}}</span></li>
-{{end}}</ol>{{else}}<p class="empty">The bots have said nothing yet.</p>{{end}}{{end}}{{end}}
+{{end}}</ul>{{end}}{{end}}
 
-{{define "lastline"}}{{with .LastUtterance}}<span class="name">{{.Speaker.Name}}:</span> <span class="text">{{.Text}}</span>{{end}}{{end}}
+{{define "line"}}<span class="line">{{template "name" .Speaker}}: {{if not .OriginalTime.IsZero}}<time datetime="{{.OriginalTime.Format "2006-01-02T15:04:05Z07:00"}}">{{.OriginalTime.Format "2006-01-02 15:04"}} UTC</time> {{end}}<span class="text">{{.Text}}</span>{{if .Corrected}} <span class="corrected">(corrected by {{.CorrectedBy.Name}})</span>{{end}}</span>{{end}}
 
-{{define "utterances"}}{{if .Utterances}}<ol class="utterances">
-{{range .Utterances}}<li data-utterance="{{.EventID}}" data-participant="{{.Speaker.ID}}">{{template "avatar" .Speaker}}<span class="line">{{template "name" .Speaker}}: {{if not .OriginalTime.IsZero}}<time datetime="{{.OriginalTime.Format "2006-01-02T15:04:05Z07:00"}}">{{.OriginalTime.Format "2006-01-02 15:04"}} UTC</time> {{end}}<span class="text">{{.Text}}</span>{{if .Corrected}} <span class="corrected">(corrected by {{.CorrectedBy.Name}})</span>{{end}}</span></li>
-{{end}}</ol>{{else}}<p class="empty">Nothing said yet.</p>{{end}}{{end}}
+{{define "utterances"}}{{if .Messages}}<ol class="utterances">
+{{range .Messages}}{{if .Run}}<li class="run" data-run="{{.Run.ID}}"><button type="button" class="run-toggle" aria-expanded="false" aria-controls="run-{{.Run.ID}}"><span class="faces" aria-hidden="true">{{range .Run.Speakers}}{{template "avatar" .}}{{end}}</span><span class="run-label" aria-hidden="true">spoke</span><span class="sr-only">Spoken by {{.Run.SpeakerNames}}, {{len .Run.Lines}} sentences</span></button>
+<ol class="run-lines" id="run-{{.Run.ID}}" hidden>
+{{range .Run.Lines}}<li data-utterance="{{.EventID}}" data-participant="{{.Speaker.ID}}">{{template "avatar" .Speaker}}{{template "line" .}}</li>
+{{end}}</ol></li>
+{{else}}{{with .Line}}<li data-utterance="{{.EventID}}" data-participant="{{.Speaker.ID}}">{{template "avatar" .Speaker}}{{template "line" .}}</li>
+{{end}}{{end}}{{end}}</ol>{{else}}<p class="empty">Nothing said yet.</p>{{end}}{{end}}

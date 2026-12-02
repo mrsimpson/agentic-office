@@ -67,7 +67,7 @@ header h1 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.3; ov
 #origin .imported { white-space: pre-line; }
 .source, .title { font-weight: 700; }
 
-/* Surfaces: a box (artifact pane, transcript drawer, hover card) is white (level 1) with a 1px border and the small
+/* Surfaces: a box (artifact pane, messages, hover card) is white (level 1) with a 1px border and the small
    radius. Level 2 (--soft) is for hover and focus only. The warning notifications keep their semantic colours. */
 
 /* Body: left column with the tabs and the shown artifact, right rail */
@@ -123,8 +123,8 @@ summary:focus-visible { outline: 2px solid var(--db-brand-origin-default); outli
 .artifact-log .path { margin-left: auto; color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; text-align: right; }
 
 /* Right rail */
-.needs-list, .bot-status, .bot-feed { display: flex; flex-direction: column; gap: 0.5rem; }
-/* The rail scrolls as a whole; the transcript line stays at its bottom edge. */
+.needs-list, .bot-status { display: flex; flex-direction: column; gap: 0.5rem; }
+/* The rail does not scroll as a whole: the messages scroll, and the message box stays at the bottom. */
 #needs, #bots { flex: none; }
 .say { flex: none; display: flex; flex-direction: column; gap: 0.4rem; }
 .say textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 3rem; padding: 0.5rem 0.6rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--muted); border-radius: 0.4rem; }
@@ -134,21 +134,28 @@ summary:focus-visible { outline: 2px solid var(--db-brand-origin-default); outli
 .needs-list .db-notification { overflow-wrap: anywhere; }
 .bot-status li { display: flex; align-items: center; gap: 0.25rem 0.5rem; flex-wrap: wrap; }
 .bot-status .name { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
-.bot-status .avatar, .bot-feed .avatar { width: 1.6rem; height: 1.6rem; font-size: 0.6rem; }
-.bot-feed { margin-top: 0.75rem; }
-.bot-feed li { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.95rem; }
-.bot-feed .line, .utterances .line { min-width: 0; overflow-wrap: anywhere; }
+.bot-status .avatar { width: 1.6rem; height: 1.6rem; font-size: 0.6rem; }
+.utterances .line { min-width: 0; overflow-wrap: anywhere; }
 .corrected, .utterances time { color: var(--muted); font-size: 0.8rem; }
 
-/* The transcript is a drawer; closed, it shows the last sentence. */
-.transcript { flex: none; margin-top: auto; position: sticky; bottom: 0; z-index: 2; background: var(--bg); border: 1px solid var(--line); border-radius: var(--db-border-radius-sm); padding: 0.5rem 0.75rem; }
-.transcript > summary { display: flex; align-items: baseline; gap: 0.75rem; }
-.transcript > summary .rail-title { flex: none; }
-.lastline { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.9rem; }
-.transcript[open] > summary .lastline { display: none; }
-.drawer { position: relative; margin-top: 0.5rem; border-top: 1px solid var(--line); }
-#utterances { max-height: 45vh; overflow-y: auto; padding: 0.5rem 0.25rem 0.75rem 0; }
+/* The messages fill the rail between the agents and the message box; the box stays at the bottom edge. */
+.messages { flex: 1 1 0; min-height: 12rem; display: flex; flex-direction: column; }
+.feed { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: var(--db-border-radius-sm); background: var(--bg); }
+#utterances { position: absolute; inset: 0; overflow-y: auto; padding: 0.5rem 0.75rem; }
+.utterances, .run-lines { display: flex; flex-direction: column; gap: 0.25rem; }
 .utterances li { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.25rem 0; font-size: 0.95rem; }
+.utterances li.run { display: block; padding: 0; }
+.run-toggle { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.25rem 0.5rem; font: inherit; color: var(--muted); background: transparent; border: 1px dashed var(--line); border-radius: var(--db-border-radius-sm); cursor: pointer; text-align: left; }
+.run-toggle:hover { background: var(--soft); }
+.run-toggle:focus-visible { outline: 2px solid var(--db-brand-origin-default); outline-offset: 2px; }
+.run-toggle .faces { display: flex; }
+.run-toggle .avatar { width: 1.6rem; height: 1.6rem; font-size: 0.6rem; }
+.run-toggle .avatar + .avatar { margin-inline-start: -0.4rem; }
+.run-toggle .run-label { font-size: 0.8rem; }
+.run-toggle .run-label::before { content: "\25B8  "; }
+.run-toggle[aria-expanded="true"] .run-label::before { content: "\25BE  "; }
+.run-lines { margin: 0.25rem 0 0.25rem 0.5rem; padding-left: 0.75rem; border-left: 2px solid var(--line); color: var(--muted); }
+.run-lines[hidden] { display: none; }
 #jump { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
 #jump[hidden] { display: none; }
 
@@ -157,7 +164,7 @@ summary:focus-visible { outline: 2px solid var(--db-brand-origin-default); outli
   .tab.pulse { animation: none; box-shadow: 0 0 0 0.15rem var(--live) inset; }
 }
 
-/* Narrow screens: one column in the order minutes, needs attention, bots, transcript; the page scrolls. */
+/* Narrow screens: one column in the order minutes, needs attention, agents, messages; the page scrolls. */
 @media (max-width: 52rem) {
   body:not(.error) { height: auto; display: block; }
   header { flex-wrap: wrap; padding: 0.75rem 1rem; }
@@ -169,8 +176,8 @@ summary:focus-visible { outline: 2px solid var(--db-brand-origin-default); outli
   .left { overflow: visible; }
   .pane { overflow: visible; }
   .right { overflow: visible; }
-  .transcript { position: static; }
-  #utterances { max-height: 60vh; }
+  .messages { flex: none; }
+  .feed { height: 60vh; }
   #artifact iframe { height: 70vh; }
   .minutes-main { padding: 1rem 0.75rem 1.5rem; }
   #origin:not(:empty) { padding: 0.75rem 1rem 0; }

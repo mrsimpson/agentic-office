@@ -73,8 +73,8 @@ A guest who was sent away or removed needs a new invitation to come back.
 ## What a guest can do, and what not
 
 In the meeting a guest speaks, types, raises a hand, and marks own sentences off the record. The
-guest reads the meeting on the stage: the participants, the minutes, the transcript, and what the
-agents say.
+guest reads the meeting on the stage: the participants, the minutes, the messages, and what the
+agents do.
 
 A guest reads nothing of your tenant:
 

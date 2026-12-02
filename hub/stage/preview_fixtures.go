@@ -106,6 +106,14 @@ func (l *fixtureLog) say(id, text string) {
 	})
 }
 
+// typed adds a typed utterance: what an agent writes, or what a member types on the stage.
+func (l *fixtureLog) typed(id, text string) {
+	l.add(id, func(e *sessionstreamv1.Event) {
+		e.Payload = &sessionstreamv1.Event_UtteranceFinal{UtteranceFinal: &sessionstreamv1.UtteranceFinal{
+			ParticipantId: id, Text: text, Modality: sessionstreamv1.Modality_MODALITY_TEXT}}
+	})
+}
+
 func (l *fixtureLog) sayImported(id, text string, original time.Time) {
 	l.add(id, func(e *sessionstreamv1.Event) {
 		e.Payload = &sessionstreamv1.Event_UtteranceFinal{UtteranceFinal: &sessionstreamv1.UtteranceFinal{
@@ -218,8 +226,8 @@ func fixtureWithGuest() *fixtureLog {
 	l.created("minutes-keeper", "notes/000001.md")
 	l.minutes("minutes-keeper", fixtureMinutes)
 	l.say("ada", "Welcome, Grace. We start with the delivery dates.")
-	l.say("guest:k3J9x2Lq0aZp", "Thank you. We can deliver in week 12.")
-	l.say("minutes-keeper", "Noted: delivery in week 12.")
+	l.typed("guest:k3J9x2Lq0aZp", "Thank you. We can deliver in week 12.")
+	l.typed("minutes-keeper", "Noted: delivery in week 12.")
 	l.v.setActivities([]*sessionactivityv1.Activity{waiting("minutes-keeper")})
 	return l
 }
@@ -245,7 +253,7 @@ func fixtureGuest() previewSession {
 }
 
 // fixtureLive is a busy session: many tabs with long names, long participant names, raised hands,
-// working, waiting and unspoken agents, a bot feed and a long transcript.
+// working, waiting and unspoken agents, typed lines, runs of spoken sentences and a long list of messages.
 func fixtureLive() previewSession {
 	l := newFixtureLog()
 	l.join("ada", "Ada Lovelace", false, true)
@@ -278,11 +286,11 @@ func fixtureLive() previewSession {
 		}
 		l.say(who, text)
 	}
-	l.say("minutes-keeper", "I added the release date to the decisions.")
-	l.say("slides-agent", "I created slides 1 to 8 from the roadmap.")
-	l.say("researcher", "The reporting database has 14 consumers; the list is in the migration plan.")
-	l.say("minutes-keeper", "Open point 2 is now assigned to Ada.")
-	l.say("slides-agent", "Slide 4 now shows the two migration steps.")
+	l.typed("minutes-keeper", "I added the release date to the decisions.")
+	l.typed("slides-agent", "I created slides 1 to 8 from the roadmap.")
+	l.typed("researcher", "The reporting database has 14 consumers; the list is in the migration plan.")
+	l.typed("minutes-keeper", "Open point 2 is now assigned to Ada.")
+	l.typed("slides-agent", "Slide 4 now shows the two migration steps.")
 	l.hand("grace", "The migration plan needs a second reviewer, and I would like to say why before we decide anything today")
 	l.hand("margaret", "")
 	l.focus("slides-agent", longPath)
@@ -306,10 +314,10 @@ func fixtureLiveQuiet() previewSession {
 	l.created("slides-agent", "slides/roadmap.md")
 	l.minutes("minutes-keeper", fixtureMinutes)
 	l.say("ada", "Let us start with the release.")
-	l.say("minutes-keeper", "I added the agenda to the minutes.")
+	l.typed("minutes-keeper", "I added the agenda to the minutes.")
 	l.say("grace", "Ship on Tuesday if the end-to-end tests are green.")
-	l.say("minutes-keeper", "Decision recorded: ship on Tuesday if e2e is green.")
-	l.say("slides-agent", "I created a slide for the release plan.")
+	l.typed("minutes-keeper", "Decision recorded: ship on Tuesday if e2e is green.")
+	l.typed("slides-agent", "I created a slide for the release plan.")
 	l.v.setActivities([]*sessionactivityv1.Activity{waiting("minutes-keeper"), working("slides-agent", "render_slides")})
 	return previewSession{name: "stage-live-quiet.html", title: "Live session without needs attention: bots work and talk",
 		session: "release-planning", portal: "/portal/t/acme/s/release-planning", view: l.live()}
