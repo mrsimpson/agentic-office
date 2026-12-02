@@ -76,7 +76,7 @@ func themeHrefs(doc *html.Node) []string {
 // tokens win over the base and the layout of the page wins over both.
 func pageTheme(t *testing.T, doc *html.Node, prefix, own string) string {
 	t.Helper()
-	hrefs := linkedSheets(doc)
+	hrefs := withoutArtifactSheet(linkedSheets(doc), prefix)
 	th := themeHrefs(doc)
 	switch len(th) {
 	case 0:

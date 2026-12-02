@@ -395,12 +395,7 @@ func TestStageOfAGuest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	srcdoc := func(n *html.Node) string {
-		if frames := findAll(n, byTag("iframe")); len(frames) == 1 {
-			return attrOf(frames[0], "srcdoc")
-		}
-		return ""
-	}
+	srcdoc := shownHTML
 	// What the session staged shows its content to the guest.
 	focus("documents/agenda.md")
 	stage.wait("artifact", "the staged document on the stage of the guest", func(n *html.Node) bool {
@@ -411,7 +406,7 @@ func TestStageOfAGuest(t *testing.T) {
 	n := stage.wait("artifact", "the placeholder on the stage of the guest", func(n *html.Node) bool {
 		return len(findAll(n, withAttr("data-placeholder", "guest"))) == 1
 	})
-	if all := stage.region("artifact"); strings.Contains(all, "margin") || strings.Contains(all, "40 percent") || len(findAll(n, byTag("iframe"))) != 0 {
+	if all := stage.region("artifact"); strings.Contains(all, "margin") || strings.Contains(all, "40 percent") || len(findAll(n, withClass("artifact-body"))) != 0 {
 		t.Errorf("the stage of the guest shows the content of an artifact of the tenant: %s", all)
 	}
 	if !strings.Contains(text(n), "documents/prices.md") {

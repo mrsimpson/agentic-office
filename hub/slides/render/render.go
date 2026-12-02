@@ -18,7 +18,7 @@
 //   - The rendering is deterministic (con-no-intelligence): the same deck gives the same bytes.
 //     The fragment holds nothing but the deck: no time, no random value, no hub address.
 //   - CSS is the style sheet of the fragment. The page that shows the fragment brings it, from its
-//     own origin or inside a frame that it controls.
+//     own origin. A slide scales to the width of its container.
 //
 // The signatures use only types that Go has built in.
 package render
@@ -32,38 +32,38 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/slides/format"
 )
 
-// MaxBytes is the longest fragment. A deck that renders to more fails.
-const MaxBytes = 4 << 20
-
-// CSS is the style sheet of the fragment of a deck: one slide fills the window, with large text
-// that scales with the width.
-const CSS = `.deck{margin:0;font-family:system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#000}
-.deck .slide{box-sizing:border-box;min-height:100vh;padding:6vh 6vw 10vh;background:#fff;border-bottom:0.5vh solid #000;position:relative;break-after:page;overflow-wrap:anywhere;font-size:2.6vw;line-height:1.35}
-.deck .slide h1{font-size:5vw;line-height:1.15;margin:0 0 3vh}
-.deck .slide h2{font-size:4vw;line-height:1.15;margin:0 0 3vh}
-.deck .slide h3{font-size:3.2vw;margin:0 0 2vh}
-.deck .slide p,.deck .slide ul,.deck .slide ol{margin:0 0 2vh}
+// CSS is the style sheet of the fragment of a deck. A slide has the ratio 16:9 and the width of its
+// column, and its text scales with that width (container query units), so a deck fits into a
+// page, a column or a full screen without a frame.
+const CSS = `.deck{container-type:inline-size;margin:0;font-family:system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#000}
+.deck .slide{box-sizing:border-box;aspect-ratio:16/9;padding:3.38cqw 6cqw 5.62cqw;background:#fff;border-bottom:0.28cqw solid #000;position:relative;break-after:page;overflow-wrap:anywhere;font-size:2.6cqw;line-height:1.35}
+.deck .slide h1{font-size:5cqw;line-height:1.15;margin:0 0 1.69cqw}
+.deck .slide h2{font-size:4cqw;line-height:1.15;margin:0 0 1.69cqw}
+.deck .slide h3{font-size:3.2cqw;margin:0 0 1.12cqw}
+.deck .slide p,.deck .slide ul,.deck .slide ol{margin:0 0 1.12cqw}
 .deck .slide ul,.deck .slide ol{padding-left:1.2em}
-.deck .slide li{margin:0 0 1vh}
-.deck .slide pre{font-size:2vw;padding:1.5vh 1.5vw;background:#f2f4f8;overflow:auto;white-space:pre-wrap}
+.deck .slide li{margin:0 0 0.56cqw}
+.deck .slide pre{font-size:2cqw;padding:0.84cqw 1.5cqw;background:#f2f4f8;overflow:auto;white-space:pre-wrap}
 .deck .slide code{font-family:ui-monospace,Menlo,Consolas,monospace}
 .deck .slide table{border-collapse:collapse}
-.deck .slide td,.deck .slide th{border:1px solid #888;padding:0.5vh 1vw}
-.deck .slide blockquote{margin:0 0 2vh;padding-left:2vw;border-left:0.6vw solid #888}
+.deck .slide td,.deck .slide th{border:1px solid #888;padding:0.28cqw 1cqw}
+.deck .slide blockquote{margin:0 0 1.12cqw;padding-left:2cqw;border-left:0.6cqw solid #888}
 .deck .layout-cover,.deck .layout-intro,.deck .layout-center,.deck .layout-section,.deck .layout-statement,.deck .layout-fact,.deck .layout-quote,.deck .layout-end{display:flex;flex-direction:column;justify-content:center}
 .deck .layout-cover,.deck .layout-center,.deck .layout-section,.deck .layout-statement,.deck .layout-fact,.deck .layout-end{text-align:center}
-.deck .layout-cover h1{font-size:7vw}
-.deck .layout-section h1{font-size:6vw}
-.deck .layout-fact{font-size:6vw;font-weight:700}
-.deck .layout-statement{font-size:4.5vw;font-weight:700}
-.deck .layout-quote{font-size:3.4vw;font-style:italic}
-.deck .layout-two-cols .columns,.deck .layout-two-cols-header .columns{display:grid;grid-template-columns:1fr 1fr;column-gap:4vw}
-.deck .slide footer{position:absolute;right:6vw;bottom:3vh;font-size:1.6vw;color:#222}
+.deck .layout-cover h1{font-size:7cqw}
+.deck .layout-section h1{font-size:6cqw}
+.deck .layout-fact{font-size:6cqw;font-weight:700}
+.deck .layout-statement{font-size:4.5cqw;font-weight:700}
+.deck .layout-quote{font-size:3.4cqw;font-style:italic}
+.deck .layout-two-cols .columns,.deck .layout-two-cols-header .columns{display:grid;grid-template-columns:1fr 1fr;column-gap:4cqw}
+.deck .slide footer{position:absolute;right:6cqw;bottom:1.69cqw;font-size:1.6cqw;color:#222}
 .deck .notes{display:none}`
 
-// Fragment renders the deck at filePath with the given content as an HTML fragment. It returns an
-// error with the reasons in plain words when the check of the slides refuses the deck.
-func Fragment(filePath string, content []byte) (string, error) {
+// Render renders the deck at filePath with the given content as an HTML fragment. It returns an
+// error with the reasons in plain words when the check of the slides refuses the deck. A deck has
+// no links to other artifacts and its own title, so links and title are not used. schema is the
+// schema that the file names.
+func Render(schema, filePath string, content []byte, links map[string]string, title string) (string, error) {
 	if reasons := check.Validate(check.SchemaDeck, filePath, content); len(reasons) > 0 {
 		return "", fmt.Errorf("the deck is not valid: %s", strings.Join(reasons, "; "))
 	}
@@ -77,9 +77,6 @@ func Fragment(filePath string, content []byte) (string, error) {
 		writeSlide(&b, d, s)
 	}
 	b.WriteString("</div>\n")
-	if b.Len() > MaxBytes {
-		return "", fmt.Errorf("the rendered deck is too large")
-	}
 	return b.String(), nil
 }
 

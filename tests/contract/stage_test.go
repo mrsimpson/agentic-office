@@ -525,7 +525,7 @@ func TestStageShowsTheSession(t *testing.T) {
 	st := openStage(t, m.srv, m.link)
 	st.wait("participants", "empty list", func(n *html.Node) bool { return len(findAll(n, withAttr("data-participant", ""))) == 0 })
 	st.wait("status", "live status", hasStatus("live"))
-	st.wait("artifact", "nothing shown", func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 0 })
+	st.wait("artifact", "nothing shown", func(n *html.Node) bool { return len(findAll(n, withClass("artifact-body"))) == 0 })
 
 	// Participants: captured, not captured (an agent), paused.
 	ada := m.joinAs("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
@@ -595,21 +595,20 @@ func TestStageShowsTheSession(t *testing.T) {
 		t.Errorf("the topic became HTML")
 	}
 
-	// The shown artifact is embedded in a sandboxed iframe with the content of the artifact.
+	// The shown artifact is a fragment in the page, with the content of the artifact: no frame.
 	art := createDeck(t, m.actors[bot], "slides/budget.md", budgetDeck())
 	if _, err := m.s(bot).FocusArtifact(m.ctx(), &sessioncommandsv1.FocusArtifactRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID(),
 		ParticipantId: bot, ArtifactId: art.GetPath()}); err != nil {
 		t.Fatal(err)
 	}
-	n = st.wait("artifact", "iframe of "+art.GetPath(), func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
-	frame := findAll(n, byTag("iframe"))[0]
-	srcdoc, _ := attr(frame, "srcdoc")
-	sandbox, sandboxed := attr(frame, "sandbox")
-	if !strings.Contains(srcdoc, `class="deck"`) || !strings.Contains(srcdoc, "Budget 2027") || !sandboxed || sandbox != "" {
-		t.Errorf("iframe: sandbox %q (%v), srcdoc %.200q", sandbox, sandboxed, srcdoc)
+	n = st.wait("artifact", "the deck "+art.GetPath(), func(n *html.Node) bool { return len(findAll(n, withClass("artifact-body"))) == 1 })
+	body := findAll(n, withClass("artifact-body"))[0]
+	shown := shownHTML(n)
+	if !strings.Contains(shown, `class="deck"`) || !strings.Contains(shown, "Budget 2027") || len(findAll(n, byTag("iframe"))) != 0 {
+		t.Errorf("the shown deck: %.200q", shown)
 	}
-	if id, _ := attr(frame, "data-artifact"); id != art.GetPath() {
-		t.Errorf("iframe names artifact %q, want %q", id, art.GetPath())
+	if id, _ := attr(body, "data-artifact"); id != art.GetPath() {
+		t.Errorf("the artifact body names artifact %q, want %q", id, art.GetPath())
 	}
 	artifactEvents := st.count("artifact")
 
@@ -646,7 +645,7 @@ func TestStageShowsTheSession(t *testing.T) {
 		return strings.Contains(text(n), "Minute Bot agent: The budget is on the stage.")
 	})
 	if got := st.count("artifact"); got != artifactEvents {
-		t.Errorf("the artifact region was sent again %d times without a change: the iframe would reload", got-artifactEvents)
+		t.Errorf("the artifact region was sent again %d times without a change: the artifact would flicker", got-artifactEvents)
 	}
 
 	// An unknown artifact gives a note.
@@ -654,7 +653,7 @@ func TestStageShowsTheSession(t *testing.T) {
 		ParticipantId: bot, ArtifactId: "slides/999.md"}); err != nil {
 		t.Fatal(err)
 	}
-	n = st.wait("artifact", "a note for slides/999.md", func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 0 })
+	n = st.wait("artifact", "a note for slides/999.md", func(n *html.Node) bool { return len(findAll(n, withClass("artifact-body"))) == 0 })
 	if notes := findAll(n, withAttr("data-artifact", "slides/999.md")); len(notes) != 1 || !strings.Contains(text(notes[0]), "slides/999.md") {
 		t.Errorf("no note for the unknown artifact: %q", text(n))
 	}
@@ -664,7 +663,7 @@ func TestStageShowsTheSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	n = st.wait("artifact", "a note for plans/1", func(n *html.Node) bool { return len(findAll(n, withAttr("data-artifact", "plans/1"))) == 1 })
-	if len(findAll(n, byTag("iframe"))) != 0 || !strings.Contains(text(n), "plans/1") {
+	if len(findAll(n, withClass("artifact-body"))) != 0 || !strings.Contains(text(n), "plans/1") {
 		t.Errorf("no note for an artifact of another type: %q", text(n))
 	}
 
@@ -738,8 +737,8 @@ func TestStageShowsDeckAfterRestart(t *testing.T) {
 		ParticipantId: bot, ArtifactId: deck.GetPath()}); err != nil {
 		t.Fatal(err)
 	}
-	n := st.wait("artifact", "iframe of "+deck.GetPath(), func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
-	if srcdoc, _ := attr(findAll(n, byTag("iframe"))[0], "srcdoc"); !strings.Contains(srcdoc, `class="deck"`) || !strings.Contains(srcdoc, "Budget 2027") {
+	n := st.wait("artifact", "the deck "+deck.GetPath(), func(n *html.Node) bool { return len(findAll(n, withClass("artifact-body"))) == 1 })
+	if shown := shownHTML(n); !strings.Contains(shown, `class="deck"`) || !strings.Contains(shown, "Budget 2027") {
 		t.Error("the stage does not show the stored deck")
 	}
 }
@@ -761,14 +760,7 @@ func TestStageShowsDocuments(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	srcdoc := func(n *html.Node) string {
-		frames := findAll(n, byTag("iframe"))
-		if len(frames) != 1 {
-			return ""
-		}
-		s, _ := attr(frames[0], "srcdoc")
-		return s
-	}
+	srcdoc := shownHTML
 
 	res, err := a.Document.CreateDocument(m.ctx(), &documentv1.CreateDocumentRequest{Path: "documents/plan.md",
 		Content: "# Budget\n\nHire **two** people.\n\n<script>alert(1)</script>\n", CommandId: coreapi.NewCommandID(), SessionId: m.sid})
@@ -783,12 +775,11 @@ func TestStageShowsDocuments(t *testing.T) {
 	if !strings.Contains(doc, "<strong>two</strong>") || strings.Contains(doc, "<script") {
 		t.Errorf("rendered document:\n%s", doc)
 	}
-	frame := findAll(n, byTag("iframe"))[0]
-	if sandbox, ok := attr(frame, "sandbox"); !ok || sandbox != "" {
-		t.Errorf("the frame has sandbox %q (%v), want an empty sandbox", sandbox, ok)
+	if len(findAll(n, byTag("iframe"))) != 0 {
+		t.Error("the stage shows the document in a frame")
 	}
-	if id, _ := attr(frame, "data-artifact"); id != "documents/plan.md" {
-		t.Errorf("frame names %q", id)
+	if id, _ := attr(findAll(n, withClass("artifact-body"))[0], "data-artifact"); id != "documents/plan.md" {
+		t.Errorf("the artifact body names %q", id)
 	}
 
 	// A change of the document in focus appears without a new focus.
@@ -829,7 +820,7 @@ func TestStageShowsDocuments(t *testing.T) {
 	// A path that the archive refuses cannot be shown.
 	focus("documents/.hidden.md")
 	n = st.wait("artifact", "a note for a path that cannot be read", func(n *html.Node) bool {
-		return len(findAll(n, byTag("iframe"))) == 0 && len(findAll(n, withAttr("data-artifact", "documents/.hidden.md"))) == 1
+		return len(findAll(n, withClass("artifact-body"))) == 0 && len(findAll(n, withAttr("data-artifact", "documents/.hidden.md"))) == 1
 	})
 	if !strings.Contains(text(n), "cannot show") {
 		t.Errorf("note: %q", text(n))
@@ -887,7 +878,7 @@ func TestStageShowsMinutesInTheMiddle(t *testing.T) {
 		ParticipantId: bot, ArtifactId: "documents/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	st.wait("artifact", "the document", func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
+	st.wait("artifact", "the document", func(n *html.Node) bool { return len(findAll(n, withClass("artifact-body"))) == 1 })
 	// The minutes are the first tab. Focusing them shows them again.
 	n = st.wait("artifacts", "the minutes as the first tab, the document selected", func(n *html.Node) bool {
 		tabs := findAll(n, withAttr("data-artifact", ""))
@@ -1010,11 +1001,7 @@ func TestStageListsStagedArtifactsOfRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.wait("artifact", "the staged decision", func(n *html.Node) bool {
-		frames := findAll(n, byTag("iframe"))
-		if len(frames) != 1 {
-			return false
-		}
-		doc, _ := attr(frames[0], "srcdoc")
+		doc := shownHTML(n)
 		return strings.Contains(doc, "We hire a product lead.")
 	})
 
@@ -1024,11 +1011,7 @@ func TestStageListsStagedArtifactsOfRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.wait("artifact", "the changed decision", func(n *html.Node) bool {
-		frames := findAll(n, byTag("iframe"))
-		if len(frames) != 1 {
-			return false
-		}
-		doc, _ := attr(frames[0], "srcdoc")
+		doc := shownHTML(n)
 		return strings.Contains(doc, "two product leads")
 	})
 }

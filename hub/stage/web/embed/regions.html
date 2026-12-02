@@ -14,7 +14,7 @@ The office did not see this conversation happen. The hub's signature proves who 
 {{end}}</ul>{{if .HandCount}}<span class="db-badge hands-count" data-semantic="warning" data-emphasis="strong" data-wrap="false" data-hands="{{.HandCount}}" title="Raised hands">&#9995; {{.HandCount}}</span>{{end}}{{else}}<p class="empty">Nobody has joined yet.</p>{{end}}{{end}}
 
 {{define "artifact"}}{{if .ShowsMinutes}}{{template "minutes-main" .}}{{else}}{{with .Artifact}}{{if .ID}}<div class="art-head"><span class="eyebrow">Now showing</span><span class="art-id">{{.ID}}</span></div>
-{{end}}{{if .Content}}<iframe title="{{.ID}}" data-artifact="{{.ID}}" sandbox="" referrerpolicy="no-referrer" srcdoc="{{.Content}}"></iframe>
+{{end}}{{if .Content}}<div class="artifact-body" data-artifact="{{.ID}}">{{.Content}}</div>
 {{else if .ID}}<p class="note" data-artifact="{{.ID}}"{{if eq .Kind "placeholder"}} data-placeholder="guest"{{end}}>{{.Note}}</p>
 {{else}}<p class="empty">Nothing is shown.</p>{{end}}{{end}}{{end}}{{end}}
 

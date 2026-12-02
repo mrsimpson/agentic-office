@@ -135,10 +135,10 @@ func TestPortalWiki(t *testing.T) {
 	acmePage := wikiPath(tenant, "/a/documents/customers/acme.md")
 	notePage := wikiPath(tenant, "/a/notes/000001.md")
 	doc = openPage(t, b, srv, pricingPage, http.StatusOK)
-	if len(findAll(doc, byTag("script"))) != 0 || strings.Contains(text(doc), "alert") {
+	content := findAll(doc, withAttr("data-content", ""))
+	if len(findAll(doc, byTag("script"))) != 0 || len(content) != 1 || strings.Contains(text(content[0]), "alert") {
 		t.Errorf("the page renders raw HTML: %q", text(doc))
 	}
-	content := findAll(doc, withAttr("data-content", ""))
 	if len(content) != 1 || len(findAll(content[0], byTag("h1"))) != 1 || !strings.Contains(text(content[0]), "The price for ACME follows the note.") {
 		t.Fatalf("the rendered text: %q", text(doc))
 	}
@@ -158,9 +158,13 @@ func TestPortalWiki(t *testing.T) {
 	if len(facts) != 1 || !strings.Contains(text(facts[0]), "page") || !strings.Contains(text(facts[0]), "How we price the product for customers.") {
 		t.Fatalf("the facts of the page: %q", text(doc))
 	}
-	if fm := findAll(facts[0], withAttr("data-front-matter", "")); len(fm) != 1 || !strings.Contains(text(fm[0]), "status: reviewed") ||
-		!strings.Contains(text(fm[0]), "owner: ada") || !strings.Contains(text(fm[0]), "id: bob") {
-		t.Errorf("the front matter: %q", text(facts[0]))
+	// The source of the file is always there, front matter included, and the rendered text has none.
+	if src := findAll(facts[0], withAttr("data-source-text", "")); len(src) != 1 || !strings.Contains(text(src[0]), "status: reviewed") ||
+		!strings.Contains(text(src[0]), "owner: ada") || !strings.Contains(text(src[0]), "id: bob") {
+		t.Errorf("the source: %q", text(facts[0]))
+	}
+	if strings.Contains(text(content[0]), "status: reviewed") {
+		t.Errorf("the rendered text shows the front matter: %q", text(content[0]))
 	}
 	// The trust data that the wiki gives: the state of review, and who changed the page last.
 	for _, want := range []struct{ attr, value, text string }{

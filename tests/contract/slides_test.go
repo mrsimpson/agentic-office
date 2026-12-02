@@ -362,11 +362,11 @@ func TestSlidesSurviveRestart(t *testing.T) {
 func TestSlidesRender(t *testing.T) {
 	t.Parallel()
 	deck := []byte("---\nschema: office.slides.v1\ntitle: Budget 2027\n---\n" + strings.SplitN(budgetDeck(), "---\n", 3)[2])
-	a, err := slidesrender.Fragment("slides/budget.md", deck)
+	a, err := slidesrender.Render("office.slides.v1", "slides/budget.md", deck, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := slidesrender.Fragment("slides/budget.md", deck)
+	b, _ := slidesrender.Render("office.slides.v1", "slides/budget.md", deck, nil, "")
 	if a != b {
 		t.Fatal("the same deck gives other bytes")
 	}
@@ -397,7 +397,7 @@ func TestSlidesRender(t *testing.T) {
 
 	// Text is shown as text.
 	hostile := "---\nschema: office.slides.v1\ntitle: \"</title><b>x</b>\"\n---\n# Tom & Jerry &amp; \"quotes\"\n\n`<script>alert(1)</script>`\n"
-	h, err := slidesrender.Fragment("slides/h.md", []byte(hostile))
+	h, err := slidesrender.Render("office.slides.v1", "slides/h.md", []byte(hostile), nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +405,7 @@ func TestSlidesRender(t *testing.T) {
 	if hp.tags["script"] != 0 || hp.tags["b"] != 0 || !strings.Contains(h, "&lt;script&gt;") || !strings.Contains(h, "&lt;/title&gt;&lt;b&gt;x&lt;/b&gt; · 1 / 1") {
 		t.Errorf("hostile text became markup:\n%s", h)
 	}
-	if _, err := slidesrender.Fragment("slides/h.md", []byte("<script>x</script>")); err == nil {
+	if _, err := slidesrender.Render("office.slides.v1", "slides/h.md", []byte("<script>x</script>"), nil, ""); err == nil {
 		t.Error("the render accepts a deck that the check refuses")
 	}
 }

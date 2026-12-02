@@ -31,19 +31,35 @@ func linkedSheets(doc *html.Node) []string {
 	return hrefs
 }
 
-// hashedSheet matches the address of a style sheet: its name holds a hash of the content.
-var hashedSheet = regexp.MustCompile(`^/(stage|portal)/assets/(base|stage|portal)-[0-9a-f]{12}\.css$`)
+// withoutArtifactSheet drops the style sheet of the artifact render from the linked sheets, so a
+// test can check the order of the others.
+func withoutArtifactSheet(hrefs []string, prefix string) []string {
+	var out []string
+	for _, h := range hrefs {
+		if !strings.HasPrefix(h, prefix+"artifact-") {
+			out = append(out, h)
+		}
+	}
+	return out
+}
 
-// checkStyleSheets checks that a page links the base and its own style sheet, in this order, from
-// the address prefix, and that each address answers as a static file: without a token, without a
+// hashedSheet matches the address of a style sheet: its name holds a hash of the content.
+var hashedSheet = regexp.MustCompile(`^/(stage|portal)/assets/(base|artifact|stage|portal)-[0-9a-f]{12}\.css$`)
+
+// checkStyleSheets checks that a page links the base, the style sheet of the artifact render (not
+// the error page) and its own style sheet, in this order, from the address prefix, and that each address answers as a static file: without a token, without a
 // cookie, as text/css, cached for a long time, and without any data of a session.
 func checkStyleSheets(t *testing.T, srv *contracttest.Hub, doc *html.Node, prefix, own string, secrets ...string) {
 	t.Helper()
 	hrefs := linkedSheets(doc)
-	if len(hrefs) != 2 {
-		t.Fatalf("the page links %d style sheets %v, want 2 (the base, then the page)", len(hrefs), hrefs)
+	wanted := []string{"base", "artifact", own}
+	if len(hrefs) == 2 { // an error page shows no artifact
+		wanted = []string{"base", own}
 	}
-	for i, want := range []string{"base", own} {
+	if len(hrefs) != len(wanted) {
+		t.Fatalf("the page links %d style sheets %v, want %v", len(hrefs), hrefs, wanted)
+	}
+	for i, want := range wanted {
 		if !hashedSheet.MatchString(hrefs[i]) || !strings.HasPrefix(hrefs[i], prefix+want+"-") {
 			t.Errorf("style sheet %d is %q, want %s%s-<hash>.css", i+1, hrefs[i], prefix, want)
 		}
@@ -137,7 +153,7 @@ func TestStageServesItsStyleSheets(t *testing.T) {
 	}
 
 	pageCSP := cspDirectives(res.Header.Get("Content-Security-Policy"))
-	if pageCSP["default-src"] != "'none'" || pageCSP["style-src"] != "'self' 'unsafe-inline'" ||
+	if pageCSP["default-src"] != "'none'" || pageCSP["style-src"] != "'self'" ||
 		!strings.HasPrefix(pageCSP["script-src"], "'sha256-") || pageCSP["connect-src"] != "'self'" || pageCSP["font-src"] != "'self'" {
 		t.Errorf("page CSP %v", pageCSP)
 	}
@@ -149,19 +165,17 @@ func TestStageServesItsStyleSheets(t *testing.T) {
 	}
 	checkStyleSheets(t, m.srv, parseDoc(t, body), "/stage/assets/", "stage", m.sid)
 	errCSP := cspDirectives(res.Header.Get("Content-Security-Policy"))
-	if errCSP["default-src"] != "'none'" || errCSP["style-src"] != "'self' 'unsafe-inline'" || errCSP["font-src"] != "'self'" {
+	if errCSP["default-src"] != "'none'" || errCSP["style-src"] != "'self'" || errCSP["font-src"] != "'self'" {
 		t.Errorf("error page CSP %v", errCSP)
 	}
 }
 
-// TestStageKeepsInlineStylesForArtifacts: an artifact in a frame brings its own style block, and a
-// frame with srcdoc takes the Content-Security-Policy of the page that holds it. So the page must
-// allow inline styles in style-src, next to 'self'; without them every deck would show unstyled.
+// TestStageShowsArtifactsInline: an artifact is a fragment in the page, styled by the sheet of the
+// artifact render from the own origin. So the page needs no inline style: style-src is 'self' only,
+// and the page has no frame (dec-artifact-rendering, dec-ui-base).
 //
-// The test checks the header of the page response, not the rendering in a browser: the policy is
-// the whole mechanism, and a header check needs no browser. It confirms the evidence row of
-// dec-ui-base (the stage keeps inline styles because of artifacts in a frame).
-func TestStageKeepsInlineStylesForArtifacts(t *testing.T) {
+// The test checks the header of the page response and the markup, not the rendering in a browser.
+func TestStageShowsArtifactsInline(t *testing.T) {
 	t.Parallel()
 	m := newStageMeeting(t)
 	deck := createDeck(t, m.reader, "slides/budget.md", budgetDeck())
@@ -171,14 +185,16 @@ func TestStageKeepsInlineStylesForArtifacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := openStage(t, m.srv, m.link)
-	n := st.wait("artifact", "iframe of "+deck.GetPath(), func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
-	if srcdoc, _ := attr(findAll(n, byTag("iframe"))[0], "srcdoc"); !strings.Contains(srcdoc, "<style") {
-		t.Fatalf("the frame holds no style block")
+	n := st.wait("artifact", "the deck "+deck.GetPath(), func(n *html.Node) bool { return len(findAll(n, withClass("deck"))) == 1 })
+	if len(findAll(n, byTag("iframe"))) != 0 || len(findAll(n, byTag("style"))) != 0 {
+		t.Errorf("the artifact region has a frame or a style element")
 	}
-	res, _ := get(t, m.srv, m.link)
-	style := cspDirectives(res.Header.Get("Content-Security-Policy"))["style-src"]
-	if !strings.Contains(style, "'unsafe-inline'") || !strings.Contains(style, "'self'") {
-		t.Errorf("style-src %q of the page must allow 'self' and 'unsafe-inline': the artifact in the frame brings its own style block", style)
+	res, body := get(t, m.srv, m.link)
+	if style := cspDirectives(res.Header.Get("Content-Security-Policy"))["style-src"]; style != "'self'" {
+		t.Errorf("style-src %q, want 'self' only", style)
+	}
+	if len(findAll(parseDoc(t, body), byTag("style"))) != 0 {
+		t.Error("the page has an inline style element")
 	}
 }
 

@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
+
 	"github.com/mrsimpson/agentic-office/hub/stage/web"
 
 	archivev1 "github.com/mrsimpson/agentic-office/hub/archive/api"
@@ -177,6 +180,11 @@ func (v *view) HandCount() int { return len(v.hands) }
 // ShowsMinutes reports whether the minutes take the place of an artifact: nothing is in focus.
 func (v *view) ShowsMinutes() bool { return v.focus == "" }
 
+// markdown renders the minutes without raw HTML: what an author writes cannot become markup. The
+// minutes come from the session stream, not from a file, so they do not go through the artifact
+// render.
+var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
+
 // MinutesHTML renders the minutes as Markdown. Raw HTML in the text is left out.
 func (v *view) MinutesHTML() template.HTML {
 	var b bytes.Buffer
@@ -224,11 +232,10 @@ type handView struct {
 }
 
 type artifactView struct {
-	ID        string
-	Kind      string // "slides", "document", "data", "file" or, for a guest, "placeholder"
-	MediaType string
-	Content   string // the HTML document, embedded in a sandboxed iframe
-	Note      string // why the artifact cannot be shown
+	ID      string
+	Kind    string        // "file" or, for a guest, "placeholder"
+	Content template.HTML // the fragment of the artifact render, put into the page as it is
+	Note    string        // why the artifact cannot be shown
 }
 
 type utteranceView struct {

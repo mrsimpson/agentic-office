@@ -445,13 +445,7 @@ func TestStageShowsStagedArtifactsOfItsSession(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	srcdoc := func(n *html.Node) string {
-		for _, f := range findAll(n, byTag("iframe")) {
-			s, _ := attr(f, "srcdoc")
-			return s
-		}
-		return ""
-	}
+	srcdoc := shownHTML
 
 	// A document of its own session.
 	if d, err := createDocIn(t, a, m.sid, "documents/own.md", "# Own *plan*\n"); err != nil || !d.GetStaged() {
@@ -460,7 +454,7 @@ func TestStageShowsStagedArtifactsOfItsSession(t *testing.T) {
 	focus("documents/own.md")
 	st.wait("artifact", "the staged document of the session", func(n *html.Node) bool { return strings.Contains(srcdoc(n), "<em>plan</em>") })
 
-	// A deck of its own session: the stage shows the fragment of the render with its style sheet.
+	// A deck of its own session: the stage shows the fragment of the render.
 	deck, err := createDeckIn(t, a, m.sid, "slides/budget.md", budgetDeck())
 	if err != nil || !deck.GetStaged() {
 		t.Fatalf("staged deck: %v, %v", deck, err)
@@ -468,7 +462,7 @@ func TestStageShowsStagedArtifactsOfItsSession(t *testing.T) {
 	focus(deck.GetPath())
 	st.wait("artifact", "the staged deck of the session", func(n *html.Node) bool {
 		s := srcdoc(n)
-		return strings.Contains(s, `class="deck"`) && strings.Contains(s, "Budget 2027") && strings.Contains(s, ".deck .slide")
+		return strings.Contains(s, `class="deck"`) && strings.Contains(s, "Budget 2027")
 	})
 
 	// A document of another session shows its stub.

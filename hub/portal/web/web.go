@@ -49,6 +49,8 @@ import (
 	"io/fs"
 	"net/url"
 	"strings"
+
+	"github.com/mrsimpson/agentic-office/hub/artifacts/render"
 )
 
 const (
@@ -254,6 +256,12 @@ func Load(fsys fs.FS) (*Templates, error) {
 		assets = append(assets, a)
 		paths[file] = a.Path()
 	}
+	// The style rules of the artifact fragments come from the artifact render, not from a file.
+	sheet := []byte(render.CSS())
+	sum := sha256.Sum256(sheet)
+	art := Asset{Name: "artifact-" + hex.EncodeToString(sum[:6]) + ".css", Type: "text/css; charset=utf-8", Body: sheet, Immutable: true}
+	assets = append(assets, art)
+	paths["artifact.css"] = art.Path()
 	notice, err := fs.ReadFile(fsys, "third-party-notices.txt")
 	if err != nil {
 		return nil, err
@@ -291,7 +299,7 @@ func Load(fsys fs.FS) (*Templates, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, part := range []string{"release", "wiki", "wiki-author", "wiki-entries", "wiki-links", "session-nav", "minutes-panel"} {
+	for _, part := range []string{"release", "wiki", "artifact-content", "wiki-author", "wiki-entries", "wiki-links", "session-nav", "minutes-panel"} {
 		if text, err = read(part + ".html"); err != nil {
 			return nil, err
 		}

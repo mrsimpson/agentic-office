@@ -21,7 +21,7 @@ import (
 // page must hold. The markers (data-* attributes) are the ones that the contract tests of the
 // stage and the portal read, so the fixtures keep the shape of the real pages.
 var previewAnchors = map[string][]string{
-	"stage-live.html":                 {"data-participant=", "data-hand=", `data-activity="working"`, `data-artifact="slides/deck-8.md"`, "<iframe", "data-utterance=", "data-run=", `data-need="hand"`, `data-need="unspoken"`},
+	"stage-live.html":                 {"data-participant=", "data-hand=", `data-activity="working"`, `data-artifact="slides/deck-8.md"`, `class="artifact-body"`, "data-utterance=", "data-run=", `data-need="hand"`, `data-need="unspoken"`},
 	"stage-live-quiet.html":           {"data-run=", `data-bot-activity="working"`},
 	"stage-live-note.html":            {"data-participant=", `data-artifact="data/report.csv"`},
 	"stage-agent-unspoken.html":       {`data-activity="unspoken"`, `data-kind="agent"`},
@@ -56,7 +56,7 @@ var previewAnchors = map[string][]string{
 	"portal-wiki-healthy.html":        {`data-count="queue"`, "data-entry="},
 	"portal-wiki-tag.html":            {`data-filter="customers"`},
 	"portal-wiki-empty.html":          {`data-empty="wiki"`},
-	"portal-wiki-artifact.html":       {"data-kind", "data-status", "data-owner", "data-review=", "data-front-matter", "data-content", "data-link=", "data-broken-link", "data-last-change", "data-released"},
+	"portal-wiki-artifact.html":       {"data-kind", "data-status", "data-owner", "data-review=", "data-source", "data-content", "data-link=", "data-broken-link", "data-last-change", "data-released"},
 	"portal-wiki-artifact-long.html":  {"data-summary", "data-tag=", "data-content", "data-author-kind"},
 	"portal-wiki-artifact-bare.html":  {"data-content", "data-last-change"},
 	"portal-wiki-source.html":         {`data-empty="cited-by"`},
@@ -257,8 +257,8 @@ func TestPreviewServesStageAndPortal(t *testing.T) {
 	for _, c := range []struct{ page, prefix string }{{"/stage/weekly-planning", "/stage/assets/"}, {"/portal/t/acme/", "/portal/assets/"}} {
 		_, page := get(c.page)
 		links := regexp.MustCompile(`<link rel="stylesheet" href="(`+regexp.QuoteMeta(c.prefix)+`[^"]+\.css)">`).FindAllStringSubmatch(page, -1)
-		if len(links) != 2 {
-			t.Errorf("GET %s links %d style sheets, want 2", c.page, len(links))
+		if len(links) != 3 {
+			t.Errorf("GET %s links %d style sheets, want 3 (the base, the artifact render, the page)", c.page, len(links))
 		}
 		for _, l := range links {
 			if res, css := get(l[1]); res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/css") || !strings.Contains(css, "{") {

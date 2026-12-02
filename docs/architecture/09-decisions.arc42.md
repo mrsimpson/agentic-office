@@ -1386,8 +1386,8 @@ that would run on the hub host, and it adds a second language and a second deplo
 `dec-languages` does not allow); keeping the YAML format next to Markdown (two formats for one
 type); a rendered file in the archive (the output is derived, `dec-artifact-sync`). **Out of
 scope:** a sandboxed exporter for PDF or a static site; it would be a building block of its own
-with its own decision. OPEN: how a deck fits into a page without a frame (scoped rules, or a
-full-screen mode on the stage); today the stage still shows the fragment in its sandboxed frame.
+with its own decision. A deck fits into a page without a frame: a slide has the ratio 16:9 and
+the width of its column, and its text scales with that width (container query units).
 OPEN: which further parts of Slidev the subset takes, for example images that the tenant stores.
 The render interface for all types (`dec-artifact-rendering`) routes the render by schema through
 `bb-artifacts`.
@@ -1889,8 +1889,8 @@ no fonts and no brand assets of the Deutsche Bahn. A theme of our own sets syste
 neutral colour scheme, so another theme can replace it later. The style sheet is a static address of
 the stage and of the portal; each serves its own copy, and the address needs no token, because a
 stage link carries one and a style sheet holds no session data. The pages allow style sheets from
-their own origin. The stage keeps inline styles as well, because artifacts in a frame bring their
-own. A tool that runs only at development time picks the components that the pages use and writes the
+their own origin only, on the stage too: an artifact is a fragment of the page and takes the style
+sheet of the artifact render (`dec-artifact-rendering`). A tool that runs only at development time picks the components that the pages use and writes the
 style sheet into the repository, so the build of the hub needs no Node.js, as with the docsite
 (`dec-docsite`). It is tooling, not a building block, and `dec-languages` stays as it is.
 **Consequences:** Pages keep working without scripts and keep the closed content security policy of

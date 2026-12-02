@@ -119,6 +119,8 @@ ol.transcript time { color: var(--muted); font-size: 0.8rem; font-variant-numeri
   ol.transcript li { grid-template-columns: auto minmax(0, 1fr); gap: 0 0.8rem; }
   ol.transcript .text, ol.transcript .corrected { grid-column: 1 / -1; }
 }
+.source { margin-block-start: 1rem; }
+.source > summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
 pre.artifact { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; background-color: var(--box); border: 1px solid var(--line); border-radius: var(--db-border-radius-sm); padding: 0.8rem 1rem; max-inline-size: 54rem; }
 
 /* Forms and actions. A group of buttons wraps as a whole; a button never wraps its label. */
