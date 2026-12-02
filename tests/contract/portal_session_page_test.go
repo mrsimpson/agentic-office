@@ -224,6 +224,24 @@ func TestPortalMinutesPanel(t *testing.T) {
 	if len(findAll(panel, withAttr("data-released", ""))) != 1 {
 		t.Errorf("the panel does not say when the minutes were released: %q", text(panel))
 	}
+	// The queue is the normal state: a short sentence and a neutral badge, no warning.
+	badge := one(t, panel, "data-ingest", "queue")
+	if sem, _ := attr(badge, "data-semantic"); sem != "neutral" {
+		t.Errorf("the badge of the queue state is %q, want neutral", sem)
+	}
+	if got := text(panel); strings.Contains(got, "They wait in the ingest queue") || !strings.Contains(got, "No document cites these minutes yet") {
+		t.Errorf("the sentence of the queue state: %q", got)
+	}
+	if h := hrefs(panel, "Ingest queue"); len(h) != 1 || h[0] != wikiPath(tenant, "/queue") {
+		t.Errorf("the link to the ingest queue: %q", h)
+	}
+	// The times sit in a closed details; the session has one note and no decision or task, so only the note is counted.
+	if got := text(panelDetails(t, panel)); !strings.Contains(got, "Stored by the hub") || !strings.Contains(got, "Last change") || !strings.Contains(got, "Released") {
+		t.Errorf("the details of the panel: %q", got)
+	}
+	if got := strings.Join(strings.Fields(text(one(t, panel, "data-produced", ""))), " "); got != "1 note" {
+		t.Errorf("what the session produced: %q", got)
+	}
 
 	// A document cites the minutes: ingested, and the panel names the document.
 	p := newPusher(t, m.srv, m.a(ada), "Ada", tenant)
@@ -247,10 +265,55 @@ func TestPortalMinutesPanel(t *testing.T) {
 		k, _ := attr(a, "data-produced-link")
 		links[k], _ = attr(a, "href")
 	}
-	if links["decisions"] != "#decisions" || links["tasks"] != "#decisions" || links["notes"] != "#notes" {
+	if links["notes"] != "#notes" {
 		t.Errorf("the links of what the session produced: %v", links)
 	}
-	if got := strings.Join(strings.Fields(text(produced)), " "); got != "0 decisions 0 tasks 1 note" {
+	if got := strings.Join(strings.Fields(text(produced)), " "); got != "1 note" {
 		t.Errorf("what the session produced: %q", got)
+	}
+	if links["decisions"] != "" || links["tasks"] != "" {
+		t.Errorf("the panel links views that hold nothing: %v", links)
+	}
+	if got := text(panel); !strings.Contains(got, "1 document cites these minutes.") {
+		t.Errorf("the sentence of the ingested state: %q", got)
+	}
+}
+
+// panelDetails returns the closed details of the side panel and fails when it is open or missing.
+func panelDetails(t *testing.T, panel *html.Node) *html.Node {
+	t.Helper()
+	d := findAll(panel, withAttr("class", "meta"))
+	if len(d) != 1 || d[0].Data != "details" {
+		t.Fatalf("the details of the panel: %q", text(panel))
+	}
+	if _, open := attr(d[0], "open"); open {
+		t.Errorf("the details of the panel are open")
+	}
+	return d[0]
+}
+
+// A session that produced nothing shows no counts in the panel, not a list of zeros.
+func TestPortalMinutesPanelNoCounts(t *testing.T) {
+	t.Parallel()
+	m := newMeetingArgs(t, "-release-grace-period", "1h")
+	ada := m.join("Ada", kHuman)
+	m.say(ada, "We hire two people.")
+	if _, err := m.s(ada).UpdateMinutes(m.ctx(), &sessioncommandsv1.UpdateMinutesRequest{SessionId: m.sid,
+		CommandId: coreapi.NewCommandID(), ParticipantId: ada, Text: "# Hiring\n\nWe hire two people."}); err != nil {
+		t.Fatal(err)
+	}
+	m.end(ada)
+	tenant := contracttest.DefaultTenant
+	b, _, _ := openPortal(t, m.srv, m.a(ada), tenant)
+	_, doc, _ := portalPage(t, b, m.srv.URL+"/portal/t/"+tenant+"/s/"+url.PathEscape(m.sid))
+	panel := one(t, doc, "data-panel", "")
+	if len(findAll(panel, withAttr("data-produced", ""))) != 0 || len(findAll(panel, withAttr("data-produced-link", ""))) != 0 {
+		t.Errorf("the panel counts what the session did not produce: %q", text(panel))
+	}
+	if strings.Contains(text(panel), "The session produced") {
+		t.Errorf("the panel has a heading for nothing: %q", text(panel))
+	}
+	if got := text(panelDetails(t, panel)); !strings.Contains(got, "Stored by the hub") {
+		t.Errorf("the details of the panel: %q", got)
 	}
 }
