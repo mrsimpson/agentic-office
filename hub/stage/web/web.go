@@ -43,13 +43,13 @@
 //
 // The page has regions (Regions). Every event of the stream is named after a region and carries
 // the inner HTML of that region; the one inline script (Script) only replaces the region. An
-// event "end" ends the stream. The page links two style sheets of its own origin (Assets): the
-// base of the design system and the page. Between them it links the style sheet of the theme
+// event "end" ends the stream. The page links three style sheets of its own origin (Assets): the
+// base of the design system, the style sheet of the artifact render and the page. Between them it links the style sheet of the theme
 // (dec-tenant-theme) of the tenant of the stage link, if the tenant has one, and it
 // shows the display name of the tenant. The address of a theme holds a hash of its content and
 // neither a token nor a tenant ID, so it does not tell that a tenant exists. Its
-// Content-Security-Policy (PageCSP) allows style sheets of the same origin and inline styles
-// (artifacts in a frame bring their own), fonts of the same origin, the inline script by its hash
+// Content-Security-Policy (PageCSP) allows style sheets of the same origin only (artifacts are fragments in
+// the page and use the style sheet of the artifact render), fonts of the same origin, the inline script by its hash
 // and the event stream of the same origin. An error page (ErrorPage, ErrorCSP) shows no session
 // data.
 package web
@@ -64,6 +64,8 @@ import (
 	"io/fs"
 	"net/url"
 	"strings"
+
+	"github.com/mrsimpson/agentic-office/hub/artifacts/render"
 )
 
 // PathPrefix is where the stage is mounted. Identity creates links <public-url>/stage/<session>.
@@ -253,6 +255,12 @@ func Load(fsys fs.FS) (*Templates, error) {
 		t.Assets = append(t.Assets, a)
 		paths[file] = a.Path()
 	}
+	// The style rules of the artifact fragments come from the artifact render, not from a file.
+	sheet := []byte(render.CSS())
+	sheetSum := sha256.Sum256(sheet)
+	art := Asset{Name: "artifact-" + hex.EncodeToString(sheetSum[:6]) + ".css", Type: "text/css; charset=utf-8", Body: sheet, Immutable: true}
+	t.Assets = append(t.Assets, art)
+	paths["artifact.css"] = art.Path()
 	notice, err := fs.ReadFile(fsys, "third-party-notices.txt")
 	if err != nil {
 		return nil, err
@@ -337,7 +345,7 @@ var Page = embedded.Page
 // PageCSP is the Content-Security-Policy of the page. Style sheets and fonts come from the same
 // origin (the fonts of a theme); the inline styles stay because the artifacts that the page shows
 // in a frame bring their own style blocks (a frame with srcdoc takes the policy of the page).
-var PageCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src " + scriptHash +
+var PageCSP = "default-src 'none'; style-src 'self'; font-src 'self'; script-src " + scriptHash +
 	"; connect-src 'self'; base-uri 'none'; form-action 'none'"
 
 // GuestPage is the page of an invitation link, and GuestScript the script of its waiting room.
@@ -350,12 +358,12 @@ var (
 // and its script, allowed by its hash, reads the wait stream of the same origin.
 var GuestCSP = func() string {
 	h := sha256.Sum256([]byte(GuestScript))
-	return "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'sha256-" +
+	return "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'sha256-" +
 		base64.StdEncoding.EncodeToString(h[:]) + "'; connect-src 'self'; base-uri 'none'; form-action 'self'"
 }()
 
 // ErrorCSP is the Content-Security-Policy of the error page.
-const ErrorCSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'"
+const ErrorCSP = "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
 
 // Assets are the static files of the page that are compiled into the program.
 var Assets = embedded.Assets

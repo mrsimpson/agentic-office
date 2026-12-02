@@ -91,7 +91,8 @@ main.stage { flex: 1; min-height: 0; display: grid; grid-template-columns: minma
 @keyframes tabpulse { 50% { background: var(--soft); box-shadow: 0 0 0 0.15rem var(--live) inset; } }
 
 /* The shown artifact */
-#artifact iframe { display: block; width: 100%; height: max(24rem, calc(100dvh - 16rem)); border: 0; background: #fff; }
+#artifact .artifact-body { padding: 1.25rem 1.5rem; overflow-wrap: anywhere; }
+#artifact .artifact-body ul, #artifact .artifact-body ol { padding-inline-start: 1.3em; list-style: revert; }
 #artifact .note, #artifact .empty { padding: 1rem 1.25rem; }
 .art-head { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 1.25rem; border-bottom: 1px solid var(--line); }
 .art-id { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
@@ -178,7 +179,6 @@ summary:focus-visible { outline: 2px solid var(--db-brand-origin-default); outli
   .right { overflow: visible; }
   .messages { flex: none; }
   .feed { height: 60vh; }
-  #artifact iframe { height: 70vh; }
   .minutes-main { padding: 1rem 0.75rem 1.5rem; }
   #origin:not(:empty) { padding: 0.75rem 1rem 0; }
 }

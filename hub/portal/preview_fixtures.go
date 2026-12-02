@@ -110,8 +110,8 @@ func previewPages() []previewPage {
 	release := func(id, state string) *releaseView {
 		r := &releaseView{State: state, ReleasePath: web.ReleasePath(tenantID, id), ObjectPath: web.ObjectPath(tenantID, id),
 			DiscardPath: web.DiscardPath(tenantID, id), CSRF: csrfPreview, ReleaseCommand: "c1", ObjectCommand: "c2",
-			Artifacts: []artifactView{{Path: "minutes/000001.md", Content: "# Weekly planning\n\nWe agreed to ship the preview first.\n", Staged: state != "released"},
-				{Path: "decisions/000001.yaml", Content: "text: Ship the preview first.\n", Staged: state != "released"}}}
+			Artifacts: []artifactView{{Path: "minutes/000001.md", Shown: newContent("minutes/000001.md", []byte("# Weekly planning\n\nWe agreed to ship the preview first.\n"), nil, ""), Staged: state != "released"},
+				{Path: "decisions/000001.yaml", Shown: newContent("decisions/000001.yaml", []byte("text: Ship the preview first.\n"), nil, ""), Staged: state != "released"}}}
 		switch state {
 		case "waiting":
 			r.Waiting, r.MayRelease, r.Deadline = true, true, "2026-11-28 10:30"
@@ -171,7 +171,7 @@ func previewPages() []previewPage {
 		TrimCommand: "t1", DeleteCommand: "t2", RestoreCommand: "t3",
 		Choices: []choiceView{{EventId: 10, Label: "09:35:00 Ada Lovelace: A sentence of the transcript."}, {EventId: 20, Label: "09:40:00 Ada Lovelace: Another sentence", Selected: true}}}
 	full.Release.Artifacts = append(full.Release.Artifacts, artifactView{Path: "notes/000003.md", Staged: true, NotReleased: true, Version: "v1", Command: "d1",
-		Content: "A note whose path is taken."})
+		Shown: newContent("notes/000003.md", []byte("A note whose path is taken."), nil, "")})
 	citeEntry := func(p, title string) entryView {
 		return entryView{Path: p, Href: web.WikiArtifactPath(tenantID, p), Title: title, Schema: "office.document.v1"}
 	}
@@ -281,9 +281,9 @@ func previewPages() []previewPage {
 	add(wikiPage("portal-wiki-healthy.html", "Wiki home without anything to review", web.TenantPath(tenantID)+"?healthy", healthy, ""))
 
 	art := newWiki("artifact")
-	art.Artifact = &artifactPage{Entry: docs[0], Kind: "page", FrontMatter: "status: approved\nowner: ada\nreviews:\n  - kai 2026-11-25\n",
-		Body: wikiMarkdown("documents/roadmap.md", "Roadmap", []byte("# Roadmap\n\nThe team builds the **preview** first. See [the decision](../decisions/000001.yaml) and [a missing page](missing.md).\n\n- Stage\n- Portal\n"),
-			map[string]string{"decisions/000001.yaml": web.WikiArtifactPath(tenantID, "decisions/000001.yaml")}),
+	art.Artifact = &artifactPage{Entry: docs[0], Kind: "page",
+		Shown: newContent("documents/roadmap.md", []byte("---\nstatus: approved\nowner: ada\nreviews:\n  - kai 2026-11-25\n---\n# Roadmap\n\nThe team builds the **preview** first. See [the decision](../decisions/000001.yaml) and [a missing page](missing.md).\n\n- Stage\n- Portal\n"),
+			map[string]string{"decisions/000001.yaml": web.WikiArtifactPath(tenantID, "decisions/000001.yaml")}, "Roadmap"),
 		Links:     []linkView{{Path: "decisions/000001.yaml", Href: web.WikiArtifactPath(tenantID, "decisions/000001.yaml"), Title: "Ship the preview first"}, {Path: "documents/missing.md", Broken: true}, {Path: "documents/"}},
 		Sources:   []linkView{{Path: "notes/000001.md", Href: web.WikiArtifactPath(tenantID, "notes/000001.md"), Title: "Customer reads the minutes"}},
 		Backlinks: docs[1:2],
@@ -296,8 +296,8 @@ func previewPages() []previewPage {
 	long := newWiki("artifact")
 	long.Artifact = &artifactPage{Entry: entry("documents/speech-and-records/whisper-is-the-latency-risk.md", longTitle,
 		"In the spike the transcript reached the local file in under a millisecond, while Whisper on a CPU needed about a second per sentence.", "office.document.v1", false, "speech", "architecture"),
-		Kind: "page", FrontMatter: "status: draft\nowner: claude-web\n",
-		Body:  wikiMarkdown("documents/speech-and-records/whisper-is-the-latency-risk.md", longTitle, []byte("# "+longTitle+"\n\nIn the spike the transport into the log took under a millisecond. The model needed about a second per sentence on a CPU.\n\n## What this means\n\nThe ears must not wait for the log, and the log must not wait for the ears. We measure the **model**, not the wire.\n\n- Run Whisper in the client, not in the hub.\n- Report the time per sentence next to the sentence.\n\n### Numbers\n\n| Step | Time |\n| --- | --- |\n| Transport into the local log | under 1 ms |\n| Whisper small on a CPU | about 1 s per sentence |\n"), nil),
+		Kind:  "page",
+		Shown: newContent("documents/speech-and-records/whisper-is-the-latency-risk.md", []byte("---\nstatus: draft\nowner: claude-web\n---\n# "+longTitle+"\n\nIn the spike the transport into the log took under a millisecond. The model needed about a second per sentence on a CPU.\n\n## What this means\n\nThe ears must not wait for the log, and the log must not wait for the ears. We measure the **model**, not the wire.\n\n- Run Whisper in the client, not in the hub.\n- Report the time per sentence next to the sentence.\n\n### Numbers\n\n| Step | Time |\n| --- | --- |\n| Transport into the local log | under 1 ms |\n| Whisper small on a CPU | about 1 s per sentence |\n"), nil, longTitle),
 		Links: []linkView{{Path: "decisions/000001.yaml", Href: web.WikiArtifactPath(tenantID, "decisions/000001.yaml"), Title: "Ship the preview first"}},
 		Trust: trustView{Status: "draft", Owner: "claude-web", LastAuthor: &authorView{Name: "Claude (Web)", ParticipantID: "claude-web", Kind: "agent"},
 			LastChange: "2026-12-01 15:59", NewestSource: "2026-12-01 15:45"}}
@@ -305,13 +305,25 @@ func previewPages() []previewPage {
 	// A page without a summary and without tags: the panel has no heading Summary then.
 	bare := newWiki("artifact")
 	bare.Artifact = &artifactPage{Entry: entry("documents/plain.md", "A plain page", "", "", false), Kind: "page",
-		Body:  wikiMarkdown("documents/plain.md", "A plain page", []byte("# A different heading\n\nNo front matter, no summary, no tags.\n"), nil),
+		Shown: newContent("documents/plain.md", []byte("# A different heading\n\nNo front matter, no summary, no tags.\n"), nil, "A plain page"),
 		Trust: trustView{LastAuthor: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"}, LastChange: "2026-11-20 09:50"}}
 	add(wikiPage("portal-wiki-artifact-bare.html", "A plain page", web.WikiArtifactPath(tenantID, "documents/plain.md"), bare, ""))
 	src := newWiki("artifact")
-	src.Artifact = &artifactPage{Entry: docs[2], Kind: "source: a record that is written once", Text: "text: Ship the preview first.\nauthor: ada\n", Staged: true,
+	src.Artifact = &artifactPage{Entry: docs[2], Kind: "source: a record that is written once", Shown: newContent("decisions/000001.yaml", []byte("text: Ship the preview first.\nauthor: ada\n"), nil, ""), Staged: true,
 		Trust: trustView{LastAuthor: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"}, LastChange: "2026-11-20 09:50"}}
 	add(wikiPage("portal-wiki-source.html", "Ship the preview first", web.WikiArtifactPath(tenantID, "decisions/000001.yaml"), src, ""))
+	// A task: the render gives it its own layout, and the source shows the YAML as written.
+	task := newWiki("artifact")
+	task.Artifact = &artifactPage{Entry: entry("tasks/000007.yaml", "Book the room", "", "office.task.v1", true, "planning"), Kind: "task",
+		Shown: newContent("tasks/000007.yaml", []byte("schema: office.task.v1\nref: local:7\ntitle: Book the room\ndescription: |\n  Ask the office for the large room.\n  Tuesday, 10:00.\nauthor_participant_id: ada\ncommand_id: c-7\ncommand_ids:\n  - c-7\n"), nil, "Book the room"),
+		Trust: trustView{LastAuthor: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"}, LastChange: "2026-11-20 09:50"}}
+	add(wikiPage("portal-wiki-artifact-task.html", "Book the room", web.WikiArtifactPath(tenantID, "tasks/000007.yaml"), task, ""))
+	// A file above the display limit: the render refuses it in plain words, and the source is open.
+	large := newWiki("artifact")
+	large.Artifact = &artifactPage{Entry: entry("documents/export.md", "A very large export", "", "office.document.v1", false), Kind: "page",
+		Shown: newContent("documents/export.md", []byte("# A very large export\n\n"+strings.Repeat("A line of the export.\n", (1<<20)/21+2)), nil, "A very large export"),
+		Trust: trustView{LastAuthor: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"}, LastChange: "2026-11-20 09:50"}}
+	add(wikiPage("portal-wiki-artifact-large.html", "A very large export", web.WikiArtifactPath(tenantID, "documents/export.md"), large, ""))
 	gone := newWiki("artifact")
 	gone.Artifact = &artifactPage{Entry: docs[3], Kind: "source: a record that is written once", Missing: true}
 	add(wikiPage("portal-wiki-missing-file.html", "Customer reads the minutes", web.WikiArtifactPath(tenantID, "notes/000001.md"), gone, ""))

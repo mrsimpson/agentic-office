@@ -31,10 +31,9 @@
 {{if .Reviews}}<dt>Reviews</dt><dd><ul class="refs">{{range .Reviews}}<li data-review="{{.ParticipantID}} {{.Date}}"><code>{{.ParticipantID}}</code> on {{.Date}}</li>{{end}}</ul></dd>{{end}}
 {{if .ReleasedAt}}<dt>Released</dt><dd data-released>by {{if .ReleasedBy}}{{template "wiki-author" .ReleasedBy}}{{else}}the hub at the deadline{{end}} · {{.ReleasedAt}} UTC</dd>{{end}}
 {{if .NewestSource}}<dt>Newest source</dt><dd data-newest-source>written {{.NewestSource}} UTC</dd>{{end}}{{end}}
-{{if .FrontMatter}}<dt>Front matter</dt><dd><details data-front-matter><summary><small>As written</small></summary><pre class="artifact">{{.FrontMatter}}</pre></details></dd>{{end}}
 </dl></details></aside>
 <div class="doc-text">
-{{if .Missing}}<p class="empty" data-empty="content">The file cannot be read now.</p>{{else if .Text}}<pre class="artifact" data-content>{{.Text}}</pre>{{else}}<div class="prose doc" data-content>{{.Body}}</div>{{end}}{{if .Cut}}<small>The page shows the start of the file only.</small>{{end}}
+{{if .Missing}}<p class="empty" data-empty="content">The file cannot be read now.</p>{{else}}{{template "artifact-content" .Shown}}{{end}}
 </div>
 <div class="doc-links">
 <h2>Links</h2>

@@ -26,6 +26,10 @@
 //     owner of the schema that a file names. A file that names no schema goes to the parts in
 //     the order of the list, and the first part that describes it wins; only the documents part
 //     describes files without a schema.
+//   - Each part renders the files of its types as an HTML fragment (if-records-render,
+//     if-tasks-render, if-slides-render, if-documents-render) and writes the style rules of its
+//     classes (Part.Render, Part.CSS). The interface if-artifact-render (package render) routes a
+//     request by the schema, like a check, and combines the style rules into one sheet.
 package artifacts
 
 import (
@@ -34,12 +38,16 @@ import (
 
 	documentscheck "github.com/mrsimpson/agentic-office/hub/documents/check"
 	documentsdescribe "github.com/mrsimpson/agentic-office/hub/documents/describe"
+	documentsrender "github.com/mrsimpson/agentic-office/hub/documents/render"
 	recordscheck "github.com/mrsimpson/agentic-office/hub/records/check"
 	recordsdescribe "github.com/mrsimpson/agentic-office/hub/records/describe"
+	recordsrender "github.com/mrsimpson/agentic-office/hub/records/render"
 	slidescheck "github.com/mrsimpson/agentic-office/hub/slides/check"
 	slidesdescribe "github.com/mrsimpson/agentic-office/hub/slides/describe"
+	slidesrender "github.com/mrsimpson/agentic-office/hub/slides/render"
 	taskscheck "github.com/mrsimpson/agentic-office/hub/tasks/check"
 	tasksdescribe "github.com/mrsimpson/agentic-office/hub/tasks/describe"
+	tasksrender "github.com/mrsimpson/agentic-office/hub/tasks/render"
 	tenantscheck "github.com/mrsimpson/agentic-office/hub/tenant/check"
 )
 
@@ -85,6 +93,11 @@ type Review struct {
 // part refuses it.
 type Describer func(schema, path string, content []byte) (d Description, ok bool)
 
+// Renderer renders the content of the file at path as an HTML fragment, as a file of the schema
+// (if-artifact-render). links maps the path of a link target to its address, and title is the title
+// of the page that shows the file.
+type Renderer func(schema, path string, content []byte, links map[string]string, title string) (fragment string, err error)
+
 // Part is what the artifacts part knows of a part of the hub that owns schemas.
 type Part struct {
 	Name     string
@@ -92,6 +105,10 @@ type Part struct {
 	IsStub   StubCheck
 	Hints    HintCheck // nil: the part gives no hints
 	Describe Describer
+	// Render and CSS render the files of the part and style the fragments (if-artifact-render).
+	// Render is nil for a part whose files are not shown as a page.
+	Render Renderer
+	CSS    string
 	// NoAgents is set for a part whose files no agent may change (dec-team-agents).
 	NoAgents bool
 }
@@ -106,13 +123,13 @@ func noStubs(string, []byte) bool { return false }
 
 // parts is the fixed list of the owners of schemas. A new type adds one line.
 var parts = []entry{
-	{Part{"records", recordscheck.Validate, recordscheck.IsStub, nil, describeRecord, false}, recordscheck.Schemas},
-	{Part{"tasks", taskscheck.Validate, noStubs, nil, describeTask, false}, taskscheck.Schemas},
-	{Part{"slides", slidescheck.Validate, func(_ string, c []byte) bool { return slidescheck.IsStub(c) }, nil, describeDeck, false}, slidescheck.Schemas},
-	{Part{"documents", documentscheck.Validate, func(_ string, c []byte) bool { return documentscheck.IsStub(c) }, documentscheck.Hints, describeDocument, false}, documentscheck.Schemas},
+	{Part{"records", recordscheck.Validate, recordscheck.IsStub, nil, describeRecord, recordsrender.Render, recordsrender.CSS, false}, recordscheck.Schemas},
+	{Part{"tasks", taskscheck.Validate, noStubs, nil, describeTask, tasksrender.Render, tasksrender.CSS, false}, taskscheck.Schemas},
+	{Part{"slides", slidescheck.Validate, func(_ string, c []byte) bool { return slidescheck.IsStub(c) }, nil, describeDeck, slidesrender.Render, slidesrender.CSS, false}, slidescheck.Schemas},
+	{Part{"documents", documentscheck.Validate, func(_ string, c []byte) bool { return documentscheck.IsStub(c) }, documentscheck.Hints, describeDocument, documentsrender.Render, documentsrender.CSS, false}, documentscheck.Schemas},
 	// The definition of a team agent is configuration of the tenant: never staged, never described
 	// for the wiki, and never changed by an agent (dec-team-agents).
-	{Part{"tenants", tenantscheck.Validate, noStubs, nil, noDescription, true}, tenantscheck.Schemas},
+	{Part{"tenants", tenantscheck.Validate, noStubs, nil, noDescription, nil, "", true}, tenantscheck.Schemas},
 }
 
 // noDescription is the describer of a part whose files the wiki does not show.
@@ -173,6 +190,17 @@ var owners = func() map[string]Part {
 func Owner(schema string) (Part, bool) {
 	p, ok := owners[schema]
 	return p, ok
+}
+
+// Renderers returns the parts that render their files, in the order of the list.
+func Renderers() []Part {
+	var out []Part
+	for _, p := range parts {
+		if p.Render != nil {
+			out = append(out, p.Part)
+		}
+	}
+	return out
 }
 
 // Hinters returns the parts that give hints for their files, in the order of the list.

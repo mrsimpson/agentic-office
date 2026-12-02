@@ -122,7 +122,6 @@ flowchart LR
     bb_stage -->|if-session-commands| bb_session_service
     bb_stage -->|if-guest-commands| bb_session_service
     bb_session_service -->|if-guest-invitation| bb_identity
-    bb_stage -->|if-slides-render| bb_slides
     bb_stage -->|if-artifact-render| bb_artifacts
     bb_portal -->|if-artifact-render| bb_artifacts
     bb_artifacts -->|if-records-render| bb_records
@@ -157,6 +156,7 @@ flowchart LR
     bb_portal -->|if-slides-api| bb_slides
     bb_portal -->|if-document-api| bb_documents
     bb_records -->|if-session-release| bb_session_service
+    bb_records -->|if-documents-render| bb_documents
     bb_documents -->|if-session-release| bb_session_service
     bb_slides -->|if-session-release| bb_session_service
     bb_archive -->|if-token-check| bb_identity
@@ -608,7 +608,8 @@ interfaces of the hub with the access token of the user and shows what it gets, 
 exactly the rights of the key (`dec-web-portal`). The wiki interface decides what is in the wiki and
 where a link leads; the portal only turns links between artifacts into links between its pages. It
 shows the content of an artifact as the artifact render gives it (`if-artifact-render`) and adds no
-style of its own to it.
+style of its own to it. Next to the rendered view it always offers the source of the file as
+written, also when the render refuses the file.
 The pages have the look of the tenant of the page, and the navigation names the tenant by its
 display name (`dec-tenant-theme`). The portal reads both through `if-tenant-theme`, and only after
 it knows that the user is a member of the tenant. A page without a tenant, and a page of a tenant
@@ -752,7 +753,7 @@ title: Records (decisions, minutes, notes)
 technology: Go / YAML and Markdown in the archive
 parent: bb-office-hub
 path: hub/records
-requires: if-token-check, if-archive-storage, if-archive-watch, if-session-release
+requires: if-token-check, if-archive-storage, if-archive-watch, if-session-release, if-documents-render
 implements: concept-wiki, concept-session-release
 :::
 ```
@@ -1230,7 +1231,7 @@ path: hub/artifacts/check
 
 #### Artifact render
 
-One interface for all types that turns the content of an artifact into the same HTML on the stage, in the portal and in the wiki (`dec-artifact-rendering`). A request takes the path, the content and the name of the schema, and may take two more things: the targets of relative links, as a map from the target path to the address that a link gets, and the title of the page that shows the artifact. The answer is an HTML fragment, and whether the content was cut at the size limit that this interface owns. The fragment has no script, no inline style and no raw HTML of the author. A relative link that the map names leads to its address; any other relative link shows only its text, and an absolute link or a link to a place on the page stays as it is. A first heading that repeats the title of the page is left out. The interface also gives the style sheet of the fragments, which each part that owns a type writes for its own classes. A caller serves the sheet from its own address. Each request goes to the part that owns the schema, like a check; a Markdown file without a schema goes to the documents part, and a file of another kind shows as its text. The artifacts part reads no field of a type itself. The stage and the portal decide who may see a file, and what a link does, before they call it.
+One interface for all types that turns the content of an artifact into the same HTML on the stage, in the portal and in the wiki (`dec-artifact-rendering`). A request takes the path, the content and the name of the schema, and may take two more things: the targets of relative links, as a map from the target path to the address that a link gets, and the title of the page that shows the artifact. The answer is an HTML fragment, or a refusal in plain words when the content is larger than the display limit that this interface owns. The limit is about display only: a larger file is still stored, checked, synced with Git and read by agents as any other file, and a surface may offer it as plain text or a download. The fragment has no script, no inline style and no raw HTML of the author. A relative link that the map names leads to its address; any other relative link shows only its text, and an absolute link or a link to a place on the page stays as it is. A first heading that repeats the title of the page is left out. The interface also gives the style sheet of the fragments, which each part that owns a type writes for its own classes. A caller serves the sheet from its own address. Each request goes to the part that owns the schema, like a check; a Markdown file without a schema goes to the documents part, and a file of another kind shows as its text. The artifacts part reads no field of a type itself. The stage and the portal decide who may see a file, and what a link does, before they call it.
 
 ```arc42
 :::interface
@@ -1290,7 +1291,7 @@ id: bb-stage
 title: Stage
 technology: Go, rendered by the hub / server-sent events
 parent: bb-office-hub
-requires: if-session-stream, if-session-activity, if-session-commands, if-guest-commands, if-slides-render, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme, if-artifact-render
+requires: if-session-stream, if-session-activity, if-session-commands, if-guest-commands, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme, if-artifact-render
 implements: concept-transparency, concept-session-release
 path: hub/stage
 :::

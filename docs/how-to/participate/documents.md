@@ -71,8 +71,9 @@ wiki, and **Wiki** in the navigation leads back to it:
   counts its artifacts.
 - **An artifact**: its text, with the links between artifacts as links between pages of the portal,
   its links and the pages that link to it (backlinks). A document also shows the sources it cites;
-  a decision, minutes or a note shows the documents that cite it. A document shows its front
-  matter as written.
+  a decision, minutes or a note shows the documents that cite it. Under **Source** you can always
+  read the file as written, with its front matter. This also works when the page cannot show a
+  file, for example a file larger than 1 MiB.
 - **How far to trust an artifact**: the page shows the status, the owner and the reviews of a
   document; who changed the artifact last, with a badge for a human or an agent, and when; when
   its newest cited source was written; and, if the last change was the release of a session, who

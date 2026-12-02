@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 
@@ -36,9 +35,6 @@ import (
 // staged or released artifacts, the forms that release and object, and the form that discards an
 // artifact that the release kept back. The forms call the session commands, or the interface of
 // the type of the artifact, with the token of the user; the hub decides everything.
-
-// maxArtifactShown is the most bytes of one artifact that the page shows.
-const maxArtifactShown = 64 << 10
 
 // releaseView is the release of a session as the page shows it.
 type releaseView struct {
@@ -71,13 +67,13 @@ type commitView struct {
 }
 
 type artifactView struct {
-	Path, Content string
-	Staged        bool
+	Path   string
+	Shown  contentView // the artifact as the render shows it, and its source
+	Staged bool
 	// NotReleased marks a staged artifact that the release kept back because its path is taken.
 	// Its form "Discard" carries the version that the page read and its own command ID.
 	NotReleased      bool
 	Version, Command string
-	Cut              bool // the page shows only the start of the artifact
 }
 
 // pageExtra is what a form adds to the page of a session: a message, or the refusal of a release.
@@ -144,11 +140,7 @@ func release(ctx context.Context, cc *connect.Client, tenant, sid string) (*rele
 		if a.NotReleased {
 			a.Version, a.Command = f.GetFile().GetVersion(), commandID()
 		}
-		content := f.GetFile().GetContent()
-		if len(content) > maxArtifactShown {
-			content, a.Cut = content[:maxArtifactShown], true
-		}
-		a.Content = strings.ToValidUTF8(string(content), string(utf8.RuneError))
+		a.Shown = newContent(p, f.GetFile().GetContent(), nil, "")
 		v.Artifacts = append(v.Artifacts, a)
 	}
 	return v, nil

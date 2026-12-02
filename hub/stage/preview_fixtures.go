@@ -6,12 +6,14 @@ package stage
 
 import (
 	"fmt"
+	"html/template"
 	"net/http"
 	"strings"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/mrsimpson/agentic-office/hub/artifacts/render"
 	sessionactivityv1 "github.com/mrsimpson/agentic-office/hub/session/activityapi"
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
 )
@@ -205,14 +207,18 @@ const fixtureMinutes = `# Weekly planning
 A line of code: ` + "`office stage link`" + `. A link to [the plan](https://example.org/plan).
 `
 
-// fixtureDocument wraps the body in the document that a sandboxed frame shows.
-func fixtureDocument(body string) string {
-	return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>" + paperCSS + "</style></head><body>" + body + "</body></html>"
+// fixtureDocument renders a document the way the stage does.
+func fixtureDocument(p, text string) template.HTML {
+	fragment, err := render.Render("", p, []byte(text), nil, "")
+	if err != nil {
+		panic(err)
+	}
+	return template.HTML(fragment)
 }
 
 func previewSessions() []previewSession {
 	return []previewSession{
-		fixtureLive(), fixtureLiveQuiet(), fixtureLiveSlides(), fixtureUnspoken(), fixtureEmpty(), fixtureImported(),
+		fixtureLive(), fixtureLiveQuiet(), fixtureLiveDeck(), fixtureLiveSlides(), fixtureUnspoken(), fixtureEmpty(), fixtureImported(),
 		fixtureImporting(), fixtureEnded(), fixtureStopped(), fixtureMember(), fixtureGuest(),
 	}
 }
@@ -295,8 +301,8 @@ func fixtureLive() previewSession {
 	l.hand("margaret", "")
 	l.focus("slides-agent", longPath)
 	l.v.setActivities([]*sessionactivityv1.Activity{working("minutes-keeper", "write_minutes"), waiting("slides-agent"), working("researcher", ""), unspoken("notes-bot")})
-	l.v.artifact = artifactView{ID: longPath, Kind: "document", MediaType: "text/html", Content: fixtureDocument(
-		"<h1>Migration plan</h1><p>The reporting database moves in two steps.</p><h2>Step one</h2><ul><li>Copy the data.</li><li>Switch the readers.</li></ul><pre><code>office hub add</code></pre>")}
+	l.v.artifact = artifactView{ID: longPath, Kind: "file", Content: fixtureDocument(longPath,
+		"# Migration plan\n\nThe reporting database moves in two steps.\n\n## Step one\n\n- Copy the data.\n- Switch the readers.\n\n```\noffice hub add\n```\n")}
 	return previewSession{name: "stage-live.html", title: "Live session: many tabs, long names, raised hands, working agents",
 		session: "weekly-planning", portal: "/portal/t/acme/s/weekly-planning", view: l.live()}
 }
@@ -321,6 +327,20 @@ func fixtureLiveQuiet() previewSession {
 	l.v.setActivities([]*sessionactivityv1.Activity{waiting("minutes-keeper"), working("slides-agent", "render_slides")})
 	return previewSession{name: "stage-live-quiet.html", title: "Live session without needs attention: bots work and talk",
 		session: "release-planning", portal: "/portal/t/acme/s/release-planning", view: l.live()}
+}
+
+// fixtureLiveDeck shows a deck as the shared focus: the slides scale to the column of the stage.
+func fixtureLiveDeck() previewSession {
+	l := newFixtureLog()
+	l.join("ada", "Ada Lovelace", false, true)
+	l.join("slides-agent", "Slides agent", true, false)
+	l.created("slides-agent", "slides/roadmap.md")
+	l.focus("slides-agent", "slides/roadmap.md")
+	l.say("ada", "Let us walk through the roadmap.")
+	l.v.artifact = artifactView{ID: "slides/roadmap.md", Kind: "file", Content: fixtureDocument("slides/roadmap.md",
+		"---\nschema: office.slides.v1\ntitle: Roadmap\n---\n\n# Roadmap\n\nWhat we build next\n\n---\n\n# Plan\n\n- Ship the preview\n- Move the stage to the render\n\n---\nlayout: two-cols\n---\n\n# Costs\n\n::left::\n\n| Item | EUR |\n|---|---|\n| Rent | 4,000 |\n| Staff | 12,000 |\n\n::right::\n\nStaff is the largest block.\n\n---\nlayout: center\n---\n\n# Thank you\n")}
+	return previewSession{name: "stage-live-deck.html", title: "Live session: a deck as the shared artifact",
+		session: "roadmap-review", view: l.live()}
 }
 
 // fixtureLiveSlides shows the minutes as the shared focus and a note for an artifact the stage cannot show.

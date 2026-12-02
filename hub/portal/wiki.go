@@ -1,19 +1,13 @@
 package portal
 
 import (
-	"bytes"
 	"context"
-	"html/template"
 	"net/http"
 	"net/url"
-	"path"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/text"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	archivev1 "github.com/mrsimpson/agentic-office/hub/archive/api"
@@ -80,10 +74,8 @@ type brokenView struct {
 type artifactPage struct {
 	Entry              entryView
 	Kind               string
-	FrontMatter        string        // the front matter of a Markdown file, as written
-	Body               template.HTML // the rendered text of a Markdown file
-	Text               string        // the text of any other file
-	Staged, Cut        bool
+	Shown              contentView // the artifact as the render shows it, and its source
+	Staged             bool
 	Missing            bool // the archive has no readable file at the path
 	Links, Sources     []linkView
 	Backlinks, CitedBy []entryView
@@ -335,114 +327,13 @@ func (h *Handler) artifactPage(ctx context.Context, r *http.Request, tenant stri
 	if err != nil {
 		return nil, err
 	}
-	content := f.GetFile().GetContent()
 	a.Staged = f.GetFile().GetStaged()
-	if len(content) > maxArtifactShown {
-		content, a.Cut = content[:maxArtifactShown], true
-	}
-	content = []byte(strings.ToValidUTF8(string(content), string(utf8.RuneError)))
-	if path.Ext(p) != ".md" {
-		a.Text = string(content)
-		return a, nil
-	}
-	body := content
-	if front, rest, ok := splitFrontMatter(content); ok {
-		a.FrontMatter, body = string(front), rest
-	}
 	targets := map[string]string{} // the target of a link -> the page of its artifact
 	for _, l := range res.GetLinks() {
 		if l.GetArtifact() != nil {
 			targets[l.GetPath()] = web.WikiArtifactPath(tenant, l.GetArtifact().GetPath())
 		}
 	}
-	a.Body = wikiMarkdown(p, a.Entry.Title, body, targets)
+	a.Shown = newContent(p, f.GetFile().GetContent(), targets, a.Entry.Title)
 	return a, nil
-}
-
-// splitFrontMatter splits a Markdown file into the text between a first line "---" and the next
-// line "---", and the rest. The page shows the front matter as written and renders the rest.
-func splitFrontMatter(content []byte) (front, body []byte, ok bool) {
-	rest, ok := bytes.CutPrefix(content, []byte("---\n"))
-	if !ok {
-		rest, ok = bytes.CutPrefix(content, []byte("---\r\n"))
-	}
-	if !ok {
-		return nil, content, false
-	}
-	lines := bytes.SplitAfter(rest, []byte("\n"))
-	for i, line := range lines {
-		if string(bytes.TrimRight(line, "\r\n")) == "---" {
-			return bytes.Join(lines[:i], nil), bytes.Join(lines[i+1:], nil), true
-		}
-	}
-	return nil, content, false
-}
-
-// wikiMarkdown renders the text of the Markdown artifact at p. A relative link whose target the
-// wiki knows as an artifact leads to the page of that artifact in the portal. Any other relative
-// link would lead to a page of the portal that does not exist, so the page shows only its text;
-// the list of links below the text says where it leads. Raw HTML and unsafe links are left out.
-// The first heading is left out when it repeats the title of the page, which the page shows above.
-func wikiMarkdown(p, title string, body []byte, targets map[string]string) template.HTML {
-	doc := markdown.Parser().Parse(text.NewReader(body))
-	dropTitle(doc, title, body)
-	var found []*ast.Link
-	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if l, ok := n.(*ast.Link); ok && entering {
-			found = append(found, l)
-		}
-		return ast.WalkContinue, nil
-	})
-	for _, l := range found {
-		dest := strings.TrimSpace(string(l.Destination))
-		u, err := url.Parse(dest)
-		if err != nil {
-			unlink(l)
-			continue
-		}
-		if u.Scheme != "" || u.Host != "" || strings.HasPrefix(dest, "#") {
-			continue // a link to another site, or to a place on this page
-		}
-		if href, ok := targets[path.Join(path.Dir(p), u.Path)]; ok && !strings.HasPrefix(dest, "/") {
-			l.Destination = []byte(href)
-			continue
-		}
-		unlink(l)
-	}
-	var b bytes.Buffer
-	if err := markdown.Renderer().Render(&b, body, doc); err != nil {
-		return template.HTML(template.HTMLEscapeString(string(body)))
-	}
-	return template.HTML(b.String()) // goldmark leaves out raw HTML and unsafe links
-}
-
-// dropTitle removes the first element of the document when it is a level 1 heading with the text
-// of the page title: the page shows the title as its own heading, so the text would say it twice.
-// Any other heading stays as written.
-func dropTitle(doc ast.Node, title string, body []byte) {
-	h, ok := doc.FirstChild().(*ast.Heading)
-	if !ok || h.Level != 1 {
-		return
-	}
-	var b strings.Builder
-	_ = ast.Walk(h, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if t, ok := n.(*ast.Text); ok && entering {
-			b.Write(t.Segment.Value(body))
-		}
-		return ast.WalkContinue, nil
-	})
-	if strings.TrimSpace(b.String()) == strings.TrimSpace(title) {
-		doc.RemoveChild(doc, h)
-	}
-}
-
-// unlink replaces a link with its text.
-func unlink(l *ast.Link) {
-	parent := l.Parent()
-	for c := l.FirstChild(); c != nil; {
-		next := c.NextSibling()
-		parent.InsertBefore(parent, l, c)
-		c = next
-	}
-	parent.RemoveChild(parent, l)
 }

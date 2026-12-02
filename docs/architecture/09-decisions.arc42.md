@@ -1386,8 +1386,8 @@ that would run on the hub host, and it adds a second language and a second deplo
 `dec-languages` does not allow); keeping the YAML format next to Markdown (two formats for one
 type); a rendered file in the archive (the output is derived, `dec-artifact-sync`). **Out of
 scope:** a sandboxed exporter for PDF or a static site; it would be a building block of its own
-with its own decision. OPEN: how a deck fits into a page without a frame (scoped rules, or a
-full-screen mode on the stage); today the stage still shows the fragment in its sandboxed frame.
+with its own decision. A deck fits into a page without a frame: a slide has the ratio 16:9 and
+the width of its column, and its text scales with that width (container query units).
 OPEN: which further parts of Slidev the subset takes, for example images that the tenant stores.
 The render interface for all types (`dec-artifact-rendering`) routes the render by schema through
 `bb-artifacts`.
@@ -1416,8 +1416,10 @@ the description. The part that owns a type renders it, as it checks it; the arti
 request by the schema and reads no field of a type. The answer is an HTML fragment that the caller
 puts into its page: no frame, no script, no inline style and no raw HTML of the author. Text is
 escaped, and Markdown is rendered without raw HTML. The caller passes the targets of relative links;
-the renderer links those and leaves the text of all others. The interface owns the size limit and the
-style rules of the classes that a fragment uses, in the tokens of the design system
+the renderer links those and leaves the text of all others. The interface owns a display limit: it
+refuses to render a file above it, in plain words. The limit is about display only. It does not limit
+what the hub stores, checks or syncs, and an agent still reads a large file through Git as any other.
+The interface also owns the style rules of the classes that a fragment uses, in the tokens of the design system
 (`dec-ui-base`) so that the theme of a tenant (`dec-tenant-theme`) reaches the content. The stage and
 the portal serve one sheet from their own origin. Who may see a file, a stub, a guest and what a link
 does stay with the caller, because they are rules of access and of the page. **Consequences:** One
@@ -1438,7 +1440,7 @@ sheet: each part writes the rules of its classes and the artifacts part combines
 :::decision
 id: dec-artifact-rendering
 title: An artifact looks the same on the stage, in the portal and in the wiki
-status: proposed
+status: accepted
 date: 2026-12-02
 addresses: qg-usability
 :::
@@ -1887,8 +1889,8 @@ no fonts and no brand assets of the Deutsche Bahn. A theme of our own sets syste
 neutral colour scheme, so another theme can replace it later. The style sheet is a static address of
 the stage and of the portal; each serves its own copy, and the address needs no token, because a
 stage link carries one and a style sheet holds no session data. The pages allow style sheets from
-their own origin. The stage keeps inline styles as well, because artifacts in a frame bring their
-own. A tool that runs only at development time picks the components that the pages use and writes the
+their own origin only, on the stage too: an artifact is a fragment of the page and takes the style
+sheet of the artifact render (`dec-artifact-rendering`). A tool that runs only at development time picks the components that the pages use and writes the
 style sheet into the repository, so the build of the hub needs no Node.js, as with the docsite
 (`dec-docsite`). It is tooling, not a building block, and `dec-languages` stays as it is.
 **Consequences:** Pages keep working without scripts and keep the closed content security policy of
