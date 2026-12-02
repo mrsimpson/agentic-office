@@ -37,7 +37,7 @@ func newContent(filePath string, content []byte, links map[string]string, title 
 	}
 	fragment, err := render.Render("", filePath, []byte(src), links, title)
 	if err != nil {
-		v.Refusal = "This file is not shown as a page: " + err.Error()
+		v.Refusal = "This file is not shown as a page: " + strings.TrimRight(err.Error(), ".") + "."
 		return v
 	}
 	v.Body = template.HTML(fragment) // the artifact render leaves out raw HTML, script and inline style

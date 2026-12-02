@@ -312,6 +312,18 @@ func previewPages() []previewPage {
 	src.Artifact = &artifactPage{Entry: docs[2], Kind: "source: a record that is written once", Shown: newContent("decisions/000001.yaml", []byte("text: Ship the preview first.\nauthor: ada\n"), nil, ""), Staged: true,
 		Trust: trustView{LastAuthor: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"}, LastChange: "2026-11-20 09:50"}}
 	add(wikiPage("portal-wiki-source.html", "Ship the preview first", web.WikiArtifactPath(tenantID, "decisions/000001.yaml"), src, ""))
+	// A task: the render gives it its own layout, and the source shows the YAML as written.
+	task := newWiki("artifact")
+	task.Artifact = &artifactPage{Entry: entry("tasks/000007.yaml", "Book the room", "", "office.task.v1", true, "planning"), Kind: "task",
+		Shown: newContent("tasks/000007.yaml", []byte("schema: office.task.v1\nref: local:7\ntitle: Book the room\ndescription: |\n  Ask the office for the large room.\n  Tuesday, 10:00.\nauthor_participant_id: ada\ncommand_id: c-7\ncommand_ids:\n  - c-7\n"), nil, "Book the room"),
+		Trust: trustView{LastAuthor: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"}, LastChange: "2026-11-20 09:50"}}
+	add(wikiPage("portal-wiki-artifact-task.html", "Book the room", web.WikiArtifactPath(tenantID, "tasks/000007.yaml"), task, ""))
+	// A file above the display limit: the render refuses it in plain words, and the source is open.
+	large := newWiki("artifact")
+	large.Artifact = &artifactPage{Entry: entry("documents/export.md", "A very large export", "", "office.document.v1", false), Kind: "page",
+		Shown: newContent("documents/export.md", []byte("# A very large export\n\n"+strings.Repeat("A line of the export.\n", (1<<20)/21+2)), nil, "A very large export"),
+		Trust: trustView{LastAuthor: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"}, LastChange: "2026-11-20 09:50"}}
+	add(wikiPage("portal-wiki-artifact-large.html", "A very large export", web.WikiArtifactPath(tenantID, "documents/export.md"), large, ""))
 	gone := newWiki("artifact")
 	gone.Artifact = &artifactPage{Entry: docs[3], Kind: "source: a record that is written once", Missing: true}
 	add(wikiPage("portal-wiki-missing-file.html", "Customer reads the minutes", web.WikiArtifactPath(tenantID, "notes/000001.md"), gone, ""))

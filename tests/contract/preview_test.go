@@ -22,6 +22,7 @@ import (
 // stage and the portal read, so the fixtures keep the shape of the real pages.
 var previewAnchors = map[string][]string{
 	"stage-live.html":                 {"data-participant=", "data-hand=", `data-activity="working"`, `data-artifact="slides/deck-8.md"`, `class="artifact-body"`, "data-utterance=", "data-run=", `data-need="hand"`, `data-need="unspoken"`},
+	"stage-live-deck.html":            {`data-artifact="slides/roadmap.md"`, `class="deck"`},
 	"stage-live-quiet.html":           {"data-run=", `data-bot-activity="working"`},
 	"stage-live-note.html":            {"data-participant=", `data-artifact="data/report.csv"`},
 	"stage-agent-unspoken.html":       {`data-activity="unspoken"`, `data-kind="agent"`},
@@ -58,6 +59,8 @@ var previewAnchors = map[string][]string{
 	"portal-wiki-empty.html":          {`data-empty="wiki"`},
 	"portal-wiki-artifact.html":       {"data-kind", "data-status", "data-owner", "data-review=", "data-source", "data-content", "data-link=", "data-broken-link", "data-last-change", "data-released"},
 	"portal-wiki-artifact-long.html":  {"data-summary", "data-tag=", "data-content", "data-author-kind"},
+	"portal-wiki-artifact-task.html":  {"data-content", "data-source-text"},
+	"portal-wiki-artifact-large.html": {"data-refusal", "data-source-text"},
 	"portal-wiki-artifact-bare.html":  {"data-content", "data-last-change"},
 	"portal-wiki-source.html":         {`data-empty="cited-by"`},
 	"portal-wiki-missing-file.html":   {`data-empty="content"`},
