@@ -13,8 +13,6 @@ import (
 
 	"github.com/mrsimpson/agentic-office/hub/stage/web"
 
-	"connectrpc.com/connect/v2"
-
 	archivev1 "github.com/mrsimpson/agentic-office/hub/archive/api"
 	sessionactivityv1 "github.com/mrsimpson/agentic-office/hub/session/activityapi"
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
@@ -392,18 +390,11 @@ func (e *artifactEntry) Label() string {
 }
 
 // stagedID returns the artifact ID of a staged file, and false for a file that the stage does not
-// list: the stored minutes, because the minutes are the first tab already. A deck file
-// "slides/000042.yaml" is the deck "slides/42".
+// list: the stored minutes, because the minutes are the first tab already. The ID of every other
+// artifact is its path.
 func stagedID(p string) (string, bool) {
-	switch dir := path.Dir(p); dir {
-	case "minutes":
+	if path.Dir(p) == "minutes" {
 		return "", false
-	case "slides":
-		n, err := strconv.ParseUint(strings.TrimSuffix(path.Base(p), path.Ext(p)), 10, 64)
-		if err != nil {
-			return "", false
-		}
-		return slidesPrefix + strconv.FormatUint(n, 10), true
 	}
 	return p, true
 }
@@ -455,7 +446,7 @@ func (v *view) Artifacts() []*artifactEntry {
 // refresh loads the artifact in focus when it is another one or has changed since it was loaded.
 // Loading happens here, once per batch of events, and not for every event: a reconnect replays
 // the whole log.
-func (v *view) refresh(ctx context.Context, session string, decks Slides, files Artifacts) {
+func (v *view) refresh(ctx context.Context, session string, files Artifacts) {
 	if v.focus == "" {
 		return
 	}
@@ -464,7 +455,7 @@ func (v *view) refresh(ctx context.Context, session string, decks Slides, files 
 		return
 	}
 	v.loaded = key
-	v.artifact = loadArtifact(ctx, session, v.focus, decks, files, v.guest)
+	v.artifact = loadArtifact(ctx, session, v.focus, files, v.guest)
 }
 
 // guestPlaceholder is what a guest sees for an artifact that the session did not stage: its path
@@ -473,47 +464,17 @@ func guestPlaceholder(id string) artifactView {
 	return artifactView{ID: id, Kind: "placeholder", Note: "The artifact " + id + " belongs to the team. A guest does not see its content."}
 }
 
-// slidesPrefix starts the artifact ID of a deck, for example "slides/42".
-const slidesPrefix = "slides/"
-
-// loadArtifact loads a shown artifact for the stage of a session. The part of its ID before the
-// first slash names its type; the stage shows decks of the slides interface and gives a note for
-// every other ID. A staged artifact of another session shows as its stub.
+// loadArtifact loads a shown artifact for the stage of a session. The artifact is a file of the
+// archive: its path is its ID, and its type decides how it is shown. A staged artifact of another
+// session shows as its stub.
 //
 // For a guest (dec-guest-access), only an artifact that the session staged shows its content. Every
 // other artifact is an artifact of the tenant and shows as a placeholder with its path.
-func loadArtifact(ctx context.Context, session, id string, decks Slides, files Artifacts, guest bool) artifactView {
-	av := artifactView{ID: id, Kind: "slides"}
-	if !strings.HasPrefix(id, slidesPrefix) {
-		if p := path.Ext(id); p == ".md" || p == ".yaml" || p == ".yml" {
-			return loadFile(ctx, session, id, files, guest)
-		}
-		av.Kind = ""
-		av.Note = "The stage cannot show the artifact " + id + "."
-		return av
+func loadArtifact(ctx context.Context, session, id string, files Artifacts, guest bool) artifactView {
+	if p := path.Ext(id); p == ".md" || p == ".yaml" || p == ".yml" {
+		return loadFile(ctx, session, id, files, guest)
 	}
-	if decks == nil {
-		av.Note = "The stage cannot load slides."
-		return av
-	}
-	d, err := decks.Load(ctx, session, id)
-	switch {
-	case connect.CodeOf(err) == connect.CodeNotFound:
-		av.Note = "There is no artifact " + id + "."
-	case err != nil:
-		av.Note = "The artifact " + id + " could not be loaded."
-	case d.GetStub():
-		av.Note = "The artifact " + id + " waits for the release of another session."
-	case guest && !(d.GetStaged() && d.GetSessionId() == session):
-		av = guestPlaceholder(id)
-	case !strings.HasPrefix(d.GetMediaType(), "text/html"):
-		av.MediaType = d.GetMediaType()
-		av.Note = "The stage cannot show artifacts of type " + d.GetMediaType() + "."
-	default:
-		av.MediaType = d.GetMediaType()
-		av.Content = string(d.GetContent())
-	}
-	return av
+	return artifactView{ID: id, Note: "The stage cannot show the artifact " + id + "."}
 }
 
 // Status is the state of the session: "connecting", "live", "imported", "ended" or "stopped". An

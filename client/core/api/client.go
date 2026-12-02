@@ -204,15 +204,16 @@ type Client interface {
 	// agents/<agent ID>.yaml. A file that breaks the schema is an error with the reasons.
 	AgentDefinition(ctx context.Context, agentID string) (*AgentDefinition, error)
 
-	// RenderDeck renders a deck. A deck whose request names a session (session_id) waits for the
-	// release of the session; only a participant may name it.
-	RenderDeck(ctx context.Context, req *slidesv1.RenderDeckRequest) (*slidesv1.RenderDeckResponse, error)
-	GetDeck(ctx context.Context, id string) (*slidesv1.Deck, error)
-	// ChangeDeck replaces the title and the slides of a staged deck, and RemoveDeck removes one,
-	// before the release of its session. sessionID must be the session of the deck; only a
-	// participant of it may.
-	ChangeDeck(ctx context.Context, id, sessionID, title string, slides []*slidesv1.Slide) (*slidesv1.ChangeDeckResponse, error)
-	RemoveDeck(ctx context.Context, id, sessionID string) (*slidesv1.RemoveDeckResponse, error)
+	// CreateDeck creates a slide deck "slides/<name>.md" in the Slidev format. sessionID may be
+	// empty; a deck that names a session waits for the release of the session, and only a
+	// participant may name it. The hub refuses a deck that it cannot show, with the reasons.
+	CreateDeck(ctx context.Context, path, content, sessionID string) (*slidesv1.CreateDeckResponse, error)
+	// ChangeDeck replaces a deck. baseVersion is the version that the caller read; a stale one
+	// fails with the code aborted and the error says the current version.
+	ChangeDeck(ctx context.Context, path, content, baseVersion, sessionID string) (*slidesv1.ChangeDeckResponse, error)
+	// RemoveDeck removes a staged deck before the release of its session. sessionID must be the
+	// session of the deck; only a participant of it may.
+	RemoveDeck(ctx context.Context, path, baseVersion, sessionID string) (*slidesv1.RemoveDeckResponse, error)
 
 	// CreatePortalLink creates a link that opens the portal (dec-web-portal), at the pages of
 	// tenant, or at the start page if tenant is empty. Every user may call it; tenant must be a

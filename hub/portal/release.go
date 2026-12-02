@@ -282,11 +282,8 @@ func discard(ctx context.Context, cc *connect.Client, sid, pid, cmd, p, version 
 		}
 		return err
 	case "slides/":
-		id, err := number()
-		if err == nil {
-			_, err = slidesv1connect.NewSlidesServiceClient(cc).RemoveDeck(ctx, &slidesv1.RemoveDeckRequest{
-				CommandId: cmd, Id: "slides/" + strconv.FormatUint(uint64(id), 10), SessionId: sid, AuthorParticipantId: pid})
-		}
+		_, err := slidesv1connect.NewSlidesServiceClient(cc).RemoveDeck(ctx, &slidesv1.RemoveDeckRequest{
+			Path: p, CommandId: cmd, SessionId: sid, BaseVersion: version})
 		return err
 	case "documents/":
 		_, err := documentv1connect.NewDocumentServiceClient(cc).RemoveDocument(ctx, &documentv1.RemoveDocumentRequest{

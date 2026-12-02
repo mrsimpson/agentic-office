@@ -1,155 +1,108 @@
-// Slides (if-slides-api): render a slide deck from a structured description and fetch it again
-// by its ID. One of the record types of the hub (dec-records-per-type).
+// Slides (if-slides-api): create and change slide decks. A deck is a Markdown file in the Slidev
+// format (sli.dev) in the directory "slides" of the repository (dec-slides-slidev). It is one
+// type of artifact; read it through the archive (archive.proto).
 //
-// The hub keeps the input of every deck (title, slides, author, time) in its archive
-// (dec-yaml-git-storage), so decks survive a restart. The rendered output is not stored: the hub
-// renders it again from the input. Rendering is deterministic (con-no-intelligence): the same
-// title and slides give the same bytes.
+// The path of a deck is its identity: "slides/<name>.md", with subdirectories if you like. A
+// change always applies to the head of the repository. It names the version that its author read;
+// when the deck has another version by then, the change fails with aborted and the message has the
+// current version. The author reads the deck again and tries again. Of two changes with the same
+// base, the first one wins.
 //
-// A deck has an ID such as "slides/42". The stage shows a deck by this ID (artifact.focused in
-// commands.proto): "artifact" is the general word for anything the stage can show, and the part
-// before the slash names its type.
+// The hub reads a defined subset of Slidev and shows it as HTML without running Slidev: slides
+// that "---" separates, the front matter of each slide with a layout, the speaker notes as the
+// trailing comment of a slide, Markdown with tables and code blocks. It refuses a deck that it
+// cannot show as written, such as HTML, scripts, Vue components, images or an unknown layout, and
+// the error says why. The same file opens in Slidev on a computer, for animations and PDF export.
 //
-// Every call needs an access token of a participant (see identity.proto). A stage link cannot
-// use this interface: the stage loads decks inside the hub. A sentence that is off the record
-// must not go into a deck (dec-off-the-record).
+// A deck names the schema office.slides.v1 in the field "schema" of the front matter of its first
+// slide. A create or a change adds the field when the content has none, so a plain Slidev file
+// is a valid input. A deck may also name a title there.
 //
-// A deck that names a meeting session waits for the release of that session
-// (concept-session-release): it is staged. Only a participant of the session may name it. Until
-// the release, every participant of the session may change or remove a staged deck, and only the
-// readers of the session (its participants and the tenant admins) and the stage of the session see
-// its content. Everyone else sees its stub: a deck with only its id and stub set. A released deck,
-// or a deck without a session, never changes through this interface.
+// Every call needs an access token of a participant (see identity.proto). The archive records
+// the participant as the author of the commit. A stage link cannot use this interface. A sentence
+// that is off the record must not go into a deck (dec-off-the-record); the hub does not check
+// this.
+//
+// A new deck that names a session waits for the release of that session
+// (concept-session-release): it is staged. It lies in the staging area of the session, and the
+// repository holds its stub at the same path: the same Markdown text for every staged deck, whose
+// front matter names the schema and "stub: true". Until the release, every participant of the
+// session may change or remove a staged deck, and each change must name that session. Read a
+// staged deck through the archive (archive.proto): only the readers of the session see its
+// content. A change of a released deck is not held, whatever session it names. No call changes a
+// stub, and no call writes the content of a stub.
 syntax = "proto3";
 
 package office.slides.v1;
 
-import "google/protobuf/timestamp.proto";
-
 option go_package = "github.com/mrsimpson/agentic-office/hub/slides/api;slidesv1";
 
 service SlidesService {
-  // RenderDeck renders a deck and stores its input as a new deck. It returns
-  // only after the deck is stored. It is idempotent by command_id: a repeated request returns
-  // the stored deck with duplicate set. The same command_id with another title, other slides or
-  // another author fails with already_exists.
-  rpc RenderDeck(RenderDeckRequest) returns (RenderDeckResponse);
-  // GetDeck returns a deck with its input and its rendered output. An unknown ID fails with
-  // not_found.
-  rpc GetDeck(GetDeckRequest) returns (GetDeckResponse);
-  // ChangeDeck replaces the title and the slides of a staged deck. The caller becomes its author.
-  // It fails with failed_precondition for a released deck, or when session_id is not the session
-  // of the deck, with permission_denied for a caller who did not take part in that session, and
-  // with not_found for a deck that does not exist or was removed. It is idempotent by command_id
-  // while the hub runs.
+  // CreateDeck creates a deck. It fails with already_exists if the path is taken and with
+  // invalid_argument, with the reasons, for a deck that the hub cannot show. It is idempotent by
+  // command_id: a repeated request returns the first result with duplicate set.
+  rpc CreateDeck(CreateDeckRequest) returns (CreateDeckResponse);
+  // ChangeDeck replaces the content of a deck. It fails with not_found if there is no such deck
+  // and with aborted if base_version is not the current version. For a staged deck it fails with
+  // failed_precondition when session_id is not the session of the deck, and with
+  // permission_denied for a caller who did not take part in that session.
   rpc ChangeDeck(ChangeDeckRequest) returns (ChangeDeckResponse);
-  // RemoveDeck removes a staged deck, with the same rules as ChangeDeck. Its ID is not used
-  // again; the stub goes away with the release of the session.
-  // It also removes a staged deck that the release of its session kept back because its path
-  // was taken: a participant of the session who names it may remove it from the staging area,
-  // and from then on everyone reads the file that holds the path.
+  // RemoveDeck removes a staged deck, with the same rules as ChangeDeck. It fails with
+  // failed_precondition for a released deck: remove that one with Git. The stub goes away with
+  // the release of the session. It is idempotent by command_id while the hub runs.
+  // It also removes a staged deck that the release of its session kept back because its path was
+  // taken: a participant of the session who names it and its staged version may remove it from
+  // the staging area, and from then on everyone reads the file that holds the path.
   rpc RemoveDeck(RemoveDeckRequest) returns (RemoveDeckResponse);
 }
 
-message Slide {
-  // title is required.
-  string title = 1;
-  repeated string bullets = 2;
-  // notes are speaker notes. The rendered deck holds them, hidden.
-  string notes = 3;
+message CreateDeckRequest {
+  // path is "slides/<name>.md". Required.
+  string path = 1;
+  // content is the deck in the Slidev format, valid UTF-8, at most 1 MiB. Required.
+  string content = 2;
+  // command_id is created by the client. Required.
+  string command_id = 3;
+  // session_id is optional: the deck waits for the release of this session.
+  string session_id = 4;
 }
 
-// Deck is a stored deck: its input as the client sent it, and its rendered output (not stored; the hub renders it
-// again from the input).
-message Deck {
-  // id names the deck, for example "slides/42". It never changes and is never used twice.
-  string id = 1;
-  // title is the optional title of the deck. It becomes a title slide.
-  string title = 2;
-  repeated Slide slides = 3;
-  // author_participant_id is the human or agent who rendered the deck.
-  string author_participant_id = 4;
-  // author_kind tells whether the author is a human or an agent.
-  AuthorKind author_kind = 5;
-  google.protobuf.Timestamp create_time = 6;
-  // command_id is the command that rendered the deck.
-  string command_id = 7;
-  // media_type is the media type of content, for example "text/html; charset=utf-8".
-  string media_type = 8;
-  // content is the rendered deck: one self-contained document without scripts.
-  bytes content = 9;
-  // session_id is set if the deck belongs to a meeting session.
-  string session_id = 10;
-  // staged is set in a response for a deck that waits for the release of its session. It is
-  // never stored.
-  bool staged = 11;
-  // stub is set in a response for a staged deck that the caller may not read: only the id is
-  // set then. It is never stored.
-  bool stub = 12;
-}
-
-message RenderDeckRequest {
-  // command_id is created by the client. A repeated request with the same command_id has no
-  // extra effect.
-  string command_id = 1;
-  string title = 2;
-  // slides are at least one slide.
-  repeated Slide slides = 3;
-  // author_participant_id must be the participant of the access token.
-  string author_participant_id = 4;
-  // session_id links the deck to a meeting session. Optional. Only a participant of the
-  // session may name it; the deck is staged until the release of the session.
-  string session_id = 5;
-}
-
-message RenderDeckResponse {
-  Deck deck = 1;
+message CreateDeckResponse {
+  DeckVersion deck = 1;
   bool duplicate = 2;
 }
 
-message GetDeckRequest {
-  string id = 1;
-}
-
-message GetDeckResponse {
-  Deck deck = 1;
-}
-
 message ChangeDeckRequest {
-  // command_id is created by the client.
-  string command_id = 1;
-  // id is the deck to change, for example "slides/42".
-  string id = 2;
-  // session_id must be the session of the deck.
-  string session_id = 3;
-  // title and slides replace those of the deck, with the rules of RenderDeckRequest.
-  string title = 4;
-  repeated Slide slides = 5;
-  // author_participant_id must be the participant of the access token.
-  string author_participant_id = 6;
+  string path = 1;
+  string content = 2;
+  string command_id = 3;
+  string session_id = 4;
+  // base_version is the version of the deck that the author read. Required.
+  string base_version = 5;
 }
 
 message ChangeDeckResponse {
-  Deck deck = 1;
+  DeckVersion deck = 1;
   bool duplicate = 2;
 }
 
 message RemoveDeckRequest {
-  string command_id = 1;
-  string id = 2;
+  string path = 1;
+  string command_id = 2;
   // session_id must be the session of the deck.
   string session_id = 3;
-  // author_participant_id must be the participant of the access token.
-  string author_participant_id = 4;
+  // base_version is the version of the deck that the author read. Required.
+  string base_version = 4;
 }
 
 message RemoveDeckResponse {
   bool duplicate = 1;
 }
 
-// AuthorKind tells whether the author of a deck is a human or an agent.
-enum AuthorKind {
-  AUTHOR_KIND_UNSPECIFIED = 0;
-  AUTHOR_KIND_HUMAN = 1;
-  AUTHOR_KIND_AGENT = 2;
+message DeckVersion {
+  string path = 1;
+  // version identifies the content, the same as in archive.proto.
+  string version = 2;
+  // staged is set when the deck waits for the release of its session.
+  bool staged = 3;
 }

@@ -1360,6 +1360,48 @@ addresses: qg-usability
 :::
 ```
 
+## Slide decks are Markdown in the Slidev format, rendered in Go
+
+**Context:** A slide deck was a YAML file with a title, bullets and notes. Agents do not know this
+format, but they know Slidev (sli.dev) well. The stage, the portal and the wiki must show a deck
+as part of a page, and the hub must not run code that a participant or an agent wrote.
+**Decision:** A slide deck is a Markdown file in the Slidev format at the path `slides/<name>.md`;
+the path is its identity, as for a document (`dec-artifacts`). The slides part reads a defined
+subset in Go and renders each slide with the Markdown library of the hub, as an HTML fragment of
+classes only (`if-slides-render`). The subset has the slides that `---` ends, the front matter of a
+slide with a layout from a short list, the speaker notes as the trailing comment of a slide, and
+Markdown with tables and code blocks. The check says in plain words what the hub does not support,
+for example HTML, scripts, Vue components, images and unknown layouts, so an agent gets an error
+and not a deck that looks wrong. The deck names its schema in the front matter of its first
+slide; the create call adds it when it is missing. The interface takes the Markdown text and
+works like the documents interface: a change names the version that its author read, and the
+session rules are those of documents (`concept-session-release`). The file stays valid for Slidev:
+anyone clones the artifact repository and runs Slidev on their computer for animations and PDF
+export. **Consequences:** The old YAML format, its check, its description and its calls are
+removed; no tenant had a deck, so nothing is migrated. The slides part keeps no deck in memory
+and no longer follows the archive. The stage reads a deck from the archive like any file and asks
+the render for its fragment. **Rejected:** running Slidev on the hub (`slidev build` makes a
+single-page app with scripts that cannot be a fragment, a deck may hold Vue components and scripts
+that would run on the hub host, and it adds a second language and a second deployment, which
+`dec-languages` does not allow); keeping the YAML format next to Markdown (two formats for one
+type); a rendered file in the archive (the output is derived, `dec-artifact-sync`). **Out of
+scope:** a sandboxed exporter for PDF or a static site; it would be a building block of its own
+with its own decision. OPEN: how a deck fits into a page without a frame (scoped rules, or a
+full-screen mode on the stage); today the stage still shows the fragment in its sandboxed frame.
+OPEN: which further parts of Slidev the subset takes, for example images that the tenant stores.
+OPEN: the render interface for all types (issue #404) will move the routing by schema into
+`bb-artifacts`.
+
+```arc42
+:::decision
+id: dec-slides-slidev
+title: Slide decks are Markdown in the Slidev format, rendered in Go
+status: proposed
+date: 2026-12-02
+addresses: qg-usability
+:::
+```
+
 ## Artifacts reach the participant's computer through Git
 
 **Context:** People and agents want to read and change the artifacts of their tenant with ordinary

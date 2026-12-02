@@ -150,8 +150,10 @@ hub/                      bb-office-hub: wiring of the hub (binary office-hub)
     note/api/             if-note-api: contract and generated code
   tasks/                  bb-tasks: tasks as local YAML drafts in the archive
     api/                  if-task-api: contract and generated code
-  slides/                 bb-slides: slide decks, input as YAML and output as HTML in the archive
+  slides/                 bb-slides: slide decks as Markdown files in the Slidev format in the archive
     api/                  if-slides-api: contract and generated code
+    format/               the Slidev subset that the check, the description and the render read
+    render/               if-slides-render: a deck as an HTML fragment
   documents/              bb-documents: text documents as Markdown files in the archive
     api/                  if-document-api: contract and generated code
   portal/                 bb-portal: the portal for every user, rendered on the server

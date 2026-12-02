@@ -461,7 +461,7 @@ func main() {
 			}
 			// A link with an identity names its participant, a member or a guest (dec-stage-input).
 			return stage.StageLink{SessionID: c.StageSessionID, TenantID: c.TenantID, ParticipantID: c.ParticipantID,
-				DisplayName: c.DisplayName, Guest: c.GuestSessionID != "", Slides: rt.slides, Artifacts: rt.archiveRead,
+				DisplayName: c.DisplayName, Guest: c.GuestSessionID != "", Artifacts: rt.archiveRead,
 				Staging: rt.stagingWatcher}, nil
 		},
 	})

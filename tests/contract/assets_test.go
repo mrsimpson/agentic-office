@@ -164,17 +164,14 @@ func TestStageServesItsStyleSheets(t *testing.T) {
 func TestStageKeepsInlineStylesForArtifacts(t *testing.T) {
 	t.Parallel()
 	m := newStageMeeting(t)
-	deck := render(t, m.reader, budgetDeck())
-	if !strings.Contains(string(deck.GetContent()), "<style") {
-		t.Fatalf("a rendered deck has no style block of its own: this test would prove nothing")
-	}
+	deck := createDeck(t, m.reader, "slides/budget.md", budgetDeck())
 	bot := m.joinAs("Minute Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
 	if _, err := m.s(bot).FocusArtifact(m.ctx(), &sessioncommandsv1.FocusArtifactRequest{SessionId: m.sid,
-		CommandId: coreapi.NewCommandID(), ParticipantId: bot, ArtifactId: deck.GetId()}); err != nil {
+		CommandId: coreapi.NewCommandID(), ParticipantId: bot, ArtifactId: deck.GetPath()}); err != nil {
 		t.Fatal(err)
 	}
 	st := openStage(t, m.srv, m.link)
-	n := st.wait("artifact", "iframe of "+deck.GetId(), func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
+	n := st.wait("artifact", "iframe of "+deck.GetPath(), func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
 	if srcdoc, _ := attr(findAll(n, byTag("iframe"))[0], "srcdoc"); !strings.Contains(srcdoc, "<style") {
 		t.Fatalf("the frame holds no style block")
 	}

@@ -31,16 +31,8 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/session/guestapi/guestcommandsv1connect"
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
 	"github.com/mrsimpson/agentic-office/hub/session/streamapi/sessionstreamv1connect"
-	slidesv1 "github.com/mrsimpson/agentic-office/hub/slides/api"
 	"github.com/mrsimpson/agentic-office/hub/tenant/theme"
 )
-
-// Slides loads decks in-process (if-slides-api), as the stage of a session sees them: a staged
-// deck of that session with its content, a staged deck of another session as its stub.
-// slides.Service implements it.
-type Slides interface {
-	Load(ctx context.Context, session, id string) (*slidesv1.Deck, error)
-}
 
 // StageLink is what the stage learns from a stage link token.
 type StageLink struct {
@@ -55,9 +47,6 @@ type StageLink struct {
 	// Guest is set when the participant is a guest (dec-guest-access). The page of a guest shows
 	// the content of the artifacts that the session staged, and a placeholder for every other one.
 	Guest bool
-	// Slides loads the shown decks of the tenant of the link (artifact IDs "slides/<n>"). Nil
-	// means the stage shows a note instead.
-	Slides Slides
 	// Artifacts reads the artifacts of the tenant of the link by their path (if-archive-read). Nil
 	// means the stage shows a note instead.
 	Artifacts Artifacts
@@ -75,7 +64,7 @@ type Options struct {
 	// swaps the code of a stage link with an identity there (if-auth-api).
 	Hub connect.Transport
 	// StageSession returns the session and the slide decks of a stage link token: the link names
-	// a tenant, and the decks are the decks of this tenant. It returns a link with an empty
+	// a tenant, and the artifacts are those of this tenant. It returns a link with an empty
 	// SessionID for a valid token that is not a stage link, and an error for an unknown, expired
 	// or revoked token.
 	StageSession func(token string) (StageLink, error)
@@ -604,12 +593,12 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request, sid, token stri
 			pending = false
 			v.live = true
 			restage = v.restage(ctx, sid, link.Artifacts, restage)
-			v.refresh(ctx, sid, link.Slides, link.Artifacts)
+			v.refresh(ctx, sid, link.Artifacts)
 			send()
 		case err := <-errc:
 			v.live = true
 			restage = v.restage(ctx, sid, link.Artifacts, restage)
-			v.refresh(ctx, sid, link.Slides, link.Artifacts)
+			v.refresh(ctx, sid, link.Artifacts)
 			switch {
 			case errors.Is(err, io.EOF):
 				// The stream ends after session.ended.
@@ -674,7 +663,7 @@ func (h *Handler) artifact(w http.ResponseWriter, r *http.Request, sid, token st
 		v.focus = ""
 	}
 	v.loaded = ""
-	v.refresh(ctx, sid, link.Slides, link.Artifacts)
+	v.refresh(ctx, sid, link.Artifacts)
 	w.Header().Set("Content-Security-Policy", web.ErrorCSP)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprint(w, v.render("artifact"))

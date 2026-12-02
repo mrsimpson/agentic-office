@@ -548,7 +548,8 @@ func TestCLISessionChoice(t *testing.T) {
 	}
 }
 
-// TestCLISlides: slides render and slides get against the real slides part of the hub.
+// TestCLISlides: slides create, change and remove against the real slides part of the hub. The
+// deck is read back with document get.
 func TestCLISlides(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t)
@@ -563,44 +564,33 @@ func TestCLISlides(t *testing.T) {
 		}
 		return p
 	}
-	md := write("deck.md", "# Budget\n\n## Plan\n- one\n- <two>\nsay this\n")
-	js := write("deck.json", `{"title":"Budget","slides":[{"title":"Plan","bullets":["one","<two>"],"notes":"say this"}]}`)
+	md := write("deck.md", "# Budget\n\n- one\n- two\n\n---\n\n# Costs\n\n<!-- say this -->\n")
 
-	v := bot.ok("slides", "render", md)
-	if v["id"] != "slides/1" || v["mediaType"] != "text/html; charset=utf-8" || v["duplicate"] != false {
-		t.Fatalf("render Markdown: %v", v)
+	v := bot.ok("slides", "create", "slides/budget.md", md)
+	if v["path"] != "slides/budget.md" || v["version"] == "" || v["staged"] != false || v["duplicate"] != false {
+		t.Fatalf("create: %v", v)
 	}
-	// The same deck as JSON is the same input: a new deck with the same content.
-	if out, errOut, code := ada.run("slides", "render", js); code != 0 || out != "slides/2\n" {
-		t.Fatalf("render JSON without --json: exit %d, %q %q", code, out, errOut)
+	got := ada.ok("document", "get", "slides/budget.md")
+	if c, _ := got["content"].(string); !strings.HasPrefix(c, "---\nschema: office.slides.v1\n---\n# Budget") || got["version"] != v["version"] {
+		t.Fatalf("the deck in the archive: %v", got)
 	}
-
-	html1, _, code := ada.run("slides", "get", "slides/1")
-	html2, _, code2 := bot.run("slides", "get", "slides/2")
-	if code != 0 || code2 != 0 || html1 != html2 || !strings.Contains(html1, "<li>&lt;two&gt;</li>") {
-		t.Fatalf("slides get: exit %d/%d, same %v:\n%s", code, code2, html1 == html2, html1)
-	}
-	// With --json: the input and the output.
-	a, _ := bot.ok("slides", "get", "slides/1")["deck"].(map[string]any)
-	sl, _ := a["slides"].([]any)
-	if a["id"] != "slides/1" || a["title"] != "Budget" || len(sl) != 1 || a["mediaType"] != "text/html; charset=utf-8" ||
-		a["authorParticipantId"] != "bot" || a["authorKind"] != "AUTHOR_KIND_AGENT" || a["content"] == nil || a["createTime"] == nil {
-		t.Fatalf("slides get --json: %v", a)
-	}
-	if first, _ := sl[0].(map[string]any); first["title"] != "Plan" || first["notes"] != "say this" {
-		t.Fatalf("slides get --json, first slide: %v", sl[0])
-	}
-	out := filepath.Join(dir, "out.html")
-	if v := ada.ok("slides", "get", "slides/2", "--out", out); v["file"] != out || v["id"] != "slides/2" {
-		t.Fatalf("slides get --out: %v", v)
-	}
-	if b, err := os.ReadFile(out); err != nil || string(b) != html1 {
-		t.Fatalf("--out file: %v", err)
+	if out, errOut, code := ada.run("slides", "create", "slides/other.md", md); code != 0 || strings.TrimSpace(out) == "" {
+		t.Fatalf("create without --json: exit %d, %q %q", code, out, errOut)
 	}
 
-	bot.fails(1, "not_found", "slides", "get", "slides/99")
-	bot.fails(1, "invalid_argument", "slides", "render", write("blank.json", `{"slides":[{"title":" "}]}`))
-	bot.fails(2, "usage", "slides", "render", write("bad.md", "text before any slide\n"))
+	next := write("next.md", "# Budget 2028\n")
+	changed := ada.ok("slides", "change", "slides/budget.md", next, "--base", v["version"].(string))
+	if changed["path"] != "slides/budget.md" || changed["version"] == v["version"] {
+		t.Fatalf("change: %v", changed)
+	}
+	ada.fails(1, "aborted", "slides", "change", "slides/budget.md", next, "--base", v["version"].(string))
+	bot.fails(1, "already_exists", "slides", "create", "slides/budget.md", md)
+	bot.fails(1, "invalid_argument", "slides", "create", "slides/bad.md", write("bad.md", "# A\n\n<script>x</script>\n"))
+	bot.fails(1, "invalid_argument", "slides", "create", "budget.md", md)
+	bot.fails(1, "failed_precondition", "slides", "remove", "slides/budget.md", "--base", changed["version"].(string), "--session", "s1")
+	bot.fails(2, "usage", "slides", "create", "slides/x.md")
+	bot.fails(2, "usage", "slides", "change", "slides/budget.md", next)
+	bot.fails(2, "usage", "slides", "remove", "slides/budget.md")
 	bot.fails(2, "usage", "slides", "get")
 }
 

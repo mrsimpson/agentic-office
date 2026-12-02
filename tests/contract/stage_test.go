@@ -594,20 +594,20 @@ func TestStageShowsTheSession(t *testing.T) {
 	}
 
 	// The shown artifact is embedded in a sandboxed iframe with the content of the artifact.
-	art := render(t, m.actors[bot], budgetDeck())
+	art := createDeck(t, m.actors[bot], "slides/budget.md", budgetDeck())
 	if _, err := m.s(bot).FocusArtifact(m.ctx(), &sessioncommandsv1.FocusArtifactRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID(),
-		ParticipantId: bot, ArtifactId: art.GetId()}); err != nil {
+		ParticipantId: bot, ArtifactId: art.GetPath()}); err != nil {
 		t.Fatal(err)
 	}
-	n = st.wait("artifact", "iframe of "+art.GetId(), func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
+	n = st.wait("artifact", "iframe of "+art.GetPath(), func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
 	frame := findAll(n, byTag("iframe"))[0]
 	srcdoc, _ := attr(frame, "srcdoc")
 	sandbox, sandboxed := attr(frame, "sandbox")
-	if srcdoc != string(art.GetContent()) || !sandboxed || sandbox != "" {
-		t.Errorf("iframe: sandbox %q (%v), srcdoc equal to the artifact: %v", sandbox, sandboxed, srcdoc == string(art.GetContent()))
+	if !strings.Contains(srcdoc, `class="deck"`) || !strings.Contains(srcdoc, "Budget 2027") || !sandboxed || sandbox != "" {
+		t.Errorf("iframe: sandbox %q (%v), srcdoc %.200q", sandbox, sandboxed, srcdoc)
 	}
-	if id, _ := attr(frame, "data-artifact"); id != art.GetId() {
-		t.Errorf("iframe names artifact %q, want %q", id, art.GetId())
+	if id, _ := attr(frame, "data-artifact"); id != art.GetPath() {
+		t.Errorf("iframe names artifact %q, want %q", id, art.GetPath())
 	}
 	artifactEvents := st.count("artifact")
 
@@ -649,11 +649,11 @@ func TestStageShowsTheSession(t *testing.T) {
 
 	// An unknown artifact gives a note.
 	if _, err := m.s(bot).FocusArtifact(m.ctx(), &sessioncommandsv1.FocusArtifactRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID(),
-		ParticipantId: bot, ArtifactId: "slides/999"}); err != nil {
+		ParticipantId: bot, ArtifactId: "slides/999.md"}); err != nil {
 		t.Fatal(err)
 	}
-	n = st.wait("artifact", "a note for slides/999", func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 0 })
-	if notes := findAll(n, withAttr("data-artifact", "slides/999")); len(notes) != 1 || !strings.Contains(text(notes[0]), "slides/999") {
+	n = st.wait("artifact", "a note for slides/999.md", func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 0 })
+	if notes := findAll(n, withAttr("data-artifact", "slides/999.md")); len(notes) != 1 || !strings.Contains(text(notes[0]), "slides/999.md") {
 		t.Errorf("no note for the unknown artifact: %q", text(n))
 	}
 	// An artifact ID of a type that the stage does not know gives a note too.
@@ -719,12 +719,12 @@ func TestStageLinkExpires(t *testing.T) {
 	}
 }
 
-// TestStageShowsDeckAfterRestart: a deck rendered before a restart of the hub is read back from
-// the archive, and the stage shows it by its ID.
+// TestStageShowsDeckAfterRestart: a deck created before a restart of the hub is in the archive,
+// and the stage shows it by its path.
 func TestStageShowsDeckAfterRestart(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
-	deck := render(t, srv.Participant(t, "ada", "Ada", human), budgetDeck())
+	deck := createDeck(t, srv.Participant(t, "ada", "Ada", human), "slides/budget.md", budgetDeck())
 	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: %d, %v", code, err)
 	}
@@ -733,11 +733,11 @@ func TestStageShowsDeckAfterRestart(t *testing.T) {
 	st := openStage(t, m.srv, m.link)
 	bot := m.joinAs("Minute Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
 	if _, err := m.s(bot).FocusArtifact(m.ctx(), &sessioncommandsv1.FocusArtifactRequest{SessionId: m.sid, CommandId: coreapi.NewCommandID(),
-		ParticipantId: bot, ArtifactId: deck.GetId()}); err != nil {
+		ParticipantId: bot, ArtifactId: deck.GetPath()}); err != nil {
 		t.Fatal(err)
 	}
-	n := st.wait("artifact", "iframe of "+deck.GetId(), func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
-	if srcdoc, _ := attr(findAll(n, byTag("iframe"))[0], "srcdoc"); srcdoc != string(deck.GetContent()) {
+	n := st.wait("artifact", "iframe of "+deck.GetPath(), func(n *html.Node) bool { return len(findAll(n, byTag("iframe"))) == 1 })
+	if srcdoc, _ := attr(findAll(n, byTag("iframe"))[0], "srcdoc"); !strings.Contains(srcdoc, `class="deck"`) || !strings.Contains(srcdoc, "Budget 2027") {
 		t.Error("the stage does not show the stored deck")
 	}
 }
@@ -981,14 +981,12 @@ func TestStageListsStagedArtifactsOfRecords(t *testing.T) {
 		t.Fatalf("staged document: %v, %v", d, err)
 	}
 
-	deckReq := budgetDeck()
-	deckReq.SessionId = m.sid
-	deck := render(t, a, deckReq)
-	if !deck.GetStaged() {
+	deck, err := createDeckIn(t, a, m.sid, "slides/budget.md", budgetDeck())
+	if err != nil || !deck.GetStaged() {
 		t.Fatalf("the deck is not staged: %v", deck)
 	}
 
-	want := []string{"minutes", "decisions/000001.yaml", "notes/000001.md", "documents/plan.md", deck.GetId()}
+	want := []string{"minutes", "decisions/000001.yaml", "notes/000001.md", "documents/plan.md", deck.GetPath()}
 	st.wait("artifacts", "a tab for every staged artifact", func(n *html.Node) bool {
 		tabs := findAll(n, withAttr("data-artifact", ""))
 		got := map[string]bool{}

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -19,7 +18,6 @@ import (
 
 	portalweb "github.com/mrsimpson/agentic-office/hub/portal/web"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
-	slidesv1 "github.com/mrsimpson/agentic-office/hub/slides/api"
 )
 
 func cmdSay(e *env, fs *flag.FlagSet) func([]string) error {
@@ -364,59 +362,40 @@ func cmdMeetingRemove(e *env, fs *flag.FlagSet) func([]string) error {
 	}
 }
 
-// parseDeck reads a deck file (see coreapi.ParseDeck).
-func parseDeck(path string, b []byte) (*slidesv1.RenderDeckRequest, error) {
-	req, err := coreapi.ParseDeck(path, b)
-	if errors.Is(err, coreapi.ErrBadInput) {
-		return nil, usagef("%v", err)
+// Slide decks (if-slides-api). A deck is a file in the Slidev format at "slides/<name>.md" in the
+// archive. The text is a local file or stdin.
+
+func (e *env) readDeck(path string) (string, error) {
+	var b []byte
+	var err error
+	if path == "-" {
+		b, err = io.ReadAll(e.stdin)
+	} else {
+		b, err = os.ReadFile(path)
 	}
-	return req, err
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(string(b)) == "" {
+		return "", usagef("the deck is empty")
+	}
+	return string(b), nil
 }
 
-func cmdSlidesRender(e *env, fs *flag.FlagSet) func([]string) error {
-	return func(args []string) error {
-		if len(args) != 1 {
-			return usagef("usage: office slides render <deck.json | deck.md>")
-		}
-		b, err := os.ReadFile(args[0])
-		if err != nil {
-			return err
-		}
-		req, err := parseDeck(args[0], b)
-		if err != nil {
-			return err
-		}
-		c, err := e.client()
-		if err != nil {
-			return err
-		}
-		req.SessionId = e.session
-		res, err := c.RenderDeck(e.ctx, req)
-		if err != nil {
-			return err
-		}
-		if e.json {
-			e.printJSON(map[string]any{"id": res.GetDeck().GetId(), "mediaType": res.GetDeck().GetMediaType(),
-				"staged": res.GetDeck().GetStaged(), "duplicate": res.GetDuplicate()})
-		} else {
-			fmt.Fprintln(e.stdout, res.GetDeck().GetId())
-		}
-		return nil
+func (e *env) printDeck(path, version string, staged, duplicate bool) {
+	if e.json {
+		e.printJSON(map[string]any{"path": path, "version": version, "staged": staged, "duplicate": duplicate})
+		return
 	}
+	fmt.Fprintln(e.stdout, version)
 }
 
-// cmdSlidesChange is "slides change": it replaces a staged deck of the session --session before
-// its release.
-func cmdSlidesChange(e *env, fs *flag.FlagSet) func([]string) error {
+func cmdSlidesCreate(e *env, fs *flag.FlagSet) func([]string) error {
 	return func(args []string) error {
 		if len(args) != 2 {
-			return usagef("usage: office slides change <id> <deck.json | deck.md> --session S")
+			return usagef("usage: office slides create <slides/name.md> <deck.md | ->")
 		}
-		b, err := os.ReadFile(args[1])
-		if err != nil {
-			return err
-		}
-		req, err := parseDeck(args[1], b)
+		text, err := e.readDeck(args[1])
 		if err != nil {
 			return err
 		}
@@ -424,71 +403,56 @@ func cmdSlidesChange(e *env, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		res, err := c.ChangeDeck(e.ctx, args[0], e.session, req.GetTitle(), req.GetSlides())
+		res, err := c.CreateDeck(e.ctx, args[0], text, e.session)
 		if err != nil {
 			return err
 		}
-		if e.json {
-			e.printJSON(map[string]any{"id": res.GetDeck().GetId(), "mediaType": res.GetDeck().GetMediaType(),
-				"staged": res.GetDeck().GetStaged(), "duplicate": res.GetDuplicate()})
-		} else {
-			fmt.Fprintf(e.stdout, "%s changed\n", res.GetDeck().GetId())
-		}
+		e.printDeck(res.GetDeck().GetPath(), res.GetDeck().GetVersion(), res.GetDeck().GetStaged(), res.GetDuplicate())
 		return nil
 	}
 }
 
-// cmdSlidesRemove is "slides remove": it removes a staged deck of the session --session before
-// its release.
-func cmdSlidesRemove(e *env, fs *flag.FlagSet) func([]string) error {
+func cmdSlidesChange(e *env, fs *flag.FlagSet) func([]string) error {
+	base := fs.String("base", "", "the version of the deck that you read (required)")
 	return func(args []string) error {
-		if len(args) != 1 {
-			return usagef("usage: office slides remove <id> --session S")
+		if len(args) != 2 || *base == "" {
+			return usagef("usage: office slides change <slides/name.md> <deck.md | -> --base VERSION")
+		}
+		text, err := e.readDeck(args[1])
+		if err != nil {
+			return err
 		}
 		c, err := e.client()
 		if err != nil {
 			return err
 		}
-		res, err := c.RemoveDeck(e.ctx, args[0], e.session)
+		res, err := c.ChangeDeck(e.ctx, args[0], text, *base, e.session)
+		if err != nil {
+			return err
+		}
+		e.printDeck(res.GetDeck().GetPath(), res.GetDeck().GetVersion(), res.GetDeck().GetStaged(), res.GetDuplicate())
+		return nil
+	}
+}
+
+func cmdSlidesRemove(e *env, fs *flag.FlagSet) func([]string) error {
+	base := fs.String("base", "", "the version of the deck that you read (required)")
+	return func(args []string) error {
+		if len(args) != 1 || *base == "" {
+			return usagef("usage: office slides remove <slides/name.md> --base VERSION --session S")
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		res, err := c.RemoveDeck(e.ctx, args[0], *base, e.session)
 		if err != nil {
 			return err
 		}
 		if e.json {
-			e.printJSON(map[string]any{"id": args[0], "duplicate": res.GetDuplicate()})
+			e.printJSON(map[string]any{"path": args[0], "duplicate": res.GetDuplicate()})
 		} else {
 			fmt.Fprintf(e.stdout, "%s removed\n", args[0])
-		}
-		return nil
-	}
-}
-
-func cmdSlidesGet(e *env, fs *flag.FlagSet) func([]string) error {
-	out := fs.String("out", "", "write the rendered deck to this file (default: stdout)")
-	return func(args []string) error {
-		if len(args) != 1 {
-			return usagef("usage: office slides get <id> [--out FILE]")
-		}
-		c, err := e.client()
-		if err != nil {
-			return err
-		}
-		a, err := c.GetDeck(e.ctx, args[0])
-		if err != nil {
-			return err
-		}
-		switch {
-		case *out != "":
-			if err := os.WriteFile(*out, a.GetContent(), 0o600); err != nil {
-				return err
-			}
-			if e.json {
-				e.printJSON(map[string]any{"id": a.GetId(), "mediaType": a.GetMediaType(), "file": *out})
-			}
-		case e.json:
-			e.printJSON(map[string]any{"deck": coreapi.MessageJSON(a)})
-		default:
-			_, err = e.stdout.Write(a.GetContent())
-			return err
 		}
 		return nil
 	}

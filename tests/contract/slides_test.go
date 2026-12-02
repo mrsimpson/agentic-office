@@ -1,70 +1,100 @@
 package contract
 
-// Contract tests of the slides part (bb-slides) through if-slides-api. They start the real
-// office-hub, use only the Connect clients, and read the archive repository with git.
+// Contract tests of the slides part (bb-slides) through if-slides-api, if-slides-check and
+// if-slides-render. They start the real office-hub, use only the Connect clients and the
+// in-process interfaces, and read the archive repository with git.
 
 import (
 	"bytes"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
-
 	"connectrpc.com/connect/v2"
-	"go.yaml.in/yaml/v3"
 	"golang.org/x/net/html"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 	identityv1 "github.com/mrsimpson/agentic-office/hub/identity/api"
 	slidesv1 "github.com/mrsimpson/agentic-office/hub/slides/api"
+	slidescheck "github.com/mrsimpson/agentic-office/hub/slides/check"
+	slidesrender "github.com/mrsimpson/agentic-office/hub/slides/render"
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
 
-const htmlType = "text/html; charset=utf-8"
+// budgetDeck is a deck in the Slidev format with a title, four slides, notes and a layout.
+func budgetDeck() string {
+	return `---
+title: Budget 2027
+---
 
-func budgetDeck() *slidesv1.RenderDeckRequest {
-	return &slidesv1.RenderDeckRequest{Title: "Budget 2027", Slides: []*slidesv1.Slide{
-		{Title: "Plan", Bullets: []string{"Hire two people", "Open an office in Lyon"}, Notes: "Say the numbers slowly."},
-		{Title: "Costs", Bullets: []string{"Rent: 4,000 EUR a month"}},
-		{Title: "Questions"},
-	}}
+# Budget 2027
+
+The plan for next year
+
+---
+
+# Plan
+
+- Hire two people
+- Open an office in Lyon
+
+<!--
+Say the numbers slowly.
+-->
+
+---
+layout: two-cols
+---
+
+# Costs
+
+Rent: 4,000 EUR a month
+
+::right::
+
+| Item | EUR |
+| ---- | --- |
+| Rent | 4,000 |
+
+---
+
+# Questions
+`
 }
 
-// render renders deck as a with a new command ID and fails the test on an error.
-func render(t *testing.T, a *contracttest.Actor, deck *slidesv1.RenderDeckRequest) *slidesv1.Deck {
+// createDeck creates a deck as a with a new command ID and fails the test on an error.
+func createDeck(t *testing.T, a *contracttest.Actor, path, content string) *slidesv1.DeckVersion {
 	t.Helper()
-	req := proto.Clone(deck).(*slidesv1.RenderDeckRequest)
-	req.CommandId, req.AuthorParticipantId = coreapi.NewCommandID(), a.ParticipantID
-	res, err := a.Slides.RenderDeck(testCtx(t), req)
+	d, err := createDeckIn(t, a, "", path, content)
 	if err != nil {
-		t.Fatalf("render %q as %s: %v", deck.GetTitle(), a.ParticipantID, err)
+		t.Fatalf("create %s as %s: %v", path, a.ParticipantID, err)
 	}
-	if res.GetDuplicate() {
-		t.Fatalf("render %q: duplicate on the first call", deck.GetTitle())
-	}
-	return res.GetDeck()
+	return d
 }
 
-func getDeck(t *testing.T, a *contracttest.Actor, id string) *slidesv1.Deck {
+// createDeckIn creates a deck as a, naming session (empty: none).
+func createDeckIn(t *testing.T, a *contracttest.Actor, session, path, content string) (*slidesv1.DeckVersion, error) {
 	t.Helper()
-	res, err := a.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: id})
-	if err != nil {
-		t.Fatalf("get %s: %v", id, err)
-	}
-	return res.GetDeck()
+	res, err := a.Slides.CreateDeck(testCtx(t), &slidesv1.CreateDeckRequest{Path: path, Content: content,
+		CommandId: coreapi.NewCommandID(), SessionId: session})
+	return res.GetDeck(), err
 }
 
-// page is what a browser sees in an HTML document.
+// changeDeckIn changes a deck as a, naming session (empty: none).
+func changeDeckIn(t *testing.T, a *contracttest.Actor, session, path, content, base string) (*slidesv1.DeckVersion, error) {
+	t.Helper()
+	res, err := a.Slides.ChangeDeck(testCtx(t), &slidesv1.ChangeDeckRequest{Path: path, Content: content,
+		CommandId: coreapi.NewCommandID(), SessionId: session, BaseVersion: base})
+	return res.GetDeck(), err
+}
+
+// page is what a browser sees in an HTML fragment.
 type page struct {
-	tags  map[string]int    // element name: count
-	attrs map[string]bool   // attribute names
-	text  map[string]string // element id: its text, white space joined
-	all   string            // all text of the body
+	tags    map[string]int    // element name: count
+	attrs   map[string]bool   // attribute names
+	text    map[string]string // element id: its text, white space joined
+	classes map[string]int    // class name: count
 }
 
 func parsePage(t *testing.T, b []byte) page {
@@ -73,7 +103,7 @@ func parsePage(t *testing.T, b []byte) page {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	p := page{tags: map[string]int{}, attrs: map[string]bool{}, text: map[string]string{}}
+	p := page{tags: map[string]int{}, attrs: map[string]bool{}, text: map[string]string{}, classes: map[string]int{}}
 	var textOf func(n *html.Node) string
 	textOf = func(n *html.Node) string {
 		if n.Type == html.TextNode {
@@ -93,12 +123,14 @@ func parsePage(t *testing.T, b []byte) page {
 			p.tags[n.Data]++
 			for _, a := range n.Attr {
 				p.attrs[a.Key] = true
-				if a.Key == "id" {
+				switch a.Key {
+				case "id":
 					p.text[a.Val] = textOf(n)
+				case "class":
+					for _, c := range strings.Fields(a.Val) {
+						p.classes[c]++
+					}
 				}
-			}
-			if n.Data == "body" {
-				p.all = textOf(n)
 			}
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -109,464 +141,271 @@ func parsePage(t *testing.T, b []byte) page {
 	return p
 }
 
-// TestSlidesRenderAndGet: a deck gets the ID "slides/<n>", keeps its input and its rendered HTML,
-// and anyone with a participant token can fetch it by its ID.
-func TestSlidesRenderAndGet(t *testing.T) {
+// TestSlidesCreateAndRead: a deck is a Markdown file at its path. The hub adds the schema to a
+// plain Slidev file, and anyone with a participant token reads it through the archive.
+func TestSlidesCreateAndRead(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	bot := srv.Participant(t, "bot", "Bot", agent)
 	ada := srv.Participant(t, "ada", "Ada", human)
 
-	before := time.Now().Add(-time.Second)
-	a := render(t, bot, budgetDeck())
-	if a.GetId() != "slides/1" || a.GetMediaType() != htmlType || a.GetAuthorParticipantId() != "bot" ||
-		a.GetAuthorKind() != slidesv1.AuthorKind_AUTHOR_KIND_AGENT || a.GetCommandId() == "" ||
-		a.GetCreateTime().AsTime().Before(before) || a.GetCreateTime().AsTime().After(time.Now().Add(time.Second)) {
-		t.Fatalf("deck: id %q, type %q, author %q (%v), command %q, created %v", a.GetId(), a.GetMediaType(),
-			a.GetAuthorParticipantId(), a.GetAuthorKind(), a.GetCommandId(), a.GetCreateTime().AsTime())
+	v := createDeck(t, bot, "slides/budget.md", budgetDeck())
+	if v.GetPath() != "slides/budget.md" || v.GetVersion() == "" || v.GetStaged() {
+		t.Fatalf("deck version: %v", v)
 	}
-	// The deck keeps its input as the client sent it.
-	if want := budgetDeck(); a.GetTitle() != want.GetTitle() || !sameSlides(a.GetSlides(), want.GetSlides()) {
-		t.Fatalf("input of the deck: %q %v, want %q %v", a.GetTitle(), a.GetSlides(), want.GetTitle(), want.GetSlides())
-	}
-	if !bytes.HasPrefix(a.GetContent(), []byte("<!DOCTYPE html>")) {
-		t.Fatalf("content does not start with a doctype: %.80q", a.GetContent())
-	}
-	p := parsePage(t, a.GetContent())
-	for id, want := range map[string]string{
-		"title":   "Budget 2027",
-		"slide-1": "Plan Hire two people Open an office in Lyon Say the numbers slowly. Budget 2027 · 1 / 3",
-		"slide-2": "Costs Rent: 4,000 EUR a month Budget 2027 · 2 / 3",
-		"slide-3": "Questions Budget 2027 · 3 / 3",
-	} {
-		if p.text[id] != want {
-			t.Errorf("#%s: %q, want %q", id, p.text[id], want)
-		}
-	}
-	if p.tags["section"] != 4 || p.tags["li"] != 3 || p.tags["script"] != 0 || p.tags["img"] != 0 || p.tags["link"] != 0 {
-		t.Errorf("elements: %v", p.tags)
-	}
-
-	// Fetch by ID: the same deck, also for another participant.
 	for _, who := range []*contracttest.Actor{bot, ada} {
-		if got := getDeck(t, who, "slides/1"); !proto.Equal(got, a) {
-			t.Fatalf("get as %s: %v, want %v", who.ParticipantID, got, a)
+		f, err := readFile(t, who, "slides/budget.md")
+		if err != nil || f.GetVersion() != v.GetVersion() {
+			t.Fatalf("read as %s: %v, %v", who.ParticipantID, f, err)
+		}
+		got := string(f.GetContent())
+		if !strings.HasPrefix(got, "---\nschema: office.slides.v1\ntitle: Budget 2027\n---\n") || !strings.Contains(got, "Say the numbers slowly.") {
+			t.Fatalf("stored deck:\n%s", got)
 		}
 	}
+	// The stored deck is valid for the check, so a push of the same file passes.
+	f, _ := readFile(t, ada, "slides/budget.md")
+	if reasons := slidescheck.Validate(slidescheck.SchemaDeck, "slides/budget.md", f.GetContent()); len(reasons) != 0 {
+		t.Fatalf("the stored deck is not valid: %v", reasons)
+	}
 
-	// A deck without a title has no title slide; the document title is the first slide.
-	b := render(t, ada, &slidesv1.RenderDeckRequest{Slides: []*slidesv1.Slide{{Title: "Only", Bullets: []string{"x"}}}})
-	if b.GetId() != "slides/2" || b.GetAuthorParticipantId() != "ada" {
-		t.Fatalf("second deck: %q by %q", b.GetId(), b.GetAuthorParticipantId())
+	// A deck that names its schema already is stored as it is; a deck without front matter gets
+	// a block of its own; a path in a subdirectory works.
+	own := "---\nschema: office.slides.v1\n---\n# Own\n"
+	createDeck(t, ada, "slides/own.md", own)
+	if f, _ := readFile(t, ada, "slides/own.md"); string(f.GetContent()) != own {
+		t.Fatalf("a deck with a schema changed: %q", f.GetContent())
 	}
-	if b.GetAuthorKind() != slidesv1.AuthorKind_AUTHOR_KIND_HUMAN {
-		t.Fatalf("author kind of a human: %v", b.GetAuthorKind())
+	createDeck(t, ada, "slides/team/plain.md", "# Plain\n\n---\n\n# Two\n")
+	if f, _ := readFile(t, ada, "slides/team/plain.md"); !strings.HasPrefix(string(f.GetContent()), "---\nschema: office.slides.v1\n---\n# Plain") {
+		t.Fatalf("a plain deck: %q", f.GetContent())
 	}
-	p = parsePage(t, b.GetContent())
-	if _, ok := p.text["title"]; ok || p.text["slide-1"] != "Only x 1 / 1" || p.tags["section"] != 1 {
-		t.Fatalf("deck without title: %v %v", p.text, p.tags)
-	}
-	if !proto.Equal(getDeck(t, bot, "slides/1"), a) {
-		t.Fatal("slides/1 changed after another render")
+
+	// The path is taken.
+	_, err := createDeckIn(t, ada, "", "slides/budget.md", budgetDeck())
+	wantCode(t, "a path that is taken", err, connect.CodeAlreadyExists)
+
+	// The deck is listed with the other files of its directory.
+	if got := listed(t, ada, "slides"); got["slides/budget.md"] == nil || got["slides/own.md"] == nil || got["slides/team/plain.md"] == nil && len(got) < 3 {
+		t.Fatalf("list: %v", got)
 	}
 }
 
-// TestSlidesDeterministic: the same deck gives byte-equal content, whoever renders it, with
-// another command ID, on another hub (con-no-intelligence). Another deck gives other content.
-func TestSlidesDeterministic(t *testing.T) {
+// TestSlidesRefuseWhatTheHubCannotShow: the hub says in plain words what it does not support,
+// with the number of the slide, and stores nothing.
+func TestSlidesRefuseWhatTheHubCannotShow(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
-	bot := srv.Participant(t, "bot", "Bot", agent)
 	ada := srv.Participant(t, "ada", "Ada", human)
-
-	a1 := render(t, bot, budgetDeck())
-	time.Sleep(10 * time.Millisecond)
-	a2 := render(t, ada, budgetDeck())
-	other := srv2Render(t)
-	if a1.GetId() == a2.GetId() {
-		t.Fatalf("two renders share the ID %s", a1.GetId())
+	cases := []struct{ name, deck, want string }{
+		{"a script", "# A\n\n---\n\n# B\n\n<script>alert(1)</script>\n", "slide 2: HTML, scripts and Vue components are not supported"},
+		{"a style block", "# A\n\n<style>body{display:none}</style>\n", "slide 1: HTML"},
+		{"a Vue component", "# A\n\n<v-click>Later</v-click>\n", "slide 1: HTML"},
+		{"inline HTML", "# A\n\nText <b>bold</b> text\n", "slide 1: HTML"},
+		{"an iframe", "# A\n\n<iframe src=\"https://evil.example\"></iframe>\n", "slide 1: HTML"},
+		{"an image", "# A\n\n![x](https://evil.example/a.png)\n", "an image is not supported"},
+		{"interpolation", "# A\n\nTotal: {{ total }}\n", "{{ }}"},
+		{"an unknown layout", "# A\n\n---\nlayout: image-right\n---\n\n# B\n", "slide 2: the layout \"image-right\" is not supported"},
+		{"a slot without columns", "# A\n\n::right::\n\ntext\n", "needs the layout two-cols"},
+		{"front matter that is not YAML", "# A\n\n---\nlayout: [unclosed\n---\n\n# B\n", "slide 2: the front matter is not valid YAML"},
+		{"no slides", "---\ntitle: x\n---\n", "the deck has no slides"},
+		{"too large", "# A\n\n" + strings.Repeat("x", 1<<20), "at most 1 MiB"},
 	}
-	if !bytes.Equal(a1.GetContent(), a2.GetContent()) {
-		t.Fatalf("same deck, other content:\n%s\n---\n%s", a1.GetContent(), a2.GetContent())
-	}
-	if !bytes.Equal(a1.GetContent(), other) {
-		t.Fatal("same deck on another hub: other content")
-	}
-
-	changes := map[string]func(d *slidesv1.RenderDeckRequest){
-		"title":          func(d *slidesv1.RenderDeckRequest) { d.Title = "Budget 2028" },
-		"slide title":    func(d *slidesv1.RenderDeckRequest) { d.Slides[1].Title = "Cost" },
-		"bullet":         func(d *slidesv1.RenderDeckRequest) { d.Slides[0].Bullets[1] = "Open an office in Lille" },
-		"bullet order":   func(d *slidesv1.RenderDeckRequest) { b := d.Slides[0].Bullets; b[0], b[1] = b[1], b[0] },
-		"notes":          func(d *slidesv1.RenderDeckRequest) { d.Slides[0].Notes = "Say it fast." },
-		"one slide less": func(d *slidesv1.RenderDeckRequest) { d.Slides = d.Slides[:2] },
-	}
-	seen := map[string]string{string(a1.GetContent()): "original"}
-	for name, change := range changes {
-		d := budgetDeck()
-		change(d)
-		c := render(t, bot, d).GetContent()
-		if prev, ok := seen[string(c)]; ok {
-			t.Errorf("%s: same content as %s", name, prev)
+	for _, c := range cases {
+		_, err := createDeckIn(t, ada, "", "slides/"+strings.ReplaceAll(c.name, " ", "-")+".md", c.deck)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument || err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want invalid_argument with %q", c.name, err, c.want)
 		}
-		seen[string(c)] = name
+	}
+	// Code blocks and comments are fine: what looks like HTML there is text.
+	ok := "# A\n\n```html\n<script>alert(1)</script>\n{{ x }}\n---\n```\n\n`<b>`\n\n<!-- a comment -->\n"
+	createDeck(t, ada, "slides/fine.md", ok)
+	if n := commitsOf(t, srv, "slides"); n != 1 {
+		t.Fatalf("refused decks made commits: %d commits of slides, want 1", n)
 	}
 }
 
-// srv2Render renders budgetDeck on a fresh hub and returns the content.
-func srv2Render(t *testing.T) []byte {
-	t.Helper()
+// TestSlidesPathsAndCallers: bad paths and fields, no token, a wrong token and a stage link.
+func TestSlidesPathsAndCallers(t *testing.T) {
+	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
-	return render(t, srv.Participant(t, "carl", "Carl", human), budgetDeck()).GetContent()
+	ada := srv.Participant(t, "ada", "Ada", human)
+	for _, p := range []string{"", "budget.md", "slides/budget.txt", "slides/budget.yaml", "documents/budget.md", "slides/../x.md", "/slides/a.md", "slides/.hidden.md"} {
+		_, err := createDeckIn(t, ada, "", p, budgetDeck())
+		wantCode(t, "path "+p, err, connect.CodeInvalidArgument)
+	}
+	_, err := createDeckIn(t, ada, "", "slides/a.md", "")
+	wantCode(t, "no content", err, connect.CodeInvalidArgument)
+	_, err = ada.Slides.CreateDeck(testCtx(t), &slidesv1.CreateDeckRequest{Path: "slides/a.md", Content: budgetDeck()})
+	wantCode(t, "no command_id", err, connect.CodeInvalidArgument)
+	stub := string(slidescheck.Stub())
+	_, err = createDeckIn(t, ada, "", "slides/a.md", stub)
+	wantCode(t, "the stub as content", err, connect.CodeInvalidArgument)
+
+	req := &slidesv1.CreateDeckRequest{Path: "slides/a.md", Content: budgetDeck(), CommandId: coreapi.NewCommandID()}
+	_, err = srv.Anonymous(t).Slides.CreateDeck(testCtx(t), req)
+	wantCode(t, "no token", err, connect.CodeUnauthenticated)
+	_, err = srv.WithToken(t, "not-a-token").Slides.CreateDeck(testCtx(t), req)
+	wantCode(t, "a bad token", err, connect.CodeUnauthenticated)
+
+	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s1", CommandId: coreapi.NewCommandID()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = srv.WithToken(t, stageToken(t, link.GetUrl())).Slides.CreateDeck(testCtx(t), req)
+	wantCode(t, "a stage link", err, connect.CodePermissionDenied)
+	if n := commitsOf(t, srv, "slides"); n != 0 {
+		t.Fatalf("failed calls made commits: %d", n)
+	}
 }
 
-// TestSlidesIdempotent: a repeated render returns the stored deck and makes no commit; a reused
-// command ID with another deck or author fails.
+// TestSlidesIdempotent: a repeated create returns the first result and makes no commit; a reused
+// command ID for another deck fails.
 func TestSlidesIdempotent(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	bot := srv.Participant(t, "bot", "Bot", agent)
-	ada := srv.Participant(t, "ada", "Ada", human)
-
-	req := budgetDeck()
-	req.CommandId, req.AuthorParticipantId = coreapi.NewCommandID(), "bot"
-	first, err := bot.Slides.RenderDeck(testCtx(t), req)
+	req := &slidesv1.CreateDeckRequest{Path: "slides/budget.md", Content: budgetDeck(), CommandId: coreapi.NewCommandID()}
+	first, err := bot.Slides.CreateDeck(testCtx(t), req)
 	if err != nil || first.GetDuplicate() {
 		t.Fatalf("first: %v, %v", first, err)
 	}
 	commits := commitsOf(t, srv, "slides")
 	for range 2 {
-		again, err := bot.Slides.RenderDeck(testCtx(t), req)
+		again, err := bot.Slides.CreateDeck(testCtx(t), req)
 		if err != nil || !again.GetDuplicate() || !proto.Equal(again.GetDeck(), first.GetDeck()) {
 			t.Fatalf("repeat: %v, %v; want %v with duplicate", again, err, first.GetDeck())
 		}
 	}
-	other := proto.Clone(req).(*slidesv1.RenderDeckRequest)
-	other.Slides[2].Bullets = []string{"new"}
-	_, err = bot.Slides.RenderDeck(testCtx(t), other)
+	other := proto.Clone(req).(*slidesv1.CreateDeckRequest)
+	other.Content = "# Other\n"
+	_, err = bot.Slides.CreateDeck(testCtx(t), other)
 	wantCode(t, "same command ID, other deck", err, connect.CodeAlreadyExists)
-	byAda := proto.Clone(req).(*slidesv1.RenderDeckRequest)
-	byAda.AuthorParticipantId = "ada"
-	_, err = ada.Slides.RenderDeck(testCtx(t), byAda)
-	wantCode(t, "same command ID, other author", err, connect.CodeAlreadyExists)
 	if n := commitsOf(t, srv, "slides"); n != commits {
 		t.Fatalf("repeats made commits: %d, want %d", n, commits)
 	}
-
-	if next := render(t, bot, budgetDeck()); next.GetId() != "slides/2" {
-		t.Fatalf("next deck: %s, want slides/2", next.GetId())
-	}
 }
 
-// TestSlidesErrors: bad requests, a wrong author, no token, stage links and unknown IDs.
-func TestSlidesErrors(t *testing.T) {
-	t.Parallel()
-	srv := contracttest.StartHub(t, nil)
-	ada := srv.Participant(t, "ada", "Ada", human)
-	ok := func() *slidesv1.RenderDeckRequest {
-		r := budgetDeck()
-		r.CommandId, r.AuthorParticipantId = coreapi.NewCommandID(), "ada"
-		return r
-	}
-	huge := make([]string, 20000)
-	for i := range huge {
-		huge[i] = strings.Repeat("x", 60)
-	}
-	bad := map[string]func(r *slidesv1.RenderDeckRequest){
-		"no command_id":     func(r *slidesv1.RenderDeckRequest) { r.CommandId = "" },
-		"no author":         func(r *slidesv1.RenderDeckRequest) { r.AuthorParticipantId = "" },
-		"no slides":         func(r *slidesv1.RenderDeckRequest) { r.Slides = nil },
-		"slide no title":    func(r *slidesv1.RenderDeckRequest) { r.Slides[1].Title = "" },
-		"slide blank title": func(r *slidesv1.RenderDeckRequest) { r.Slides[1].Title = " \t\n" },
-		"too large":         func(r *slidesv1.RenderDeckRequest) { r.Slides[0].Bullets = huge },
-	}
-	for name, change := range bad {
-		r := ok()
-		change(r)
-		_, err := ada.Slides.RenderDeck(testCtx(t), r)
-		wantCode(t, name, err, connect.CodeInvalidArgument)
-	}
-	r := ok()
-	r.AuthorParticipantId = "bob"
-	_, err := ada.Slides.RenderDeck(testCtx(t), r)
-	wantCode(t, "author is not the caller", err, connect.CodePermissionDenied)
-
-	_, err = ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/1"})
-	wantCode(t, "unknown ID", err, connect.CodeNotFound)
-	_, err = ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "nonsense"})
-	wantCode(t, "ID of no known form", err, connect.CodeNotFound)
-	_, err = ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{})
-	wantCode(t, "no ID", err, connect.CodeInvalidArgument)
-
-	a := render(t, ada, budgetDeck())
-	anon := srv.Anonymous(t)
-	_, err = anon.Slides.RenderDeck(testCtx(t), ok())
-	wantCode(t, "render without token", err, connect.CodeUnauthenticated)
-	_, err = anon.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: a.GetId()})
-	wantCode(t, "get without token", err, connect.CodeUnauthenticated)
-	_, err = srv.WithToken(t, "not-a-token").Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: a.GetId()})
-	wantCode(t, "get with a bad token", err, connect.CodeUnauthenticated)
-
-	// The stage renders on the hub; a stage link cannot use the slides interface.
-	link, err := ada.Identity.CreateStageLink(testCtx(t), &identityv1.CreateStageLinkRequest{ReadOnly: true, SessionId: "s1", CommandId: coreapi.NewCommandID()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stage := srv.WithToken(t, stageToken(t, link.GetUrl()))
-	_, err = stage.Slides.RenderDeck(testCtx(t), ok())
-	wantCode(t, "render with a stage link", err, connect.CodePermissionDenied)
-	_, err = stage.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: a.GetId()})
-	wantCode(t, "get with a stage link", err, connect.CodePermissionDenied)
-
-	// Failed calls stored nothing: the one good render is slides/1, the next is slides/2.
-	if a.GetId() != "slides/1" {
-		t.Fatalf("first good render: %s, want slides/1", a.GetId())
-	}
-	_, err = ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/2"})
-	wantCode(t, "slides/2 after failed calls", err, connect.CodeNotFound)
-	if n := commitsOf(t, srv, "slides"); n != 1 {
-		t.Fatalf("failed calls made commits: %d commits of slides, want 1", n)
-	}
-}
-
-// TestSlidesEscapeText: all text of a deck is shown as text. Nothing in it becomes markup.
-func TestSlidesEscapeText(t *testing.T) {
+// TestSlidesChange: a change names the version that its author read. A stale version is refused
+// with the current one, and a change of a deck that does not exist is not found.
+func TestSlidesChange(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	bot := srv.Participant(t, "bot", "Bot", agent)
-	hostile := []string{
-		`<script>alert(1)</script>`,
-		`"><img src=x onerror=alert(2)>`,
-		`</style><style>body{display:none}</style>`,
-		`</title><iframe src="https://evil.example"></iframe>`,
-		`Tom & Jerry &amp; 'quotes' <b>bold</b> <!-- comment -->`,
-		`<a href="javascript:alert(3)">link</a>`,
-	}
-	deck := &slidesv1.RenderDeckRequest{Title: hostile[3]}
-	for i, h := range hostile {
-		deck.Slides = append(deck.Slides, &slidesv1.Slide{Title: h, Bullets: []string{h, "plain " + h}, Notes: hostile[(i+1)%len(hostile)]})
-	}
-	a := render(t, bot, deck)
-	p := parsePage(t, a.GetContent())
+	ada := srv.Participant(t, "ada", "Ada", human)
+	v := createDeck(t, bot, "slides/budget.md", budgetDeck())
 
-	allowedTags := map[string]bool{"html": true, "head": true, "meta": true, "title": true, "style": true,
-		"body": true, "section": true, "h1": true, "h2": true, "ul": true, "li": true, "aside": true, "footer": true}
-	for tag := range p.tags {
-		if !allowedTags[tag] {
-			t.Errorf("hostile text became the element <%s>", tag)
-		}
+	changed, err := changeDeckIn(t, ada, "", "slides/budget.md", "# New\n\n---\n\n# Second\n", v.GetVersion())
+	if err != nil || changed.GetVersion() == v.GetVersion() || changed.GetStaged() {
+		t.Fatalf("change: %v, %v", changed, err)
 	}
-	allowedAttrs := map[string]bool{"charset": true, "name": true, "content": true, "http-equiv": true,
-		"class": true, "id": true, "aria-label": true, "data-slides": true}
-	for a := range p.attrs {
-		if !allowedAttrs[a] {
-			t.Errorf("hostile text became the attribute %s", a)
-		}
+	f, _ := readFile(t, bot, "slides/budget.md")
+	if f.GetVersion() != changed.GetVersion() || !strings.Contains(string(f.GetContent()), "# New") || !strings.Contains(string(f.GetContent()), "schema: office.slides.v1") {
+		t.Fatalf("stored deck after the change: %v", f)
 	}
-	if p.tags["style"] != 1 || p.tags["title"] != 1 {
-		t.Errorf("elements: %v", p.tags)
+	_, err = changeDeckIn(t, bot, "", "slides/budget.md", "# Late\n", v.GetVersion())
+	wantCode(t, "a stale version", err, connect.CodeAborted)
+	if err != nil && !strings.Contains(err.Error(), changed.GetVersion()) {
+		t.Errorf("the error does not give the current version: %v", err)
 	}
-	if p.text["title"] != hostile[3] {
-		t.Errorf("title slide: %q, want %q", p.text["title"], hostile[3])
-	}
-	for i, h := range hostile {
-		id := "slide-" + string(rune('1'+i))
-		if !strings.HasPrefix(p.text[id], h+" "+h+" plain "+h+" ") {
-			t.Errorf("#%s: %q, want the hostile text as it is", id, p.text[id])
-		}
-	}
-	if !strings.Contains(string(a.GetContent()), `default-src 'none'`) {
-		t.Error("no Content-Security-Policy that blocks outside resources")
-	}
+	_, err = changeDeckIn(t, bot, "", "slides/none.md", "# X\n", v.GetVersion())
+	wantCode(t, "a deck that does not exist", err, connect.CodeNotFound)
+	_, err = changeDeckIn(t, bot, "", "slides/budget.md", "<script>x</script>\n", changed.GetVersion())
+	wantCode(t, "a change that the hub cannot show", err, connect.CodeInvalidArgument)
+	_, err = ada.Slides.ChangeDeck(testCtx(t), &slidesv1.ChangeDeckRequest{Path: "slides/budget.md", Content: "# X\n", CommandId: coreapi.NewCommandID()})
+	wantCode(t, "no base version", err, connect.CodeInvalidArgument)
 }
 
-// sameTime reports whether v is a time in RFC 3339 that equals want.
-func sameTime(v any, want time.Time) bool {
-	s, ok := v.(string)
-	if !ok {
-		return false
-	}
-	got, err := time.Parse(time.RFC3339Nano, s)
-	return err == nil && got.Equal(want)
-}
-
-// sameSlides reports whether two lists of slides are equal.
-func sameSlides(a, b []*slidesv1.Slide) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if !proto.Equal(a[i], b[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-// TestSlidesInArchive: a render returns only after its commit. The commit holds the input as
-// YAML (slides/NNNNNN.yaml) and nothing else. The rendered deck is not committed.
+// TestSlidesInArchive: a create returns only after its commit. The commit holds the Markdown
+// file and nothing else, with the participant as its author.
 func TestSlidesInArchive(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	bot := srv.Participant(t, "bot", "Bot", agent)
-	deck := budgetDeck()
-	deck.Title = "2027" // a number stays a string
-	deck.Slides[0].Notes = "Line one\n\n  indented: yes # not a comment\n"
-	a := render(t, bot, deck)
-
+	createDeck(t, bot, "slides/budget.md", budgetDeck())
 	repo := srv.ArchiveDir()
 	files := strings.Fields(contracttest.Git(t, repo, "show", "--format=", "--name-only", "HEAD"))
-	if strings.Join(files, " ") != "slides/000001.yaml" {
+	if strings.Join(files, " ") != "slides/budget.md" {
 		t.Fatalf("files of the last commit: %v", files)
 	}
-	if msg := strings.TrimSpace(contracttest.Git(t, repo, "log", "-1", "--format=%s")); !strings.Contains(msg, "slides/1") {
-		t.Errorf("commit message %q does not name the deck", msg)
+	if author := strings.TrimSpace(contracttest.Git(t, repo, "log", "-1", "--format=%an")); author != "Bot" {
+		t.Errorf("author of the commit: %q", author)
 	}
 	if all := contracttest.Git(t, repo, "ls-tree", "-r", "--name-only", "HEAD"); strings.Contains(all, ".html") {
 		t.Fatalf("the archive holds a rendered deck:\n%s", all)
 	}
-	if len(a.GetContent()) == 0 {
-		t.Fatal("the slides interface returned no rendered deck")
-	}
-	y := archivedYAML(t, srv, "slides/000001.yaml")
-	sl, _ := y["slides"].([]any)
-	first, _ := func() (map[string]any, bool) {
-		if len(sl) == 0 {
-			return nil, false
-		}
-		m, ok := sl[0].(map[string]any)
-		return m, ok
-	}()
-	if y["id"] != "slides/1" || y["title"] != "2027" || y["author_participant_id"] != "bot" ||
-		y["author_kind"] != "AUTHOR_KIND_AGENT" || y["command_id"] != a.GetCommandId() ||
-		!sameTime(y["create_time"], a.GetCreateTime().AsTime()) || len(sl) != 3 ||
-		first["title"] != "Plan" || first["notes"] != deck.Slides[0].Notes {
-		t.Fatalf("YAML of the deck: %v", y)
-	}
-	if _, ok := y["content"]; ok {
-		t.Error("the YAML file holds the rendered deck; it belongs in the HTML file")
-	}
-	if raw := contracttest.Git(t, repo, "show", "HEAD:slides/000001.yaml"); !strings.Contains(raw, "notes: |\n") {
-		t.Errorf("notes with line breaks are not a literal block:\n%s", raw)
-	}
-
-	render(t, bot, &slidesv1.RenderDeckRequest{Slides: []*slidesv1.Slide{{Title: "Second"}}})
-	if n := commitsOf(t, srv, "slides"); n != 2 {
-		t.Fatalf("two decks: %d commits, want 2", n)
-	}
 }
 
-// TestSlidesRenderStoredInput: the input in the archive is enough to get the deck again. Rendering
-// it again, on the same hub or on another one, gives the same output byte for byte.
-func TestSlidesRenderStoredInput(t *testing.T) {
-	t.Parallel()
-	srv := contracttest.StartHub(t, nil)
-	ada := srv.Participant(t, "ada", "Ada", human)
-	deck := budgetDeck()
-	deck.Slides[1].Bullets = append(deck.Slides[1].Bullets, "  spaces around  ", "<b>not bold</b>")
-	a := render(t, ada, deck)
-
-	// Read the input back from the archive in the form of a render request.
-	raw := contracttest.Git(t, srv.ArchiveDir(), "show", "HEAD:slides/000001.yaml")
-	var stored map[string]any
-	if err := yaml.Unmarshal([]byte(raw), &stored); err != nil {
-		t.Fatal(err)
-	}
-	in := map[string]any{"title": stored["title"], "slides": stored["slides"]}
-	b, err := json.Marshal(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	again := &slidesv1.RenderDeckRequest{}
-	if err := protojson.Unmarshal(b, again); err != nil {
-		t.Fatalf("stored input is not a deck: %v\n%s", err, raw)
-	}
-	for name, who := range map[string]*contracttest.Actor{
-		"same hub": ada,
-		"another hub": func() *contracttest.Actor {
-			s := contracttest.StartHub(t, nil)
-			return s.Participant(t, "carl", "Carl", human)
-		}(),
-	} {
-		got := render(t, who, again)
-		if !bytes.Equal(got.GetContent(), a.GetContent()) {
-			t.Errorf("%s: rendering the stored input gives other content", name)
-		}
-	}
-}
-
-// TestSlidesSurviveRestart: the hub reads the decks back from the archive when it starts. A deck
-// keeps its input and gets the same output again (the hub renders it from the stored input), IDs do not start again, and a repeat is still a duplicate. The old
-// file of the artifact tools is not written.
+// TestSlidesSurviveRestart: the hub keeps no deck in memory: after a restart the deck is where it
+// was, and a repeat of the create is still a duplicate only while the hub runs.
 func TestSlidesSurviveRestart(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
 	ada := srv.Participant(t, "ada", "Ada", human)
-	req := budgetDeck()
-	req.CommandId, req.AuthorParticipantId = coreapi.NewCommandID(), "ada"
-	res, err := ada.Slides.RenderDeck(testCtx(t), req)
+	v := createDeck(t, ada, "slides/budget.md", budgetDeck())
+	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
+		t.Fatalf("stop: %d, %v", code, err)
+	}
+	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)
+	bot := srv.Participant(t, "bot", "Bot", agent)
+	f, err := readFile(t, bot, "slides/budget.md")
+	if err != nil || f.GetVersion() != v.GetVersion() {
+		t.Fatalf("after restart: %v, %v", f, err)
+	}
+	_, err = createDeckIn(t, bot, "", "slides/budget.md", budgetDeck())
+	wantCode(t, "a taken path after the restart", err, connect.CodeAlreadyExists)
+}
+
+// TestSlidesRender: the render gives a fragment of the deck (if-slides-render): sections with
+// classes, layouts, slots and hidden notes, without script, style or any outside resource. The
+// same deck gives the same bytes.
+func TestSlidesRender(t *testing.T) {
+	t.Parallel()
+	deck := []byte("---\nschema: office.slides.v1\ntitle: Budget 2027\n---\n" + strings.SplitN(budgetDeck(), "---\n", 3)[2])
+	a, err := slidesrender.Fragment("slides/budget.md", deck)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a1 := res.GetDeck()
-	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
-		t.Fatalf("stop: %d, %v", code, err)
+	b, _ := slidesrender.Fragment("slides/budget.md", deck)
+	if a != b {
+		t.Fatal("the same deck gives other bytes")
 	}
-	if entries, err := os.ReadDir(srv.DataDir); err == nil {
-		for _, e := range entries {
-			if strings.HasSuffix(e.Name(), ".jsonl") {
-				t.Errorf("the hub wrote %s; decks belong in the archive", e.Name())
-			}
+	p := parsePage(t, []byte(a))
+	if p.tags["section"] != 4 || p.classes["deck"] != 1 || p.classes["layout-two-cols"] != 1 || p.classes["columns"] != 1 ||
+		p.classes["slot-left"] != 1 || p.classes["slot-right"] != 1 || p.classes["notes"] != 1 || p.tags["table"] != 1 || p.tags["li"] != 2 {
+		t.Errorf("elements %v, classes %v", p.tags, p.classes)
+	}
+	for _, tag := range []string{"script", "style", "img", "link", "iframe", "html"} {
+		if tag != "html" && p.tags[tag] != 0 {
+			t.Errorf("the fragment has <%s>", tag)
 		}
 	}
-
-	srv = contracttest.StartHubIn(t, srv.DataDir, srv.AdminKey, nil)
-	ada = srv.WithKey(t, ada.Key)
-	bot := srv.Participant(t, "bot", "Bot", agent)
-	for _, who := range []*contracttest.Actor{ada, bot} {
-		if got := getDeck(t, who, a1.GetId()); !proto.Equal(got, a1) {
-			t.Fatalf("after restart as %s: %v, want %v", who.ParticipantID, got, a1)
+	for a := range p.attrs {
+		if a == "style" || strings.HasPrefix(a, "on") || a == "src" || a == "href" {
+			t.Errorf("the fragment has the attribute %s", a)
 		}
 	}
-	again, err := ada.Slides.RenderDeck(testCtx(t), req)
-	if err != nil || !again.GetDuplicate() || !proto.Equal(again.GetDeck(), a1) {
-		t.Fatalf("repeat after restart: %v, %v", again, err)
+	if !strings.Contains(p.text["slide-2"], "Plan Hire two people Open an office in Lyon") || !strings.Contains(p.text["slide-2"], "Budget 2027 · 2 / 4") {
+		t.Errorf("slide 2: %q", p.text["slide-2"])
 	}
-	other := proto.Clone(req).(*slidesv1.RenderDeckRequest)
-	other.Title = "Budget 2028"
-	_, err = ada.Slides.RenderDeck(testCtx(t), other)
-	wantCode(t, "reused command ID after restart", err, connect.CodeAlreadyExists)
-	if a2 := render(t, ada, budgetDeck()); a2.GetId() != "slides/2" || !bytes.Equal(a2.GetContent(), a1.GetContent()) {
-		t.Fatalf("next after restart: %s", a2.GetId())
+	if strings.Contains(a, "<!--") {
+		t.Error("a comment reached the fragment")
 	}
-}
+	if !strings.Contains(slidesrender.CSS, ".notes{display:none}") {
+		t.Error("the style sheet does not hide the notes")
+	}
 
-// TestSlidesBadArchive: a deck in the archive that is not valid stops the start of the hub with an
-// error that names the file.
-func TestSlidesBadArchive(t *testing.T) {
-	t.Parallel()
-	srv := contracttest.StartHub(t, nil)
-	ada := srv.Participant(t, "ada", "Ada", human)
-	render(t, ada, budgetDeck())
-	if code, err := srv.Stop(30 * time.Second); err != nil || code != 0 {
-		t.Fatalf("stop: %d, %v", code, err)
+	// Text is shown as text.
+	hostile := "---\nschema: office.slides.v1\ntitle: \"</title><b>x</b>\"\n---\n# Tom & Jerry &amp; \"quotes\"\n\n`<script>alert(1)</script>`\n"
+	h, err := slidesrender.Fragment("slides/h.md", []byte(hostile))
+	if err != nil {
+		t.Fatal(err)
 	}
-	repo := srv.ArchiveDir()
-	contracttest.Edit(t, repo, "break the input", func(work string) {
-		if err := os.WriteFile(filepath.Join(work, "slides", "000001.yaml"), []byte("title: no schema\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	})
-
-	p := contracttest.Start(t, "office-hub", nil, "-addr", "127.0.0.1:0", "-data-dir", srv.DataDir,
-		"-signing-key", srv.SigningKeyFile)
-	select {
-	case <-p.Done():
-	case <-time.After(patience):
-		p.Kill()
-		t.Fatal("the hub started with a deck that is not valid")
+	hp := parsePage(t, []byte(h))
+	if hp.tags["script"] != 0 || hp.tags["b"] != 0 || !strings.Contains(h, "&lt;script&gt;") || !strings.Contains(h, "&lt;/title&gt;&lt;b&gt;x&lt;/b&gt; · 1 / 1") {
+		t.Errorf("hostile text became markup:\n%s", h)
 	}
-	if !strings.Contains(p.Stderr(), "slides/000001.yaml") {
-		t.Fatalf("the error does not name the file:\n%s", p.Stderr())
+	if _, err := slidesrender.Fragment("slides/h.md", []byte("<script>x</script>")); err == nil {
+		t.Error("the render accepts a deck that the check refuses")
 	}
 }

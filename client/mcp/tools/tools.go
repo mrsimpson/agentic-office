@@ -150,17 +150,17 @@ var StageFocus = &sdk.Tool{Name: "stage_focus", Title: "Show an artifact on the 
 var StageLink = &sdk.Tool{Name: "stage_link", Title: "Create a stage link", Annotations: Additive,
 	Description: `Create a read-only link to the stage of the session, for people without a client. Returns {"url", "expiresAt"}.`}
 
-// SlidesRender is the tool slides_render.
-var SlidesRender = &sdk.Tool{Name: "slides_render", Title: "Render slides", Annotations: Additive,
-	Description: `Render a slide deck. The hub stores its input and the rendered deck. Give the deck as title and slides, as markdown, or as a local file. Never put a sentence that is off the record into a deck. Give session to link it to a meeting; only a participant may. A deck of a meeting waits for the release of the session: until then the participants can change or remove it (slides_change, slides_remove). Returns {"id", "mediaType", "staged", "duplicate"}; show it with stage_focus (artifactId = id).`}
+// SlidesCreate is the tool slides_create.
+var SlidesCreate = &sdk.Tool{Name: "slides_create", Title: "Create a slide deck", Annotations: Additive,
+	Description: `Create a slide deck "slides/<name>.md" in the Slidev format (sli.dev). The path must not exist. Give the deck as content or as a local file. The hub reads a subset of Slidev: slides that "---" ends, the front matter of a slide with a layout (default, cover, intro, center, section, statement, fact, quote, end, none, two-cols, two-cols-header; two-cols takes ::left:: and ::right::), Markdown with tables and code blocks, and the speaker notes as the last HTML comment of a slide. It refuses HTML, scripts, Vue components, images, "{{ }}" outside code and an unknown layout, and the error says why on which slide. The same file opens in Slidev on a computer. Never put a sentence that is off the record into a deck. Give session to link it to a meeting; only a participant may. A deck of a meeting waits for the release of the session: until then the participants can change or remove it (slides_change, slides_remove) and everyone else reads its stub. Returns {"path", "version", "staged", "duplicate"}; show it with stage_focus (artifactId = path).`}
 
 // SlidesChange is the tool slides_change.
-var SlidesChange = &sdk.Tool{Name: "slides_change", Title: "Change a staged slide deck", Annotations: Additive,
-	Description: `Replace the title and the slides of a deck that waits for the release of its session. Give the deck as for slides_render. session must be the session of the deck, and you must have taken part in it; you become the author. A released deck never changes: render a new one. Returns {"id", "mediaType", "staged", "duplicate"}.`}
+var SlidesChange = &sdk.Tool{Name: "slides_change", Title: "Change a slide deck", Annotations: Additive,
+	Description: `Replace the content of a slide deck. Give the baseVersion you read with document_get. If someone changed the deck first, the call fails with aborted and gives the current version: read again and redo your change. A deck that waits for the release of its session ("staged": true) changes only with session set to that session, and only for a participant of it. The deck is checked as in slides_create. Returns {"path", "version", "staged", "duplicate"}.`}
 
 // SlidesRemove is the tool slides_remove.
 var SlidesRemove = &sdk.Tool{Name: "slides_remove", Title: "Remove a staged slide deck", Annotations: Destructive,
-	Description: `Remove a deck that waits for the release of its session, with the rules of slides_change. Returns {"id", "duplicate"}.`}
+	Description: `Remove a deck that waits for the release of its session, with the rules of slides_change: give the baseVersion you read and the session of the deck. A released deck is not removed here. Returns {"path", "duplicate"}.`}
 
 // DocumentCreate is the tool document_create.
 var DocumentCreate = &sdk.Tool{Name: "document_create", Title: "Create a document", Annotations: Additive,
@@ -181,10 +181,6 @@ var DocumentGet = &sdk.Tool{Name: "document_get", Title: "Read a document", Anno
 // DocumentList is the tool document_list.
 var DocumentList = &sdk.Tool{Name: "document_list", Title: "List documents", Annotations: ReadOnly,
 	Description: `List the Markdown and YAML files of a directory of the archive (default "documents"). Returns {"files": [{"path", "version", "staged"}]}.`}
-
-// SlidesGet is the tool slides_get.
-var SlidesGet = &sdk.Tool{Name: "slides_get", Title: "Get a slide deck", Annotations: ReadOnly,
-	Description: `Load a slide deck by its ID, with its input and the rendered deck. A deck that waits for the release of its session has "staged": true; if you did not take part in that session you see only its id and "stub": true. Returns {"deck": {"id", "title", "slides", "authorParticipantId", "sessionId", "createTime", "mediaType", "content" (base64), …}}, or with out {"id", "mediaType", "file"}.`}
 
 // DecisionRecord is the tool decision_record.
 var DecisionRecord = &sdk.Tool{Name: "decision_record", Title: "Record a decision", Annotations: Additive,
@@ -346,37 +342,24 @@ type ImportIn struct {
 
 // StageFocusIn is the input of a tool.
 type StageFocusIn struct {
-	ArtifactID string `json:"artifactId" jsonschema:"Artifact to show, for example the deck ID \"slides/42\" from slides_render."`
+	ArtifactID string `json:"artifactId" jsonschema:"Artifact to show: the path of a deck, for example \"slides/budget.md\", or of a document."`
 	Session    string `json:"session,omitempty" jsonschema:"Session ID. Default: the session given when the server was started, else the only session you joined from this machine."`
 }
 
-// SlideIn is the input of a tool.
-type SlideIn struct {
-	Title   string   `json:"title" jsonschema:"Title of the slide."`
-	Bullets []string `json:"bullets,omitempty" jsonschema:"Bullet points."`
-	Notes   string   `json:"notes,omitempty" jsonschema:"Speaker notes."`
-}
-
-// SlidesIn is the input of a tool.
+// SlidesIn is the input of slides_create and slides_change.
 type SlidesIn struct {
-	Title    string    `json:"title,omitempty" jsonschema:"Title of the deck (with slides)."`
-	Slides   []SlideIn `json:"slides,omitempty" jsonschema:"The slides. Use slides, markdown or file."`
-	Markdown string    `json:"markdown,omitempty" jsonschema:"The deck in Markdown: \"# \" deck title, \"## \" starts a slide, \"- \" bullet, other text is the notes."`
-	File     string    `json:"file,omitempty" jsonschema:"A local deck file: .md (Markdown as above) or .json ({\"title\", \"slides\"})."`
-	Session  string    `json:"session,omitempty" jsonschema:"slides_render: link the deck to this session (default: no session). slides_change: the session of the deck (required)."`
-	ID       string    `json:"id,omitempty" jsonschema:"Only slides_change: the deck ID, for example \"slides/42\"."`
+	Path        string `json:"path" jsonschema:"Path of the deck, \"slides/<name>.md\"."`
+	Content     string `json:"content,omitempty" jsonschema:"The deck in the Slidev format. Use content or file. Never put a sentence that is off the record into it."`
+	File        string `json:"file,omitempty" jsonschema:"A local deck file in the Slidev format. Use content or file."`
+	BaseVersion string `json:"baseVersion,omitempty" jsonschema:"Only for slides_change: the version you read. A stale version fails with aborted; read the deck again."`
+	Session     string `json:"session,omitempty" jsonschema:"Session of the deck (optional for a new deck); you must have taken part in it. A new deck then waits for the release of the session; a change of such a deck must name it."`
 }
 
 // DeckRemoveIn is the input of slides_remove.
 type DeckRemoveIn struct {
-	ID      string `json:"id" jsonschema:"Deck ID, for example \"slides/42\"."`
-	Session string `json:"session" jsonschema:"The session of the deck."`
-}
-
-// DeckIn is the input of a tool.
-type DeckIn struct {
-	ID  string `json:"id" jsonschema:"Deck ID, for example \"slides/42\"."`
-	Out string `json:"out,omitempty" jsonschema:"Write the rendered deck to this local file instead of returning it (base64) in the result."`
+	Path        string `json:"path" jsonschema:"Path of the deck, \"slides/<name>.md\"."`
+	BaseVersion string `json:"baseVersion" jsonschema:"The version you read."`
+	Session     string `json:"session" jsonschema:"The session of the deck."`
 }
 
 // DocumentIn is the input of document_create and document_change.

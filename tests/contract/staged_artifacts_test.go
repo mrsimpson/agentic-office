@@ -12,7 +12,6 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"golang.org/x/net/html"
-	"google.golang.org/protobuf/proto"
 
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 	archivev1 "github.com/mrsimpson/agentic-office/hub/archive/api"
@@ -59,28 +58,6 @@ func listed(t *testing.T, a *contracttest.Actor, dir string) map[string]*archive
 		out[f.GetPath()] = f
 	}
 	return out
-}
-
-// renderIn renders a deck as a that names session.
-func renderIn(t *testing.T, a *contracttest.Actor, session string, deck *slidesv1.RenderDeckRequest) (*slidesv1.Deck, error) {
-	t.Helper()
-	req := proto.Clone(deck).(*slidesv1.RenderDeckRequest)
-	req.CommandId, req.AuthorParticipantId, req.SessionId = coreapi.NewCommandID(), a.ParticipantID, session
-	res, err := a.Slides.RenderDeck(testCtx(t), req)
-	return res.GetDeck(), err
-}
-
-// deckOf returns a deck as a sees it.
-func deckOf(t *testing.T, a *contracttest.Actor, id string) (*slidesv1.Deck, error) {
-	t.Helper()
-	res, err := a.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: id})
-	return res.GetDeck(), err
-}
-
-// isDeckStub reports whether a deck is the stub of deck id: only the ID and stub are set.
-func isDeckStub(id string, d *slidesv1.Deck) bool {
-	return d.GetId() == id && d.GetStub() && !d.GetStaged() && d.GetTitle() == "" && len(d.GetSlides()) == 0 &&
-		d.GetSessionId() == "" && d.GetAuthorParticipantId() == "" && len(d.GetContent()) == 0
 }
 
 // TestStagedDocuments: only a participant names a session. A new document of a session that is
@@ -280,10 +257,17 @@ func TestStagedDocumentAgainAfterRemoval(t *testing.T) {
 	}
 }
 
+// removeDeckIn removes a staged deck as a.
+func removeDeckIn(t *testing.T, a *contracttest.Actor, session, path, base string) (*slidesv1.RemoveDeckResponse, error) {
+	t.Helper()
+	return a.Slides.RemoveDeck(testCtx(t), &slidesv1.RemoveDeckRequest{Path: path, CommandId: coreapi.NewCommandID(),
+		SessionId: session, BaseVersion: base})
+}
+
 // TestStagedDecks: a deck that names a session that is not released goes into the staging area,
 // and its stub into the artifact repository. The slides check accepts the stub as a second form of
-// the schema. The readers of the session and the tenant admins get the staged deck; every other
-// member gets the stub. Every participant changes or removes it before the release, naming the
+// the schema. The readers of the session and the tenant admins read the staged deck; every other
+// member reads the stub. Every participant changes or removes it before the release, naming the
 // session; other changes are refused. The release moves the decks, and a restart keeps them.
 func TestStagedDecks(t *testing.T) {
 	t.Parallel()
@@ -295,30 +279,30 @@ func TestStagedDecks(t *testing.T) {
 	other := "s-" + coreapi.NewCommandID()
 	joinAll(t, other, m.a(ada))
 
-	_, err := renderIn(t, m.a(carl), m.sid, budgetDeck())
+	_, err := createDeckIn(t, m.a(carl), m.sid, "slides/carl.md", budgetDeck())
 	wantCode(t, "a deck of a session carl did not join", err, connect.CodePermissionDenied)
-	_, err = renderIn(t, m.a(ada), "s-nowhere", budgetDeck())
+	_, err = createDeckIn(t, m.a(ada), "s-nowhere", "slides/nowhere.md", budgetDeck())
 	wantCode(t, "a deck of a session that does not exist", err, connect.CodePermissionDenied)
 
-	d1, err := renderIn(t, m.a(ada), m.sid, budgetDeck())
-	if err != nil || d1.GetId() != "slides/1" || !d1.GetStaged() || d1.GetSessionId() != m.sid || len(d1.GetContent()) == 0 {
+	d1, err := createDeckIn(t, m.a(ada), m.sid, "slides/budget.md", budgetDeck())
+	if err != nil || !d1.GetStaged() || d1.GetVersion() == "" {
 		t.Fatalf("staged deck: %v, %v", d1, err)
 	}
-	d2, err := renderIn(t, m.a(bot), m.sid, &slidesv1.RenderDeckRequest{Slides: []*slidesv1.Slide{{Title: "Draft"}}})
+	d2, err := createDeckIn(t, m.a(bot), m.sid, "slides/draft.md", "# Draft\n")
 	if err != nil || !d2.GetStaged() {
 		t.Fatalf("staged deck of the bot: %v, %v", d2, err)
 	}
-	free, err := renderIn(t, m.a(carl), "", &slidesv1.RenderDeckRequest{Slides: []*slidesv1.Slide{{Title: "Free"}}})
-	if err != nil || free.GetStaged() || free.GetId() != "slides/3" {
+	free, err := createDeckIn(t, m.a(carl), "", "slides/free.md", "# Free\n")
+	if err != nil || free.GetStaged() {
 		t.Fatalf("a deck without a session: %v, %v", free, err)
 	}
 
-	// The staging area holds the deck with its session; the artifact repository holds the stub.
-	if got := stagedFile(t, m.srv, "slides/000001.yaml"); !strings.Contains(got, m.sid) || !strings.Contains(got, "Budget 2027") {
+	// The staging area holds the deck; the artifact repository holds the stub.
+	if got := stagedFile(t, m.srv, "slides/budget.md"); !strings.Contains(got, "Budget 2027") || !strings.Contains(got, "schema: office.slides.v1") {
 		t.Errorf("the staged deck file:\n%s", got)
 	}
 	stub := string(slidescheck.Stub())
-	for _, p := range []string{"slides/000001.yaml", "slides/000002.yaml"} {
+	for _, p := range []string{"slides/budget.md", "slides/draft.md"} {
 		if got := m.artifact(p); got != stub {
 			t.Errorf("%s in the artifact repository is not the stub of a deck:\n%s", p, got)
 		}
@@ -326,87 +310,93 @@ func TestStagedDecks(t *testing.T) {
 	if strings.Contains(stub, m.sid) || strings.Contains(stub, "time") || strings.Contains(stub, ada) {
 		t.Errorf("the stub names the session, a time or an author:\n%s", stub)
 	}
-	c1, c2 := commitsAt(t, m.srv, "slides/000001.yaml"), commitsAt(t, m.srv, "slides/000002.yaml")
+	c1, c2 := commitsAt(t, m.srv, "slides/budget.md"), commitsAt(t, m.srv, "slides/draft.md")
 	if len(c1) != 1 || len(c2) != 1 || c1[0] != c2[0] || !strings.HasPrefix(c1[0], "office-hub|") || strings.Contains(c1[0], "Budget") {
 		t.Errorf("stub commits %v, %v: want one each, the same, by the hub, saying nothing about the deck", c1, c2)
 	}
-	// The slides check accepts the stub, byte for byte, and refuses a deck file that stores the
-	// fields staged or stub.
-	if !slidescheck.IsStub([]byte(stub)) || len(slidescheck.Validate(slidescheck.SchemaDeck, "slides/000007.yaml", []byte(stub))) != 0 {
+	// The slides check accepts the stub, byte for byte, and refuses a deck that stores the
+	// fields stub or staged.
+	if !slidescheck.IsStub([]byte(stub)) || len(slidescheck.Validate(slidescheck.SchemaDeck, "slides/other.md", []byte(stub))) != 0 {
 		t.Error("the slides check refuses the stub of a deck")
 	}
-	if len(slidescheck.Validate(slidescheck.SchemaDeck, "slides/000007.yaml", []byte(stub+"\n"))) == 0 {
+	if len(slidescheck.Validate(slidescheck.SchemaDeck, "slides/other.md", []byte(stub+"\n"))) == 0 {
 		t.Error("the slides check accepts a stub with another content")
 	}
-	withStaged := strings.Replace(stagedFile(t, m.srv, "slides/000001.yaml"), "schema: office.slides.v1\n", "schema: office.slides.v1\nstaged: true\n", 1)
-	if len(slidescheck.Validate(slidescheck.SchemaDeck, "slides/000001.yaml", []byte(withStaged))) == 0 {
+	withStaged := strings.Replace(stagedFile(t, m.srv, "slides/budget.md"), "schema: office.slides.v1\n", "schema: office.slides.v1\nstaged: true\n", 1)
+	if len(slidescheck.Validate(slidescheck.SchemaDeck, "slides/budget.md", []byte(withStaged))) == 0 {
 		t.Error("the slides check accepts a deck that stores the field staged")
 	}
+	_, err = createDeckIn(t, m.a(ada), "", "slides/fake.md", stub)
+	wantCode(t, "a deck with the content of a stub", err, connect.CodeInvalidArgument)
+	_, err = createDeckIn(t, m.a(carl), "", "slides/budget.md", "# Mine\n")
+	wantCode(t, "a deck over a stub", err, connect.CodeAlreadyExists)
+	_, err = createDeckIn(t, m.a(ada), other, "slides/budget.md", "# Mine\n")
+	wantCode(t, "a deck over a deck of another session", err, connect.CodeAlreadyExists)
 
-	// Readers and the tenant admin get the staged deck; others the stub.
+	// Readers and the tenant admin read the staged deck; others the stub.
 	for name, a := range map[string]*contracttest.Actor{"ada": m.a(ada), "bot": m.a(bot), "the tenant admin": admin} {
-		if d, err := deckOf(t, a, "slides/1"); err != nil || !d.GetStaged() || d.GetTitle() != "Budget 2027" || string(d.GetContent()) != string(d1.GetContent()) {
-			t.Errorf("the staged deck as %s: %v", name, err)
+		f, err := readFile(t, a, "slides/budget.md")
+		if err != nil || !f.GetStaged() || !strings.Contains(string(f.GetContent()), "Budget 2027") || f.GetVersion() != d1.GetVersion() {
+			t.Errorf("the staged deck as %s: %v, %v", name, f, err)
 		}
 	}
-	if d, err := deckOf(t, m.a(carl), "slides/1"); err != nil || !isDeckStub("slides/1", d) {
-		t.Errorf("the staged deck as a member who did not take part: %v, %v", d, err)
+	f, err := readFile(t, m.a(carl), "slides/budget.md")
+	if err != nil || f.GetStaged() || string(f.GetContent()) != stub {
+		t.Errorf("the staged deck as a member who did not take part: %v, %v", f, err)
 	}
 
-	// Bot changes the deck of Ada: Bot becomes the author; the stub stays.
-	change := &slidesv1.ChangeDeckRequest{CommandId: coreapi.NewCommandID(), Id: "slides/1", SessionId: m.sid, Title: "Budget 2028",
-		Slides: []*slidesv1.Slide{{Title: "Plan", Bullets: []string{"Hire three people"}}}, AuthorParticipantId: bot}
-	res, err := m.a(bot).Slides.ChangeDeck(testCtx(t), change)
-	if err != nil || res.GetDuplicate() || res.GetDeck().GetTitle() != "Budget 2028" || res.GetDeck().GetAuthorParticipantId() != bot ||
-		res.GetDeck().GetAuthorKind() != slidesv1.AuthorKind_AUTHOR_KIND_AGENT || !res.GetDeck().GetStaged() ||
-		res.GetDeck().GetCommandId() != d1.GetCommandId() || !strings.Contains(string(res.GetDeck().GetContent()), "Hire three people") {
-		t.Fatalf("changed deck: %v, %v", res, err)
+	// Bot changes the deck of Ada; the stub stays as it is.
+	changed, err := changeDeckIn(t, m.a(bot), m.sid, "slides/budget.md", "# Budget 2028\n\n---\n\n# Hire three people\n", d1.GetVersion())
+	if err != nil || !changed.GetStaged() || changed.GetVersion() == d1.GetVersion() {
+		t.Fatalf("change of a staged deck: %v, %v", changed, err)
 	}
-	if !strings.Contains(stagedFile(t, m.srv, "slides/000001.yaml"), "Budget 2028") {
+	if !strings.Contains(stagedFile(t, m.srv, "slides/budget.md"), "Budget 2028") {
 		t.Error("the staged file was not changed")
 	}
-	if c := commitsAt(t, m.srv, "slides/000001.yaml"); len(c) != 1 {
+	if c := commitsAt(t, m.srv, "slides/budget.md"); len(c) != 1 {
 		t.Errorf("a change of a staged deck touched its stub: %v", c)
 	}
-	if again, err := m.a(bot).Slides.ChangeDeck(testCtx(t), change); err != nil || !again.GetDuplicate() {
-		t.Errorf("repeated change: %v, %v", again, err)
-	}
-	refused := func(what, pid, id, session string, code connect.Code) {
+	refused := func(what, pid, path, session, base string, code connect.Code) {
 		t.Helper()
-		_, err := m.a(pid).Slides.ChangeDeck(testCtx(t), &slidesv1.ChangeDeckRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: session,
-			Slides: []*slidesv1.Slide{{Title: "x"}}, AuthorParticipantId: pid})
+		_, err := changeDeckIn(t, m.a(pid), session, path, "# x\n", base)
 		wantCode(t, "change "+what, err, code)
-		_, err = m.a(pid).Slides.RemoveDeck(testCtx(t), &slidesv1.RemoveDeckRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: session,
-			AuthorParticipantId: pid})
+		_, err = removeDeckIn(t, m.a(pid), session, path, base)
 		wantCode(t, "remove "+what, err, code)
 	}
-	refused("naming no session", ada, "slides/1", "", connect.CodeFailedPrecondition)
-	refused("naming another session", ada, "slides/1", other, connect.CodeFailedPrecondition)
-	refused("by a member who did not take part", carl, "slides/1", m.sid, connect.CodePermissionDenied)
-	refused("of a released deck", carl, free.GetId(), "", connect.CodeFailedPrecondition)
-	refused("of a deck that does not exist", ada, "slides/99", m.sid, connect.CodeNotFound)
+	refused("naming no session", ada, "slides/budget.md", "", changed.GetVersion(), connect.CodeFailedPrecondition)
+	refused("naming another session", ada, "slides/budget.md", other, changed.GetVersion(), connect.CodeFailedPrecondition)
+	refused("by a member who did not take part", carl, "slides/budget.md", m.sid, changed.GetVersion(), connect.CodePermissionDenied)
+	refused("on a stale base", ada, "slides/budget.md", m.sid, d1.GetVersion(), connect.CodeAborted)
+	refused("of a deck that does not exist", ada, "slides/none.md", m.sid, d1.GetVersion(), connect.CodeNotFound)
+	// A released deck is not removed here; a change that names the session is not held.
+	_, err = removeDeckIn(t, m.a(carl), "", "slides/free.md", free.GetVersion())
+	wantCode(t, "remove a released deck", err, connect.CodeFailedPrecondition)
+	freeChanged, err := changeDeckIn(t, m.a(bot), m.sid, "slides/free.md", "# Free\n\nChanged in the meeting.\n", free.GetVersion())
+	if err != nil || freeChanged.GetStaged() || !strings.Contains(m.artifact("slides/free.md"), "Changed in the meeting.") {
+		t.Fatalf("change of a released deck in the meeting: %v, %v", freeChanged, err)
+	}
 
-	// Ada removes the deck of Bot. Readers no longer find it; others still get the stub.
-	rm := &slidesv1.RemoveDeckRequest{CommandId: coreapi.NewCommandID(), Id: "slides/2", SessionId: m.sid, AuthorParticipantId: ada}
+	// Ada removes the draft of Bot. Readers no longer find it; others still read the stub.
+	rm := &slidesv1.RemoveDeckRequest{Path: "slides/draft.md", CommandId: coreapi.NewCommandID(), SessionId: m.sid, BaseVersion: d2.GetVersion()}
 	if r, err := m.a(ada).Slides.RemoveDeck(testCtx(t), rm); err != nil || r.GetDuplicate() {
 		t.Fatalf("remove the deck: %v, %v", r, err)
 	}
 	if r, err := m.a(ada).Slides.RemoveDeck(testCtx(t), rm); err != nil || !r.GetDuplicate() {
 		t.Errorf("repeated removal: %v, %v", r, err)
 	}
-	_, err = deckOf(t, m.a(bot), "slides/2")
+	_, err = readFile(t, m.a(bot), "slides/draft.md")
 	wantCode(t, "a removed deck for a reader", err, connect.CodeNotFound)
-	if d, err := deckOf(t, m.a(carl), "slides/2"); err != nil || !isDeckStub("slides/2", d) {
-		t.Errorf("a removed deck for a member who did not take part: %v, %v", d, err)
+	if f, err := readFile(t, m.a(carl), "slides/draft.md"); err != nil || string(f.GetContent()) != stub {
+		t.Errorf("a removed deck for a member who did not take part: %v, %v", f, err)
 	}
 
 	// The staged deck survives a restart.
 	m.restart(false, nil, "-release-grace-period", "1h")
-	if d, err := deckOf(t, m.a(ada), "slides/1"); err != nil || !d.GetStaged() || d.GetTitle() != "Budget 2028" {
-		t.Errorf("the staged deck after a restart: %v, %v", d, err)
+	if f, err := readFile(t, m.a(ada), "slides/budget.md"); err != nil || !f.GetStaged() || !strings.Contains(string(f.GetContent()), "Budget 2028") {
+		t.Errorf("the staged deck after a restart: %v, %v", f, err)
 	}
-	if d, err := deckOf(t, m.a(carl), "slides/1"); err != nil || !isDeckStub("slides/1", d) {
-		t.Errorf("the stub after a restart: %v, %v", d, err)
+	if f, err := readFile(t, m.a(carl), "slides/budget.md"); err != nil || f.GetStaged() || string(f.GetContent()) != stub {
+		t.Errorf("the stub after a restart: %v, %v", f, err)
 	}
 
 	// The release moves the deck over its stub and removes the stub of the removed deck.
@@ -415,20 +405,23 @@ func TestStagedDecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitUntil(t, patience, "the released deck for every member", func() bool {
-		d, err := deckOf(t, m.a(carl), "slides/1")
-		return err == nil && !d.GetStaged() && !d.GetStub() && d.GetTitle() == "Budget 2028" && d.GetSessionId() == m.sid
+		f, err := readFile(t, m.a(carl), "slides/budget.md")
+		return err == nil && !f.GetStaged() && strings.Contains(string(f.GetContent()), "Budget 2028") && f.GetVersion() == changed.GetVersion()
 	})
-	if got := m.artifact("slides/000002.yaml"); got != "" {
+	if got := m.artifact("slides/draft.md"); got != "" {
 		t.Errorf("the stub of the removed deck is still there:\n%s", got)
 	}
-	waitUntil(t, patience, "the removed deck gone", func() bool {
-		_, err := deckOf(t, m.a(carl), "slides/2")
-		return connect.CodeOf(err) == connect.CodeNotFound
-	})
-	refused("after the release", ada, "slides/1", m.sid, connect.CodeFailedPrecondition)
+	// After the release a change that names the session goes to the artifact repository, and a
+	// removal is refused: Git removes a released deck.
+	after, err := changeDeckIn(t, m.a(bot), m.sid, "slides/budget.md", "# Done\n", changed.GetVersion())
+	if err != nil || after.GetStaged() || !strings.Contains(m.artifact("slides/budget.md"), "# Done") {
+		t.Errorf("a change after the release: %v, %v", after, err)
+	}
+	_, err = removeDeckIn(t, m.a(ada), m.sid, "slides/budget.md", after.GetVersion())
+	wantCode(t, "remove after the release", err, connect.CodeFailedPrecondition)
 	// A deck that names the released session is released at once.
-	late, err := renderIn(t, m.a(bot), m.sid, &slidesv1.RenderDeckRequest{Slides: []*slidesv1.Slide{{Title: "Late"}}})
-	if err != nil || late.GetStaged() || late.GetId() != "slides/4" {
+	late, err := createDeckIn(t, m.a(bot), m.sid, "slides/late.md", "# Late\n")
+	if err != nil || late.GetStaged() || !strings.Contains(m.artifact("slides/late.md"), "# Late") {
 		t.Errorf("a deck of a released session: %v, %v", late, err)
 	}
 }
@@ -467,13 +460,16 @@ func TestStageShowsStagedArtifactsOfItsSession(t *testing.T) {
 	focus("documents/own.md")
 	st.wait("artifact", "the staged document of the session", func(n *html.Node) bool { return strings.Contains(srcdoc(n), "<em>plan</em>") })
 
-	// A deck of its own session.
-	deck, err := renderIn(t, a, m.sid, budgetDeck())
+	// A deck of its own session: the stage shows the fragment of the render with its style sheet.
+	deck, err := createDeckIn(t, a, m.sid, "slides/budget.md", budgetDeck())
 	if err != nil || !deck.GetStaged() {
 		t.Fatalf("staged deck: %v, %v", deck, err)
 	}
-	focus(deck.GetId())
-	st.wait("artifact", "the staged deck of the session", func(n *html.Node) bool { return srcdoc(n) == string(deck.GetContent()) })
+	focus(deck.GetPath())
+	st.wait("artifact", "the staged deck of the session", func(n *html.Node) bool {
+		s := srcdoc(n)
+		return strings.Contains(s, `class="deck"`) && strings.Contains(s, "Budget 2027") && strings.Contains(s, ".deck .slide")
+	})
 
 	// A document of another session shows its stub.
 	if d, err := createDocIn(t, a, other, "documents/other.md", "# Secret *plan*\n"); err != nil || !d.GetStaged() {
@@ -487,16 +483,16 @@ func TestStageShowsStagedArtifactsOfItsSession(t *testing.T) {
 		t.Errorf("the stage shows a staged document of another session:\n%s", srcdoc(n))
 	}
 
-	// A deck of another session shows a note.
-	otherDeck, err := renderIn(t, a, other, &slidesv1.RenderDeckRequest{Slides: []*slidesv1.Slide{{Title: "Secret plan"}}})
+	// A deck of another session shows its stub.
+	otherDeck, err := createDeckIn(t, a, other, "slides/secret.md", "# Secret plan\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	focus(otherDeck.GetId())
-	n = st.wait("artifact", "a note for a deck of another session", func(n *html.Node) bool {
-		return len(findAll(n, byTag("iframe"))) == 0 && strings.Contains(text(n), "waits for the release")
+	focus(otherDeck.GetPath())
+	n = st.wait("artifact", "the stub of a deck of another session", func(n *html.Node) bool {
+		return strings.Contains(srcdoc(n), "waits for the release")
 	})
-	if strings.Contains(text(n), "Secret") {
-		t.Errorf("the stage shows a staged deck of another session: %q", text(n))
+	if strings.Contains(srcdoc(n), "Secret") || strings.Contains(text(n), "Secret") {
+		t.Errorf("the stage shows a staged deck of another session:\n%s", srcdoc(n))
 	}
 }

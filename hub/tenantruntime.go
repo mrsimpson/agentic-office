@@ -108,17 +108,10 @@ func (r *runtimes) get(ctx context.Context, tenant string) (*tenantRuntime, erro
 		rt.records.Close()
 		return nil, err
 	}
-	if rt.slides, err = slides.Open(ctx, slides.Options{Archive: arch, Watcher: watcher, Staging: staging,
-		StagingWatcher: stagingWatcher, Logf: logf}); err != nil {
-		rt.records.Close()
-		rt.tasks.Close()
-		return nil, err
-	}
 	// The wiki part follows the artifact repository only, never the staging repository.
 	if rt.wiki, err = wiki.Open(ctx, wiki.Options{Archive: arch, Watcher: watcher, Kinds: r.kinds, Logf: logf}); err != nil {
 		rt.records.Close()
 		rt.tasks.Close()
-		rt.slides.Close()
 		return nil, err
 	}
 	opened := false
@@ -126,19 +119,21 @@ func (r *runtimes) get(ctx context.Context, tenant string) (*tenantRuntime, erro
 		if !opened {
 			rt.records.Close()
 			rt.tasks.Close()
-			rt.slides.Close()
 			rt.wiki.Close()
 		}
 	}()
-	logf("%d decisions, %d minutes, %d notes, %d local drafts, %d decks, %d artifacts in the wiki", nd, nm, nn,
-		rt.tasks.Count(), rt.slides.Count(), rt.wiki.Count())
+	logf("%d decisions, %d minutes, %d notes, %d local drafts, %d artifacts in the wiki", nd, nm, nn,
+		rt.tasks.Count(), rt.wiki.Count())
 	rt.sessions = session.New(session.NewMemoryStore(), session.TokenCheck(), rt.records, r.signingKey)
 	// The meeting session asks Identity for the links of its guests (dec-guest-access).
 	rt.sessions.UseGuests(r.invitations(tenant))
-	// The records, the slides and the documents route a write that names a session by its release
-	// status (if-session-release).
+	// The records route a write that names a session by its release status (if-session-release);
+	// the slides and the documents ask for it when they open.
 	rt.records.UseSessions(rt.sessions.Releases())
-	rt.slides.UseSessions(rt.sessions.Releases())
+	if rt.slides, err = slides.Open(ctx, slides.Options{Archive: arch, Staging: staging, Sessions: rt.sessions.Releases(),
+		Notify: rt.sessions, Logf: logf}); err != nil {
+		return nil, err
+	}
 	if rt.documents, err = documents.Open(ctx, documents.Options{Archive: arch, Staging: staging, Sessions: rt.sessions.Releases(),
 		Notify: rt.sessions, Logf: logf}); err != nil {
 		return nil, err
@@ -193,7 +188,6 @@ func (r *runtimes) stopAll() {
 		<-rt.done
 		rt.records.Close()
 		rt.tasks.Close()
-		rt.slides.Close()
 		rt.wiki.Close()
 	}
 }

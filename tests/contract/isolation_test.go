@@ -20,7 +20,6 @@ import (
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
-	slidesv1 "github.com/mrsimpson/agentic-office/hub/slides/api"
 	taskv1 "github.com/mrsimpson/agentic-office/hub/tasks/api"
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
@@ -104,7 +103,7 @@ func TestTenantsAreSeparated(t *testing.T) {
 	recordDecision(t, m.ada, "Acme ships.", "weekly")
 	addNote(t, m.ada, "Acme note.", "weekly")
 	createTask(t, m.ada, &taskv1.CreateTaskRequest{Title: "Acme task", SessionId: "weekly"})
-	acmeDeck := render(t, m.ada, &slidesv1.RenderDeckRequest{Title: "Acme deck", Slides: []*slidesv1.Slide{{Title: "Acme"}}})
+	createDeck(t, m.ada, "slides/plan.md", "# Acme deck\n")
 	if got := listDecisions(t, m.bob, &decisionv1.ListDecisionsRequest{}); len(got) != 0 {
 		t.Fatalf("decisions of globex: %v", got)
 	}
@@ -114,16 +113,13 @@ func TestTenantsAreSeparated(t *testing.T) {
 	if res, err := m.bob.Task.ListTasks(testCtx(t), &taskv1.ListTasksRequest{}); err != nil || len(res.GetTasks()) != 0 {
 		t.Fatalf("tasks of globex: %v, %v", res, err)
 	}
-	// The deck IDs count in each tenant: slides/1 is another deck in Globex.
-	globexDeck := render(t, m.bob, &slidesv1.RenderDeckRequest{Title: "Globex deck", Slides: []*slidesv1.Slide{{Title: "Globex"}}})
-	if acmeDeck.GetId() != "slides/1" || globexDeck.GetId() != "slides/1" {
-		t.Fatalf("deck IDs: %s and %s, want slides/1 in both", acmeDeck.GetId(), globexDeck.GetId())
+	// The decks lie in the repository of each tenant: the path slides/plan.md is another deck in Globex.
+	createDeck(t, m.bob, "slides/plan.md", "# Globex deck\n")
+	if f, err := readFile(t, m.cyAcme, "slides/plan.md"); err != nil || !strings.Contains(string(f.GetContent()), "Acme deck") {
+		t.Fatalf("slides/plan.md of acme: %v, %v", f, err)
 	}
-	if res, err := m.cyAcme.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/1"}); err != nil || res.GetDeck().GetTitle() != "Acme deck" {
-		t.Fatalf("slides/1 of acme: %v, %v", res, err)
-	}
-	if res, err := m.cyGlobex.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/1"}); err != nil || res.GetDeck().GetTitle() != "Globex deck" {
-		t.Fatalf("slides/1 of globex: %v, %v", res, err)
+	if f, err := readFile(t, m.cyGlobex, "slides/plan.md"); err != nil || !strings.Contains(string(f.GetContent()), "Globex deck") {
+		t.Fatalf("slides/plan.md of globex: %v, %v", f, err)
 	}
 	// Cy sees each tenant's own records.
 	if got := listDecisions(t, m.cyAcme, &decisionv1.ListDecisionsRequest{}); len(got) != 1 {
@@ -226,7 +222,7 @@ func TestTenantContentLivesInTheTenantRepository(t *testing.T) {
 	recordDecision(t, m.ada, "Acme ships.", "")
 	recordDecision(t, m.bob, "Globex waits.", "")
 	createTask(t, m.bob, &taskv1.CreateTaskRequest{Title: "Globex task"})
-	render(t, m.ada, &slidesv1.RenderDeckRequest{Title: "Acme deck", Slides: []*slidesv1.Slide{{Title: "Acme"}}})
+	createDeck(t, m.ada, "slides/plan.md", "# Acme deck\n")
 	contracttest.WaitArchived(t, m.srv.TenantSessionLogsDir("acme"), "weekly", patience, func(a *contracttest.ArchivedSession) bool { return len(a.Events) == 1 })
 	contracttest.WaitArchived(t, m.srv.TenantSessionLogsDir("globex"), "weekly", patience, func(a *contracttest.ArchivedSession) bool { return len(a.Events) == 1 })
 

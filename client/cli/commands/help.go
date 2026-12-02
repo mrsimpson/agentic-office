@@ -592,11 +592,11 @@ headset or enrol again. It is not an error if there is none.
 	// Stage, slides and documents.
 	{Name: "stage focus", Group: groupStage, Summary: "show an artifact on the stage",
 		Usage: "stage focus <artifact-id>",
-		Details: `An artifact is what the stage shows large: the ID of a slide deck (slides/42), the path of a
+		Details: `An artifact is what the stage shows large: the path of a slide deck (slides/budget.md), the path of a
 document (documents/plan.md) or "minutes", the running minutes of the session. The minutes
 are in focus until another artifact gets the focus. The hub does not check that the artifact
 exists; the stage shows a note for an unknown ID.`,
-		Examples: []string{"office stage focus slides/42", "office stage focus documents/plan.md", "office stage focus minutes"}},
+		Examples: []string{"office stage focus slides/budget.md", "office stage focus documents/plan.md", "office stage focus minutes"}},
 	{Name: "portal link", Group: groupStage, Summary: "print a link that opens the portal in a browser",
 		Usage: "portal link [--open]",
 		Details: `Every user gets a link. It opens the portal at the tenant you work in (--tenant or
@@ -626,32 +626,32 @@ The link also carries the address of the portal page of the session in your tena
 to sign in with "office portal link". The stage belongs to the tenant of the user who creates the
 link. --json prints {"url", "expiresAt", "readOnly"}.`,
 		Examples: []string{"office stage link --session weekly", "office stage link --read-only --session weekly"}},
-	{Name: "slides render", Group: groupStage, Summary: "render a slide deck and print its ID",
-		Usage: "slides render <deck.json | deck.md>",
-		Details: `The hub renders the deck into one self-contained HTML document for a screen share and prints
-its ID, for example slides/42, which "stage focus" takes. The same deck always gives the same
-output. "office help deck-format" describes the files. --session links the deck to a session
-that you took part in: the deck then waits for the release of the session, and until then only
-its participants see it. --json prints {"id", "mediaType", "staged", "duplicate"}.`,
-		Examples: []string{`ID=$(office slides render deck.md --session weekly)`, `office stage focus "$ID"`}},
-	{Name: "slides change", Group: groupStage, Summary: "replace a staged slide deck before the release",
-		Usage: "slides change <id> <deck.json | deck.md> --session S",
-		Details: `Replaces the title and the slides of a deck that waits for the release of its session.
---session must name that session, and only a participant of it may change it; you become the
-author. A released deck never changes: render a new one. --json prints {"id", "mediaType",
-"staged", "duplicate"}.`,
-		Examples: []string{"office slides change slides/42 deck.md --session weekly"}},
-	{Name: "slides remove", Group: groupStage, Summary: "remove a staged slide deck before the release",
-		Usage: "slides remove <id> --session S",
-		Details: `Removes a deck that waits for the release of its session, with the rules of "slides
-change". Its ID is not used again. It also discards a deck that the release kept back because
-its path was taken; from then on everyone reads the file at that path. --json prints {"id",
+	{Name: "slides create", Group: groupStage, Summary: "create a slide deck in the Slidev format",
+		Usage: "slides create <slides/name.md> <deck.md | ->",
+		Details: `A deck is a Markdown file "slides/<name>.md" in the archive, in the Slidev format; its path is its
+identity and the ID that "stage focus" takes. The hub reads a subset of Slidev and shows it on the
+stage without running Slidev. It refuses a deck that it cannot show as written, such as HTML,
+scripts, Vue components, images or an unknown layout, and says why. "office help deck-format"
+describes the subset. The same file opens in Slidev on your computer. It fails with
+already_exists when the path is taken. --session links the deck to a session that you took part
+in: the deck then waits for the release of the session, and until then only its participants see
+it. The version is the argument of "slides change". --json prints {"path", "version", "staged",
 "duplicate"}.`,
-		Examples: []string{"office slides remove slides/42 --session weekly"}},
-	{Name: "slides get", Group: groupStage, Summary: "fetch a rendered deck",
-		Usage:    "slides get <id> [--out FILE]",
-		Details:  "Prints the rendered HTML, or writes it to FILE. --json prints {\"deck\": ...} with the input and the output (the content in base64).",
-		Examples: []string{"office slides get slides/42 --out deck.html"}},
+		Examples: []string{`office slides create slides/budget.md deck.md --session weekly`, `office stage focus slides/budget.md`}},
+	{Name: "slides change", Group: groupStage, Summary: "replace a slide deck",
+		Usage: "slides change <slides/name.md> <deck.md | -> --base VERSION",
+		Details: `Replaces a deck. --base is the version that you read; if someone changed the deck first, the
+call fails with aborted and the error says the current version. A deck that waits for the release
+of its session changes only with --session set to that session, and only for a participant of it.
+--json prints {"path", "version", "staged", "duplicate"}.`,
+		Examples: []string{"office slides change slides/budget.md deck.md --base 3b18e51 --session weekly"}},
+	{Name: "slides remove", Group: groupStage, Summary: "remove a staged slide deck before the release",
+		Usage: "slides remove <slides/name.md> --base VERSION --session S",
+		Details: `Removes a deck that waits for the release of its session, with the rules of "slides change".
+It also discards a deck that the release kept back because its path was taken; from then on
+everyone reads the file at that path. A released deck is removed with Git. --json prints
+{"path", "duplicate"}.`,
+		Examples: []string{"office slides remove slides/budget.md --base 3b18e51 --session weekly"}},
 	{Name: "document create", Group: groupStage, Summary: "create a text document",
 		Usage: "document create <path> <text> | --file F",
 		Details: `A document is a Markdown file "documents/<name>.md" in the archive; its path is its identity.

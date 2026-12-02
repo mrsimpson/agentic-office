@@ -264,7 +264,7 @@ func fixtureLive() previewSession {
 	tabs := []string{longPath, "notes/000001.md", "notes/000002.md", "decisions/000001.yaml", "decisions/000002.yaml",
 		"documents/roadmap.md", "documents/glossary.md"}
 	for i := 1; i <= 8; i++ {
-		tabs = append(tabs, fmt.Sprintf("slides/%d", i))
+		tabs = append(tabs, fmt.Sprintf("slides/deck-%d.md", i))
 	}
 	for _, p := range tabs {
 		l.created("minutes-keeper", p)
@@ -303,7 +303,7 @@ func fixtureLiveQuiet() previewSession {
 	l.join("slides-agent", "Slides agent", true, false)
 	l.created("minutes-keeper", "notes/000001.md")
 	l.created("minutes-keeper", "decisions/000001.yaml")
-	l.created("slides-agent", "slides/1")
+	l.created("slides-agent", "slides/roadmap.md")
 	l.minutes("minutes-keeper", fixtureMinutes)
 	l.say("ada", "Let us start with the release.")
 	l.say("minutes-keeper", "I added the agenda to the minutes.")
@@ -320,7 +320,7 @@ func fixtureLiveSlides() previewSession {
 	l := newFixtureLog()
 	l.join("ada", "Ada Lovelace", false, true)
 	l.join("slides-agent", "Slides agent", true, false)
-	l.created("slides-agent", "slides/1")
+	l.created("slides-agent", "slides/roadmap.md")
 	l.created("slides-agent", "data/report.csv")
 	l.focus("slides-agent", "data/report.csv")
 	l.say("ada", "Let us look at the report.")

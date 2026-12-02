@@ -239,24 +239,48 @@ exports, WebVTT) are not built yet: convert to this format first.
 `, "\n"),
 
 	"deck-format": strings.TrimLeft(`
-The deck files of "office slides render"
+The deck files of "office slides create"
 
-A deck in Markdown (a file that ends with .md):
+A deck is a Markdown file in the Slidev format (sli.dev). The hub reads a subset and shows it on
+the stage, in the portal and in the wiki. It runs no Slidev. The same file opens in Slidev on your
+computer ("npx slidev"), for animations and PDF export.
 
-  # Budget 2027               the deck title (optional)
-  ## Plan                     starts a slide; every slide needs a title
-  - Hire two people           "- " or "* " is a bullet
+  ---
+  title: Budget 2027          the front matter of the first slide: the deck title (optional)
+  ---
+
+  # Budget 2027
+
+  The plan for next year
+
+  ---
+  layout: two-cols            the front matter of a slide: its layout (optional)
+  ---
+
+  # Plan
+
+  - Hire two people
+
+  ::right::
+
   - Open an office in Lyon
-  Say the numbers slowly.     other text becomes the notes of the slide (hidden in the output)
 
-A file that does not end with .md is JSON in the form of the render request:
+  <!--
+  Say the numbers slowly.     the last HTML comment of a slide: its speaker notes (hidden)
+  -->
 
-  {"title": "Budget 2027", "slides": [{"title": "Plan", "bullets": ["Hire two people"], "notes": "Say the numbers slowly."}]}
+What the hub supports:
 
-A deck has at least one slide. The output is one self-contained HTML document: one section per
-slide, black on white, large text, no scripts. All text is plain text; Markdown inside a bullet
-is shown as it is. The same deck always gives byte-equal output. A deck title becomes a title slide;
-a fragment such as #slide-2 shows that slide in the output.
+  - A line "---" ends a slide. A block of fields right after it is the front matter of the next
+    slide. Fields other than layout and title are accepted and ignored.
+  - Layouts: default, cover, intro, center, section, statement, fact, quote, end, none, two-cols,
+    two-cols-header. The layouts with columns take the lines ::left:: and ::right::.
+  - Markdown with tables, task lists and code blocks. Code is shown without colours.
+  - The hub adds the field schema (office.slides.v1) to the first front matter if it is missing.
+
+What the hub refuses, with the number of the slide in the error: HTML, scripts and Vue components
+such as <v-click>, "{{ }}" outside code, images, an unknown layout, and a deck over 1 MiB. Comments
+are allowed. A deck has at least one slide. The same deck always gives the same output.
 `, "\n"),
 
 	"ears": strings.TrimLeft(`

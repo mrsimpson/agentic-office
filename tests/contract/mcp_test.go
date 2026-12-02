@@ -7,7 +7,6 @@ package contract
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -160,7 +159,7 @@ func mcpJoined(t *testing.T, v map[string]any) (logPath, pid string, replicatorP
 // The tools of if-mcp. Names use "_" instead of "." (see package tools).
 var mcpTools = []string{"meeting_join", "meeting_log", "meeting_leave", "meeting_pause", "meeting_resume", "meeting_end",
 	"utterance_say", "utterance_off_the_record", "utterance_correct", "signal_turn_end", "signal_silence_long", "signal_addressed", "hand_raise",
-	"minutes_update", "stage_focus", "stage_link", "slides_render", "slides_get", "document_create", "document_change", "document_get", "document_list", "decision_record", "decision_list", "minutes_get", "minutes_list", "note_add", "note_list",
+	"minutes_update", "stage_focus", "stage_link", "slides_create", "slides_change", "slides_remove", "document_create", "document_change", "document_get", "document_list", "decision_record", "decision_list", "minutes_get", "minutes_list", "note_add", "note_list",
 	"task_create", "task_get", "task_list", "task_update", "session_import", "session_release", "session_hold", "whoami"}
 
 // TestMCPToolsDescribeTheLog: the server offers every tool, and tells an agent how to follow
@@ -499,10 +498,11 @@ func TestMCPErrors(t *testing.T) {
 		{"minutes_update", nil},
 		{"minutes_update", map[string]any{"text": "a", "file": "b"}},
 		{"stage_focus", map[string]any{"artifactId": ""}},
-		{"slides_render", nil},
-		{"slides_render", map[string]any{"markdown": "# t\n## s", "slides": []any{map[string]any{"title": "x"}}}},
-		{"slides_render", map[string]any{"markdown": "text before any slide"}},
-		{"slides_get", nil},
+		{"slides_create", nil},
+		{"slides_create", map[string]any{"path": "slides/a.md"}},
+		{"slides_create", map[string]any{"path": "slides/a.md", "content": "# t", "file": "b.md"}},
+		{"slides_change", map[string]any{"path": "slides/a.md", "content": "# t"}},
+		{"slides_remove", nil},
 		{"decision_record", nil},
 		{"decision_record", map[string]any{"text": " "}},
 		{"note_add", map[string]any{"text": ""}},
@@ -517,8 +517,8 @@ func TestMCPErrors(t *testing.T) {
 	s.fails("permission_denied", "utterance_off_the_record", map[string]any{"eventId": adaUtt.GetId()})
 
 	// Errors of the slides interface keep their Connect code too.
-	s.fails("not_found", "slides_get", map[string]any{"id": "slides/99"})
-	s.fails("invalid_argument", "slides_render", map[string]any{"slides": []any{map[string]any{"title": " "}}})
+	s.fails("not_found", "slides_change", map[string]any{"path": "slides/99.md", "content": "# t", "baseVersion": "v"})
+	s.fails("invalid_argument", "slides_create", map[string]any{"path": "slides/a.md", "content": "<script>x</script>"})
 
 	// After the end of the session, commands fail with the server's code.
 	s.ok("meeting_end", nil)
@@ -643,8 +643,8 @@ func TestMCPRecords(t *testing.T) {
 	s.fails("failed_precondition", "minutes_remove", map[string]any{"id": 1, "session": sid})
 }
 
-// TestMCPSlides: slides_render and slides_get against the real slides part of the hub. The three
-// forms of a deck give the same content.
+// TestMCPSlides: slides_create and slides_change against the real slides part of the hub. The
+// content and the file give the same deck. The deck is read with document_get.
 func TestMCPSlides(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t)
@@ -653,44 +653,29 @@ func TestMCPSlides(t *testing.T) {
 	s := startMCP(t, bot)
 	dir := t.TempDir()
 	deck := filepath.Join(dir, "deck.md")
-	if err := os.WriteFile(deck, []byte("# Budget\n\n## Plan\n- one\n- <two>\nsay this\n"), 0o600); err != nil {
+	const text = "# Budget\n\n- one\n- two\n\n---\n\n# Plan\n\n<!-- say this -->\n"
+	if err := os.WriteFile(deck, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	forms := []map[string]any{
-		{"title": "Budget", "slides": []any{map[string]any{"title": "Plan", "bullets": []any{"one", "<two>"}, "notes": "say this"}}},
-		{"markdown": "# Budget\n## Plan\n- one\n- <two>\nsay this\n"},
-		{"file": deck},
+	a := s.ok("slides_create", map[string]any{"path": "slides/a.md", "content": text})
+	b := s.ok("slides_create", map[string]any{"path": "slides/b.md", "file": deck})
+	if a["path"] != "slides/a.md" || a["staged"] != false || a["duplicate"] != false || a["version"] == "" || a["version"] != b["version"] {
+		t.Fatalf("slides_create: %v, %v", a, b)
 	}
-	var contents []string
-	for i, f := range forms {
-		v := s.ok("slides_render", f)
-		id := fmt.Sprintf("slides/%d", i+1)
-		if v["id"] != id || v["mediaType"] != "text/html; charset=utf-8" || v["duplicate"] != false {
-			t.Fatalf("slides_render %v: %v", f, v)
-		}
-		a, _ := s.ok("slides_get", map[string]any{"id": id})["deck"].(map[string]any)
-		if sl, _ := a["slides"].([]any); a["id"] != id || a["authorParticipantId"] != "bot" || a["title"] != "Budget" || len(sl) != 1 {
-			t.Fatalf("slides_get %s: %v", id, a)
-		}
-		b, err := base64.StdEncoding.DecodeString(a["content"].(string))
-		if err != nil {
-			t.Fatal(err)
-		}
-		contents = append(contents, string(b))
+	got := s.ok("document_get", map[string]any{"path": "slides/a.md"})
+	if c, _ := got["content"].(string); !strings.HasPrefix(c, "---\nschema: office.slides.v1\n---\n# Budget") {
+		t.Fatalf("the deck in the archive: %v", got)
 	}
-	if contents[0] != contents[1] || contents[1] != contents[2] || !strings.Contains(contents[0], "<li>&lt;two&gt;</li>") {
-		t.Fatalf("three forms of one deck, other content:\n%s", strings.Join(contents, "\n---\n"))
+	changed := s.ok("slides_change", map[string]any{"path": "slides/a.md", "content": "# New\n", "baseVersion": a["version"]})
+	if changed["version"] == a["version"] {
+		t.Fatalf("slides_change: %v", changed)
 	}
-	// The CLI of another participant sees the same deck.
-	if html, _, code := ada.run("slides", "get", "slides/3"); code != 0 || html != contents[0] {
+	s.fails("aborted", "slides_change", map[string]any{"path": "slides/a.md", "content": "# Late\n", "baseVersion": a["version"]})
+	s.fails("already_exists", "slides_create", map[string]any{"path": "slides/a.md", "content": text})
+	s.fails("failed_precondition", "slides_remove", map[string]any{"path": "slides/a.md", "baseVersion": changed["version"], "session": "s1"})
+	// The CLI of another participant reads the same deck.
+	if out, _, code := ada.run("document", "get", "slides/b.md"); code != 0 || !strings.Contains(out, "# Budget") {
 		t.Fatalf("CLI get of an MCP deck: exit %d", code)
-	}
-	out := filepath.Join(dir, "out.html")
-	if v := s.ok("slides_get", map[string]any{"id": "slides/1", "out": out}); v["file"] != out || v["id"] != "slides/1" {
-		t.Fatalf("slides_get with out: %v", v)
-	}
-	if b, err := os.ReadFile(out); err != nil || string(b) != contents[0] {
-		t.Fatalf("out file: %v", err)
 	}
 }
 

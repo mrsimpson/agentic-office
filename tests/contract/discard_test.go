@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -18,7 +17,6 @@ import (
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
-	slidesv1 "github.com/mrsimpson/agentic-office/hub/slides/api"
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
 
@@ -47,7 +45,7 @@ func TestDiscardKeptArtifacts(t *testing.T) {
 	dora := m.register("Dora", kHuman).ParticipantID // a member who never joined
 	m.say(ada, "We meet on Monday.")
 	note := m.note(ada, m.sid, "The agent's note.")
-	deck, err := renderIn(t, m.a(ada), m.sid, &slidesv1.RenderDeckRequest{Title: "Agent plan", Slides: []*slidesv1.Slide{{Title: "One"}}})
+	deck, err := createDeckIn(t, m.a(ada), m.sid, "slides/plan.md", "# Agent plan\n")
 	if err != nil || !deck.GetStaged() {
 		t.Fatalf("stage a deck: %v, %v", deck, err)
 	}
@@ -55,18 +53,14 @@ func TestDiscardKeptArtifacts(t *testing.T) {
 	m.end(ada)
 
 	notePath := fmt.Sprintf("notes/%06d.md", note.GetId())
-	deckNumber, err := strconv.Atoi(strings.TrimPrefix(deck.GetId(), "slides/"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	deckPath := fmt.Sprintf("slides/%06d.yaml", deckNumber)
+	deckPath := deck.GetPath()
 	stagedNote := contracttest.Git(t, m.staging(), "show", "main:"+notePath)
 	stagedDeck := contracttest.Git(t, m.staging(), "show", "main:"+deckPath)
 	m.srv.Kill()
 	contracttest.Edit(t, m.srv.ArchiveDir(), "Ben's own files", func(work string) {
 		benNote := strings.ReplaceAll(strings.ReplaceAll(stagedNote, note.GetCommandId(), "ben-note"), "The agent's note.", "Ben's note.")
 		contracttest.WriteFile(t, work, notePath, benNote)
-		benDeck := strings.ReplaceAll(strings.ReplaceAll(stagedDeck, deck.GetCommandId(), "ben-deck"), "Agent plan", "Ben plan")
+		benDeck := strings.ReplaceAll(stagedDeck, "Agent plan", "Ben plan")
 		contracttest.WriteFile(t, work, deckPath, benDeck)
 		contracttest.WriteFile(t, work, "documents/taken.md", "# Ben\n\nBen's own file.\n")
 	})
@@ -111,16 +105,19 @@ func TestDiscardKeptArtifacts(t *testing.T) {
 
 	// The agent moves the deck by hand: a new deck that names the session is released at once, then
 	// the kept deck goes.
-	moved, err := renderIn(t, m.a(bot), m.sid, &slidesv1.RenderDeckRequest{Title: "Agent plan", Slides: []*slidesv1.Slide{{Title: "One"}}})
-	if err != nil || moved.GetStaged() || moved.GetId() == deck.GetId() {
+	moved, err := createDeckIn(t, m.a(bot), m.sid, "slides/plan-moved.md", "# Agent plan\n")
+	if err != nil || moved.GetStaged() {
 		t.Fatalf("the deck again at a new path: %v, %v", moved, err)
 	}
-	if _, err := m.a(bot).Slides.RemoveDeck(m.ctx(), &slidesv1.RemoveDeckRequest{CommandId: coreapi.NewCommandID(), Id: deck.GetId(),
-		SessionId: m.sid, AuthorParticipantId: bot}); err != nil {
+	kept, err := readFile(t, m.a(bot), deckPath)
+	if err != nil || !kept.GetStaged() {
+		t.Fatalf("the kept deck: %v, %v", kept, err)
+	}
+	if _, err := removeDeckIn(t, m.a(bot), m.sid, deckPath, kept.GetVersion()); err != nil {
 		t.Fatalf("discard the kept deck: %v", err)
 	}
-	if d, err := deckOf(t, m.a(ada), deck.GetId()); err != nil || d.GetStaged() || d.GetTitle() != "Ben plan" {
-		t.Errorf("the deck after the discard: %v, %v", d, err)
+	if f, err := readFile(t, m.a(ada), deckPath); err != nil || f.GetStaged() || !strings.Contains(string(f.GetContent()), "Ben plan") {
+		t.Errorf("the deck after the discard: %v, %v", f, err)
 	}
 	if contracttest.AreaState(t, m.staging(), m.sid) == nil {
 		t.Fatal("the area went before its last kept artifact")

@@ -46,7 +46,7 @@ func TestServerMountsEveryInterface(t *testing.T) {
 		t.Errorf("minutes: want code not_found, got %v", err)
 	}
 	// The slides interface answers: the deck does not exist yet.
-	if _, err := c.Slides.GetDeck(ctx, &slidesv1.GetDeckRequest{Id: "slides/1"}); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := c.Slides.ChangeDeck(ctx, &slidesv1.ChangeDeckRequest{Path: "slides/plan.md", Content: "# Plan\n", CommandId: "c", BaseVersion: "v"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("slides: want code not_found, got %v", err)
 	}
 }
@@ -115,22 +115,21 @@ func TestPlainHTTPWithJSON(t *testing.T) {
 		t.Fatalf("record a decision: status %d, body %s", status, body)
 	}
 
-	status, body = post("/office.slides.v1.SlidesService/RenderDeck", token,
-		`{"commandId":"c","title":"Plan","slides":[{"title":"One","bullets":["a"]}],"authorParticipantId":"ada"}`)
+	status, body = post("/office.slides.v1.SlidesService/CreateDeck", token,
+		`{"commandId":"c","path":"slides/plan.md","content":"# One\\n\\n- a\\n"}`)
 	var deck struct {
 		Deck struct {
-			ID        string `json:"id"`
-			MediaType string `json:"mediaType"`
-			Content   []byte `json:"content"` // base64 in JSON
+			Path    string `json:"path"`
+			Version string `json:"version"`
 		} `json:"deck"`
 	}
-	if err := json.Unmarshal(body, &deck); err != nil || status != http.StatusOK || deck.Deck.ID != "slides/1" ||
-		deck.Deck.MediaType != "text/html; charset=utf-8" || !strings.Contains(string(deck.Deck.Content), "<h2>One</h2>") {
-		t.Fatalf("render a deck: status %d, body %s", status, body)
+	if err := json.Unmarshal(body, &deck); err != nil || status != http.StatusOK || deck.Deck.Path != "slides/plan.md" || deck.Deck.Version == "" {
+		t.Fatalf("create a deck: status %d, body %s", status, body)
 	}
-	status, body = post("/office.slides.v1.SlidesService/GetDeck", token, `{"id":"slides/2"}`)
-	if err := json.Unmarshal(body, &e); err != nil || status != http.StatusNotFound || e.Code != "not_found" {
-		t.Fatalf("get an unknown deck: status %d, body %s", status, body)
+	status, body = post("/office.slides.v1.SlidesService/CreateDeck", token,
+		`{"commandId":"d","path":"slides/bad.md","content":"<script>x</script>"}`)
+	if err := json.Unmarshal(body, &e); err != nil || status != http.StatusBadRequest || e.Code != "invalid_argument" {
+		t.Fatalf("create a deck that the hub cannot show: status %d, body %s", status, body)
 	}
 }
 
