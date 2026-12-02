@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 40" role="img" aria-label="Agentic office">
+  <!-- The mark of the agentic office: four blocks, as the terminal of the office draws them. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#af87ff"/>
+      <stop offset="0.4" stop-color="#87afff"/>
+      <stop offset="0.7" stop-color="#5fd7ff"/>
+      <stop offset="1" stop-color="#5fd7a7"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#g)" d="M16 2h32v18H16zM2 20h14v18H2zM48 20h14v18H48z"/>
+</svg>
