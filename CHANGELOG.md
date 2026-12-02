@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.4.12](https://github.com/mrsimpson/agentic-office/compare/v0.4.11...v0.4.12) (2026-12-02)
+
+
+### Features
+
+* add a script to end and release the imported sessions ([d99db90](https://github.com/mrsimpson/agentic-office/commit/d99db9091afedf8d9a85382070c7321f0fbe5b4d))
+* add protokollant skill ([ff84f22](https://github.com/mrsimpson/agentic-office/commit/ff84f228cc3c6bf37819fe7911a657bb8cb6b415))
+* base the protokollant on the note-taker and curator templates ([d92f1de](https://github.com/mrsimpson/agentic-office/commit/d92f1de3df174f3051cdafafbbf94ea8bb81aaed))
+* capture Claude Code sessions in the office ([3dc3681](https://github.com/mrsimpson/agentic-office/commit/3dc36811c3cb00a2e67dadf4e77d320da352e15d))
+* let the protokollant record decisions on its own ([a66671b](https://github.com/mrsimpson/agentic-office/commit/a66671b35f2424dccb7fc3fc789762a26042d15a))
+* record decisions with title, context and consequences ([d3997db](https://github.com/mrsimpson/agentic-office/commit/d3997dbfb7da3d714c8c8e018cc7d32ddce6f6be))
+* record guiding principles as decisions ([6c42349](https://github.com/mrsimpson/agentic-office/commit/6c423497316a765f18e2d6dde8608827a4bfa638))
+* **skill:** add export2office script for exported session files ([f16b678](https://github.com/mrsimpson/agentic-office/commit/f16b678cc572ed608dad59fa20a70df10604f8a9))
+* write minutes instead of a protocol note ([bc5c71b](https://github.com/mrsimpson/agentic-office/commit/bc5c71b9e2da7207eeef624db23eecf68a32b64d))
+* write notes, minutes and pages in English ([54307d6](https://github.com/mrsimpson/agentic-office/commit/54307d658635618c1b166e613fe355221bea8d96))
+
+
+### Bug fixes
+
+* do not check the architecture status of a decision ([5f9c06f](https://github.com/mrsimpson/agentic-office/commit/5f9c06f0c435f6776c574f2d9f5ffaf9c78307cd))
+* **docs:** fetch the demo videos from the right address ([#394](https://github.com/mrsimpson/agentic-office/issues/394)) ([71ebf80](https://github.com/mrsimpson/agentic-office/commit/71ebf805b6452d4373acdc0374513d3e4152c8b8))
+* keep only human messages in the import of the running session ([48c1277](https://github.com/mrsimpson/agentic-office/commit/48c127771d1149ac2dca06cfd1c8e5d2bd19787a))
+* keep the import of the running session stable ([14c19a2](https://github.com/mrsimpson/agentic-office/commit/14c19a276dfeeb644e8cd198105f61cd6e9e52cf))
+* **portal:** make notes, wiki documents and the minutes panel readable ([#403](https://github.com/mrsimpson/agentic-office/issues/403)) ([e5b67f6](https://github.com/mrsimpson/agentic-office/commit/e5b67f6b515625cbe856dcbbe3ee47e406b3ceff))
+* **stage:** let a guest enter with a browser, and add a film about guests ([#398](https://github.com/mrsimpson/agentic-office/issues/398)) ([678c8ad](https://github.com/mrsimpson/agentic-office/commit/678c8ad3dc2d9086ea85fe1b4299e760360edd19))
+
+
+### Documentation
+
+* add the handbook and the prompt templates to the skill ([364057a](https://github.com/mrsimpson/agentic-office/commit/364057a349fedf50d2ec813ce7658973957eb5c7))
+* every parallel agent works in its own worktree ([4337671](https://github.com/mrsimpson/agentic-office/commit/4337671d5d46b0afd268164b1b44970d30106cb4))
+* give the docsite a square icon and the start page a title ([#400](https://github.com/mrsimpson/agentic-office/issues/400)) ([3380603](https://github.com/mrsimpson/agentic-office/commit/33806031a20ebe5637cff5e46799e2ee89422fad))
+* give the docsite the look of the demo videos and a lighter start page ([6ac5e9b](https://github.com/mrsimpson/agentic-office/commit/6ac5e9b9e6bd8516d965e2fd44ab0ed3e15b3a26))
+* say that the office works next to the video call, and move the films to a page ([f6d9521](https://github.com/mrsimpson/agentic-office/commit/f6d9521e8c28dd2436e4564397bb0250e7b5375e))
+* show two demo videos on the start page, and add the tool that films them ([#391](https://github.com/mrsimpson/agentic-office/issues/391)) ([d0b5ba7](https://github.com/mrsimpson/agentic-office/commit/d0b5ba756f43a43e2ecf89c45f57eda75cfaba04))
+* translate the coding-sessions-to-office skill to English ([c2bcb83](https://github.com/mrsimpson/agentic-office/commit/c2bcb83ae26d9516a8c6581cb5f815feb5853e78))
+
+
+### Refactoring
+
+* rename the skill to coding-sessions-to-office and move its scripts into it ([55bbfac](https://github.com/mrsimpson/agentic-office/commit/55bbfac604ffabf55ab5bf2e2fb8ca91f21340af))
+
 ## [0.4.11](https://github.com/mrsimpson/agentic-office/compare/v0.4.10...v0.4.11) (2026-12-01)
 
 
