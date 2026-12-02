@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.13](https://github.com/mrsimpson/agentic-office/compare/v0.4.12...v0.4.13) (2026-12-02)
+
+
+### Features
+
+* **artifacts:** one render for artifacts on stage, portal and wiki ([#416](https://github.com/mrsimpson/agentic-office/issues/416)) ([8e5da6c](https://github.com/mrsimpson/agentic-office/commit/8e5da6cb12c13b5b37827002db2d69e70fb32d57))
+* **ears:** choose the microphone and warn when it is silent ([#413](https://github.com/mrsimpson/agentic-office/issues/413)) ([d7587b6](https://github.com/mrsimpson/agentic-office/commit/d7587b6bbe8c2dbdb33bf7399482ebd4a172716d)), closes [#411](https://github.com/mrsimpson/agentic-office/issues/411)
+* **slides:** store slide decks as Markdown in the Slidev format ([#405](https://github.com/mrsimpson/agentic-office/issues/405)) ([#409](https://github.com/mrsimpson/agentic-office/issues/409)) ([7431f60](https://github.com/mrsimpson/agentic-office/commit/7431f600b20e5f64e7183666c25330f70c0b2167))
+
+
+### Bug fixes
+
+* **stage:** end the turn after a typed message, one message list ([#415](https://github.com/mrsimpson/agentic-office/issues/415)) ([9c2b3fa](https://github.com/mrsimpson/agentic-office/commit/9c2b3faaf408b15a20136d581992f6ee66f45853))
+
 ## [0.4.12](https://github.com/mrsimpson/agentic-office/compare/v0.4.11...v0.4.12) (2026-12-02)
 
 
