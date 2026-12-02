@@ -1416,8 +1416,10 @@ the description. The part that owns a type renders it, as it checks it; the arti
 request by the schema and reads no field of a type. The answer is an HTML fragment that the caller
 puts into its page: no frame, no script, no inline style and no raw HTML of the author. Text is
 escaped, and Markdown is rendered without raw HTML. The caller passes the targets of relative links;
-the renderer links those and leaves the text of all others. The interface owns the size limit and the
-style rules of the classes that a fragment uses, in the tokens of the design system
+the renderer links those and leaves the text of all others. The interface owns a display limit: it
+refuses to render a file above it, in plain words. The limit is about display only. It does not limit
+what the hub stores, checks or syncs, and an agent still reads a large file through Git as any other.
+The interface also owns the style rules of the classes that a fragment uses, in the tokens of the design system
 (`dec-ui-base`) so that the theme of a tenant (`dec-tenant-theme`) reaches the content. The stage and
 the portal serve one sheet from their own origin. Who may see a file, a stub, a guest and what a link
 does stay with the caller, because they are rules of access and of the page. **Consequences:** One
@@ -1438,7 +1440,7 @@ sheet: each part writes the rules of its classes and the artifacts part combines
 :::decision
 id: dec-artifact-rendering
 title: An artifact looks the same on the stage, in the portal and in the wiki
-status: proposed
+status: accepted
 date: 2026-12-02
 addresses: qg-usability
 :::
