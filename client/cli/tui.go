@@ -35,6 +35,11 @@ type (
 	tuiLocalMsg    localStatus
 	tuiEarsMsg     string
 	tuiTickMsg     time.Time
+	// tuiSignalMsg: the microphone delivers only silence (ok is false), or sound is back.
+	tuiSignalMsg struct {
+		ok     bool
+		source string
+	}
 	// tuiStoppedMsg: the replicator stopped, so the local log gets no new events.
 	tuiStoppedMsg struct{ err error }
 	// tuiFatalMsg ends the view with an error, for example of the ears.
@@ -93,6 +98,7 @@ type sessionTUI struct {
 	bannerBad   bool
 	bannerUntil time.Time
 	earsNote    string
+	noSignal    bool // the microphone delivers only silence
 	stopped     bool // the replicator stopped
 	busy        bool // a leave is on its way
 
@@ -156,6 +162,13 @@ func (m *sessionTUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.st.local(localStatus(msg))
 	case tuiEarsMsg:
 		m.earsNote = string(msg)
+	case tuiSignalMsg:
+		m.noSignal = !msg.ok
+		if msg.ok {
+			m.say("Sound is back.", false)
+		} else {
+			m.say("No sound from "+msg.source+". Pick another input: --mic-device", true)
+		}
 	case tuiStoppedMsg:
 		m.stopped = true
 		if msg.err != nil {
@@ -434,6 +447,7 @@ func runSessionTUI(e *env, c coreapi.Client, j *coreapi.Joined, eo EarsOptions, 
 	}()
 	if ears {
 		eo.Report = func(text string, _ any) { p.Send(tuiEarsMsg(text)) }
+		eo.Signal = func(ok bool, source string) { p.Send(tuiSignalMsg{ok, source}) }
 		eo.Names = followNames(ctx, j.Paths.Log)
 		go func() {
 			err := StartEars(ctx, c, j.SessionID, eo, func(cmdID, text string, s coreapi.Status) {

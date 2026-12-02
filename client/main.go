@@ -66,8 +66,15 @@ func main() {
 	cli.StartEars = func(ctx context.Context, c coreapi.Speaker, sid string, o cli.EarsOptions,
 		status func(cmdID, text string, s coreapi.Status), paused func() bool) error {
 		e := &ears.Ears{Config: earsConfig(o), Client: c, SessionID: sid, Status: status, Paused: paused, Names: o.Names}
-		if o.Report != nil {
-			e.Report = func(r ears.Report) { o.Report(r.String(), r) }
+		if o.Report != nil || o.Signal != nil {
+			e.Report = func(r ears.Report) {
+				if o.Signal != nil && (r.Type == "no-signal" || r.Type == "signal") {
+					o.Signal(r.Type == "signal", r.Source)
+				}
+				if o.Report != nil {
+					o.Report(r.String(), r)
+				}
+			}
 		}
 		return e.Run(ctx)
 	}
@@ -98,7 +105,7 @@ func main() {
 }
 
 func earsConfig(o cli.EarsOptions) ears.Config {
-	return ears.Config{Mic: o.Mic, WAV: o.WAV, Model: o.Model, Fast: o.Fast, VADModel: o.VADModel, Language: o.Language,
+	return ears.Config{Mic: o.Mic, MicDevice: o.MicDevice, WAV: o.WAV, Model: o.Model, Fast: o.Fast, VADModel: o.VADModel, Language: o.Language,
 		Threads: o.Threads, EndSilence: o.EndSilence, TurnSilence: o.TurnSilence, Vocabulary: o.Vocabulary, Context: o.Context,
 		VoicePrint: o.VoicePrint, NoVoicePrint: o.NoVoicePrint, Debug: o.Debug}
 }

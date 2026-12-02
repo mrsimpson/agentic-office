@@ -28,6 +28,10 @@ type Config struct {
 	// Mic is true for the default microphone. WAV is a file to play instead.
 	Mic bool
 	WAV string
+	// MicDevice is the input that the microphone recorder records: a name, or on macOS an index of
+	// the list of ffmpeg. Env OFFICE_MIC_DEVICE. Empty means the default input of the system.
+	// OFFICE_MIC_COMMAND wins over it.
+	MicDevice string
 
 	// Model is the Whisper model: a name from the catalogue (see Catalogue) or a file in ggml
 	// format. Env OFFICE_WHISPER_MODEL. Empty means the best model for the language (see Choose).
@@ -66,7 +70,7 @@ type Config struct {
 	// microphone hears and need a headset.
 	NoVoicePrint bool
 
-	recorder []string
+	recorder *audio.Recorder
 	samples  []float32
 	terms    []string
 	vocFile  string
@@ -216,11 +220,11 @@ func (c *Config) Prepare(ctx context.Context, progress func(string)) error {
 		}
 		c.samples = s
 	default:
-		r, err := audio.FindRecorder()
+		r, err := audio.FindRecorder(c.MicDevice)
 		if err != nil {
 			return err
 		}
-		c.recorder = r
+		c.recorder = &r
 	}
 	return nil
 }
@@ -286,8 +290,8 @@ type Report struct {
 	// turn.end after a turn is submitted), retry (not sent yet, repeating), dropped (the server
 	// rejected it for good), skipped (Whisper failed), other-voice (the voice print dropped a
 	// sentence or a part of it), gate (with Debug: the measurements of the voice print for every
-	// sentence), unsent (lost because the ears stopped) or done (the WAV file is
-	// over and everything is sent).
+	// sentence), no-signal (the microphone delivers only silence), signal (sound is back after no-signal), unsent (lost because the ears
+	// stopped) or done (the WAV file is over and everything is sent).
 	Type      string `json:"type"`
 	CommandID string `json:"commandId,omitempty"`
 	Text      string `json:"text,omitempty"`
@@ -325,7 +329,8 @@ type Report struct {
 	Queued    int          `json:"queued,omitempty"`
 	Error     string       `json:"error,omitempty"`
 
-	// For type listening.
+	// For type listening and no-signal: the device, for example "the microphone (MacBook
+	// Pro-Mikrofon)", or the WAV file. For no-signal, AudioMs is the length of the silence.
 	Source   string `json:"source,omitempty"`
 	Model    string `json:"model,omitempty"`
 	Language string `json:"language,omitempty"`
@@ -400,6 +405,11 @@ func (r Report) String() string {
 		return fmt.Sprintf("dropped %q: %s", r.Text, r.Error)
 	case "skipped":
 		return "skipped a sentence: " + r.Error
+	case "no-signal":
+		return fmt.Sprintf("no signal from %s for %d s: it delivers only silence. Check the input (--mic-device NAME, "+
+			"see \"office help ears\") and, on macOS, the microphone permission of your terminal", r.Source, r.AudioMs/1000)
+	case "signal":
+		return fmt.Sprintf("sound from %s is back", r.Source)
 	case "unsent":
 		return fmt.Sprintf("%d sentences or turn ends were not sent because the ears stopped", r.Queued)
 	case "done":
@@ -457,6 +467,53 @@ func (p *pauses) watch(ctx context.Context) {
 	}
 }
 
+// Silence warnings: the microphone counts as dead when it delivers digital silence (every sample
+// at most one step above zero) for noSignalAfter. A working microphone always has some noise. The
+// warning comes once, and again after every noSignalRepeat of continued silence. The time is the
+// length of the audio, not the wall clock, so a recorder that runs ahead of real time is judged the
+// same way.
+const (
+	noSignalAfter  = 5 * time.Second
+	noSignalRepeat = 60 * time.Second
+	// deadLevel is the highest absolute sample value that still counts as silence: 2/32768.
+	deadLevel = 2.0 / 32768
+)
+
+// silence measures how long the audio has been dead.
+type silence struct {
+	dead   time.Duration // length of the current run of dead frames
+	next   time.Duration // the run length at which the next warning is due
+	warned bool          // a no-signal report is open: no sound has come since
+}
+
+// pause forgets the current run, for a pause. An open warning stays open until sound returns.
+func (s *silence) pause() { s.dead, s.next = 0, 0 }
+
+// observe takes one frame. It returns "no-signal" with the length of the dead run when a warning
+// is due, "signal" when sound returns after a warning, and "" otherwise.
+func (s *silence) observe(samples []float32) (string, time.Duration) {
+	for _, v := range samples {
+		if v > deadLevel || v < -deadLevel {
+			back := s.warned
+			*s = silence{}
+			if back {
+				return "signal", 0
+			}
+			return "", 0
+		}
+	}
+	if s.next == 0 {
+		s.next = noSignalAfter
+	}
+	s.dead += audio.FrameDur
+	if s.dead < s.next {
+		return "", 0
+	}
+	s.next += noSignalRepeat
+	s.warned = true
+	return "no-signal", s.dead
+}
+
 // Run captures, transcribes and sends until ctx ends or the audio is over. At the end of a WAV
 // file it waits until every utterance is sent. Call Prepare first.
 func (e *Ears) Run(ctx context.Context) error {
@@ -488,7 +545,7 @@ func (e *Ears) Run(ctx context.Context) error {
 	if e.WAV != "" {
 		src, name = &audio.WAVSource{Samples: e.samples}, e.WAV
 	} else {
-		src = &audio.MicSource{Command: e.recorder}
+		src, name = &audio.MicSource{Recorder: *e.recorder}, e.recorder.Label
 	}
 
 	frames := make(chan audio.Frame, 64)
@@ -630,17 +687,27 @@ func (e *Ears) Run(ctx context.Context) error {
 	var last time.Time
 	seen, _ := ps.observe()
 	var vadErr error
+	sil := &silence{}
 	for f := range frames {
 		n, paused := ps.observe()
 		if n != seen {
 			// Forget what was heard before the pause and the open turn; start fresh after it.
 			seg.drop()
+			sil.pause()
 			seen = n
 		}
 		if paused {
 			continue
 		}
 		last = f.At
+		if e.WAV == "" {
+			switch typ, d := sil.observe(f.Samples); typ {
+			case "no-signal":
+				report(Report{Type: "no-signal", Source: name, AudioMs: d.Milliseconds()})
+			case "signal":
+				report(Report{Type: "signal", Source: name})
+			}
+		}
 		out, err := seg.push(f.Samples, f.At)
 		if err != nil {
 			vadErr = err

@@ -22,8 +22,11 @@ var errEarsNotImplemented = errors.New("--mic and --wav need the ears, which are
 // EarsOptions tell the ears what to listen to. Empty fields mean the environment or the default
 // of the ears.
 type EarsOptions struct {
-	// Mic is true for the default microphone.
+	// Mic is true for the microphone.
 	Mic bool
+	// MicDevice is the input to record: a name, or on macOS an index. Empty means
+	// OFFICE_MIC_DEVICE, then the default input of the system.
+	MicDevice string
 	// WAV is a WAV file to play instead of the microphone.
 	WAV string
 	// Model is a name from the model catalogue or the path of a Whisper model. VADModel is the
@@ -52,6 +55,9 @@ type EarsOptions struct {
 	// Names returns the display names of the participants of the session, for Whisper's prompt.
 	// Set by the CLI from the local log.
 	Names func() []string
+	// Signal tells the session view whether the microphone delivers sound: false when it delivers
+	// only silence, true when sound is back. source names the device. May be nil.
+	Signal func(ok bool, source string)
 	// Report prints progress and measurements of the ears: text is the short form for the
 	// terminal, fields the form for --json. Set by the CLI.
 	Report func(text string, fields any)
@@ -117,6 +123,8 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 	mic := fs.Bool("mic", false, "transcribe the microphone")
 	wav := fs.String("wav", "", "like --mic, but play a WAV file in real time")
 	var eo EarsOptions
+	fs.StringVar(&eo.MicDevice, "mic-device", "", "input for --mic: a device name (on macOS also an index of the ffmpeg list); "+
+		"env OFFICE_MIC_DEVICE, default the input of the system")
 	fs.StringVar(&eo.Model, "model", "", "Whisper model for --mic/--wav: a name of \"office models list\" or a file (env OFFICE_WHISPER_MODEL)")
 	fs.BoolVar(&eo.Fast, "fast", false, "use the fast Whisper model small instead of the best one for the language")
 	fs.StringVar(&eo.VADModel, "vad-model", "", "Silero VAD model for --mic/--wav (env OFFICE_VAD_MODEL)")
@@ -135,7 +143,7 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 	noBrowser := fs.Bool("no-browser", false, "as a guest: do not open the stage in the browser (it opens only when a person is at the terminal)")
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("usage: office meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic | --wav FILE] " +
+			return usagef("usage: office meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic [--mic-device NAME] | --wav FILE] " +
 				"[--language L] [--fast] [--model NAME|FILE] [--vocabulary FILE] [--context] [--vad-model F] [--threads N] " +
 				"[--end-silence D] [--turn-silence D] [--voice-print FILE | --no-voice-print] [--debug]")
 		}

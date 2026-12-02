@@ -101,11 +101,11 @@ func Enrol(ctx context.Context, o EnrolOptions, progress func(string)) (EnrolRes
 		src = &fastWAV{samples: samples}
 		say("reading your voice from %s", o.WAV)
 	} else {
-		rec, err := audio.FindRecorder()
+		rec, err := audio.FindRecorder("")
 		if err != nil {
 			return EnrolResult{}, err
 		}
-		src = &audio.MicSource{Command: rec}
+		src = &audio.MicSource{Recorder: rec}
 		say("Speak now, alone and in a quiet room, in your normal voice. Read anything aloud, for example a page of a book or an article. "+
 			"The ears collect %d seconds of speech and keep only a voice print; the recording is not stored.", secs)
 	}

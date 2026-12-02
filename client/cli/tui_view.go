@@ -182,6 +182,8 @@ func (m *sessionTUI) header(w int) string {
 	switch {
 	case me.paused:
 		mic = tag("MUTED", s.warn, "#000000")
+	case m.ears && m.noSignal:
+		mic = tag("NO SIGNAL", s.warn, "#000000")
 	case m.ears:
 		mic = tag("ON AIR", s.bad, "#FFFFFF")
 	default:
@@ -381,10 +383,13 @@ func (m *sessionTUI) panelLines(w, h int) []string {
 			}
 		}
 	}
-	if att := st.attention(); len(att) > 0 {
+	if att := st.attention(); len(att) > 0 || (m.ears && m.noSignal) {
 		section("needs attention")
 		for _, a := range att {
 			out = append(out, s.fg(s.warn).Render("! "+clean(a)))
+		}
+		if m.ears && m.noSignal {
+			out = append(out, s.fg(s.warn).Render("! the microphone is silent"))
 		}
 	}
 	section("artifacts")

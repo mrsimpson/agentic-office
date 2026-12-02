@@ -5,8 +5,11 @@
 // The pipeline is audio source, VAD, Whisper, local queue, SubmitUtterance with modality voice.
 //
 //   - Audio: the audio input (if-audio-in, package audio): the microphone through a recorder
-//     program that runs as the user (parec, arecord, rec or ffmpeg; OFFICE_MIC_COMMAND overrides
-//     it), or a WAV file played in real time. Both deliver 20 ms frames of 16 kHz mono audio.
+//     program that runs as the user (parec, arecord, rec or ffmpeg), or a WAV file played in real
+//     time. Both deliver 20 ms frames of 16 kHz mono audio. The recorder records the default input
+//     of the system, or Config.MicDevice; OFFICE_MIC_COMMAND replaces the recorder. The report
+//     "listening" names the device. When the microphone delivers only silence for 5 s, the ears
+//     report no-signal (and again every minute), so that a wrong or blocked input is noticed.
 //   - VAD: the Silero model of whisper.cpp gives a speech probability for every 32 ms window.
 //     A sentence ends after EndSilence (default 500 ms) without speech. See vad.go for why the
 //     streaming API is used instead of whisper.cpp's segment API.

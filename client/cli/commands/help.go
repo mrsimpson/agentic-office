@@ -298,7 +298,7 @@ that the effective strategy does not use.`,
 
 	// Meeting.
 	{Name: "meeting join", Group: groupMeeting, Summary: "join a meeting, start the local log and print its path",
-		Usage: "meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic | --wav FILE] [ears flags]",
+		Usage: "meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic [--mic-device NAME] | --wav FILE] [ears flags]",
 		Details: `Joins the session (it exists as soon as someone joins), starts the log replicator and prints
 the path of your local log: <runtime dir>/<session>/<participant>.jsonl, one compact JSON line
 per event, append-only. A participant joins once; joining again, also from a second device,
