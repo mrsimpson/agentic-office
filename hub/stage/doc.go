@@ -51,8 +51,8 @@
 //     from the staging area of its own session, and has no state or logic of its own.
 //   - The staging area: the stage lists the files that the session staged as artifacts next to
 //     those that the log names, whichever part wrote them. It reads the area again when the
-//     staging repository changes (if-archive-watch). A deck file "slides/000042.yaml" is the
-//     deck "slides/42"; the stored minutes are not listed because the minutes are the first tab
+//     staging repository changes (if-archive-watch). The ID of an artifact is its path; the stored
+//     minutes are not listed because the minutes are the first tab
 //     already. The session comes from the stage link and from nothing else: the stage reads no
 //     staging area of another session.
 //   - The page is rendered on the server with an empty view. A small inline script opens the
@@ -73,13 +73,15 @@
 //     of that participant), raises it again (the new topic replaces the old one), or leaves. All
 //     hands go down when the session ends. There is no hand.lowered event; the rule is open in
 //     #24.
-//   - The shown artifact: the last artifact.focused. The part of its ID before the first slash
-//     names its type. The stage loads a deck ("slides/<n>") in-process from the slides interface
-//     and embeds the HTML document in a sandboxed iframe (srcdoc, no scripts). An unknown deck, an
-//     ID of another type or another media type gives a note instead.
+//   - The shown artifact: the last artifact.focused. Its ID is its path, and its ending decides
+//     how the stage shows it. The stage reads the file from the archive (if-archive-read) and
+//     embeds the HTML document in a sandboxed iframe (srcdoc, no scripts). A Markdown file under
+//     "slides/" is a slide deck: the stage asks the render of the slides (if-slides-render) for
+//     its fragment and puts the style sheet of the deck around it. An unknown file, a deck that
+//     cannot be shown or another ending gives a note instead.
 //   - Staged artifacts (concept-session-release): the stage reads as the stage of its session. A
-//     staged file or deck of its own session shows its content, read from the staging area; a
-//     staged file of another session shows its stub, and a staged deck of another session a note.
+//     staged file of its own session shows its content, read from the staging area; a
+//     staged file of another session shows its stub.
 //   - Needs attention (region needs): the raised hands with their topic and the agents whose
 //     last reply stayed in their own chat. The region is empty, and the page shows nothing, while
 //     neither exists. The bot feed (region bots) lists each agent with its activity and the latest

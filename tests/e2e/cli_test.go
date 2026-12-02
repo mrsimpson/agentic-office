@@ -95,30 +95,30 @@ func TestTwoCLIParticipants(t *testing.T) {
 	if turn.GetTurnEnd().GetParticipantId() != "ada" {
 		t.Fatalf("turn.end of %q", turn.GetTurnEnd().GetParticipantId())
 	}
-	// The agent renders slides and shows them (rs-agent-shows-artifact).
+	// The agent creates slides in the Slidev format and shows them (rs-agent-shows-artifact).
 	deck := filepath.Join(t.TempDir(), "budget.md")
-	if err := os.WriteFile(deck, []byte("# Budget\n\n## Costs\n- Rent: 4,000 EUR\n"), 0o600); err != nil {
+	if err := os.WriteFile(deck, []byte("# Costs\n\n- Rent: 4,000 EUR\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	deckID := office(bot, "slides", "render", deck)["id"].(string)
+	deckID := office(bot, "slides", "create", "slides/budget.md", deck)["path"].(string)
 	office(bot, "hand", "raise", "--topic", "budget")
 	office(bot, "stage", "focus", deckID)
-	office(bot, "minutes", "update", "Ada asked for the budget. Bot showed slides/1.")
+	office(bot, "minutes", "update", "Ada asked for the budget. Bot showed slides/budget.md.")
 	waitFor(adaLog, "hand.raised of bot", func(ev *sessionstreamv1.Event) bool {
 		return ev.GetType() == events.HandRaised && ev.GetHandRaised().GetParticipantId() == "bot"
 	})
-	// Ada reads the shown ID from her log and loads the slides.
+	// Ada reads the shown path from her log and reads the deck.
 	shown := waitFor(adaLog, "artifact.focused", func(ev *sessionstreamv1.Event) bool { return ev.GetType() == events.ArtifactFocused })
-	if shown.GetArtifactFocused().GetArtifactId() != "slides/1" {
-		t.Fatalf("shown artifact %q, want slides/1", shown.GetArtifactFocused().GetArtifactId())
+	if shown.GetArtifactFocused().GetArtifactId() != "slides/budget.md" {
+		t.Fatalf("shown artifact %q, want slides/budget.md", shown.GetArtifactFocused().GetArtifactId())
 	}
-	html, errOut, code := contracttest.Run(t, "office", ada, "slides", "get", shown.GetArtifactFocused().GetArtifactId())
-	if code != 0 || !strings.Contains(html, "<h2>Costs</h2>") || !strings.Contains(html, "<li>Rent: 4,000 EUR</li>") {
-		t.Fatalf("slides get: exit %d, %q, %q", code, html, errOut)
+	got := office(ada, "document", "get", shown.GetArtifactFocused().GetArtifactId())
+	if c, _ := got["content"].(string); !strings.Contains(c, "schema: office.slides.v1") || !strings.Contains(c, "- Rent: 4,000 EUR") {
+		t.Fatalf("document get of the deck: %v", got)
 	}
-	// The hub keeps only the input of the deck in its archive.
-	if y := contracttest.Git(t, srv.ArchiveDir(), "show", "HEAD:slides/000001.yaml"); !strings.Contains(y, "Rent: 4,000 EUR") {
-		t.Fatalf("input of the deck in the archive:\n%s", y)
+	// The hub keeps only the Markdown file of the deck in its archive.
+	if y := contracttest.Git(t, srv.ArchiveDir(), "show", "HEAD:slides/budget.md"); !strings.Contains(y, "Rent: 4,000 EUR") {
+		t.Fatalf("the deck in the archive:\n%s", y)
 	}
 	if all := contracttest.Git(t, srv.ArchiveDir(), "ls-tree", "-r", "--name-only", "HEAD"); strings.Contains(all, ".html") {
 		t.Fatalf("the archive holds a rendered deck:\n%s", all)
@@ -126,7 +126,7 @@ func TestTwoCLIParticipants(t *testing.T) {
 	// The stage of the session, opened with the link from the CLI, shows the slides, the raised
 	// hand and the minutes, and then the end of the session.
 	stage := openStage(t, srv, office(ada, "stage", "link", "--read-only")["url"].(string))
-	stage.waitFor(t, "slides, hand and the minutes as a tab on the stage", `<iframe`, `data-artifact="slides/1"`,
+	stage.waitFor(t, "slides, hand and the minutes as a tab on the stage", `<iframe`, `data-artifact="slides/budget.md"`,
 		`data-participant="bot"`, `data-artifact="minutes"`)
 	// The minutes are an artifact: focusing them shows their text.
 	office(bot, "stage", "focus", "minutes")
@@ -155,7 +155,7 @@ func TestTwoCLIParticipants(t *testing.T) {
 
 	// The minutes are stored (rs-session-ends), and the agent records a decision of the session.
 	mins, _ := office(ada, "minutes", "show", sid)["minutes"].(map[string]any)
-	if mins["text"] != "Ada asked for the budget. Bot showed slides/1." || mins["sessionId"] != sid ||
+	if mins["text"] != "Ada asked for the budget. Bot showed slides/budget.md." || mins["sessionId"] != sid ||
 		mins["authorParticipantId"] != "bot" || mins["authorKind"] != "AUTHOR_KIND_AGENT" {
 		t.Fatalf("minutes of the session: %v", mins)
 	}

@@ -393,7 +393,10 @@ func TestGuestOpensOnlyTheGuestCommands(t *testing.T) {
 				return err
 			},
 			"tasks": func() error { _, err := c.Task.ListTasks(ctx, &taskv1.ListTasksRequest{}); return err },
-			"deck":  func() error { _, err := c.Slides.GetDeck(ctx, &slidesv1.GetDeckRequest{Id: "slides/1"}); return err },
+			"deck": func() error {
+				_, err := c.Slides.CreateDeck(ctx, &slidesv1.CreateDeckRequest{CommandId: cmd(), Path: "slides/x.md", Content: "# X\n"})
+				return err
+			},
 			"read file": func() error {
 				_, err := c.Archive.ReadFile(ctx, &archivev1.ReadFileRequest{Path: "documents/plan.md"})
 				return err

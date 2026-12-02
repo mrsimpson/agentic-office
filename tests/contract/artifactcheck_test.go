@@ -72,17 +72,18 @@ command_id: c-1
 command_ids:
   - c-1
 `
-	deckFile = `schema: office.slides.v1
-id: slides/4
+	deckFile = `---
+schema: office.slides.v1
 title: Budget
-slides:
-  - title: Plan
-    bullets:
-      - Hire two people
-author_participant_id: ada
-author_kind: AUTHOR_KIND_HUMAN
-create_time: "2026-11-16T10:00:00Z"
-command_id: c-1
+---
+
+# Plan
+
+- Hire two people
+
+<!--
+Say the numbers slowly.
+-->
 `
 )
 
@@ -192,7 +193,7 @@ func TestTasksCheck(t *testing.T) {
 	runChecks(t, taskscheck.Validate, []checkCase{
 		{"task", s, "tasks/000002.yaml", taskFile, ""},
 		{"task with several commands", s, "tasks/000002.yaml", taskFile + "  - c-2\n", ""},
-		{"a schema of another part", "office.slides.v1", "slides/000004.yaml", deckFile, "not a schema of the tasks"},
+		{"a schema of another part", "office.slides.v1", "slides/budget.md", deckFile, "not a schema of the tasks"},
 		{"a schema that nobody owns", "office.other.v1", "tasks/000002.yaml", taskFile, "not a schema of the tasks"},
 		{"the file names another schema", s, "tasks/000002.yaml", replace(t, taskFile, "office.task.v1", "office.note.v1"), "schema must be"},
 		{"no title", s, "tasks/000002.yaml", replace(t, taskFile, "title: Buy milk\n", ""), "title is missing"},
@@ -218,19 +219,25 @@ func TestSlidesCheck(t *testing.T) {
 	}
 	const s = "office.slides.v1"
 	runChecks(t, slidescheck.Validate, []checkCase{
-		{"deck", s, "slides/000004.yaml", deckFile, ""},
-		{"a deck without a title", s, "slides/000004.yaml", replace(t, deckFile, "title: Budget\n", ""), ""},
+		{"deck", s, "slides/budget.md", deckFile, ""},
+		{"a deck in a subdirectory", s, "slides/team/budget.md", deckFile, ""},
+		{"a deck without a title", s, "slides/budget.md", replace(t, deckFile, "title: Budget\n", ""), ""},
+		{"a deck with layouts and slots", s, "slides/budget.md", deckFile + "\n---\nlayout: two-cols\n---\n\n# Two\n\n::right::\n\nRight\n", ""},
+		{"a deck with fields that Slidev knows", s, "slides/budget.md", replace(t, deckFile, "title: Budget\n", "title: Budget\ntheme: seriph\ntransition: slide-left\n"), ""},
 		{"a schema of another part", "office.task.v1", "tasks/000002.yaml", taskFile, "not a schema of the slides"},
-		{"a schema that nobody owns", "office.other.v1", "slides/000004.yaml", deckFile, "not a schema of the slides"},
-		{"the file names another schema", s, "slides/000004.yaml", replace(t, deckFile, "office.slides.v1", "office.task.v1"), "schema must be"},
-		{"an id that is no deck", s, "slides/000004.yaml", replace(t, deckFile, "slides/4", "deck-4"), "not the ID of a deck"},
-		{"the path does not match the id", s, "slides/000005.yaml", deckFile, "belongs in slides/000004.yaml"},
-		{"no slides", s, "slides/000004.yaml", replace(t, deckFile, "slides:\n  - title: Plan\n    bullets:\n      - Hire two people\n", ""), "no slides"},
-		{"a slide without a title", s, "slides/000004.yaml", replace(t, deckFile, "  - title: Plan\n", "  - notes: Plan\n"), "slide 1 has no title"},
-		{"no command id", s, "slides/000004.yaml", replace(t, deckFile, "command_id: c-1\n", ""), "command_id is missing"},
-		{"no author", s, "slides/000004.yaml", replace(t, deckFile, "author_participant_id: ada\n", ""), "author_participant_id is missing"},
-		{"another ending", s, "slides/000004.html", deckFile, "ending .yaml"},
-		{"not YAML", s, "slides/000004.yaml", "slides: [unclosed\n", "not valid YAML"},
+		{"a schema that nobody owns", "office.other.v1", "slides/budget.md", deckFile, "not a schema of the slides"},
+		{"the file names another schema", s, "slides/budget.md", replace(t, deckFile, "office.slides.v1", "office.task.v1"), "schema must be"},
+		{"no front matter", s, "slides/budget.md", "# Plan\n", "names the schema office.slides.v1 in the front matter"},
+		{"no slides", s, "slides/budget.md", "---\nschema: office.slides.v1\n---\n", "no slides"},
+		{"not UTF-8", s, "slides/budget.md", deckFile + "\xff\xfe\n", "UTF-8"},
+		{"a script", s, "slides/budget.md", deckFile + "\n<script>alert(1)</script>\n", "HTML, scripts and Vue components"},
+		{"a Vue component", s, "slides/budget.md", deckFile + "\n<v-click>x</v-click>\n", "HTML, scripts and Vue components"},
+		{"an image", s, "slides/budget.md", deckFile + "\n![x](a.png)\n", "image"},
+		{"an unknown layout", s, "slides/budget.md", deckFile + "\n---\nlayout: iframe\n---\n\n# B\n", "slide 2: the layout"},
+		{"a field that a deck never stores", s, "slides/budget.md", replace(t, deckFile, "title: Budget\n", "title: Budget\nstaged: true\n"), "never has the field staged"},
+		{"a title that is no text", s, "slides/budget.md", replace(t, deckFile, "title: Budget\n", "title: [a]\n"), "title must be"},
+		{"another ending", s, "slides/budget.html", deckFile, "lies in slides/ and ends in .md"},
+		{"another directory", s, "documents/budget.md", deckFile, "lies in slides/ and ends in .md"},
 	})
 }
 
@@ -281,16 +288,16 @@ func TestArtifactCheckKnowsTheStubs(t *testing.T) {
 		{"the stub of a decision", "decisions/000001.yaml", string(recordscheck.Stub("office.decision.v1")), true},
 		{"the stub of minutes", "minutes/000001.yaml", string(recordscheck.Stub("office.minutes.v1")), true},
 		{"the stub of a note", "notes/000003.md", string(recordscheck.Stub("office.note.v1")), true},
-		{"the stub of a deck", "slides/000004.yaml", string(slidescheck.Stub()), true},
+		{"the stub of a deck", "slides/budget.md", string(slidescheck.Stub()), true},
 		{"the stub of a document", "documents/plan.md", string(documentscheck.Stub()), true},
 		{"a decision", "decisions/000001.yaml", decisionFile, false},
 		{"a note", "notes/000003.md", noteFile, false},
 		{"a task", "tasks/000002.yaml", taskFile, false},
-		{"a deck", "slides/000004.yaml", deckFile, false},
+		{"a deck", "slides/budget.md", deckFile, false},
 		{"a document without a schema", "documents/plan.md", "# Plan\n", false},
 		{"a changed stub of a note", "notes/000003.md", strings.Replace(string(recordscheck.Stub("office.note.v1")), "waits", "waited", 1), false},
 		{"the stub of a note in the decisions", "decisions/000001.md", string(recordscheck.Stub("office.note.v1")), false},
-		{"the stub of a deck as a note", "notes/000003.yaml", string(slidescheck.Stub()), false},
+		{"the stub of a deck as a note", "notes/000003.md", string(slidescheck.Stub()), false},
 		{"the stub of a document outside the documents", "notes/plan.md", string(documentscheck.Stub()), false},
 		{"a file of another type", "data/a.json", string(slidescheck.Stub()), false},
 		{"an empty file", "documents/plan.md", "", false},
@@ -324,10 +331,10 @@ func TestArtifactCheck(t *testing.T) {
 		{"a note as YAML", "notes/000003.yaml", "schema: office.note.v1\nid: 3\n", "ending .md"},
 		{"a Markdown page in the notes without a schema", "notes/plan.md", "# Plan\n", ""},
 		{"a task", "tasks/000002.yaml", taskFile, ""},
-		{"a deck", "slides/000004.yaml", deckFile, ""},
+		{"a deck", "slides/budget.md", deckFile, ""},
 		{"an invalid decision", "decisions/000001.yaml", replace(t, decisionFile, "text: Use Go for every component.\n", ""), "text is missing"},
 		{"an invalid task", "tasks/000002.yaml", replace(t, taskFile, "title: Buy milk\n", ""), "title is missing"},
-		{"an invalid deck", "slides/000004.yaml", replace(t, deckFile, "command_id: c-1\n", ""), "command_id is missing"},
+		{"an invalid deck", "slides/budget.md", deckFile + "\n<script>x</script>\n", "HTML, scripts"},
 		{"a decision in the wrong place", "notes/000001.yaml", decisionFile, "belongs in decisions/000001.yaml"},
 		{"a decision as Markdown", "decisions/000001.md", front("office.decision.v1"), "ending .yaml"},
 		{"a document that names its schema", "documents/plan.md", front("office.document.v1"), ""},
@@ -359,7 +366,7 @@ func TestArtifactCheck(t *testing.T) {
 		// Files that are no artifacts.
 		{"JSON", "data/a.json", "{}", "must end in"},
 		{"plain text", "docs/a.txt", "text", "must end in"},
-		{"HTML", "slides/000004.html", "<html></html>", "must end in"},
+		{"HTML", "slides/budget.html", "<html></html>", "must end in"},
 		{"no ending", "docs/LICENSE", "text", "must end in"},
 		{"a file in a directory named sessions", "sessions/s1/notes.md", "# Notes\n", ""},
 		{"a path outside the repository", "../a.md", "# A\n", "not a path inside"},
@@ -499,27 +506,4 @@ func TestTasksInterfaceUsesTheCheck(t *testing.T) {
 	bad := replace(t, raw, "schema: office.task.v1", "schema: office.note.v1")
 	stopAndCorrupt(t, srv, rel, bad)
 	wantNoStart(t, srv, rel, taskscheck.Validate("office.task.v1", rel, []byte(bad)))
-}
-
-// TestSlidesInterfaceUsesTheCheck: every deck that the slides interface writes passes the check
-// of the part, and a hub rejects at its start what the check rejects.
-func TestSlidesInterfaceUsesTheCheck(t *testing.T) {
-	t.Parallel()
-	srv := contracttest.StartHub(t, nil)
-	ada := srv.Participant(t, "ada", "Ada", human)
-	render(t, ada, budgetDeck())
-	const rel = "slides/000001.yaml"
-	raw := show(t, srv, rel)
-	if !strings.HasPrefix(raw, "schema: office.slides.v1\n") {
-		t.Fatalf("%s does not start with its schema:\n%s", rel, raw)
-	}
-	if reasons := slidescheck.Validate("office.slides.v1", rel, []byte(raw)); len(reasons) != 0 {
-		t.Fatalf("the slides check rejects the deck that the hub wrote: %v\n%s", reasons, raw)
-	}
-	if reasons := artifactcheck.Validate(rel, []byte(raw)); len(reasons) != 0 {
-		t.Fatalf("the artifact check rejects the deck that the hub wrote: %v", reasons)
-	}
-	bad := replace(t, raw, "command_id:", "command_ident:")
-	stopAndCorrupt(t, srv, rel, bad)
-	wantNoStart(t, srv, rel, slidescheck.Validate("office.slides.v1", rel, []byte(bad)))
 }

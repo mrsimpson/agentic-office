@@ -570,57 +570,34 @@ func (c *hubClient) ListTenants(ctx context.Context) ([]*tenantv1.Tenant, error)
 	return res.GetTenants(), err
 }
 
-// RenderDeck renders a slide deck. The author is the caller.
-func (c *hubClient) RenderDeck(ctx context.Context, req *slidesv1.RenderDeckRequest) (*slidesv1.RenderDeckResponse, error) {
-	pid, err := c.ParticipantID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	req.CommandId, req.AuthorParticipantId = coreapi.NewCommandID(), pid
-	var res *slidesv1.RenderDeckResponse
-	err = retry(ctx, func() (err error) {
-		res, err = c.slides.RenderDeck(ctx, req)
+// CreateDeck creates a slide deck "slides/<name>.md" in the Slidev format. The author is the caller.
+func (c *hubClient) CreateDeck(ctx context.Context, path, content, sessionID string) (*slidesv1.CreateDeckResponse, error) {
+	req := &slidesv1.CreateDeckRequest{Path: path, Content: content, SessionId: sessionID, CommandId: coreapi.NewCommandID()}
+	var res *slidesv1.CreateDeckResponse
+	err := retry(ctx, func() (err error) {
+		res, err = c.slides.CreateDeck(ctx, req)
 		return err
 	})
 	return res, err
 }
 
-// GetDeck loads a slide deck with its input and its rendered output by its ID, for example
-// "slides/42".
-func (c *hubClient) GetDeck(ctx context.Context, id string) (*slidesv1.Deck, error) {
-	var res *slidesv1.GetDeckResponse
-	err := retry(ctx, func() (err error) {
-		res, err = c.slides.GetDeck(ctx, &slidesv1.GetDeckRequest{Id: id})
-		return err
-	})
-	return res.GetDeck(), err
-}
-
-// ChangeDeck changes a staged deck before the release of its session. The author is the caller.
-func (c *hubClient) ChangeDeck(ctx context.Context, id, sessionID, title string, slides []*slidesv1.Slide) (*slidesv1.ChangeDeckResponse, error) {
-	pid, err := c.ParticipantID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	req := &slidesv1.ChangeDeckRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: sessionID, Title: title, Slides: slides,
-		AuthorParticipantId: pid}
+// ChangeDeck replaces a slide deck, based on the version that the caller read.
+func (c *hubClient) ChangeDeck(ctx context.Context, path, content, baseVersion, sessionID string) (*slidesv1.ChangeDeckResponse, error) {
+	req := &slidesv1.ChangeDeckRequest{Path: path, Content: content, BaseVersion: baseVersion, SessionId: sessionID,
+		CommandId: coreapi.NewCommandID()}
 	var res *slidesv1.ChangeDeckResponse
-	err = retry(ctx, func() (err error) {
+	err := retry(ctx, func() (err error) {
 		res, err = c.slides.ChangeDeck(ctx, req)
 		return err
 	})
 	return res, err
 }
 
-// RemoveDeck removes a staged deck before the release of its session.
-func (c *hubClient) RemoveDeck(ctx context.Context, id, sessionID string) (*slidesv1.RemoveDeckResponse, error) {
-	pid, err := c.ParticipantID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	req := &slidesv1.RemoveDeckRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: sessionID, AuthorParticipantId: pid}
+// RemoveDeck removes a staged slide deck, based on the version that the caller read.
+func (c *hubClient) RemoveDeck(ctx context.Context, path, baseVersion, sessionID string) (*slidesv1.RemoveDeckResponse, error) {
+	req := &slidesv1.RemoveDeckRequest{Path: path, BaseVersion: baseVersion, SessionId: sessionID, CommandId: coreapi.NewCommandID()}
 	var res *slidesv1.RemoveDeckResponse
-	err = retry(ctx, func() (err error) {
+	err := retry(ctx, func() (err error) {
 		res, err = c.slides.RemoveDeck(ctx, req)
 		return err
 	})

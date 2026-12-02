@@ -68,8 +68,9 @@ office note remove 7 --session weekly
 office document get documents/plan.md --json   # the version, and "staged": true
 office document change documents/plan.md --base <version> --session weekly --file plan.md
 office document remove documents/plan.md --base <version> --session weekly
-office slides change slides/42 deck.md --session weekly
-office slides remove slides/42 --session weekly
+office document get slides/budget.md --json    # the version, and "staged": true
+office slides change slides/budget.md deck.md --base <version> --session weekly
+office slides remove slides/budget.md --base <version> --session weekly
 ```
 
 - Only the participants of the session and the tenant admins read a staged record. Every other
@@ -79,7 +80,8 @@ office slides remove slides/42 --session weekly
   its content back.
 - After the release a record never changes. Record a new one that refers to it. A released
   document changes with `document change` like any other document, and the change is shared at
-  once, whatever session it names. A released deck does not change; render a new one.
+  once, whatever session it names. A released deck changes with `slides change` like a document, and the change is shared at
+  once, whatever session it names.
 - A record, a document or a deck that names a session that is already released is shared with the
   tenant at once.
 - The stage of a session shows the staged artifacts of that session. A staged artifact of another

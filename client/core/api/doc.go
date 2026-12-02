@@ -15,7 +15,7 @@
 //   - Paths: the private runtime directory with one directory per session and one set of files
 //     per participant (log, join state, PID file of the replicator).
 //   - The shared shapes of output and input: EventJSON, MessageJSON and ResultJSON (the JSON of
-//     the CLI's --json and of the MCP tools), ParseDeck, the task statuses, and the import
+//     the CLI's --json and of the MCP tools), the task statuses, and the import
 //     format of conversations (ParseConversation, dec-import-format), which Client.Import sends
 //     to the session import in pages.
 //   - Gateway: the state behind the gateway view (dec-gateway-cli): own utterances with their

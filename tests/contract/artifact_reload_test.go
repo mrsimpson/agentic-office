@@ -24,7 +24,6 @@ import (
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
-	slidesv1 "github.com/mrsimpson/agentic-office/hub/slides/api"
 	taskv1 "github.com/mrsimpson/agentic-office/hub/tasks/api"
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
@@ -84,21 +83,6 @@ command_ids:
 `, n, title, n, n)
 }
 
-func deckYAML(n int, title string) string {
-	return fmt.Sprintf(`schema: office.slides.v1
-id: slides/%d
-title: %s
-slides:
-  - title: Plan
-    bullets:
-      - Hire two people
-author_participant_id: ada
-author_kind: AUTHOR_KIND_HUMAN
-create_time: "2026-11-16T10:00:00Z"
-command_id: pushed-deck-%d
-`, n, title, n)
-}
-
 func noteTexts(t *testing.T, a *contracttest.Actor) map[uint32]string {
 	t.Helper()
 	out := map[uint32]string{}
@@ -108,7 +92,7 @@ func noteTexts(t *testing.T, a *contracttest.Actor) map[uint32]string {
 	return out
 }
 
-// A pushed decision, minutes file, note, task and deck is visible through the interface of its
+// A pushed decision, minutes file, note and task is visible through the interface of its
 // part without a restart. A changed file shows its new content, and a removed file is gone.
 func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
 	t.Parallel()
@@ -120,8 +104,7 @@ func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
 	p.write("minutes/000002.yaml", minutesYAML(2, "Pushed minutes."))
 	p.write("notes/000003.md", noteMarkdown(3, "Pushed note."))
 	p.write("tasks/000005.yaml", taskYAML(5, "Pushed task"))
-	p.write("slides/000004.yaml", deckYAML(4, "Pushed deck"))
-	p.commit("add the artifacts of five parts")
+	p.commit("add the artifacts of four parts")
 	p.mustPush()
 
 	waitFor(t, "the pushed decision", func() bool {
@@ -136,22 +119,13 @@ func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
 		res, err := ada.Task.GetTask(testCtx(t), &taskv1.GetTaskRequest{Ref: "local:5"})
 		return err == nil && res.GetTask().GetTitle() == "Pushed task"
 	})
-	waitFor(t, "the pushed deck", func() bool {
-		res, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/4"})
-		return err == nil && strings.Contains(string(res.GetDeck().GetContent()), "Pushed deck")
-	})
 
 	// A changed file shows its new content.
 	p.commitFile("notes/000003.md", noteMarkdown(3, "Changed note."))
 	p.commitFile("tasks/000005.yaml", taskYAML(5, "Changed task"))
-	p.commitFile("slides/000004.yaml", deckYAML(4, "Changed deck"))
 	p.mustPush()
 	waitFor(t, "the changed note", func() bool { return noteTexts(t, ada)[3] == "Changed note." })
 	waitFor(t, "the changed task", func() bool { return getTaskOrNil(t, ada, "local:5").GetTitle() == "Changed task" })
-	waitFor(t, "the changed deck", func() bool {
-		res, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/4"})
-		return err == nil && strings.Contains(string(res.GetDeck().GetContent()), "Changed deck")
-	})
 
 	// The next number of each part is above the pushed ones.
 	n := addNote(t, ada, "Hub note", "")
@@ -162,23 +136,16 @@ func TestPushedArtifactsAreSeenWithoutRestart(t *testing.T) {
 	if task.GetRef() != "local:6" {
 		t.Errorf("the task after a pushed task 5 has ref %s, want local:6", task.GetRef())
 	}
-	if d := render(t, ada, budgetDeck()); d.GetId() != "slides/5" {
-		t.Errorf("the deck after a pushed deck 4 has ID %s, want slides/5", d.GetId())
-	}
 
 	// A removed file is gone.
 	p.mustGit("pull", "-q", "--no-rebase", "--no-edit")
-	for _, f := range []string{"notes/000003.md", "tasks/000005.yaml", "slides/000004.yaml", "decisions/000007.yaml", "minutes/000002.yaml"} {
+	for _, f := range []string{"notes/000003.md", "tasks/000005.yaml", "decisions/000007.yaml", "minutes/000002.yaml"} {
 		p.mustGit("rm", "-q", f)
 	}
 	p.mustGit("commit", "-q", "-m", "remove the pushed files")
 	p.mustPush()
 	waitFor(t, "the removed note", func() bool { _, ok := noteTexts(t, ada)[3]; return !ok })
 	waitFor(t, "the removed task", func() bool { return getTaskOrNil(t, ada, "local:5") == nil })
-	waitFor(t, "the removed deck", func() bool {
-		_, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/4"})
-		return err != nil
-	})
 	waitFor(t, "the removed decision", func() bool { return len(listDecisions(t, ada, &decisionv1.ListDecisionsRequest{})) == 0 })
 	waitFor(t, "the removed minutes", func() bool { return len(listMinutes(t, ada, &minutesv1.ListMinutesRequest{})) == 0 })
 	// The hub's own records stay.
@@ -313,7 +280,6 @@ func TestPushedInvalidFileIsIgnored(t *testing.T) {
 	contracttest.Edit(t, srv.ArchiveDir(), "a broken note", func(work string) {
 		contracttest.WriteFile(t, work, "notes/000009.md", broken)
 		contracttest.WriteFile(t, work, "tasks/000009.yaml", "schema: office.task.v1\nref: nonsense\n")
-		contracttest.WriteFile(t, work, "slides/000009.yaml", "not: a deck\n")
 	})
 	// The next commit of the hub reports the foreign change to the parts.
 	second := addNote(t, ada, "Second", "")
@@ -336,9 +302,7 @@ func TestPushedInvalidFileIsIgnored(t *testing.T) {
 	if task := createTask(t, ada, &taskv1.CreateTaskRequest{Title: "Works"}); task.GetRef() == "" {
 		t.Error("no task ref")
 	}
-	if d := render(t, ada, budgetDeck()); d.GetId() == "" {
-		t.Error("no deck ID")
-	}
+	createDeck(t, ada, "slides/works.md", budgetDeck())
 }
 
 // nextNoteNumber returns the number after the highest note file in a clone.

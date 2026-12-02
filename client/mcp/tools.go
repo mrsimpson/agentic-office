@@ -265,53 +265,33 @@ func (s *Server) addTools(srv *sdk.Server) {
 			return map[string]any{"url": res.GetUrl(), "expiresAt": res.GetExpiresAt().AsTime().Format(time.RFC3339)}, nil
 		})
 
-	// deckOf reads the deck of slides_render and slides_change.
-	deckOf := func(in tools.SlidesIn) (*slidesv1.RenderDeckRequest, error) {
-		n := 0
-		for _, set := range []bool{len(in.Slides) > 0, in.Markdown != "", in.File != ""} {
-			if set {
-				n++
+	// deckText reads the deck of slides_create and slides_change: the content or a local file.
+	deckText := func(in tools.SlidesIn) (string, error) {
+		if blank(in.Path) {
+			return "", usagef("path is required")
+		}
+		if (in.Content != "") == (in.File != "") {
+			return "", usagef("give exactly one of content or file")
+		}
+		if in.File != "" {
+			b, err := os.ReadFile(in.File)
+			if err != nil {
+				return "", err
 			}
+			return string(b), nil
 		}
-		if n != 1 {
-			return nil, usagef("give exactly one of slides, markdown or file")
-		}
-		var req *slidesv1.RenderDeckRequest
-		var err error
-		switch {
-		case in.File != "":
-			var b []byte
-			if b, err = os.ReadFile(in.File); err != nil {
-				return nil, err
-			}
-			req, err = coreapi.ParseDeck(in.File, b)
-		case in.Markdown != "":
-			req, err = coreapi.ParseDeckMarkdown([]byte(in.Markdown))
-		default:
-			req = &slidesv1.RenderDeckRequest{Title: in.Title}
-			for _, sl := range in.Slides {
-				req.Slides = append(req.Slides, &slidesv1.Slide{Title: sl.Title, Bullets: sl.Bullets, Notes: sl.Notes})
-			}
-		}
-		if err != nil {
-			return nil, err
-		}
-		if len(req.GetSlides()) == 0 {
-			return nil, usagef("the deck has no slides")
-		}
-		return req, nil
+		return in.Content, nil
 	}
-	deckResult := func(d *slidesv1.Deck, dup bool) any {
-		return map[string]any{"id": d.GetId(), "mediaType": d.GetMediaType(), "staged": d.GetStaged(), "duplicate": dup}
+	deckResult := func(d *slidesv1.DeckVersion, dup bool) any {
+		return map[string]any{"path": d.GetPath(), "version": d.GetVersion(), "staged": d.GetStaged(), "duplicate": dup}
 	}
-	tool(srv, s, tools.SlidesRender,
+	tool(srv, s, tools.SlidesCreate,
 		func(ctx context.Context, c coreapi.Client, in tools.SlidesIn) (any, error) {
-			req, err := deckOf(in)
+			text, err := deckText(in)
 			if err != nil {
 				return nil, err
 			}
-			req.SessionId = in.Session
-			res, err := c.RenderDeck(ctx, req)
+			res, err := c.CreateDeck(ctx, in.Path, text, in.Session)
 			if err != nil {
 				return nil, err
 			}
@@ -319,14 +299,14 @@ func (s *Server) addTools(srv *sdk.Server) {
 		})
 	tool(srv, s, tools.SlidesChange,
 		func(ctx context.Context, c coreapi.Client, in tools.SlidesIn) (any, error) {
-			if blank(in.ID) || blank(in.Session) {
-				return nil, usagef("id and session are required")
+			if blank(in.BaseVersion) {
+				return nil, usagef("baseVersion is required")
 			}
-			req, err := deckOf(in)
+			text, err := deckText(in)
 			if err != nil {
 				return nil, err
 			}
-			res, err := c.ChangeDeck(ctx, in.ID, in.Session, req.GetTitle(), req.GetSlides())
+			res, err := c.ChangeDeck(ctx, in.Path, text, in.BaseVersion, in.Session)
 			if err != nil {
 				return nil, err
 			}
@@ -334,14 +314,14 @@ func (s *Server) addTools(srv *sdk.Server) {
 		})
 	tool(srv, s, tools.SlidesRemove,
 		func(ctx context.Context, c coreapi.Client, in tools.DeckRemoveIn) (any, error) {
-			if blank(in.ID) || blank(in.Session) {
-				return nil, usagef("id and session are required")
+			if blank(in.Path) || blank(in.BaseVersion) || blank(in.Session) {
+				return nil, usagef("path, baseVersion and session are required")
 			}
-			res, err := c.RemoveDeck(ctx, in.ID, in.Session)
+			res, err := c.RemoveDeck(ctx, in.Path, in.BaseVersion, in.Session)
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"id": in.ID, "duplicate": res.GetDuplicate()}, nil
+			return map[string]any{"path": in.Path, "duplicate": res.GetDuplicate()}, nil
 		})
 
 	documentResult := func(path, version string, staged, dup bool, hints []string) any {
@@ -409,24 +389,6 @@ func (s *Server) addTools(srv *sdk.Server) {
 				list = append(list, map[string]any{"path": f.GetPath(), "version": f.GetVersion(), "staged": f.GetStaged()})
 			}
 			return map[string]any{"files": list}, nil
-		})
-
-	tool(srv, s, tools.SlidesGet,
-		func(ctx context.Context, c coreapi.Client, in tools.DeckIn) (any, error) {
-			if blank(in.ID) {
-				return nil, usagef("id is required")
-			}
-			a, err := c.GetDeck(ctx, in.ID)
-			if err != nil {
-				return nil, err
-			}
-			if in.Out != "" {
-				if err := os.WriteFile(in.Out, a.GetContent(), 0o600); err != nil {
-					return nil, err
-				}
-				return map[string]any{"id": a.GetId(), "mediaType": a.GetMediaType(), "file": in.Out}, nil
-			}
-			return map[string]any{"deck": coreapi.MessageJSON(a)}, nil
 		})
 
 	tool(srv, s, tools.DecisionRecord,

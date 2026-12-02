@@ -21,7 +21,6 @@ import (
 
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
-	slidesv1 "github.com/mrsimpson/agentic-office/hub/slides/api"
 	taskv1 "github.com/mrsimpson/agentic-office/hub/tasks/api"
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
@@ -65,7 +64,7 @@ func TestUpdateKeepsAPushedChangeOfAnotherField(t *testing.T) {
 	}
 }
 
-// A push removes the file with the highest number of a decision, a task and a deck, and the hub
+// A push removes the file with the highest number of a decision and a task, and the hub
 // restarts. The next number is higher than the removed one, and the other entries stay.
 func TestRemovedHighestNumberDoesNotReturnAfterRestart(t *testing.T) {
 	t.Parallel()
@@ -75,17 +74,15 @@ func TestRemovedHighestNumberDoesNotReturnAfterRestart(t *testing.T) {
 	removedDecision := recordDecision(t, ada, "Second decision.", "")
 	createTask(t, ada, &taskv1.CreateTaskRequest{Title: "First task"})
 	removedTask := createTask(t, ada, &taskv1.CreateTaskRequest{Title: "Second task"})
-	render(t, ada, budgetDeck())
-	removedDeck := render(t, ada, budgetDeck())
-	if removedDecision.GetId() != 2 || removedTask.GetRef() != "local:2" || removedDeck.GetId() != "slides/2" {
-		t.Fatalf("numbers before the removal: %d, %s, %s", removedDecision.GetId(), removedTask.GetRef(), removedDeck.GetId())
+	if removedDecision.GetId() != 2 || removedTask.GetRef() != "local:2" {
+		t.Fatalf("numbers before the removal: %d, %s", removedDecision.GetId(), removedTask.GetRef())
 	}
 
 	if code, err := srv.Stop(10 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: exit %d, %v", code, err)
 	}
 	contracttest.Edit(t, srv.ArchiveDir(), "remove the files with the highest numbers", func(work string) {
-		for _, f := range []string{"decisions/000002.yaml", "tasks/000002.yaml", "slides/000002.yaml"} {
+		for _, f := range []string{"decisions/000002.yaml", "tasks/000002.yaml"} {
 			if err := os.Remove(filepath.Join(work, f)); err != nil {
 				t.Fatal(err)
 			}
@@ -101,12 +98,6 @@ func TestRemovedHighestNumberDoesNotReturnAfterRestart(t *testing.T) {
 	if ts := listTasks(t, ada, &taskv1.ListTasksRequest{}).GetTasks(); len(ts) != 1 || ts[0].GetRef() != "local:1" {
 		t.Errorf("tasks after the restart: %s", refsOf(ts))
 	}
-	if _, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/1"}); err != nil {
-		t.Errorf("the first deck after the restart: %v", err)
-	}
-	if _, err := ada.Slides.GetDeck(testCtx(t), &slidesv1.GetDeckRequest{Id: "slides/2"}); err == nil {
-		t.Error("the removed deck is shown")
-	}
 
 	if d := recordDecision(t, ada, "Third decision.", ""); d.GetId() <= removedDecision.GetId() {
 		t.Errorf("the next decision has ID %d, want more than %d", d.GetId(), removedDecision.GetId())
@@ -114,9 +105,5 @@ func TestRemovedHighestNumberDoesNotReturnAfterRestart(t *testing.T) {
 	tk := createTask(t, ada, &taskv1.CreateTaskRequest{Title: "Third task"})
 	if n, err := strconv.Atoi(strings.TrimPrefix(tk.GetRef(), "local:")); err != nil || n <= 2 {
 		t.Errorf("the next task has ref %s, want a number above 2", tk.GetRef())
-	}
-	d := render(t, ada, budgetDeck())
-	if n, err := strconv.Atoi(strings.TrimPrefix(d.GetId(), "slides/")); err != nil || n <= 2 {
-		t.Errorf("the next deck has ID %s, want a number above 2", d.GetId())
 	}
 }

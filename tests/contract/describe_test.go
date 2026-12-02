@@ -123,7 +123,7 @@ func TestTasksDescription(t *testing.T) {
 		t.Errorf("with a description: Describe = %+v, %v; want %+v, true", got, ok, want)
 	}
 	for name, c := range map[string]struct{ schema, path, content string }{
-		"a schema of another part":      {"office.slides.v1", "slides/000004.yaml", deckFile},
+		"a schema of another part":      {"office.slides.v1", "slides/budget.md", deckFile},
 		"a file that the check refuses": {s, "tasks/000002.yaml", replace(t, taskFile, "title: Buy milk\n", "")},
 	} {
 		if got, ok := tasksdescribe.Describe(c.schema, c.path, []byte(c.content)); ok {
@@ -137,15 +137,16 @@ func TestTasksDescription(t *testing.T) {
 func TestSlidesDescription(t *testing.T) {
 	t.Parallel()
 	const s = "office.slides.v1"
-	twoSlides := replace(t, deckFile, "author_participant_id", "  - title: Costs\nauthor_participant_id")
+	twoSlides := deckFile + "\n---\n\n# Costs\n"
 	cases := []struct {
 		name, path, content string
 		want                slidesdescribe.Description
 	}{
-		{"a deck", "slides/000004.yaml", twoSlides, slidesdescribe.Description{Title: "Budget", Summary: "Plan; Costs"}},
-		{"a deck without a title", "slides/000004.yaml", replace(t, twoSlides, "title: Budget\n", ""),
+		{"a deck", "slides/budget.md", twoSlides, slidesdescribe.Description{Title: "Budget", Summary: "Plan; Costs"}},
+		{"a deck without a title", "slides/budget.md", replace(t, twoSlides, "title: Budget\n", ""),
 			slidesdescribe.Description{Title: "Plan", Summary: "Plan; Costs"}},
-		{"the stub of a deck", "slides/000005.yaml", string(slidescheck.Stub()), slidesdescribe.Description{Stub: true}},
+		{"the stub of a deck", "slides/other.md", string(slidescheck.Stub()), slidesdescribe.Description{Stub: true}},
+		{"a deck without any title", "slides/team/plan.md", "---\nschema: office.slides.v1\n---\n\ntext only\n", slidesdescribe.Description{Title: "plan"}},
 	}
 	for _, c := range cases {
 		got, ok := slidesdescribe.Describe(s, c.path, []byte(c.content))
@@ -155,7 +156,7 @@ func TestSlidesDescription(t *testing.T) {
 	}
 	for name, c := range map[string]struct{ schema, path, content string }{
 		"a schema of another part":      {"office.task.v1", "tasks/000002.yaml", taskFile},
-		"a file that the check refuses": {s, "slides/000004.yaml", replace(t, deckFile, "command_id: c-1\n", "")},
+		"a file that the check refuses": {s, "slides/budget.md", deckFile + "\n<script>x</script>\n"},
 	} {
 		if got, ok := slidesdescribe.Describe(c.schema, c.path, []byte(c.content)); ok {
 			t.Errorf("%s: Describe = %+v, true; want not described", name, got)
@@ -241,7 +242,7 @@ func TestArtifactDescription(t *testing.T) {
 			Schema: "office.note.v1", Title: "Call the bank.", Tags: []string{"bank"}, Source: true}},
 		{"a task", "tasks/000002.yaml", taskFile, artifactcheck.Description{
 			Schema: "office.task.v1", Title: "Buy milk"}},
-		{"a deck", "slides/000004.yaml", deckFile, artifactcheck.Description{
+		{"a deck", "slides/budget.md", deckFile, artifactcheck.Description{
 			Schema: "office.slides.v1", Title: "Budget", Summary: "Plan"}},
 		{"a page of the schema", "documents/customers/acme.md", fullPage, artifactcheck.Description{
 			Schema: "office.document.v1", Title: "ACME GmbH",
@@ -255,7 +256,7 @@ func TestArtifactDescription(t *testing.T) {
 			artifactcheck.Description{Title: "Plain", Links: []string{"documents/customers/acme.md"}}},
 		{"the stub of a note", "notes/000002.md", string(recordscheck.Stub("office.note.v1")),
 			artifactcheck.Description{Schema: "office.note.v1", Stub: true}},
-		{"the stub of a deck", "slides/000005.yaml", string(slidescheck.Stub()),
+		{"the stub of a deck", "slides/other.md", string(slidescheck.Stub()),
 			artifactcheck.Description{Schema: "office.slides.v1", Stub: true}},
 		{"the stub of a document", "documents/secret.md", string(documentscheck.Stub()),
 			artifactcheck.Description{Schema: "office.document.v1", Stub: true}},

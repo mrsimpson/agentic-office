@@ -537,20 +537,12 @@ type slidesMux struct{ *runtimes }
 
 var _ slidesv1connect.SlidesServiceHandler = slidesMux{}
 
-func (m slidesMux) RenderDeck(ctx context.Context, req *slidesv1.RenderDeckRequest) (*slidesv1.RenderDeckResponse, error) {
+func (m slidesMux) CreateDeck(ctx context.Context, req *slidesv1.CreateDeckRequest) (*slidesv1.CreateDeckResponse, error) {
 	rt, err := m.forCall(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return rt.slides.RenderDeck(ctx, req)
-}
-
-func (m slidesMux) GetDeck(ctx context.Context, req *slidesv1.GetDeckRequest) (*slidesv1.GetDeckResponse, error) {
-	rt, err := m.forCall(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return rt.slides.GetDeck(ctx, req)
+	return rt.slides.CreateDeck(ctx, req)
 }
 
 func (m slidesMux) ChangeDeck(ctx context.Context, req *slidesv1.ChangeDeckRequest) (*slidesv1.ChangeDeckResponse, error) {

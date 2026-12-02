@@ -12,6 +12,7 @@ import (
 	"github.com/yuin/goldmark/extension"
 
 	archivev1 "github.com/mrsimpson/agentic-office/hub/archive/api"
+	slidesrender "github.com/mrsimpson/agentic-office/hub/slides/render"
 )
 
 // Artifacts reads artifacts from the archive in-process (if-archive-read), as the stage of a
@@ -34,6 +35,9 @@ table{border-collapse:collapse}td,th{border:1px solid #d5dae3;padding:.3rem .6re
 
 // markdown renders Markdown without raw HTML: what an author writes cannot become markup.
 var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
+
+// slidesDir is the directory of the slide decks. A Markdown file in it is a deck.
+const slidesDir = "slides/"
 
 // loadFile loads a Markdown or YAML file of the archive and renders it as an HTML document for a
 // sandboxed frame. A schema decides the rendering later (dec-artifacts); a Markdown file, such as
@@ -64,8 +68,18 @@ func loadFile(ctx context.Context, session, p string, files Artifacts, guest boo
 	}
 	data := res.GetFile().GetContent()
 	var body string
-	switch path.Ext(p) {
-	case ".md":
+	css := paperCSS
+	switch {
+	case strings.HasPrefix(p, slidesDir) && path.Ext(p) == ".md":
+		// A slide deck: the slides part renders its fragment (if-slides-render).
+		av.Kind = "slides"
+		fragment, err := slidesrender.Fragment(p, data)
+		if err != nil {
+			av.Note = "The stage cannot show the deck " + p + ": " + err.Error()
+			return av
+		}
+		body, css = fragment, slidesrender.CSS
+	case path.Ext(p) == ".md":
 		av.Kind = "document"
 		var b bytes.Buffer
 		if err := markdown.Convert(withoutFrontMatter(data), &b); err != nil {
@@ -78,7 +92,7 @@ func loadFile(ctx context.Context, session, p string, files Artifacts, guest boo
 		body = "<pre>" + html.EscapeString(strings.TrimRight(string(data), "\n")) + "</pre>"
 	}
 	av.MediaType = "text/html"
-	av.Content = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>" + paperCSS + "</style></head><body>" + body + "</body></html>"
+	av.Content = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>" + css + "</style></head><body>" + body + "</body></html>"
 	return av
 }
 

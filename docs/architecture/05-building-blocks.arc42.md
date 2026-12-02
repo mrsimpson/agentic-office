@@ -115,14 +115,14 @@ flowchart LR
     bb_session_service -->|if-minutes-api| bb_records
     bb_session_service -->|if-token-check| bb_identity
     bb_slides -->|if-archive-storage| bb_archive
-    bb_slides -->|if-archive-watch| bb_archive
+    bb_slides -->|if-session-notice| bb_session_service
     bb_slides -->|if-token-check| bb_identity
     bb_stage -->|if-session-stream| bb_session_service
     bb_stage -->|if-session-activity| bb_session_service
     bb_stage -->|if-session-commands| bb_session_service
     bb_stage -->|if-guest-commands| bb_session_service
     bb_session_service -->|if-guest-invitation| bb_identity
-    bb_stage -->|if-slides-api| bb_slides
+    bb_stage -->|if-slides-render| bb_slides
     bb_stage -->|if-auth-api| bb_identity
     bb_stage -->|if-archive-read| bb_archive
     bb_stage -->|if-archive-watch| bb_archive
@@ -492,12 +492,12 @@ path: hub/tasks/api
 
 ### Slides
 
-Renders a slide deck from a structured description and returns a deck with its input and its
-rendered output. A deck keeps its author and whether the author is a human or an agent. Commands
-are idempotent (`dec-idempotent-commands`). Rendering is deterministic (`con-no-intelligence`): the
-same input gives the same output of one version of the hub, so the hub stays free of a model; a
-later version may render a deck differently. A render may name a session; such a deck waits for
-the release of the session (`concept-session-release`).
+Creates and changes slide decks: Markdown files in the Slidev format (`dec-slides-slidev`). The path
+is the identity of a deck, as for a document. A change names the version that its author read, and
+the hub refuses it when another change came first. The caller is the author of the change. The hub
+refuses a deck that it cannot show as written and says why. A new deck of a session waits for its
+release (`concept-session-release`); a change of a released deck is not held. Commands are
+idempotent (`dec-idempotent-commands`).
 
 ```arc42
 :::interface
@@ -874,10 +874,12 @@ path: hub/documents/describe
 
 ### Slides part
 
-Renders slide decks and keeps them behind the slides interface (`dec-records-per-type`).
-Rendering is deterministic and without streaming. A deck is stored in one commit with its input
-(`dec-yaml-git-storage`). The rendered output is not committed, so no clone of the tenant
-repository contains it; the part renders it again from the stored input when it is needed.
+Keeps slide decks behind the slides interface (`dec-records-per-type`). A deck is one Markdown
+file in the Slidev format, stored in one commit (`dec-slides-slidev`). The part reads a defined
+subset of the format in Go and runs no Slidev, no Node and no browser. It owns the schema, the check
+and the description of its type and renders a deck as an HTML fragment. The rendering is
+deterministic (`con-no-intelligence`) and the output is not stored: whoever shows a deck asks the
+render for it. The part keeps no deck in memory.
 
 The check of business plans by calculation (consistency, unit economics, completeness) is a
 different type with its own interface when it is built.
@@ -886,10 +888,10 @@ different type with its own interface when it is built.
 :::building-block
 id: bb-slides
 title: Slides
-technology: Go / YAML in the archive
+technology: Go / Markdown in the Slidev format in the archive
 parent: bb-office-hub
 path: hub/slides
-requires: if-token-check, if-archive-storage, if-archive-watch, if-session-release
+requires: if-token-check, if-archive-storage, if-session-notice, if-session-release
 implements: concept-session-release
 :::
 ```
@@ -897,6 +899,8 @@ implements: concept-session-release
 #### Slides check
 
 The check of a slide deck, and the recognition of its stub, for the artifact check (`if-artifact-check`).
+It names in plain words what the hub does not support, such as HTML, scripts, Vue components, images
+and unknown layouts.
 
 ```arc42
 :::interface
@@ -919,6 +923,23 @@ title: Slides description
 provider: bb-slides
 protocol: In-process Go call
 path: hub/slides/describe
+:::
+```
+
+#### Slides render
+
+The render of a slide deck as an HTML fragment, for the stage, the portal and the wiki. The fragment
+is made of classes only: no inline style, no script and no link to a resource outside it. The render
+refuses a deck that the check refuses, so what it shows is what the hub accepts. The style sheet of
+the fragment comes with it.
+
+```arc42
+:::interface
+id: if-slides-render
+title: Slides render
+provider: bb-slides
+protocol: In-process Go call
+path: hub/slides/render
 :::
 ```
 
@@ -1188,8 +1209,8 @@ what happens inside a session and has no logic of its own. It builds the view fr
 and from the staging area of its own session, which it reads again when it changes
 (`if-archive-watch`), so the stage lists staged artifacts without a notice of the part that wrote
 them. It reads an artifact straight from the archive (`if-archive-read`) and renders it by its
-schema (`dec-artifacts`), never a path that another session staged. It reads the decks through the
-slides interface. A staged artifact of its own session shows its content; any other staged artifact
+schema (`dec-artifacts`), never a path that another session staged. A deck is a file of the archive
+like any other; the stage asks the slides render for its fragment. A staged artifact of its own session shows its content; any other staged artifact
 shows as its stub (`concept-session-release`).
 
 A viewer can open another artifact of the session in the own browser by its tab. That changes
@@ -1203,7 +1224,7 @@ id: bb-stage
 title: Stage
 technology: Go, rendered by the hub / server-sent events
 parent: bb-office-hub
-requires: if-session-stream, if-session-activity, if-session-commands, if-guest-commands, if-slides-api, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme
+requires: if-session-stream, if-session-activity, if-session-commands, if-guest-commands, if-slides-render, if-auth-api, if-archive-read, if-archive-watch, if-tenant-theme
 implements: concept-transparency, concept-session-release
 path: hub/stage
 :::
@@ -1623,7 +1644,7 @@ id: bb-cli
 title: office CLI
 technology: Go, single binary
 parent: bb-participant-client
-requires: if-client-core, if-replication, if-local-log, if-session-commands, if-session-stream, if-slides-api, if-auth-api, if-user-api, if-sync, if-update, if-portal-web
+requires: if-client-core, if-replication, if-local-log, if-session-commands, if-session-stream, if-auth-api, if-user-api, if-sync, if-update, if-portal-web
 implements: concept-read-file-write-tools, concept-client-configuration
 path: client/cli
 :::

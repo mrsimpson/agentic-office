@@ -143,10 +143,10 @@ involves: bb-cli, bb-mcp, bb-ears, bb-client-core, bb-identity, bb-session-servi
 
 ## Agent raises its hand and shows an artifact
 
-The agent renders a slide deck through the CLI and raises its hand on the stage. The slides part
-stores the input of the deck in the archive before it returns its path. When the agent gets the
-floor, it shows the deck by its path. The stage reads the same events from the session
-stream and loads the deck from the slides part inside the hub.
+The agent creates a slide deck in the Slidev format through the CLI and raises its hand on the
+stage. The slides part checks the deck and stores it in the archive before it returns its path.
+When the agent gets the floor, it shows the deck by its path. The stage reads the same events from
+the session stream, reads the deck from the archive and asks the slides part for its fragment.
 
 ```arc42
 :::runtime-scenario
@@ -174,10 +174,10 @@ sequenceDiagram
     participant bb_archive as Archive
     participant bb_session as Meeting session
     participant bb_stage as Stage
-    actor_agent->>bb_cli: render a slide deck
-    bb_cli->>bb_slides: render
-    bb_slides->>bb_archive: commit the input
-    bb_slides-->>bb_cli: the deck with its path
+    actor_agent->>bb_cli: create a slide deck
+    bb_cli->>bb_slides: create
+    bb_slides->>bb_archive: commit the deck
+    bb_slides-->>bb_cli: the path and the version
     actor_agent->>bb_cli: raise the hand, with a topic
     bb_cli->>bb_session: raise the hand
     bb_session-->>bb_stage: the hand is raised
@@ -185,7 +185,8 @@ sequenceDiagram
     actor_agent->>bb_cli: focus the deck on the stage
     bb_cli->>bb_session: focus the artifact
     bb_session-->>bb_stage: the artifact is in focus
-    bb_stage->>bb_slides: load the deck by its path
+    bb_stage->>bb_archive: read the deck by its path
+    bb_stage->>bb_slides: render the deck as a fragment
 ```
 
 ## Participant changes a document in a session

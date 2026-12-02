@@ -201,7 +201,7 @@ One type of artifact of the hub.
 :::glossary-term
 id: term-slide-deck
 title: Slide deck
-definition: A set of slides (title, bullets, speaker notes) that the hub renders deterministically for the stage; the hub keeps its input in the archive
+definition: A Markdown file in the Slidev format that holds slides, their layouts and speaker notes; the hub reads a defined subset, refuses what it cannot show and renders the deck as an HTML fragment (dec-slides-slidev)
 :::
 ```
 
