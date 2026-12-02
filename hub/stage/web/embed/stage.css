@@ -92,6 +92,7 @@ main.stage { flex: 1; min-height: 0; display: grid; grid-template-columns: minma
 
 /* The shown artifact */
 #artifact .artifact-body { padding: 1.25rem 1.5rem; overflow-wrap: anywhere; }
+#artifact .artifact-body ul, #artifact .artifact-body ol { padding-inline-start: 1.3em; list-style: revert; }
 #artifact .note, #artifact .empty { padding: 1rem 1.25rem; }
 .art-head { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 1.25rem; border-bottom: 1px solid var(--line); }
 .art-id { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
