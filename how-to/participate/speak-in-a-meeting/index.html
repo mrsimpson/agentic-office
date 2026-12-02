@@ -80,6 +80,12 @@ ears without a microphone.</li>
 missing, the join fails and you do not join. The client needs a recorder program that runs as
 your user; it tries <code dir="auto">parec</code>, <code dir="auto">arecord</code>, <code dir="auto">rec</code> and, on macOS, <code dir="auto">ffmpeg</code>. To use another one, set
 <code dir="auto">OFFICE_MIC_COMMAND</code>.</li>
+<li>The client records the input that your system has chosen. The first line of the ears names it:
+<code dir="auto">listening to the microphone (MacBook Pro-Mikrofon)</code>. To record another input, join with
+<code dir="auto">--mic-device NAME</code> (or set <code dir="auto">OFFICE_MIC_DEVICE</code>). On macOS, list the names with
+<code dir="auto">ffmpeg -f avfoundation -list_devices true -i ''</code> and use the full name, for example
+<code dir="auto">--mic-device "HD Pro Webcam C920"</code>. If the microphone delivers only silence for 5 seconds,
+the ears say so: see <a href="/agentic-office/how-to/troubleshooting/">Troubleshooting</a>.</li>
 </ul>
 <p><code dir="auto">office help ears</code> lists every flag and variable of the ears.</p>
 <p>Without a microphone, join with <code dir="auto">office meeting join weekly</code> and write instead of speaking, in a

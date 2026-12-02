@@ -106,6 +106,10 @@
 <td>Install <code dir="auto">ffmpeg</code> (macOS) or <code dir="auto">pulseaudio-utils</code> (Linux), or set <code dir="auto">OFFICE_MIC_COMMAND</code> (see <code dir="auto">office help ears</code>).</td>
 </tr>
 <tr>
+<td><code dir="auto">no signal from the microphone (…)</code></td>
+<td>The input delivers only silence. Look at the device in the message. A virtual input (for example from a conferencing tool) may be the system input: choose the right one in the system sound settings, or join with <code dir="auto">--mic-device NAME</code> (see <code dir="auto">office help ears</code>). On macOS, also check that your terminal may use the microphone (System Settings, Privacy and Security, Microphone).</td>
+</tr>
+<tr>
 <td>The model download fails</td>
 <td>Check your network, or download the models elsewhere and set <code dir="auto">OFFICE_MODEL_URL</code> to a mirror.</td>
 </tr>
