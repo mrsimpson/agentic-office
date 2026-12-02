@@ -187,7 +187,7 @@ func ThemeFontOK(s string) bool {
 // Regions are the regions of the page. Each region is an element with this ID. Every event of the
 // event stream is named after one and carries its inner HTML; the stream sends a region again only
 // when its HTML changed.
-var Regions = []string{"status", "origin", "participants", "artifacts", "artifact", "artifactlog", "needs", "bots", "lastline", "utterances"}
+var Regions = []string{"status", "origin", "participants", "artifacts", "artifact", "artifactlog", "needs", "bots", "utterances"}
 
 //go:embed embed/*
 var files embed.FS
@@ -314,8 +314,9 @@ var embedded = func() *Templates {
 var ErrorPage = embedded.ErrorPage
 
 // Script opens the event stream and replaces each region with the HTML the server rendered. The
-// transcript is a scroll box: it follows new utterances while the reader is at its end; a reader
-// who scrolled up keeps the place and gets a button that jumps to the end.
+// messages are a scroll box: they follow new utterances while the reader is at its end; a reader
+// who scrolled up keeps the place and gets a button that jumps to the end. A run of spoken
+// sentences opens and closes on a click; the page remembers which runs are open.
 //
 // A click on a tab sets the own focus of this browser: the page fetches that artifact from the
 // artifact address and shows it instead of the shared focus, which it keeps for later. Nothing

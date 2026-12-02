@@ -57,7 +57,7 @@
 //     staging area of another session.
 //   - The page is rendered on the server with an empty view. A small inline script opens the
 //     event stream. Every event of the stream is named after a region of the page (status,
-//     origin, participants, artifacts, artifact, artifactlog, needs, bots, lastline, utterances) and carries the inner HTML of that
+//     origin, participants, artifacts, artifact, artifactlog, needs, bots, utterances) and carries the inner HTML of that
 //     region, rendered on the server. The script only replaces the region. The first message
 //     sends every region; later messages send only regions that changed, so a shown artifact is
 //     not reloaded when someone speaks. A reconnect starts from the beginning of the log.
@@ -84,13 +84,15 @@
 //     staged file of another session shows its stub.
 //   - Needs attention (region needs): the raised hands with their topic and the agents whose
 //     last reply stayed in their own chat. The region is empty, and the page shows nothing, while
-//     neither exists. The bot feed (region bots) lists each agent with its activity and the latest
-//     utterances of agents; its lines carry data-bot-line, not data-utterance. A page that
+//     neither exists. The agents block (region bots) lists each agent with its activity. A page that
 //     was opened by a read-only link is read-only: no form, no field, no submit button.
 //   - Minutes: the text of the last minutes.updated. The minutes are the first tab; the address
 //     of an artifact answers the minutes for the reserved path "minutes", and the tab carries a
-//     version of the text so a page that shows the minutes for its own focus reloads them. Utterances: the last 500 that are not
-//     off the record, with corrections applied, in a transcript that scrolls. An imported utterance shows its original time
+//     version of the text so a page that shows the minutes for its own focus reloads them. Messages (region utterances): the last 500 utterances that are not
+//     off the record, with corrections applied, in one list that scrolls, in the order of the log. A typed
+//     utterance is a line. The spoken sentences between two typed lines are one run: a button with the
+//     avatars of the speakers, and the sentences behind it, hidden until the reader opens the run. The
+//     page keeps the open runs when the region changes. The message box sits under the list. An imported utterance shows its original time
 //     (UTC). A off the record utterance disappears.
 //   - Activities (dec-agent-activity): next to the stream of the log, the stage watches the
 //     activities of the participants (if-session-activity) with the same token: "working",

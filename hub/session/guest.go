@@ -606,8 +606,10 @@ func (g *Guests) SubmitUtterance(ctx context.Context, req *guestcommandsv1.Submi
 	return &guestcommandsv1.SubmitUtteranceResponse{Result: res}, nil
 }
 
+// SubmitTurnEnd appends turn.end of the guest. The token of the stage link of a guest sends it after
+// a typed remark (dec-stage-input).
 func (g *Guests) SubmitTurnEnd(ctx context.Context, req *guestcommandsv1.SubmitTurnEndRequest) (*guestcommandsv1.SubmitTurnEndResponse, error) {
-	res, err := g.run(ctx, req.GetSessionId(), command{commandID: req.GetCommandId(), types: []string{events.TurnEnd},
+	res, err := g.run(ctx, req.GetSessionId(), command{commandID: req.GetCommandId(), types: []string{events.TurnEnd}, stageInput: true,
 		build: func(_ *state, c Caller) (*sessionstreamv1.Event, error) {
 			return &sessionstreamv1.Event{Payload: &sessionstreamv1.Event_TurnEnd{TurnEnd: &sessionstreamv1.TurnEnd{ParticipantId: c.ParticipantID}}}, nil
 		}}, false)

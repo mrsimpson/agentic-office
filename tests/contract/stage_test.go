@@ -376,17 +376,19 @@ func TestStagePageNeedsStageLink(t *testing.T) {
 		u.EscapedPath() != "/stage/"+url.PathEscape(m.sid)+"/events" {
 		t.Errorf("data-events %q does not point to the event stream of the session", events)
 	}
-	for _, id := range []string{"status", "origin", "participants", "artifacts", "artifact", "artifactlog", "needs", "bots", "lastline", "utterances"} {
+	for _, id := range []string{"status", "origin", "participants", "artifacts", "artifact", "artifactlog", "needs", "bots", "utterances"} {
 		if len(findAll(doc, withAttr("id", id))) != 1 {
 			t.Errorf("page has no region #%s", id)
 		}
 	}
-	// The transcript is a drawer and the artifact log is a collapsed line: both are closed details
-	// elements, and the scroll box and the jump button sit inside the transcript drawer.
-	if d := findAll(doc, withAttr("id", "transcript")); len(d) != 1 || d[0].Data != "details" || attrHas(d[0], "open") ||
-		len(findAll(d[0], withAttr("id", "utterances"))) != 1 || len(findAll(d[0], withAttr("id", "jump"))) != 1 ||
-		len(findAll(d[0], byTag("summary"))) != 1 || len(findAll(d[0], withAttr("id", "lastline"))) != 1 {
-		t.Errorf("the transcript is not a closed drawer with its summary, scroll box and jump button")
+	// The messages are one section: the scroll box and the jump button sit inside it, and there is
+	// no drawer. The artifact log is a collapsed line.
+	if d := findAll(doc, withAttr("id", "messages")); len(d) != 1 || len(findAll(d[0], withAttr("id", "utterances"))) != 1 ||
+		len(findAll(d[0], withAttr("id", "jump"))) != 1 {
+		t.Errorf("the messages are not one section with their scroll box and jump button")
+	}
+	if len(findAll(doc, withAttr("id", "transcript"))) != 0 || len(findAll(doc, withAttr("id", "lastline"))) != 0 {
+		t.Errorf("the page still has a transcript drawer")
 	}
 	if l := findAll(doc, withAttr("id", "artifactlog")); len(l) != 1 || l[0].Parent == nil || l[0].Parent.Data != "details" || attrHas(l[0].Parent, "open") {
 		t.Errorf("the artifact log is not inside a closed details element")
@@ -403,16 +405,16 @@ func TestStagePageNeedsStageLink(t *testing.T) {
 			t.Errorf("button %v is not type=button", b.Attr)
 		}
 	}
-	// The participants sit in the header (#251). The transcript is a scroll box of its own, with a
+	// The participants sit in the header (#251). The messages are a scroll box of their own, with a
 	// hidden button that jumps to its end (#252).
 	if hs := findAll(doc, byTag("header")); len(hs) != 1 || len(findAll(hs[0], withAttr("id", "participants"))) != 1 {
 		t.Errorf("the participants are not in the header")
 	}
 	if u := findAll(doc, withAttr("id", "utterances")); len(u) != 1 || !strings.Contains(attrOf(u[0], "class"), "scroll") {
-		t.Errorf("the transcript is not a scroll box")
+		t.Errorf("the messages are not a scroll box")
 	}
 	if j := findAll(doc, withAttr("id", "jump")); len(j) != 1 || j[0].Data != "button" {
-		t.Errorf("the transcript has no button that jumps to its end")
+		t.Errorf("the messages have no button that jumps to its end")
 	} else if _, hidden := attr(j[0], "hidden"); !hidden {
 		t.Errorf("the jump button shows before anything is new")
 	}
@@ -1249,7 +1251,7 @@ func TestStageNeedsAttention(t *testing.T) {
 	}
 
 	// Read-only: no region has a form, a field or a button.
-	for _, region := range []string{"status", "origin", "participants", "artifacts", "artifact", "artifactlog", "needs", "bots", "lastline", "utterances"} {
+	for _, region := range []string{"status", "origin", "participants", "artifacts", "artifact", "artifactlog", "needs", "bots", "utterances"} {
 		frag := parseFragment(t, st.region(region))
 		for _, tag := range []string{"form", "textarea", "input", "select"} {
 			if len(findAll(frag, byTag(tag))) != 0 {
@@ -1264,42 +1266,91 @@ func TestStageNeedsAttention(t *testing.T) {
 	}
 }
 
-// TestStageBotFeed: the bot feed lists what the agents said and what each agent does. Its lines
-// carry their own attribute, never the attribute of a transcript line, and what humans say stays
-// out of it. The transcript region keeps every utterance and never carries the attribute of the feed.
-// The last sentence is the summary of the closed transcript drawer.
-func TestStageBotFeed(t *testing.T) {
+// TestStageMessages: the messages are one list in the order of the log. Every typed utterance is a
+// line of its own. The spoken sentences between two typed lines are one run: a button with the
+// avatars of the speakers, and the sentences behind it, hidden until the reader opens the run. The
+// agents keep their own block with their activity. There is no drawer and no last line.
+func TestStageMessages(t *testing.T) {
 	t.Parallel()
 	m := newStageMeeting(t)
 	ada := m.joinAs("Ada", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
+	kai := m.joinAs("Kai", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_HUMAN, true)
 	bot := m.joinAs("Notes Bot", sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT, false)
 	st := openStage(t, m.srv, m.link)
-	st.wait("bots", "the agent without a line", func(n *html.Node) bool {
-		return len(findAll(n, withAttr("data-bot", bot))) == 1 && len(findAll(n, withAttr("data-bot-line", ""))) == 0
+	st.wait("bots", "the agent with its status", func(n *html.Node) bool {
+		return len(findAll(n, withAttr("data-bot", bot))) == 1
 	})
+	st.wait("utterances", "nothing said yet", func(n *html.Node) bool {
+		return len(findAll(n, withAttr("data-utterance", ""))) == 0 && strings.Contains(text(n), "Nothing said yet.")
+	})
+	speak := func(pid, words string) {
+		t.Helper()
+		if _, err := m.s(pid).SubmitUtterance(m.ctx(), &sessioncommandsv1.SubmitUtteranceRequest{SessionId: m.sid,
+			CommandId: coreapi.NewCommandID(), ParticipantId: pid, Text: words, Modality: sessionstreamv1.Modality_MODALITY_VOICE}); err != nil {
+			t.Fatal(err)
+		}
+	}
 
-	m.say(ada, "Please write down the date.")
+	// Two speakers talk, ada types, the bot answers in text, kai talks again.
+	speak(ada, "Spoken aloud.")
+	speak(kai, "Me too.")
+	speak(ada, "And once more.")
+	typed := m.say(ada, "Please write down the date.")
 	line := m.say(bot, "I added the date to the minutes.")
+	speak(kai, "Thanks.")
 	if err := m.report(bot, working, "minutes_update", false); err != nil {
 		t.Fatal(err)
 	}
-	n := st.wait("bots", "the line and the activity of the bot", func(n *html.Node) bool {
-		return len(findAll(n, withAttr("data-bot-line", ""))) == 1 && len(findAll(n, withAttr("data-bot-activity", "working"))) == 1
+
+	n := st.wait("utterances", "two runs and two typed lines", func(n *html.Node) bool {
+		return len(findAll(n, withAttr("data-run", ""))) == 2 && len(findAll(n, withAttr("data-utterance", ""))) == 6
 	})
-	if l := findAll(n, withAttr("data-bot-line", fmt.Sprint(line.GetId()))); len(l) != 1 || !strings.Contains(text(l[0]), "Notes Bot") ||
-		!strings.Contains(text(l[0]), "I added the date to the minutes.") {
-		t.Errorf("bot line: %q", text(n))
+	runs := findAll(n, withAttr("data-run", ""))
+	// The first run holds the three spoken sentences of ada and kai: two avatars, each speaker once.
+	if f := findAll(runs[0], withAttr("class", "faces")); len(f) != 1 || len(findAll(f[0], func(n *html.Node) bool {
+		return strings.Contains(attrOf(n, "class"), "avatar")
+	})) != 2 {
+		t.Errorf("the first run does not show each speaker once: %q", text(runs[0]))
 	}
-	if len(findAll(n, withAttr("data-utterance", ""))) != 0 || strings.Contains(text(n), "write down the date") {
-		t.Errorf("the bot feed holds a transcript line or what a human said: %q", text(n))
+	if !strings.Contains(text(runs[0]), "Spoken by Ada, Kai, 3 sentences") {
+		t.Errorf("the first run has no text for a screen reader: %q", text(runs[0]))
 	}
-	u := st.wait("utterances", "both utterances", func(n *html.Node) bool { return len(findAll(n, withAttr("data-utterance", ""))) == 2 })
-	if len(findAll(u, withAttr("data-bot-line", ""))) != 0 {
-		t.Errorf("a line of the transcript carries data-bot-line")
+	if b := findAll(runs[0], byTag("button")); len(b) != 1 || attrOf(b[0], "type") != "button" || attrOf(b[0], "aria-expanded") != "false" {
+		t.Errorf("the run is not one closed toggle button")
 	}
-	st.wait("lastline", "the last sentence", func(n *html.Node) bool {
-		return strings.Contains(text(n), "Notes Bot") && strings.Contains(text(n), "I added the date to the minutes.")
+	if l := findAll(runs[0], withAttr("class", "run-lines")); len(l) != 1 || !attrHas(l[0], "hidden") {
+		t.Errorf("the sentences of the run are not hidden at first")
+	}
+	// The order is the order of the log: run, typed line, text of the agent, run.
+	var order []string
+	for _, el := range findAll(n, func(n *html.Node) bool {
+		return n.Data == "li" && (attrOf(n, "data-run") != "" || attrOf(n, "data-utterance") != "")
+	}) {
+		if attrOf(el, "data-run") != "" {
+			order = append(order, "run")
+		} else if p := el.Parent; p != nil && strings.Contains(attrOf(p, "class"), "run-lines") {
+			order = append(order, "spoken")
+		} else {
+			order = append(order, attrOf(el, "data-utterance"))
+		}
+	}
+	want := []string{"run", "spoken", "spoken", "spoken", fmt.Sprint(typed.GetId()), fmt.Sprint(line.GetId()), "run", "spoken"}
+	if strings.Join(order, " ") != strings.Join(want, " ") {
+		t.Errorf("order of the messages: %v, want %v", order, want)
+	}
+	if l := findAll(n, withAttr("data-utterance", fmt.Sprint(typed.GetId()))); len(l) != 1 || !strings.Contains(text(l[0]), "Ada") ||
+		!strings.Contains(text(l[0]), "Please write down the date.") {
+		t.Errorf("line of the typed message: %q", text(n))
+	}
+	if l := findAll(n, withAttr("data-utterance", fmt.Sprint(line.GetId()))); len(l) != 1 || !strings.Contains(text(l[0]), "Notes Bot") {
+		t.Errorf("line of the bot: %q", text(n))
+	}
+	st.wait("bots", "the activity of the bot", func(n *html.Node) bool {
+		return len(findAll(n, withAttr("data-bot-activity", "working"))) == 1
 	})
+	if b := st.region("bots"); strings.Contains(b, "Please write down the date.") || strings.Contains(b, "Spoken aloud.") {
+		t.Errorf("the block of the agents holds messages: %q", b)
+	}
 }
 
 // TestStageMinutesTab: the minutes are the first tab, a real tab like the others. The tab carries a

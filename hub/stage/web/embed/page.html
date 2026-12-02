@@ -16,14 +16,8 @@
 </div>
 <div class="right">
 <section id="needs" aria-label="Needs attention" aria-live="polite">{{.Regions.needs}}</section>
-<section id="bots" aria-label="Bots">{{.Regions.bots}}</section>
-{{if .Say}}<form id="say" class="say" data-say="{{.Say}}" data-csrf="{{.CSRF}}"{{if .Guest}} data-guest="true"{{end}} aria-label="Message to the meeting">
-<label for="say-text" class="rail-title">Message as <span class="name" data-me>{{.Me}}</span>{{if .Guest}} (guest){{end}}</label>
-<textarea id="say-text" name="text" rows="2" maxlength="4000" placeholder="Type a message for the meeting" required></textarea>
-<div class="say-row"><span id="say-error" class="say-error" role="alert" hidden></span><button class="db-button" data-variant="brand" data-size="small" data-wrap="false" type="submit">Send</button></div>
-{{if .Guest}}<p class="note">Your first message joins you to the meeting, without a microphone.</p>{{end}}
-</form>
-{{with .Client}}<section id="client" class="client" data-client="{{.}}" aria-label="Speak with the client">
+<section id="bots" aria-label="Agents">{{.Regions.bots}}</section>
+{{if .Say}}{{with .Client}}<section id="client" class="client" data-client="{{.}}" aria-label="Speak with the client">
 <h2 class="rail-title">Speak instead of typing</h2>
 <p class="note">Run one command in a terminal on your computer. It needs the office client, and it joins you with your microphone. Nothing else is needed: you are admitted already.</p>
 <pre id="client-command" class="client-command" tabindex="0" hidden></pre>
@@ -34,14 +28,20 @@
 <pre id="client-prompt" class="client-command" tabindex="0"></pre>
 <div class="say-row"><button id="client-prompt-copy" class="db-button" data-size="small" data-wrap="false" type="button">Copy</button></div>
 </div>
-</section>{{end}}
-{{end}}<details id="transcript" class="transcript">
-<summary><span class="rail-title">Transcript</span><span id="lastline" class="lastline">{{.Regions.lastline}}</span></summary>
-<div class="drawer">
+</section>{{end}}{{end}}
+<section id="messages" class="messages" aria-label="Messages">
+<h2 class="rail-title">Messages</h2>
+<div class="feed">
 <div id="utterances" class="scroll" aria-live="polite" tabindex="0">{{.Regions.utterances}}</div>
 <button id="jump" class="db-button" data-variant="brand" data-size="small" data-wrap="false" type="button" hidden>New messages &#8595;</button>
 </div>
-</details>
+</section>
+{{if .Say}}<form id="say" class="say" data-say="{{.Say}}" data-csrf="{{.CSRF}}"{{if .Guest}} data-guest="true"{{end}} aria-label="Message to the meeting">
+<label for="say-text" class="rail-title">Message as <span class="name" data-me>{{.Me}}</span>{{if .Guest}} (guest){{end}}</label>
+<textarea id="say-text" name="text" rows="2" maxlength="4000" placeholder="Type a message for the meeting" required></textarea>
+<div class="say-row"><span id="say-error" class="say-error" role="alert" hidden></span><button class="db-button" data-variant="brand" data-size="small" data-wrap="false" type="submit">Send</button></div>
+{{if .Guest}}<p class="note">Your first message joins you to the meeting, without a microphone.</p>{{end}}
+</form>{{end}}
 </div>
 </main>
 <script>{{.Script}}</script>

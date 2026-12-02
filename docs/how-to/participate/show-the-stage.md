@@ -1,8 +1,8 @@
 # Show the stage
 
 The stage shows the participants in its header and the meeting in two columns below. It puts the
-minutes, the bots and the artifacts of the session first, because people talk on an audio channel.
-The transcript is there to check what the ears heard.
+minutes, the agents and the artifacts of the session first, because people talk on an audio channel.
+The spoken sentences stay folded in the messages, so you can check what the ears heard.
 
 - **Header:** every participant as a small sign with initials: round for a human, square for an
   agent. A red ring means captured, a yellow ring paused. A number on the sign is a raised hand,
@@ -22,16 +22,18 @@ The transcript is there to check what the ears heard.
   focused which artifact.
 - **Right:** three parts. **Needs attention** lists raised hands with their topics, replies of
   an agent that nobody heard and, on your own stage, guests who wait to join (see
-  [Invite a guest](invite-a-guest.md)); it takes no space when there is nothing. **Bots** shows what each
-  agent does and what agents said. The **transcript** is closed and shows the last sentence;
-  open it to read the whole text. It scrolls on its own and follows new sentences while you are
+  [Invite a guest](invite-a-guest.md)); it takes no space when there is nothing. **Agents** shows
+  what each agent does. **Messages** is the conversation in the order it happened. Typed text is
+  a line with the name of the writer. The sentences that people spoke between two typed lines
+  are one row of small signs, one for each person who spoke. Click the row to read the sentences;
+  click it again to fold them. The list scrolls on its own and follows new messages while you are
   at its end. If you scroll up to read, it keeps your place and shows **New messages**, which
-  takes you back to the end.
+  takes you back to the end. Under the list is the message box, if you have one (see below).
 
 A guest in the meeting has the word "guest" on the sign. The card of the sign names the member
 who admitted the guest.
 
-On a narrow screen the parts stand in one column: minutes, needs attention, bots, transcript.
+On a narrow screen the parts stand in one column: minutes, needs attention, agents, messages.
 The stage is dark or light, as your computer is set.
 
 ## Your own stage: read and type
@@ -44,8 +46,8 @@ link and open it yourself:
 office stage link --session weekly
 ```
 
-This stage knows who you are. Below the bots it has a message box. What you type there is a typed
-remark of yours in the meeting, like `office say`. Press Enter to send, and Shift+Enter for a new
+This stage knows who you are. Under the messages it has a message box. What you type there is a typed
+remark of yours in the meeting, like `office say`. The meeting ends your turn for you, so an agent that waits for the end of a turn answers. Press Enter to send, and Shift+Enter for a new
 line. You must be in the meeting to send.
 
 The link works once and for a few minutes. After the first opening the address is useless, also

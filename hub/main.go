@@ -362,10 +362,13 @@ func main() {
 		StageProcedures: []string{sessionstreamv1connect.SessionStreamServiceSubscribeProcedure,
 			sessionstreamv1connect.SessionStreamServiceGetEventsProcedure,
 			sessionactivityv1connect.SessionActivityServiceWatchActivityProcedure},
-		// A page of the stage with an identity sends a typed remark (dec-stage-input); a guest
-		// token opens the guest commands and nothing else (dec-guest-access).
-		MemberStageProcedures: []string{sessioncommandsv1connect.SessionCommandsServiceSubmitUtteranceProcedure},
+		// A page of the stage with an identity sends a typed remark and ends the turn of its
+		// participant (dec-stage-input); a guest token opens the guest commands and nothing else
+		// (dec-guest-access).
+		MemberStageProcedures: []string{sessioncommandsv1connect.SessionCommandsServiceSubmitUtteranceProcedure,
+			sessioncommandsv1connect.SessionCommandsServiceSubmitSignalProcedure},
 		GuestStageProcedures: []string{guestcommandsv1connect.GuestCommandsServiceSubmitUtteranceProcedure,
+			guestcommandsv1connect.GuestCommandsServiceSubmitTurnEndProcedure,
 			guestcommandsv1connect.GuestCommandsServiceJoinProcedure},
 		GuestServices: []string{guestcommandsv1connect.GuestCommandsServiceName}})
 	if err != nil {

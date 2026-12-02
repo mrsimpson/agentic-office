@@ -2030,9 +2030,15 @@ a guest gets the stage through the stage link that the guest commands make after
 an identity is made only when the member asks for it. As in the portal, the code of the link works
 once and the hub swaps it for an access token that the page cannot read (`dec-web-portal`). A page
 with an identity has a message box that sends a text utterance as that participant, like any typed
-remark (`concept-participant-model`). A page opened by a read-only link shows no box.
+remark (`concept-participant-model`). The page then ends the turn of that participant, as the ears
+do after speech, because an agent that wakes at a change of speaker hears a remark only after
+the turn ends. The page shows
+the conversation as one list of messages with the box under it: typed text is a line, and spoken
+sentences between two typed lines are one run that shows the speakers and opens on a click. A page
+opened by a read-only link shows no box.
 **Consequences:** The stage calls the session commands. The log gets no new event type, and the
-hub checks the rights as for any caller. A member who shares the stage on a screen shows the page
+hub checks the rights as for any caller. The token of a stage link may end the turn of its own
+participant and send no other signal. A member who shares the stage on a screen shows the page
 with their identity; the people who watch the screen cannot type into it, and the address on the
 screen is useless after the first opening. A member who does not want this asks for the read-only
 link. This decision changes the stage link that `dec-web-portal` and `dec-auth-keypair` describe:
