@@ -42,7 +42,7 @@ nav.side .db-navigation-item a[aria-current="page"] { background-color: transpar
 main { padding: 2rem 3rem 3rem; max-inline-size: 72rem; min-inline-size: 0; }
 @media (max-width: 59.99em) { main { padding: 1.25rem 1rem 2.5rem; } }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; margin-block-end: 1.5rem; }
-.page-head h1 { margin: 0.1rem 0 0; overflow-wrap: anywhere; }
+.page-head h1 { margin: 0.1rem 0 0; overflow-wrap: anywhere; font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.2; letter-spacing: -0.01em; }
 .action-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; }
 h2 { margin: 1.8rem 0 0.6rem; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .muted, small { color: var(--muted); }
@@ -94,8 +94,22 @@ ul.refs li { padding: 0.4rem 0; border-block-end: 1px solid var(--line); }
 .prose { max-inline-size: 46rem; overflow-wrap: anywhere; }
 .prose > :first-child { margin-block-start: 0; }
 .prose pre, .prose table { max-inline-size: 100%; overflow-x: auto; display: block; }
+/* Text that people and agents wrote in Markdown (notes, decisions, wiki pages): headings in the size of a text,
+   not of the page, and room between the blocks. The minutes (.prose.doc) have their own rules below. */
+.prose h1, .prose h2, .prose h3, .prose h4 { font-family: var(--db-font-family-head); font-weight: 700; line-height: 1.3; text-transform: none; letter-spacing: normal; color: var(--ink); margin: 1.4em 0 0.4em; }
+.prose h1 { font-size: 1.35rem; }
+.prose h2 { font-size: 1.2rem; }
+.prose h3 { font-size: 1.05rem; }
+.prose h4 { font-size: 1rem; }
+.prose > :first-child { margin-block-start: 0; }
+.prose p, .prose ul, .prose ol, .prose pre, .prose blockquote { margin-block: 0 0.9em; }
+.prose ul, .prose ol { padding-inline-start: 1.4em; }
+.prose li + li { margin-block-start: 0.25em; }
+.prose > :last-child { margin-block-end: 0; }
 ol.records, ol.transcript { list-style: none; margin: 0; padding: 0; max-inline-size: 54rem; }
-ol.records > li { padding: 0.6rem 0; border-block-end: 1px solid var(--line); }
+ol.records > li { padding: 1.3rem 0; border-block-end: 1px solid var(--line); }
+ol.records > li > small { display: block; margin-block-start: 0.8rem; }
+ol.records > li > .tags { margin-block-start: 0.6rem; }
 ol.transcript li { display: grid; grid-template-columns: 4.6rem 9rem minmax(0, 1fr) auto; gap: 0.8rem; padding: 0.35rem 0; border-block-end: 1px solid var(--line); }
 ol.transcript time { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .speaker { font-weight: 600; overflow-wrap: anywhere; }
@@ -209,9 +223,47 @@ pre code, pre code:not([class]) { background-color: transparent; padding: 0; }
 .panel h3 { margin: 1.1rem 0 0.4rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .panel p { margin: 0 0 0.6rem; }
 .panel ul.refs li { padding: 0.3rem 0; }
-.facts-compact { margin: 0.6rem 0 0; }
-.facts-compact dt { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-block-start: 0.6rem; }
-.facts-compact dd { margin: 0.1rem 0 0; }
 .produced { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
 .produced b { font-variant-numeric: tabular-nums; margin-inline-end: 0.3em; }
 table.tasks { --db-table-column-size-0: 4fr; --db-table-column-size-1: 1fr; --db-table-column-size-2: 1fr; }
+
+/* The page of a wiki document: the text, and a panel about the page. In the page the panel holds the summary,
+   the status strip and the details, and comes first. Narrow: the panel has no box of its own and its parts
+   take their places among the siblings: the summary as the introduction, the text, the status strip, the
+   details, and the links last. Wide: the panel is a box right of the text and the links. */
+.doc-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.doc-layout > .panel { display: contents; }
+.doc-layout > .doc-text, .doc-layout > .doc-links { min-inline-size: 0; }
+.doc-intro { order: 1; min-inline-size: 0; overflow-wrap: anywhere; margin: 0 0 1.2rem; }
+.doc-text { order: 2; margin: 0 0 1.2rem; }
+.panel > .metastrip { order: 3; }
+.panel > .meta { order: 4; }
+.doc-links { order: 5; }
+.metastrip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; font-size: 0.9rem; color: var(--muted); }
+.metastrip .tags { margin: 0; }
+.panel .metastrip { margin: 0 0 0.6rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.panel .summary-title { margin: 0 0 0.35rem; }
+.panel .lead { margin: 0; }
+.meta { margin: 0; border-block-start: 1px solid var(--line); }
+.panel .meta { margin: 0 0 1.5rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.meta > summary { padding: 0.55rem 0; font-weight: 600; }
+@media (min-width: 70em) {
+  .doc-layout { grid-template-columns: minmax(0, 46rem) minmax(15rem, 22rem); grid-template-rows: auto 1fr; grid-template-areas: "text panel" "links panel"; gap: 0 3rem; }
+  .doc-layout > .doc-text { grid-area: text; order: 0; margin: 0; }
+  .doc-layout > .doc-links { grid-area: links; order: 0; }
+  .doc-layout > .panel { grid-area: panel; display: flex; flex-direction: column; gap: 0.9rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: var(--db-border-radius-sm); background-color: var(--box); min-inline-size: 0; overflow-wrap: anywhere; }
+  .panel > .metastrip { order: 1; margin: 0; }
+  .doc-intro { order: 2; margin: 0; }
+  .panel > .meta { order: 3; margin: 0; }
+}
+.meta .facts { max-inline-size: none; margin: 0 0 0.4rem; }
+.meta .facts dt { margin-block-start: 0.7rem; }
+.meta .facts dt:first-child { margin-block-start: 0; }
+.meta .facts ul.refs li { padding: 0.2rem 0; }
+/* Wide: the details are open and their line is gone, when the browser can style the content of a closed details. */
+@media (min-width: 70em) {
+  @supports selector(::details-content) {
+    .meta > summary { display: none; }
+    .meta::details-content { content-visibility: visible; }
+  }
+}

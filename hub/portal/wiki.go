@@ -106,6 +106,18 @@ type trustView struct {
 	ReleasedBy *authorView
 }
 
+// StatusSemantic is the colour of the badge of the status: reviewed is good, outdated is bad, any other status
+// (draft) asks for care.
+func (t trustView) StatusSemantic() string {
+	switch t.Status {
+	case "reviewed", "approved":
+		return "successful"
+	case "outdated":
+		return "critical"
+	}
+	return "warning"
+}
+
 // formatTime formats a time of the trust data, or gives "" when it is not set.
 func formatTime(ts *timestamppb.Timestamp) string {
 	if ts == nil {
@@ -343,7 +355,7 @@ func (h *Handler) artifactPage(ctx context.Context, r *http.Request, tenant stri
 			targets[l.GetPath()] = web.WikiArtifactPath(tenant, l.GetArtifact().GetPath())
 		}
 	}
-	a.Body = wikiMarkdown(p, body, targets)
+	a.Body = wikiMarkdown(p, a.Entry.Title, body, targets)
 	return a, nil
 }
 
@@ -370,8 +382,10 @@ func splitFrontMatter(content []byte) (front, body []byte, ok bool) {
 // wiki knows as an artifact leads to the page of that artifact in the portal. Any other relative
 // link would lead to a page of the portal that does not exist, so the page shows only its text;
 // the list of links below the text says where it leads. Raw HTML and unsafe links are left out.
-func wikiMarkdown(p string, body []byte, targets map[string]string) template.HTML {
+// The first heading is left out when it repeats the title of the page, which the page shows above.
+func wikiMarkdown(p, title string, body []byte, targets map[string]string) template.HTML {
 	doc := markdown.Parser().Parse(text.NewReader(body))
+	dropTitle(doc, title, body)
 	var found []*ast.Link
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if l, ok := n.(*ast.Link); ok && entering {
@@ -400,6 +414,26 @@ func wikiMarkdown(p string, body []byte, targets map[string]string) template.HTM
 		return template.HTML(template.HTMLEscapeString(string(body)))
 	}
 	return template.HTML(b.String()) // goldmark leaves out raw HTML and unsafe links
+}
+
+// dropTitle removes the first element of the document when it is a level 1 heading with the text
+// of the page title: the page shows the title as its own heading, so the text would say it twice.
+// Any other heading stays as written.
+func dropTitle(doc ast.Node, title string, body []byte) {
+	h, ok := doc.FirstChild().(*ast.Heading)
+	if !ok || h.Level != 1 {
+		return
+	}
+	var b strings.Builder
+	_ = ast.Walk(h, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if t, ok := n.(*ast.Text); ok && entering {
+			b.Write(t.Segment.Value(body))
+		}
+		return ast.WalkContinue, nil
+	})
+	if strings.TrimSpace(b.String()) == strings.TrimSpace(title) {
+		doc.RemoveChild(doc, h)
+	}
 }
 
 // unlink replaces a link with its text.

@@ -368,3 +368,120 @@ The new price for ACME.
 		t.Errorf("the home after the citation: %q", text(doc))
 	}
 }
+
+// The page of a document has its text and a panel about the page. The panel holds the trust status, the
+// last author and the tags, the summary under its own heading when there is one, and the details in a
+// closed <details>. The summary and the tags show once, and the summary comes before the text. The text does not repeat its title as a heading.
+func TestPortalWikiPanel(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	ada := srv.Participant(t, "ada", "Ada", human)
+	tenant := contracttest.DefaultTenant
+	pages := map[string]string{
+		// The first heading is the title of the page: the text drops it.
+		"documents/same.md": "---\nschema: office.document.v1\ntitle: Same title\nsummary: What the page says in one line.\ntags: [alpha, beta]\nstatus: draft\nowner: ada\n---\n# Same title\n\nThe text of the page.\n\n## Part\n\nMore.\n",
+		// The first heading says something else: the text keeps it.
+		"documents/other.md": "---\nschema: office.document.v1\ntitle: Page title\n---\n# Another heading\n\nThe text of the other page.\n",
+	}
+	for p, content := range pages {
+		if _, err := createDocIn(t, ada, "", p, content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitFor(t, "the pages in the wiki", func() bool {
+		return slices.Equal(wikiIndex(t, ada, ""), []string{"documents/other.md", "documents/same.md"})
+	})
+	b, _, _ := openPortal(t, srv, ada, tenant)
+
+	doc := openPage(t, b, srv, wikiPath(tenant, "/a/documents/same.md"), http.StatusOK)
+	panels := findAll(doc, withAttr("aria-label", "About this page"))
+	if len(panels) != 1 {
+		t.Fatalf("the panel of the page: %q", text(doc))
+	}
+	panel := panels[0]
+	layout := findAll(doc, withAttr("data-artifact", "documents/same.md"))
+	if len(layout) != 1 || len(findAll(layout[0], withAttr("data-content", ""))) != 1 || len(findAll(layout[0], func(n *html.Node) bool { return n == panel })) != 1 {
+		t.Fatalf("the page has not both the text and the panel: %q", text(doc))
+	}
+	// The summary has a heading, and shows once.
+	var headings []string
+	for _, h := range findAll(panel, byTag("h2")) {
+		headings = append(headings, text(h))
+	}
+	wantList(t, "the headings of the panel", headings, []string{"Summary"})
+	if s := findAll(doc, withAttr("data-summary", "")); len(s) != 1 || strings.TrimSpace(text(s[0])) != "What the page says in one line." {
+		t.Errorf("the summary: %q", text(panel))
+	}
+	// The heading Summary shows once and, with its text, comes before the text of the page, so that it reads
+	// as the introduction. The status strip and the details exist once as well.
+	var summaryHeadings int
+	for _, h := range findAll(doc, byTag("h2")) {
+		if text(h) == "Summary" {
+			summaryHeadings++
+		}
+	}
+	if summaryHeadings != 1 {
+		t.Errorf("the heading Summary shows %d times", summaryHeadings)
+	}
+	inOrder := findAll(doc, func(n *html.Node) bool {
+		if n.Data == "h2" && text(n) == "Summary" {
+			return true
+		}
+		_, summary := attr(n, "data-summary")
+		_, body := attr(n, "data-content")
+		return summary || body
+	})
+	if len(inOrder) != 3 || inOrder[0].Data != "h2" || text(inOrder[1]) != "What the page says in one line." || !strings.Contains(text(inOrder[2]), "The text of the page.") {
+		t.Errorf("the summary does not come before the text: %q", text(doc))
+	}
+	if len(findAll(doc, byTag("details"))) < 1 || len(findAll(doc, withAttr("class", "metastrip"))) != 1 || len(findAll(doc, withAttr("class", "meta"))) != 1 {
+		t.Errorf("the status strip or the details do not exist once: %q", text(doc))
+	}
+	// The tags show once, in the status strip and not in the details.
+	var tags []string
+	for _, el := range findAll(doc, func(n *html.Node) bool { v, ok := attr(n, "data-tag"); return ok && v != "" }) {
+		v, _ := attr(el, "data-tag")
+		tags = append(tags, v)
+	}
+	wantList(t, "the tags of the page", tags, []string{"alpha", "beta"})
+	if st := findAll(panel, withAttr("data-status", "")); len(st) != 1 || strings.TrimSpace(text(st[0])) != "draft" {
+		t.Errorf("the status: %q", text(panel))
+	}
+	if len(findAll(panel, withAttr("data-last-change", ""))) != 1 || len(findAll(panel, withAttr("data-author", "ada"))) != 1 {
+		t.Errorf("the last change: %q", text(panel))
+	}
+	// The details are closed and hold the path, but neither the summary nor the tags.
+	details := findAll(panel, withAttr("class", "meta"))
+	if len(details) != 1 || details[0].Data != "details" {
+		t.Fatalf("the details of the panel: %q", text(panel))
+	}
+	if _, open := attr(details[0], "open"); open {
+		t.Errorf("the details are open")
+	}
+	if !strings.Contains(text(details[0]), "documents/same.md") || !strings.Contains(text(details[0]), "office.document.v1") {
+		t.Errorf("the details: %q", text(details[0]))
+	}
+	// The front matter is shown as written, so its words may appear there; the fields of the page do not.
+	if len(findAll(details[0], withAttr("data-summary", ""))) != 0 || len(findAll(details[0], withAttr("data-tag", ""))) != 0 {
+		t.Errorf("the details repeat the summary or the tags: %q", text(details[0]))
+	}
+	// The heading that repeats the title is dropped, the other headings stay.
+	content := findAll(doc, withAttr("data-content", ""))[0]
+	if len(findAll(content, byTag("h1"))) != 0 || len(findAll(content, byTag("h2"))) != 1 || !strings.Contains(text(content), "The text of the page.") {
+		t.Errorf("the text of the page: %q", text(content))
+	}
+	if h1 := findAll(doc, byTag("h1")); len(h1) != 1 || text(h1[0]) != "Same title" {
+		t.Errorf("the title of the page: %q", text(doc))
+	}
+
+	// A page without a summary has no heading Summary and no empty text; a heading that differs from the title stays.
+	doc = openPage(t, b, srv, wikiPath(tenant, "/a/documents/other.md"), http.StatusOK)
+	panel = findAll(doc, withAttr("aria-label", "About this page"))[0]
+	if len(findAll(panel, byTag("h2"))) != 0 || len(findAll(doc, withAttr("data-summary", ""))) != 0 || strings.Contains(text(panel), "Summary") {
+		t.Errorf("the panel of a page without a summary: %q", text(panel))
+	}
+	content = findAll(doc, withAttr("data-content", ""))[0]
+	if h1 := findAll(content, byTag("h1")); len(h1) != 1 || text(h1[0]) != "Another heading" {
+		t.Errorf("the heading that differs from the title: %q", text(content))
+	}
+}

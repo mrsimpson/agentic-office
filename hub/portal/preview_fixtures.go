@@ -196,6 +196,15 @@ func previewPages() []previewPage {
 	rp.active = web.SessionPath(tenantID, "weekly-planning")
 	add(rp)
 
+	// Minutes in the wiki that no document cites yet: the normal state before an agent writes the document.
+	queued := base("sprint-review")
+	queued.Release = release("sprint-review", "released")
+	queued.Panel = &panelView{State: "queue", Path: "minutes/000001.yaml", Href: web.WikiArtifactPath(tenantID, "minutes/000001.yaml"), QueueHref: web.WikiQueuePath(tenantID),
+		Stored: "2026-11-20 10:30", Written: "2026-11-20 10:30", Released: "2026-11-20 11:30"}
+	qsp := sessionPage("portal-session-queue.html", "Session page: released minutes that no document cites yet", "sprint-review", queued, "", "")
+	qsp.active = web.SessionPath(tenantID, "sprint-review")
+	add(qsp)
+
 	imp := base("customer-interview")
 	imp.Source, imp.ImportTitle, imp.Importer = "teams", "Customer interview, 22 November", "ada"
 	imp.Release = release("customer-interview", "released")
@@ -273,7 +282,7 @@ func previewPages() []previewPage {
 
 	art := newWiki("artifact")
 	art.Artifact = &artifactPage{Entry: docs[0], Kind: "page", FrontMatter: "status: approved\nowner: ada\nreviews:\n  - kai 2026-11-25\n",
-		Body: wikiMarkdown("documents/roadmap.md", []byte("# Roadmap\n\nThe team builds the **preview** first. See [the decision](../decisions/000001.yaml) and [a missing page](missing.md).\n\n- Stage\n- Portal\n"),
+		Body: wikiMarkdown("documents/roadmap.md", "Roadmap", []byte("# Roadmap\n\nThe team builds the **preview** first. See [the decision](../decisions/000001.yaml) and [a missing page](missing.md).\n\n- Stage\n- Portal\n"),
 			map[string]string{"decisions/000001.yaml": web.WikiArtifactPath(tenantID, "decisions/000001.yaml")}),
 		Links:     []linkView{{Path: "decisions/000001.yaml", Href: web.WikiArtifactPath(tenantID, "decisions/000001.yaml"), Title: "Ship the preview first"}, {Path: "documents/missing.md", Broken: true}, {Path: "documents/"}},
 		Sources:   []linkView{{Path: "notes/000001.md", Href: web.WikiArtifactPath(tenantID, "notes/000001.md"), Title: "Customer reads the minutes"}},
@@ -282,6 +291,23 @@ func previewPages() []previewPage {
 			LastAuthor: &authorView{Name: "Minutes keeper", ParticipantID: "minutes-keeper", Kind: "agent"}, LastChange: "2026-11-26 16:00",
 			NewestSource: "2026-11-25 10:00", ReleasedAt: "2026-11-26 16:30", ReleasedBy: nil}}
 	add(wikiPage("portal-wiki-artifact.html", "Roadmap", web.WikiArtifactPath(tenantID, "documents/roadmap.md"), art, ""))
+	// A page with a long title that its text repeats as the first heading, a summary, tags and an agent as the last author.
+	longTitle := "Whisper is the latency risk, not the transport into the log"
+	long := newWiki("artifact")
+	long.Artifact = &artifactPage{Entry: entry("documents/speech-and-records/whisper-is-the-latency-risk.md", longTitle,
+		"In the spike the transcript reached the local file in under a millisecond, while Whisper on a CPU needed about a second per sentence.", "office.document.v1", false, "speech", "architecture"),
+		Kind: "page", FrontMatter: "status: draft\nowner: claude-web\n",
+		Body:  wikiMarkdown("documents/speech-and-records/whisper-is-the-latency-risk.md", longTitle, []byte("# "+longTitle+"\n\nIn the spike the transport into the log took under a millisecond. The model needed about a second per sentence on a CPU.\n\n## What this means\n\nThe ears must not wait for the log, and the log must not wait for the ears. We measure the **model**, not the wire.\n\n- Run Whisper in the client, not in the hub.\n- Report the time per sentence next to the sentence.\n\n### Numbers\n\n| Step | Time |\n| --- | --- |\n| Transport into the local log | under 1 ms |\n| Whisper small on a CPU | about 1 s per sentence |\n"), nil),
+		Links: []linkView{{Path: "decisions/000001.yaml", Href: web.WikiArtifactPath(tenantID, "decisions/000001.yaml"), Title: "Ship the preview first"}},
+		Trust: trustView{Status: "draft", Owner: "claude-web", LastAuthor: &authorView{Name: "Claude (Web)", ParticipantID: "claude-web", Kind: "agent"},
+			LastChange: "2026-12-01 15:59", NewestSource: "2026-12-01 15:45"}}
+	add(wikiPage("portal-wiki-artifact-long.html", longTitle, web.WikiArtifactPath(tenantID, "documents/speech-and-records/whisper-is-the-latency-risk.md"), long, ""))
+	// A page without a summary and without tags: the panel has no heading Summary then.
+	bare := newWiki("artifact")
+	bare.Artifact = &artifactPage{Entry: entry("documents/plain.md", "A plain page", "", "", false), Kind: "page",
+		Body:  wikiMarkdown("documents/plain.md", "A plain page", []byte("# A different heading\n\nNo front matter, no summary, no tags.\n"), nil),
+		Trust: trustView{LastAuthor: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"}, LastChange: "2026-11-20 09:50"}}
+	add(wikiPage("portal-wiki-artifact-bare.html", "A plain page", web.WikiArtifactPath(tenantID, "documents/plain.md"), bare, ""))
 	src := newWiki("artifact")
 	src.Artifact = &artifactPage{Entry: docs[2], Kind: "source: a record that is written once", Text: "text: Ship the preview first.\nauthor: ada\n", Staged: true,
 		Trust: trustView{LastAuthor: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"}, LastChange: "2026-11-20 09:50"}}
