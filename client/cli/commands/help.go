@@ -1009,7 +1009,7 @@ the output is {"hasTheme": false}.`,
 tenant without a theme is not an error.`,
 		Examples: []string{"office tenant-theme remove --tenant acme"}},
 	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed, or run it once with a task",
-		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--token-check D] -- <harness command>",
+		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--sandbox nono|off] [--token-check D] -- <harness command>",
 		Details: `Claude Code, opencode and Kiro work in turns: they finish a turn and wait. The runner starts the
 harness (the program after "--") as an Agent Client Protocol (ACP) agent, hands it the office
 tools of this meeting, tells it its role and wakes it. It joins the session with this key
@@ -1032,6 +1032,14 @@ A key in OFFICE_DECIDE_KEY (or the variable that agent.wake.key-env names) goes 
 as a bearer token and is never logged. The runner refuses model flags with turn-end. When the
 model fails (error, time-out after --decide-timeout, an answer outside the contract), the
 runner falls back to turn-end.
+
+Sandbox: by default the runner starts the harness inside a sandbox of the program nono, so the
+harness cannot reach more than the runner allows. It needs exactly nono 0.82.0. Before it does
+anything else, the command checks for it. If nono is missing or another version is installed, the
+command exits with 1 and says which version to install and where to download it; install it and
+run the command again. --sandbox off (key agent.sandbox) starts the harness without a sandbox,
+with the rights of your user. Only you can turn it off, with the flag or in your files: a team agent
+definition cannot.
 
 Permission: the runner offers the harness no file system and no terminal. By default it allows
 a call of an office tool unless its kind is execute, edit, delete or move, and rejects every

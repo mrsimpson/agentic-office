@@ -66,6 +66,9 @@ type Options struct {
 	Startup []string
 	// StartupTimeout ends Startup. Zero: 2 minutes.
 	StartupTimeout time.Duration
+	// Sandbox is SandboxNono or SandboxOff (dec-agent-sandbox). The zero value is an error, so a
+	// caller never starts a harness without a sandbox by mistake.
+	Sandbox string
 	// Stderr receives the log of the runner and the stderr of the harness. Nil: os.Stderr.
 	Stderr io.Writer
 	// Dial dials the office hub (if-client-core).
@@ -79,6 +82,10 @@ type Options struct {
 func Run(ctx context.Context, o Options) error {
 	if len(o.Harness) == 0 {
 		return errors.New("no harness command")
+	}
+	// Before anything else: a run that cannot have its sandbox does not join, authenticate or start.
+	if _, err := requireSandbox(ctx, o.Sandbox); err != nil {
+		return err
 	}
 	switch {
 	case o.Task != "" && o.Session != "":

@@ -568,6 +568,10 @@ func Environ() []string {
 		switch {
 		case strings.HasPrefix(kv, "OFFICE_"), strings.HasPrefix(kv, "HOME="), strings.HasPrefix(kv, "LC_"),
 			strings.HasPrefix(kv, "LANG="), strings.HasPrefix(kv, "LANGUAGE="):
+		case strings.HasPrefix(kv, "PATH="):
+			// The fake nono comes first, so that a test of the agent runner does not need the
+			// real tool (see FakeNonoDir).
+			out = append(out, "PATH="+fakeNonoDir()+string(os.PathListSeparator)+strings.TrimPrefix(kv, "PATH="))
 		default:
 			hasData = hasData || strings.HasPrefix(kv, "XDG_DATA_HOME=")
 			out = append(out, kv)
@@ -594,4 +598,33 @@ func WriteExecutable(path string, data []byte) error {
 	syscall.ForkLock.RLock()
 	defer syscall.ForkLock.RUnlock()
 	return os.WriteFile(path, data, 0o755)
+}
+
+var (
+	fakeNonoOnce sync.Once
+	fakeNonoPath string
+)
+
+// FakeNonoVersion is the version that the fake nono reports unless a test sets NONO_DOUBLE_VERSION.
+// It is the version that the runner is built for (agentrunner.NonoVersion).
+const FakeNonoVersion = "0.82.0"
+
+// fakeNonoDir returns a directory with a program "nono" that only answers "nono --version", with
+// the version of NONO_DOUBLE_VERSION or FakeNonoVersion. Environ puts it first in the PATH of every
+// process of a test, so that the tests of the agent runner pass the version check without the real
+// tool. A test of the sandbox itself replaces PATH.
+func fakeNonoDir() string {
+	fakeNonoOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "office-contracttest-nono-")
+		if err != nil {
+			return
+		}
+		script := "#!/bin/sh\n" +
+			"if [ \"$1\" = \"--version\" ]; then echo \"nono ${NONO_DOUBLE_VERSION:-" + FakeNonoVersion + "}\"; exit 0; fi\n" +
+			"echo \"the fake nono only answers --version\" >&2\nexit 1\n"
+		if os.WriteFile(filepath.Join(dir, "nono"), []byte(script), 0o755) == nil {
+			fakeNonoPath = dir
+		}
+	})
+	return fakeNonoPath
 }

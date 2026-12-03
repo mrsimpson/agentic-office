@@ -70,6 +70,7 @@ Configuration files (YAML, strict)
   agent.role-file         --role-file                  none
   agent.allow             --allow                      the office tools only
   agent.cwd               --cwd                        the current directory
+  agent.sandbox           --sandbox                    nono (or off: no sandbox)
   agent.token-check       --token-check                20s
   agent.mcp               (none)                       none
   agent.startup           (none)                       none
