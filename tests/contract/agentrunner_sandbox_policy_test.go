@@ -100,7 +100,7 @@ func TestSandboxPolicy(t *testing.T) {
 	waitInitialized(t, rec)
 
 	lines := nonoCalls(t, calls)
-	if len(lines) != 1 || !strings.Contains(lines[0], "run --silent --profile ") || !strings.HasSuffix(lines[0], "-- "+contracttest.ACPDouble(t)) {
+	if len(lines) != 1 || !strings.Contains(lines[0], "run --profile ") || !strings.HasSuffix(lines[0], "-- "+contracttest.ACPDouble(t)) {
 		t.Fatalf("want one start through nono with a profile and the harness by its full path, got %q", lines)
 	}
 	prof := profileOf(t, calls)
@@ -138,13 +138,16 @@ func TestSandboxPolicy(t *testing.T) {
 		t.Errorf("the profile must open the port of the hub (%s): %v", m.srv.URL, ports)
 	}
 	domains := list(prof, "network", "allow_domain")
-	for _, h := range []string{"api.example.com", "*.models.example", "docs.example.org"} {
+	// The hosts of the user, of the remote MCP servers and of the model services that the runner knows.
+	for _, h := range []string{"api.example.com", "*.models.example", "docs.example.org", "runtime.*.kiro.dev", "q.*.amazonaws.com", "bedrock-runtime.*.amazonaws.com"} {
 		if !has(domains, h) {
 			t.Errorf("the profile must allow the host %s: %v", h, domains)
 		}
 	}
-	if len(domains) != 3 {
-		t.Errorf("the profile allows only the hosts of the user and of the remote MCP servers: %v", domains)
+	for _, d := range domains {
+		if d == "*" || strings.HasPrefix(d, "*.amazonaws.com") || d == "*.com" || strings.Contains(d, "github") {
+			t.Errorf("the profile allows a host that is too wide or not meant: %q", d)
+		}
 	}
 	if !has(list(prof, "groups", "include"), "deny_credentials") {
 		t.Errorf("the profile must keep the groups that deny the credentials: %v", prof["groups"])
@@ -154,13 +157,14 @@ func TestSandboxPolicy(t *testing.T) {
 	}
 }
 
-// TestSandboxHostsAreHostNames: a value of agent.sandbox-hosts that is no plain host name is an
-// error before anything starts, since nono would take it for a pattern with another meaning.
+// TestSandboxHostsAreHostNames: a value of agent.sandbox-hosts that is no host name is an error
+// before anything starts, since nono would take it for a pattern with another meaning. A "*" is
+// allowed as a whole label, but never for the top-level domain and the domain next to it.
 func TestSandboxHostsAreHostNames(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
-	for _, h := range []string{"https://api.example.com", "api.example.com:443", "api.example.com/v1", "a b"} {
+	for _, h := range []string{"https://api.example.com", "api.example.com:443", "api.example.com/v1", "a b", "*", "*.com", "example.com.*", "a..b", "-a.example.com"} {
 		start := startDir(t, "agent:\n  sandbox-hosts: [\""+h+"\"]\n", nil)
 		_, errOut, code := contracttest.RunIn(t, start, "office", append(bot.env, "OFFICE_SESSION=s1"), nil, "agent", "run", "--", contracttest.ACPDouble(t))
 		if code == 0 || !strings.Contains(errOut, "agent.sandbox-hosts") {
@@ -426,6 +430,56 @@ func TestSandboxHarnessSpeaksThroughOfficeTools(t *testing.T) {
 	for _, r := range recs {
 		if r.Kind() == "read" && r["path"] == neighbour && r["ok"] == true {
 			t.Errorf("the harness read %s: the configuration folder also holds the key of the user", neighbour)
+		}
+	}
+}
+
+// TestSandboxKnownModelHosts runs the harness in the real nono and fetches from hosts through the
+// proxy, as a harness does: the model services that the runner knows (sandboxhosts.go) answer, and
+// the other services of the same providers do not. It needs the network and skips without it, and
+// without nono 0.82.0.
+func TestSandboxKnownModelHosts(t *testing.T) {
+	t.Parallel()
+	nono := requireWantedNono(t)
+	if c, err := net.DialTimeout("tcp", "q.eu-central-1.amazonaws.com:443", 5*time.Second); err != nil {
+		t.Skipf("no network to the model services: %v", err)
+	} else {
+		_ = c.Close()
+	}
+	m := newMachine(t)
+	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
+	sid := newSession()
+	ada.join(sid)
+	runHome := homeBelowHome(t)
+	reachable := []string{"https://runtime.eu-central-1.kiro.dev/", "https://management.eu-central-1.kiro.dev/", "https://q.us-east-1.amazonaws.com/",
+		"https://cognito-identity.us-east-1.amazonaws.com/", "https://bedrock-runtime.eu-central-1.amazonaws.com/"}
+	refused := []string{"https://s3.eu-central-1.amazonaws.com/", "https://sts.eu-central-1.amazonaws.com/", "https://kiro.dev/",
+		"https://evil.kiro.dev/", "https://github.com/"}
+	role := ""
+	for _, u := range append(append([]string(nil), reachable...), refused...) {
+		role += `please fetch "` + u + `" and `
+	}
+	role += `please say "done"`
+	last := refused[len(refused)-1]
+	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
+		"--session", sid, "--role", role, "--", contracttest.ACPDouble(t))
+	_, recs := contracttest.WaitACPRecord(t, rec, 3*patience, func(r contracttest.ACPRecord) bool {
+		return r.Kind() == "fetch" && r["url"] == last
+	})
+	got := map[string]bool{}
+	for _, r := range recs {
+		if r.Kind() == "fetch" {
+			got[r["url"].(string)], _ = r["ok"].(bool)
+		}
+	}
+	for _, u := range reachable {
+		if ok, seen := got[u]; !seen || !ok {
+			t.Errorf("%s must be reachable (seen %t)", u, seen)
+		}
+	}
+	for _, u := range refused {
+		if ok, seen := got[u]; !seen || ok {
+			t.Errorf("%s must be refused (seen %t, reached %t)", u, seen, ok)
 		}
 	}
 }

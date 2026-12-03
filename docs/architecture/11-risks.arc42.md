@@ -374,7 +374,10 @@ remain. The harness has to read its model credentials, so an agent can read them
 the Subsystem for Linux and the standard kernel, the network rules are not enforced, so there the
 network is open and only files are protected. The network rules limit hosts, methods and paths,
 but they neither remove cookies nor filter secrets in what an allowed request carries. The
-temporary directory of the user is readable by default. A user who turns the sandbox off, or who
+temporary directory of the user is readable and writable by default, so a harness can leave a file
+there for another program to find. The model services that the runner knows are open to every
+account at those services, so a harness can reach its own account there, and a stolen secret could
+leave through an account of an attacker. A user who turns the sandbox off, or who
 adds broad paths, removes the protection.
 
 ```arc42
@@ -382,7 +385,7 @@ adds broad paths, removes the protection.
 id: risk-sandbox-gaps
 title: The sandbox of the harness leaves gaps
 severity: medium
-mitigation: The runner warns loudly at start and in its log when the network rules are not enforced; the user guide says what the sandbox protects and what it does not; the runner puts no secret in the temporary directory; keeping the model credentials from the harness is a later step (OPEN: test the credential injection of nono); OPEN: whether a filter for cookies and content is worth a proxy in the runner
+mitigation: The runner warns loudly at start and in its log when the network rules are not enforced; the user guide says what the sandbox protects and what it does not; the runner puts no secret in the temporary directory, and the list of model services is short, readable in one file and tested against the real services; keeping the model credentials from the harness is a later step (OPEN: test the credential injection of nono); OPEN: whether a filter for cookies and content is worth a proxy in the runner
 :::
 ```
 

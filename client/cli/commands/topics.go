@@ -73,7 +73,7 @@ Configuration files (YAML, strict)
   agent.sandbox           --sandbox                    nono (or off: no sandbox)
   agent.sandbox-allow     (none)                       none; folders that the harness may also write
   agent.sandbox-read      (none)                       none; folders that the harness may also read
-  agent.sandbox-hosts     (none)                       none; hosts that the harness may reach besides the hub
+  agent.sandbox-hosts     (none)                       none; hosts besides the hub and the known model services
   agent.token-check       --token-check                20s
   agent.mcp               (none)                       none
   agent.startup           (none)                       none

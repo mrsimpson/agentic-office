@@ -224,11 +224,8 @@ func buildPolicy(in sandboxInput) (policy, error) {
 	return p, nil
 }
 
-// hostName matches a host name that nono takes in a list of domains: letters, digits, dots and
-// dashes, with an optional leading "*." for all subdomains. No scheme, no port, no path.
-var hostName = regexp.MustCompile(`^(\*\.)?[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$`)
-
-// networkOf returns what the harness may reach: the hub, and the hosts that the user names. A hub
+// networkOf returns what the harness may reach: the hub, the model services that the runner knows
+// (sandboxhosts.go) and the hosts that the user names. A hub
 // on this computer is a port, not a host: nono does not let a client reach the loopback address by
 // a host name. A host of the user is a plain name that opens all its ports.
 func networkOf(hub string, hosts []string, logf func(string, ...any)) (domains []string, ports []int, err error) {
@@ -253,11 +250,13 @@ func networkOf(hub string, hosts []string, logf func(string, ...any)) (domains [
 		}
 	}
 	for _, h := range hosts {
-		if !hostName.MatchString(h) {
-			return nil, nil, fmt.Errorf("agent.sandbox-hosts: %q is not a host name; give a plain name such as api.example.com or *.example.com, without a scheme, a port or a path", h)
+		if !validHost(h) {
+			return nil, nil, fmt.Errorf("agent.sandbox-hosts: %q is not a host name; give a name such as api.example.com, *.example.com or api.*.example.com, without a scheme, a port or a path", h)
 		}
 		domains = append(domains, h)
 	}
+	// The hosts of the model services that the runner knows come in for every harness.
+	domains = append(domains, modelHosts()...)
 	return unique(domains), ports, nil
 }
 
@@ -322,7 +321,9 @@ func sandboxCommand(nono, profile string, harness []string) ([]string, error) {
 	if prog, err = filepath.Abs(prog); err != nil {
 		return nil, err
 	}
-	return append([]string{nono, "run", "--silent", "--profile", profile, "--", prog}, harness[1:]...), nil
+	// Not --silent: nono prints what it denied when the harness ends, and that goes to the log of the
+	// runner, where the user can read it. nono writes to stderr, so the ACP traffic on stdout stays clean.
+	return append([]string{nono, "run", "--profile", profile, "--", prog}, harness[1:]...), nil
 }
 
 // profilePath is the file of the profile of this run, in the runtime directory. Its name is
@@ -385,10 +386,7 @@ func networkText(p policy) string {
 		parts = append(parts, "port "+strconv.Itoa(port)+" on this computer (the hub)")
 	}
 	parts = append(parts, p.Domains...)
-	if len(p.Domains) <= 1 && len(p.LoopbackPorts) <= 1 {
-		parts = append(parts, "nothing else; if the harness cannot reach its model, add its host to agent.sandbox-hosts")
-	}
-	return strings.Join(parts, ", ")
+	return strings.Join(parts, ", ") + "; nothing else (a host that the harness needs and that is not here: agent.sandbox-hosts)"
 }
 
 // withSandboxHint adds the hint about a denied path to the error of a harness that stopped while
@@ -411,5 +409,5 @@ func sandboxHint() string {
 	return "the harness runs in a sandbox, and a path that it needs may be denied. " +
 		"Ask nono: nono why --path <path> --op read. Give the harness the path in agent.sandbox-allow " +
 		"(read and write) or agent.sandbox-read (read only), and a host in agent.sandbox-hosts, " +
-		"in your configuration file"
+		"in your configuration file. The log of the runner shows what nono denied"
 }

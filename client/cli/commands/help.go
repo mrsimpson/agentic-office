@@ -1045,10 +1045,13 @@ What the harness may reach in the sandbox: its working directory (--cwd), the pr
 of the runner, its own state folders (opencode and kiro-cli are known), and the hub. Files with
 ".protected." in the name are never granted, also inside the working directory: the definition of a
 team agent is one. Everything else is denied, among it your keys, shell files and history. The
-network holds the hub and the hosts of the remote MCP servers in agent.mcp. A harness needs its model:
-add that host as agent.sandbox-hosts (a plain name such as api.example.com, with every port).
-agent.sandbox-allow and agent.sandbox-read add folders. When the harness stops at its start,
-ask nono: nono why --path <path> --op read.
+network holds the hub, the hosts of the remote MCP servers in agent.mcp, and the model services
+that the runner knows (Kiro, Amazon Q and Amazon Bedrock, in every region). For another model, add
+its host as agent.sandbox-hosts: a name such as api.example.com, *.example.com or api.*.example.com
+(a "*" stands for one whole part; every port of the host is open).
+agent.sandbox-allow and agent.sandbox-read add folders. nono prints what it
+denied when the harness ends, and the log of the runner (stderr) holds it. When the harness stops at its
+start, ask nono: nono why --path <path> --op read.
 
 Permission: the runner offers the harness no file system and no terminal. By default it allows
 a call of an office tool unless its kind is execute, edit, delete or move, and rejects every

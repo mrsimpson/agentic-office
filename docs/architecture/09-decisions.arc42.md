@@ -1798,16 +1798,18 @@ addresses: qg-usability, risk-shared-agent-definition
 
 **Context:** A harness runs with the rights of the user who starts it. The runner declines the file
 system and terminal of ACP and answers permission requests by a rule (`dec-agent-runner-delivery`),
-but that rule only governs tools that go through ACP. The shell and edit tools of the harness do
-not, so an agent can read or change what the user can, including keys and the files of other
-projects. A role text or a prompt does not change that. **Decision:** The runner starts the harness
+but that rule only governs the tools that the harness asks about. Whether a harness asks about its
+shell and edit tools differs by harness and by version, and the runner cannot check it. So the rule
+is a policy and not a boundary: an agent can read or change what the user can, including keys and
+the files of other projects. A role text or a prompt does not change that. **Decision:** The runner starts the harness
 inside an operating system sandbox, and the runner decides what the sandbox allows. The sandbox is
 the tool nono, which the runner starts as an outside program; the office does not ship it and
 does not link it. The runner builds the policy for each run: read and write access to the working
 directory and to the private runtime directory, read access to the token file or key file, the
 skills, and the state of the harness that it knows, and a list of hosts that the harness may reach:
-the hub and what the agent launcher names, among it the host of the model of the harness, which the
-runner cannot know. Everything else is denied, among it the
+the hub, the model services that the runner knows from the common harnesses (they may be reached
+for every account, not only for the one of the user), and what the agent launcher names, among it
+the host of a model that the runner does not know. Everything else is denied, among it the
 credentials, shell configuration and history of the user. A file whose name holds ".protected." is
 never granted, even inside the working directory: the definition of a team agent has such a name,
 so a harness cannot read or change its own definition. The agent launcher can add paths and
