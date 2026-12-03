@@ -399,7 +399,11 @@ func walkConfig(n *yaml.Node, t reflect.Type, prefix, root string, out map[strin
 				if e.Kind != yaml.ScalarNode || e.Tag != "!!str" {
 					return fmt.Errorf("line %d, key %s: want a list of texts", e.Line, key)
 				}
-				list = append(list, e.Value)
+				val := e.Value
+				if f.Tag.Get("office") == "path" && val != "" && !filepath.IsAbs(val) {
+					val = filepath.Join(root, val)
+				}
+				list = append(list, val)
 			}
 			out[key] = list
 		}

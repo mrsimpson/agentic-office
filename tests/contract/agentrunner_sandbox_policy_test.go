@@ -671,3 +671,22 @@ func TestSandboxProtectedNames(t *testing.T) {
 		}
 	}
 }
+
+// TestSandboxPathsInFilesAreResolved: a relative path in agent.sandbox-allow and agent.sandbox-read
+// is relative to the root of the file, as every path of a configuration file is. The project file
+// is rooted at the start directory.
+func TestSandboxPathsInFilesAreResolved(t *testing.T) {
+	t.Parallel()
+	start := startDir(t, "agent:\n  sandbox-allow: [notes]\n  sandbox-read: [../reference]\n", nil)
+	out, _, code := contracttest.RunIn(t, start, "office", []string{"XDG_CONFIG_HOME=" + t.TempDir(), "OFFICE_SESSION="}, nil, "config", "show", "--json")
+	if code != 0 {
+		t.Fatalf("config show: exit %d\n%s", code, out)
+	}
+	want := func(key, path string) {
+		if !strings.Contains(out, strings.ReplaceAll(path, `\`, `\\`)) {
+			t.Errorf("%s must hold %s:\n%s", key, path, out)
+		}
+	}
+	want("agent.sandbox-allow", filepath.Join(start, "notes"))
+	want("agent.sandbox-read", filepath.Join(filepath.Dir(start), "reference"))
+}
