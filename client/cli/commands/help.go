@@ -1044,7 +1044,9 @@ definition cannot.
 What the harness may reach in the sandbox: its working directory (--cwd), the private directory
 of the runner, its own state folders (opencode and kiro-cli are known), and the hub. Files with
 ".protected." in the name are never granted, also inside the working directory: the definition of a
-team agent is one. Everything else is denied, among it your keys, shell files and history. The
+team agent is one. So is the folder .office of the project file, which the next start reads. On Linux,
+nono cannot deny inside a granted folder: there these two are not protected, and the log of the runner
+says so; keep them outside the working directory. Everything else is denied, among it your keys, shell files and history. The
 network holds the hub, the hosts of the remote MCP servers in agent.mcp, and the model services
 that the runner knows (Kiro, Amazon Q and Amazon Bedrock, in every region). For another model, add
 its host as agent.sandbox-hosts: a name such as api.example.com, *.example.com or api.*.example.com

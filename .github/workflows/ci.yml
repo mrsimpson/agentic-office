@@ -204,7 +204,9 @@ jobs:
            "filesystem":{"allow":["$P/work"],"read_file":["$P/wide.json","$P/child.sh","$nono"],"deny":[$deny]}}
           EOF
             echo "== $mode mode"
-            (cd "$P/work" && timeout 90 "$nono" run -s --profile "$P/p.json" -- sh "$P/child.sh" > "$P/out.txt" 2>&1 < /dev/null; echo "  (exit code of nono: $?; 124 means it waited for an approval)" >> "$P/out.txt")
+            rc=0
+            (cd "$P/work" && timeout 90 "$nono" run -s --profile "$P/p.json" -- sh "$P/child.sh") > "$P/out.txt" 2>&1 < /dev/null || rc=$?
+            echo "  (exit code of nono: $rc; 124 means it waited for an approval)" >> "$P/out.txt"
             head -30 "$P/out.txt"
           done
           uname -r

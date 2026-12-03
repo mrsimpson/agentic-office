@@ -30,12 +30,9 @@ type AgentOptions struct {
 	Sandbox string
 	// SandboxAllow and SandboxRead add paths to the sandbox (agent.sandbox-allow, agent.sandbox-read).
 	SandboxAllow, SandboxRead, SandboxHosts []string
-	// ConfigFiles are the configuration files that exist (the user file and the project file): the
-	// MCP server of the office reads them, so the sandbox lets the harness read them.
-	ConfigFiles []string
-	Office      string // this binary, for the MCP server of the harness
-	Version     string
-	Stderr      io.Writer
+	Office                                  string // this binary, for the MCP server of the harness
+	Version                                 string
+	Stderr                                  io.Writer
 	// Wake is the wake strategy (dec-agent-runner-delivery): WakeTurnEnd, WakeLLM or
 	// WakeDecisionModel.
 	Wake string
@@ -192,15 +189,9 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		s, files, err := loadConfig(start)
+		s, _, err := loadConfig(start)
 		if err != nil {
 			return err
-		}
-		var configFiles []string
-		for _, f := range files {
-			if f.Found {
-				configFiles = append(configFiles, f.Path)
-			}
 		}
 		if v := os.Getenv(EnvSession); v != "" {
 			s.apply(layer{src: source{Kind: sourceEnv, From: EnvSession}, values: map[string]any{keySession: v}})
@@ -312,7 +303,7 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		return RunAgent(e.ctx, AgentOptions{MCP: servers, Startup: s.list(keyStartup), StartupTimeout: startupTimeout, Config: agentCfg, Session: session, Task: taskText, Role: r, Harness: harness,
-			Allow: s.list(keyAllow), AlsoAllow: teamAllow, Cwd: s.str(keyCwd), Sandbox: s.str(keySandbox), SandboxAllow: s.list(keySandboxRW), SandboxRead: s.list(keySandboxR), SandboxHosts: s.list(keySandboxH), ConfigFiles: configFiles, Office: office, Version: Version, Stderr: e.stderr,
+			Allow: s.list(keyAllow), AlsoAllow: teamAllow, Cwd: s.str(keyCwd), Sandbox: s.str(keySandbox), SandboxAllow: s.list(keySandboxRW), SandboxRead: s.list(keySandboxR), SandboxHosts: s.list(keySandboxH), Office: office, Version: Version, Stderr: e.stderr,
 			Wake: s.str(keyStrategy), DecideCommand: s.str(keyCommand), DecideURL: s.str(keyURL),
 			DecideModel: s.str(keyModel), DecideKey: key, DecideThreshold: threshold, DecideTimeout: timeout, TokenCheck: check})
 	}

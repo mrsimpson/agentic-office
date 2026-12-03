@@ -378,14 +378,16 @@ temporary directory of the user is readable and writable by default, so a harnes
 there for another program to find. The model services that the runner knows are open to every
 account at those services, so a harness can reach its own account there, and a stolen secret could
 leave through an account of an attacker. A user who turns the sandbox off, or who
-adds broad paths, removes the protection.
+adds broad paths, removes the protection. On Linux, the files with a protected name and the
+project file are not protected: the system cannot deny a path inside a granted folder, so an agent
+can change its own definition and the settings of its next start there.
 
 ```arc42
 :::risk
 id: risk-sandbox-gaps
 title: The sandbox of the harness leaves gaps
 severity: medium
-mitigation: The runner warns loudly at start and in its log when the network rules are not enforced; the user guide says what the sandbox protects and what it does not; the runner puts no secret in the temporary directory, and the list of model services is short, readable in one file and tested against the real services; keeping the model credentials from the harness is a later step (OPEN: test the credential injection of nono); OPEN: whether a filter for cookies and content is worth a proxy in the runner
+mitigation: The runner warns loudly at start and in its log when the network rules are not enforced; the user guide says what the sandbox protects and what it does not; the runner warns at the start and in its log that protected names and the project file do not hold on Linux, and a user keeps them outside the working directory there; the runner puts no secret in the temporary directory, and the list of model services is short, readable in one file and tested against the real services; keeping the model credentials from the harness is a later step (OPEN: test the credential injection of nono); OPEN: whether a filter for cookies and content is worth a proxy in the runner
 :::
 ```
 

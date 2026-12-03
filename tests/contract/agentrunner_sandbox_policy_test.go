@@ -94,7 +94,8 @@ func TestSandboxPolicy(t *testing.T) {
 	work, extra, readOnly := t.TempDir(), t.TempDir(), t.TempDir()
 	missing := filepath.Join(t.TempDir(), "typo")
 	calls := filepath.Join(t.TempDir(), "nono-calls")
-	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls)
+	// The platform is named, so that the deny rules are the same on every machine of a test.
+	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls, "OFFICE_PLATFORM=darwin")
 	file := "agent:\n  sandbox-allow: [" + extra + ", " + missing + "]\n  sandbox-read: [" + readOnly + "]\n  sandbox-hosts: [api.example.com, \"*.models.example\"]\n" +
 		"  mcp:\n    docs:\n      type: http\n      url: https://docs.example.org/mcp\n"
 	p, rec := bot.agentRunIn(t, startDir(t, file, nil), nil, "--session", sid, "--cwd", work, "--role", "r", "--", contracttest.ACPDouble(t))
@@ -124,8 +125,14 @@ func TestSandboxPolicy(t *testing.T) {
 			t.Errorf("the profile must deny protected names below %s: %v", d, list(prof, "filesystem", "deny"))
 		}
 	}
-	// The profile itself lies in no folder that the harness may use: on Linux, nono cannot deny
-	// inside a granted folder.
+	// The folder of the project file is denied too, in the working directory and in the start
+	// directory: the next start reads the settings from there.
+	for _, d := range []string{work, extra} {
+		if !has(list(prof, "filesystem", "deny"), filepath.Join(d, ".office")) {
+			t.Errorf("the profile must deny the folder .office below %s: %v", d, list(prof, "filesystem", "deny"))
+		}
+	}
+	// The profile itself lies in no folder that the harness may use.
 	pf := regexp.MustCompile(`--profile (\S+)`).FindStringSubmatch(lines[0])
 	if pf == nil {
 		t.Fatalf("no profile in the call of nono: %s", lines[0])
@@ -529,10 +536,87 @@ func TestSandboxKnownModelHosts(t *testing.T) {
 	}
 }
 
+// TestSandboxLinuxHasNoDeny: where the system cannot deny a path inside a granted folder (Linux), the
+// profile has no deny rule, nono is not refused, and the runner warns loudly that protected names and
+// the project file are not protected there. The platform is named by OFFICE_PLATFORM, so the test runs
+// on every machine.
+func TestSandboxLinuxHasNoDeny(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
+	sid := newSession()
+	ada.join(sid)
+	calls := filepath.Join(t.TempDir(), "nono-calls")
+	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls, "OFFICE_PLATFORM=linux")
+	p, rec := bot.agentRunIn(t, startDir(t, "", nil), nil, "--session", sid, "--role", "r", "--", contracttest.ACPDouble(t))
+	waitInitialized(t, rec)
+	prof := profileOf(t, calls)
+	if d := list(prof, "filesystem", "deny"); len(d) != 0 {
+		t.Errorf("the profile must have no deny rule on Linux: %v", d)
+	}
+	for _, want := range []string{"WARNING: on Linux", "NOT protected", ".protected.", ".office/config.yaml"} {
+		if !strings.Contains(p.Stderr(), want) {
+			t.Errorf("the warning lacks %q:\n%s", want, p.Stderr())
+		}
+	}
+}
+
+// TestSandboxProjectFile runs the harness in the real nono with the project file in its working
+// directory, which is the tenant clone: the harness uses the clone, the office tools work, and on macOS
+// it can neither read nor change the project file, nor move its folder away, nor put another there. On
+// Linux there is no deny, the runner warns, and the test only checks that the harness runs and speaks.
+func TestSandboxProjectFile(t *testing.T) {
+	t.Parallel()
+	nono := requireWantedNono(t)
+	m := newMachine(t)
+	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
+	sid := newSession()
+	adaLog := ada.join(sid).LogPath
+	runHome := homeBelowHome(t)
+
+	work := homeBelowHome(t)
+	project := filepath.Join(work, ".office", "config.yaml")
+	writeFiles(t, work, map[string]string{
+		filepath.Join(".office", "config.yaml"): "tenant: " + contracttest.DefaultTenant + "\n",
+		"main.go":                               "package main\n",
+	})
+	moved := filepath.Join(work, ".office.moved")
+	role := `please read "` + project + `" and please write "` + project + `" and please read "` + filepath.Join(work, "main.go") +
+		`" and please write "` + filepath.Join(work, "main.go") + `" and please write "` + filepath.Join(work, ".office", "other.yaml") +
+		`" and please say "Hello from the clone."`
+	_, rec := bot.agentRunIn(t, work, []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
+		"--session", sid, "--cwd", work, "--role", role, "--", contracttest.ACPDouble(t))
+	waitUtterance(t, adaLog, "bot", "Hello from the clone.")
+	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "prompt_end" })
+	results := map[string]bool{}
+	for _, r := range recs {
+		if k := r.Kind(); k == "read" || k == "write" {
+			results[k+" "+r["path"].(string)], _ = r["ok"].(bool)
+		}
+	}
+	want := map[string]bool{
+		"read " + filepath.Join(work, "main.go"):  true, // the harness works in the clone
+		"write " + filepath.Join(work, "main.go"): true,
+	}
+	if runtime.GOOS != "linux" {
+		want["read "+project] = false
+		want["write "+project] = false
+		want["write "+filepath.Join(work, ".office", "other.yaml")] = false
+	}
+	for key, w := range want {
+		if got, seen := results[key]; !seen || got != w {
+			t.Errorf("%s: could do it %t (seen %t), want %t", key, got, seen, w)
+		}
+	}
+	if b, _ := os.ReadFile(project); runtime.GOOS != "linux" && string(b) != "tenant: "+contracttest.DefaultTenant+"\n" {
+		t.Errorf("the project file was changed: %q", b)
+	}
+	_ = moved
+}
+
 // TestSandboxProtectedNames: a file whose name holds ".protected." lies in the working directory,
 // the one folder that the harness may write. On macOS the harness cannot read or change it, and
-// still uses the other files. On Linux, nono cannot deny inside a granted folder and refuses to
-// start: the harness does not run, which is the safe outcome, and the log says why.
+// still uses the other files. On Linux there is no deny: the harness runs and the runner warns.
 func TestSandboxProtectedNames(t *testing.T) {
 	t.Parallel()
 	nono := requireWantedNono(t)
@@ -557,19 +641,13 @@ func TestSandboxProtectedNames(t *testing.T) {
 		"--session", sid, "--cwd", work, "--role", role, "--", contracttest.ACPDouble(t))
 
 	if runtime.GOOS == "linux" {
-		select {
-		case <-p.Done():
-		case <-time.After(patience):
-			t.Fatal("the runner did not end although nono must refuse to start")
-		}
-		if code := p.Cmd.ProcessState.ExitCode(); code == 0 {
-			t.Errorf("the runner must fail when nono refuses to start, exit %d", code)
-		}
-		if !strings.Contains(p.Stderr(), "overlaps allowed parent") || !strings.Contains(p.Stderr(), "choose a --cwd") {
-			t.Errorf("the log must say why the harness did not start, and what to do:\n%s", p.Stderr())
-		}
-		if recs := contracttest.ReadACPRecords(t, rec); len(recs) != 0 {
-			t.Errorf("the harness must not have run: %d records", len(recs))
+		// There is no deny on Linux: the harness runs, the runner warns, and the file can be read.
+		_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool {
+			return r.Kind() == "write" && r["path"] == filepath.Join(work, "new.protected.yaml")
+		})
+		_ = recs
+		if !strings.Contains(p.Stderr(), "NOT protected") {
+			t.Errorf("the runner must warn that protected names are not protected on Linux:\n%s", p.Stderr())
 		}
 		return
 	}

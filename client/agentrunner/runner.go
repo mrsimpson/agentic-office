@@ -73,10 +73,6 @@ type Options struct {
 	// access and with read access (agent.sandbox-allow, agent.sandbox-read). They come from the
 	// configuration of the launcher only, never from the definition of a team agent.
 	SandboxAllow, SandboxRead []string
-	// ConfigFiles are the configuration files that the office program reads when the harness starts
-	// it as MCP server (the user file of the client). The harness may read these files and no other
-	// file of the configuration folder, which also holds the key of the user.
-	ConfigFiles []string
 	// SandboxHosts are hosts that the harness may reach besides the hub (agent.sandbox-hosts), for
 	// example its model. The hosts of the remote MCP servers of MCP come in too.
 	SandboxHosts []string
@@ -164,7 +160,7 @@ func Run(ctx context.Context, o Options) error {
 	// The harness of a team agent gets the token of the agent in a file and never the key of the
 	// agent launcher (dec-team-agents).
 	officeEnv := []acp.EnvVariable{absEnv(coreapi.EnvHub, cfg.Hub), absEnv(coreapi.EnvCACert, cfg.CACert),
-		absEnv(coreapi.EnvRuntimeDir, cfg.RuntimeDir), absEnv(coreapi.EnvTenant, cfg.Tenant)}
+		absEnv(coreapi.EnvRuntimeDir, cfg.RuntimeDir), absEnv(coreapi.EnvTenant, cfg.Tenant), absEnv(coreapi.EnvNoConfigFiles, "1")}
 	if cfg.TeamAgent != "" {
 		tokenFile, err := keepTokenFile(ctx, cancel, m.client, cfg, tokenFileName(m.joined.SessionID), o.TokenCheck, logf)
 		if err != nil {

@@ -72,7 +72,7 @@ func runTask(ctx context.Context, o Options) error {
 	runStartup(ctx, o, logf)
 	officeEnv := []acp.EnvVariable{absEnv(coreapi.EnvHub, cfg.Hub), absEnv(coreapi.EnvCACert, cfg.CACert),
 		absEnv(coreapi.EnvRuntimeDir, cfg.RuntimeDir), absEnv(coreapi.EnvTenant, cfg.Tenant),
-		absEnv(envSession, "")}
+		absEnv(coreapi.EnvNoConfigFiles, "1"), absEnv(envSession, "")}
 	if cfg.TeamAgent != "" {
 		tokenFile, err := keepTokenFile(ctx, cancel, c, cfg, "task-"+strconv.Itoa(os.Getpid()), o.TokenCheck, logf)
 		if err != nil {

@@ -97,8 +97,8 @@ func sandboxError(problem string) error {
 
 // protectedName is the file name that the sandbox never grants to the harness, also inside a
 // directory that it may write: the definition of a team agent and the profile of an agent have it
-// (dec-agent-sandbox). On macOS the deny holds for files that are made later too; on Linux it
-// covers the files that exist at the start, and nono refuses to start if there is one.
+// (dec-agent-sandbox). On macOS the deny holds for files that are made later too. On Linux there is
+// no such deny (see denyInsideGrant).
 const protectedName = "*.protected.*"
 
 // policy is what the sandbox lets the harness reach: the runner builds it for each run, and no
@@ -115,6 +115,13 @@ type policy struct {
 	// network is closed.
 	Domains       []string
 	LoopbackPorts []int
+	// DenyFolders are the folders of the project file (".office") that the harness may neither read
+	// nor change: the next start of the runner reads the settings from them. They are denied whole,
+	// also where they do not exist yet, so the harness can neither put one there nor move one away.
+	DenyFolders []string
+	// DenyUnsupported is set where the system cannot deny a path inside a folder that it grants
+	// (Linux): the profile then has no deny rule at all, and the runner warns.
+	DenyUnsupported bool
 	// WSL2Insecure is set on Windows Subsystem for Linux with a kernel older than 6.7: nono cannot
 	// force the network rules there and refuses to run, unless the profile says that the runner
 	// accepts this (the maintainer decided that the files are worth protecting, dec-agent-sandbox).
@@ -141,6 +148,20 @@ func harnessState(name, home string) []string {
 	}
 	return nil
 }
+
+// platform names the operating system. A test sets OFFICE_PLATFORM, since the system of a test
+// machine decides the outcome of the deny rules otherwise.
+func platform() string {
+	if p := os.Getenv("OFFICE_PLATFORM"); p != "" {
+		return p
+	}
+	return runtime.GOOS
+}
+
+// denyInsideGrant reports whether the system can deny a path inside a folder that it grants. macOS
+// can. On Linux, Landlock has no deny: nono refuses to start when a deny rule names an existing path
+// inside a granted folder, and it enforces none for a path that does not exist yet.
+func denyInsideGrant() bool { return platform() != "linux" }
 
 // procDir is where the kernel tells its version. A test points OFFICE_PROC_DIR to a folder of its
 // own, since the real one cannot say "WSL2" on the computer of a test.
@@ -169,6 +190,22 @@ func wsl2Degraded() (bool, string) {
 		return true, rel // a kernel that names itself WSL2 and no version: assume the worst
 	}
 	return major < 6 || (major == 6 && minor < 7), rel
+}
+
+// pathWithin reports whether path lies inside dir, with the links of both resolved (on macOS, /var
+// is a link to /private/var).
+func pathWithin(path, dir string) bool {
+	resolve := func(p string) string {
+		if a, err := filepath.Abs(p); err == nil {
+			p = a
+		}
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return p
+	}
+	rel, err := filepath.Rel(resolve(dir), resolve(path))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // harnessProgram returns the name of the program that a harness command starts. It sees through
@@ -245,6 +282,9 @@ type sandboxInput struct {
 	// Allow and Read are the paths that the user adds in the settings of the agent launcher
 	// (agent.sandbox-allow with write access, agent.sandbox-read without).
 	Allow, Read []string
+	// Start is the directory in which the runner was started: the next start there reads the project
+	// file below it.
+	Start string
 	// Hub is the address of the hub. Hosts are the hosts that the user adds (agent.sandbox-hosts)
 	// and the hosts of the remote MCP servers that the user configured.
 	Hub   string
@@ -279,21 +319,36 @@ func buildPolicy(in sandboxInput) (policy, error) {
 	allow := existing(in.Allow, "agent.sandbox-allow")
 	p.Write = append(p.Write, allow...)
 	p.Read = append(p.Read, existing(in.Read, "agent.sandbox-read")...)
-	// A protected name is denied where the harness works and where the user lets it write. On
-	// Linux, nono cannot deny inside a granted folder: if such a file exists there, it refuses to
-	// start, which is the safe outcome (see the hint in sandboxHint).
+	// A protected name and the folder of the project file are denied where the harness works and where
+	// the user lets it write. Where the system cannot deny inside a granted folder (Linux), the profile
+	// has no deny rule and the runner warns.
 	p.Protect = append([]string{in.Cwd}, allow...)
 	for _, f := range in.Files {
 		if f != "" {
 			p.ReadFiles = append(p.ReadFiles, f)
 		}
 	}
+	// The folder of the project file is denied in every folder that the harness may write, and in the
+	// start directory when that lies inside one of them: a start there reads the settings from it.
+	for _, d := range p.Protect {
+		p.DenyFolders = append(p.DenyFolders, filepath.Join(d, ".office"))
+	}
+	if in.Start != "" {
+		for _, d := range p.Protect {
+			if pathWithin(in.Start, d) {
+				p.DenyFolders = append(p.DenyFolders, filepath.Join(in.Start, ".office"))
+				break
+			}
+		}
+	}
+	p.DenyUnsupported = !denyInsideGrant()
 	domains, ports, err := networkOf(in.Hub, in.Hosts, in.Logf)
 	if err != nil {
 		return p, err
 	}
 	p.Domains, p.LoopbackPorts = domains, ports
 	p.Write, p.Read, p.ReadFiles, p.Protect = unique(p.Write), unique(p.Read), unique(p.ReadFiles), unique(p.Protect)
+	p.DenyFolders = unique(p.DenyFolders)
 	return p, nil
 }
 
@@ -346,11 +401,13 @@ func (p policy) profile(name string) ([]byte, error) {
 	set("allow", p.Write)
 	set("read", p.Read)
 	set("read_file", p.ReadFiles)
-	var deny []string
-	for _, d := range p.Protect {
-		deny = append(deny, filepath.Join(d, "**", protectedName))
+	if !p.DenyUnsupported {
+		var deny []string
+		for _, d := range p.Protect {
+			deny = append(deny, filepath.Join(d, "**", protectedName))
+		}
+		set("deny", append(deny, p.DenyFolders...))
 	}
-	set("deny", deny)
 	netw := map[string]any{}
 	if len(p.Domains) > 0 {
 		netw["allow_domain"] = p.Domains
@@ -415,6 +472,12 @@ func profilePath() (string, error) {
 	return filepath.Join(dir, "agentic-office", "sandbox", fmt.Sprintf("sandbox-%d.json", os.Getpid())), nil
 }
 
+// startDir returns the directory in which the runner was started, or "".
+func startDir() string {
+	d, _ := os.Getwd()
+	return d
+}
+
 // harnessCommand returns the command that starts the harness: the harness itself with the sandbox
 // off, else nono around it with the profile of this run. The runner writes the profile again at
 // each start. The harness reads the key or the token of the agent, the certificate of the hub and
@@ -436,10 +499,16 @@ func (o Options) harnessCommand(logf func(string, ...any)) ([]string, error) {
 		}
 	}
 	p, err := buildPolicy(sandboxInput{Cwd: o.Cwd, RuntimeDir: o.Config.RuntimeDir,
-		Files:   append(append([]string{o.Config.KeyFile, o.Config.TokenFile, o.Config.CACert, o.Office}, o.ConfigFiles...), harnessBinaries(o.Harness)...),
-		Harness: o.Harness, Allow: o.SandboxAllow, Read: o.SandboxRead, Hub: o.Config.Hub, Hosts: hosts, Home: home, Logf: logf})
+		Files: append([]string{o.Config.KeyFile, o.Config.TokenFile, o.Config.CACert, o.Office}, harnessBinaries(o.Harness)...),
+		Start: startDir(), Harness: o.Harness, Allow: o.SandboxAllow, Read: o.SandboxRead, Hub: o.Config.Hub, Hosts: hosts, Home: home, Logf: logf})
 	if err != nil {
 		return nil, err
+	}
+	if p.DenyUnsupported {
+		logf("WARNING: on Linux, nono cannot keep the harness from reading or changing files inside the folders " +
+			"that it may write. The files with \".protected.\" in their name (the definition of a team agent) and " +
+			"the project file .office/config.yaml are NOT protected here: the agent can change its own definition " +
+			"and the settings that the next start reads. Keep these files outside the working directory.")
 	}
 	if degraded, kernel := wsl2Degraded(); degraded {
 		p.WSL2Insecure = true
@@ -501,7 +570,5 @@ func sandboxHint() string {
 	return "the harness runs in a sandbox, and a path that it needs may be denied. " +
 		"Ask nono: nono why --path <path> --op read. Give the harness the path in agent.sandbox-allow " +
 		"(read and write) or agent.sandbox-read (read only), and a host in agent.sandbox-hosts, " +
-		"in your configuration file. The log of the runner shows what nono denied. On Linux, nono refuses to start " +
-		"when a file with \".protected.\" in its name lies inside a folder that the harness may use (for example " +
-		"the folder of a team agent definition inside the working directory): choose a --cwd that does not hold it"
+		"in your configuration file. The log of the runner shows what nono denied"
 }

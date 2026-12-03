@@ -1812,7 +1812,12 @@ for every account, not only for the one of the user), and what the agent launche
 the host of a model that the runner does not know. Everything else is denied, among it the
 credentials, shell configuration and history of the user. A file whose name holds ".protected." is
 never granted, even inside the working directory: the definition of a team agent has such a name,
-so a harness cannot read or change its own definition. The agent launcher can add paths and
+so a harness cannot read or change its own definition. The folder of the project file is never
+granted either, so a harness cannot change the settings that the next start reads, for example to
+switch the sandbox off; the runner hands the office tools of the harness what they need in their
+environment, so they read no configuration file. Where the system cannot deny a path inside a
+folder that it grants (Linux), the runner starts the harness without these two rules and says in
+its log that they do not hold there. The agent launcher can add paths and
 hosts in its own settings, but a team agent definition never widens the policy (`dec-team-agents`).
 The sandbox is on by default; the user can turn it off in the settings of the agent launcher. If
 the sandbox is on and cannot be used, the runner refuses to start the harness. The office names
