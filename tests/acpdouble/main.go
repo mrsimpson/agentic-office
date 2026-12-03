@@ -16,7 +16,8 @@
 //     (kind execute) and never runs it; `please reply "TEXT"` streams TEXT as the agent's reply
 //     in its chat; `please always reply "TEXT"` streams TEXT at the end of this and every later
 //     prompt; `please read "PATH"` and `please write "PATH"` read or create that file itself, as a
-//     harness does with its own tools, and record whether it could; `please call TOOL {JSON}` asks for permission for the office tool TOOL and, if
+//     harness does with its own tools, and record whether it could; `please dial "HOST:PORT"` opens
+//     a TCP connection to that address and records whether it could; `please call TOOL {JSON}` asks for permission for the office tool TOOL and, if
 //     allowed, calls it with the JSON object as its arguments; `please wait DURATION` sleeps, so the agent is busy; `please hold` records
 //     "hold" and waits until the file ACP_DOUBLE_RELEASE exists; `please crash` records "crash"
 //     and exits at once, without an answer, as a harness does when its model service fails. If the
@@ -34,6 +35,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"regexp"
@@ -234,7 +236,7 @@ func (d *double) handle(m message) {
 	}
 }
 
-var instruction = regexp.MustCompile(`please (say|run|reply|always reply|read|write) "([^"]*)"|please wait ([0-9a-z.]+)|please (hold|crash)|please call ([a-z_]+) (\{[^\n]*\})`)
+var instruction = regexp.MustCompile(`please (say|run|reply|always reply|read|write|dial) "([^"]*)"|please wait ([0-9a-z.]+)|please (hold|crash)|please call ([a-z_]+) (\{[^\n]*\})`)
 
 func (d *double) prompt(m message) {
 	var p struct {
@@ -277,6 +279,12 @@ func (d *double) prompt(m message) {
 		case in[1] == "write":
 			err := os.WriteFile(in[2], []byte("written by the harness\n"), 0o600)
 			d.record(map[string]any{"kind": "write", "path": in[2], "ok": err == nil, "error": errText(err)})
+		case in[1] == "dial":
+			c, err := net.DialTimeout("tcp", in[2], 5*time.Second)
+			if c != nil {
+				_ = c.Close()
+			}
+			d.record(map[string]any{"kind": "dial", "address": in[2], "ok": err == nil, "error": errText(err)})
 		case in[1] == "run":
 			d.tool(n, "Run "+in[2], "execute", map[string]any{"command": in[2]})
 		case in[1] == "always reply":

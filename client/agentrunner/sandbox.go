@@ -6,14 +6,18 @@ package agentrunner
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -91,16 +95,25 @@ func sandboxError(problem string) error {
 		NonoVersion, problem, NonoVersion, nonoRelease)
 }
 
+// protectedName is the file name that the sandbox never grants to the harness, also inside a
+// directory that it may write: the definition of a team agent and the profile of the sandbox of
+// an agent have it (dec-agent-sandbox).
+const protectedName = "*.protected.*"
+
 // policy is what the sandbox lets the harness reach: the runner builds it for each run, and no
 // definition of a team agent changes it (dec-team-agents). Everything else is denied, among it the
 // credentials, the shell files and the history of the user (the groups that nono always applies).
 type policy struct {
-	// Write are directories with read and write access.
-	Write []string
-	// Read are directories with read access.
-	Read []string
+	// Write are directories with read and write access. Read are directories with read access.
 	// ReadFiles are single files with read access.
-	ReadFiles []string
+	Write, Read, ReadFiles []string
+	// Protect are directories in which no file with a protected name is granted.
+	Protect []string
+	// Domains are the hosts that the harness may reach, with every port. LoopbackPorts are the
+	// ports on this computer that it may reach (the hub, when it runs here). With neither, the
+	// network is closed.
+	Domains       []string
+	LoopbackPorts []int
 }
 
 // harnessState returns the directories that a known harness needs for its own state: its login,
@@ -138,13 +151,17 @@ type sandboxInput struct {
 	// Allow and Read are the paths that the user adds in the settings of the agent launcher
 	// (agent.sandbox-allow with write access, agent.sandbox-read without).
 	Allow, Read []string
-	Home        string
-	Logf        func(string, ...any)
+	// Hub is the address of the hub. Hosts are the hosts that the user adds (agent.sandbox-hosts)
+	// and the hosts of the remote MCP servers that the user configured.
+	Hub   string
+	Hosts []string
+	Home  string
+	Logf  func(string, ...any)
 }
 
 // buildPolicy makes the policy of a run. A path of the user that does not exist is left out with a
 // warning: the sandbox would accept it without a word, and a typo would go unseen.
-func buildPolicy(in sandboxInput) policy {
+func buildPolicy(in sandboxInput) (policy, error) {
 	var p policy
 	p.Write = append(p.Write, in.Cwd, in.RuntimeDir)
 	if len(in.Harness) > 0 {
@@ -167,35 +184,117 @@ func buildPolicy(in sandboxInput) policy {
 		}
 		return out
 	}
-	p.Write = append(p.Write, existing(in.Allow, "agent.sandbox-allow")...)
+	allow := existing(in.Allow, "agent.sandbox-allow")
+	p.Write = append(p.Write, allow...)
 	p.Read = append(p.Read, existing(in.Read, "agent.sandbox-read")...)
+	// A protected name is denied where the harness works and where the user lets it write, and in
+	// the runtime directory, which holds the profile of the run under such a name.
+	p.Protect = append([]string{in.Cwd, in.RuntimeDir}, allow...)
 	for _, f := range in.Files {
 		if f != "" {
 			p.ReadFiles = append(p.ReadFiles, f)
 		}
 	}
-	p.Write, p.Read, p.ReadFiles = unique(p.Write), unique(p.Read), unique(p.ReadFiles)
-	return p
+	domains, ports, err := networkOf(in.Hub, in.Hosts, in.Logf)
+	if err != nil {
+		return p, err
+	}
+	p.Domains, p.LoopbackPorts = domains, ports
+	p.Write, p.Read, p.ReadFiles, p.Protect = unique(p.Write), unique(p.Read), unique(p.ReadFiles), unique(p.Protect)
+	return p, nil
+}
+
+// hostName matches a host name that nono takes in a list of domains: letters, digits, dots and
+// dashes, with an optional leading "*." for all subdomains. No scheme, no port, no path.
+var hostName = regexp.MustCompile(`^(\*\.)?[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$`)
+
+// networkOf returns what the harness may reach: the hub, and the hosts that the user names. A hub
+// on this computer is a port, not a host: nono does not let a client reach the loopback address by
+// a host name. A host of the user is a plain name that opens all its ports.
+func networkOf(hub string, hosts []string, logf func(string, ...any)) (domains []string, ports []int, err error) {
+	u, err := url.Parse(hub)
+	if err != nil || u.Hostname() == "" {
+		return nil, nil, fmt.Errorf("the address of the hub %q is not a URL with a host", hub)
+	}
+	host := u.Hostname()
+	port, _ := strconv.Atoi(u.Port())
+	if port == 0 {
+		port = 443
+		if u.Scheme == "http" {
+			port = 80
+		}
+	}
+	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && ip.IsLoopback()) {
+		ports = append(ports, port)
+	} else {
+		domains = append(domains, host)
+		if u.Port() != "" {
+			logf("warning: the hub is at %s; the sandbox opens every port of %s, not only %s", hub, host, u.Port())
+		}
+	}
+	for _, h := range hosts {
+		if !hostName.MatchString(h) {
+			return nil, nil, fmt.Errorf("agent.sandbox-hosts: %q is not a host name; give a plain name such as api.example.com or *.example.com, without a scheme, a port or a path", h)
+		}
+		domains = append(domains, h)
+	}
+	return unique(domains), ports, nil
+}
+
+// profile returns the profile of nono for the policy. The profile always has the groups that deny
+// the credentials, the shell files and the history of the user. With no host and no port, the
+// network is closed; with a port on this computer and no host, it is closed except that port.
+func (p policy) profile(name string) ([]byte, error) {
+	fs := map[string]any{}
+	set := func(k string, v []string) {
+		if len(v) > 0 {
+			fs[k] = v
+		}
+	}
+	set("allow", p.Write)
+	set("read", p.Read)
+	set("read_file", p.ReadFiles)
+	var deny []string
+	for _, d := range p.Protect {
+		deny = append(deny, filepath.Join(d, "**", protectedName))
+	}
+	set("deny", deny)
+	netw := map[string]any{}
+	if len(p.Domains) > 0 {
+		netw["allow_domain"] = p.Domains
+	} else {
+		netw["block"] = true
+	}
+	if len(p.LoopbackPorts) > 0 {
+		netw["open_port"] = p.LoopbackPorts
+	}
+	return json.MarshalIndent(map[string]any{
+		"meta":       map[string]string{"name": name},
+		"groups":     map[string]any{"include": []string{"deny_credentials", "deny_shell_configs", "deny_shell_history"}},
+		"filesystem": fs,
+		"network":    netw,
+	}, "", "  ")
 }
 
 // unique returns the sorted list without doubles and empty entries.
-func unique(list []string) []string {
-	seen := map[string]bool{}
-	var out []string
+func unique[T string | int](list []T) []T {
+	seen := map[T]bool{}
+	var out []T
+	var zero T
 	for _, s := range list {
-		if s != "" && !seen[s] {
+		if s != zero && !seen[s] {
 			seen[s] = true
 			out = append(out, s)
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
 	return out
 }
 
 // sandboxCommand returns the command that starts the harness inside the sandbox: nono with the
-// policy as options, then the harness. nono needs the program of the harness by its full path.
-// nono keeps the harness in its own process group, so the signals of Stop reach both.
-func sandboxCommand(nono string, p policy, harness []string) ([]string, error) {
+// profile, then the harness. nono needs the program of the harness by its full path. nono keeps
+// the harness in its own process group, so the signals of Stop reach both.
+func sandboxCommand(nono, profile string, harness []string) ([]string, error) {
 	prog, err := exec.LookPath(harness[0])
 	if err != nil {
 		return nil, fmt.Errorf("start the harness %q: %w", harness[0], err)
@@ -203,39 +302,73 @@ func sandboxCommand(nono string, p policy, harness []string) ([]string, error) {
 	if prog, err = filepath.Abs(prog); err != nil {
 		return nil, err
 	}
-	cmd := []string{nono, "run", "--silent"}
-	for _, d := range p.Write {
-		cmd = append(cmd, "--allow", d)
-	}
-	for _, d := range p.Read {
-		cmd = append(cmd, "--read", d)
-	}
-	for _, f := range p.ReadFiles {
-		cmd = append(cmd, "--read-file", f)
-	}
-	cmd = append(cmd, "--", prog)
-	return append(cmd, harness[1:]...), nil
+	return append([]string{nono, "run", "--silent", "--profile", profile, "--", prog}, harness[1:]...), nil
+}
+
+// profilePath is the file of the profile of this run, in the runtime directory. Its name is
+// protected, so the harness can neither read nor change the profile that confines it.
+func profilePath(runtimeDir string) string {
+	return filepath.Join(runtimeDir, fmt.Sprintf("sandbox-%d.protected.json", os.Getpid()))
 }
 
 // harnessCommand returns the command that starts the harness: the harness itself with the sandbox
-// off, else nono around it with the policy of this run. The harness reads the key or the token of
-// the agent, the certificate of the hub and the office program that it starts as MCP server, and
-// writes the working directory and the runtime directory of the office.
+// off, else nono around it with the profile of this run. The runner writes the profile again at
+// each start. The harness reads the key or the token of the agent, the certificate of the hub and
+// the office program that it starts as MCP server, and writes the working directory and the
+// runtime directory of the office.
 func (o Options) harnessCommand(logf func(string, ...any)) ([]string, error) {
 	if o.nono == "" {
 		return o.Harness, nil
 	}
 	home, _ := os.UserHomeDir()
-	p := buildPolicy(sandboxInput{Cwd: o.Cwd, RuntimeDir: o.Config.RuntimeDir,
+	var hosts []string
+	hosts = append(hosts, o.SandboxHosts...)
+	for _, m := range o.MCP {
+		if m.URL == "" {
+			continue
+		}
+		if u, err := url.Parse(m.URL); err == nil && u.Hostname() != "" && net.ParseIP(u.Hostname()) == nil && u.Hostname() != "localhost" {
+			hosts = append(hosts, u.Hostname())
+		}
+	}
+	p, err := buildPolicy(sandboxInput{Cwd: o.Cwd, RuntimeDir: o.Config.RuntimeDir,
 		Files:   []string{o.Config.KeyFile, o.Config.TokenFile, o.Config.CACert, o.Office},
-		Harness: o.Harness, Allow: o.SandboxAllow, Read: o.SandboxRead, Home: home, Logf: logf})
-	cmd, err := sandboxCommand(o.nono, p, o.Harness)
+		Harness: o.Harness, Allow: o.SandboxAllow, Read: o.SandboxRead, Hub: o.Config.Hub, Hosts: hosts, Home: home, Logf: logf})
+	if err != nil {
+		return nil, err
+	}
+	data, err := p.profile("office-agent")
+	if err != nil {
+		return nil, err
+	}
+	file := profilePath(o.Config.RuntimeDir)
+	if err := os.MkdirAll(o.Config.RuntimeDir, 0o700); err != nil {
+		return nil, fmt.Errorf("make the runtime directory: %w", err)
+	}
+	if err := os.WriteFile(file, data, 0o600); err != nil {
+		return nil, fmt.Errorf("write the profile of the sandbox: %w", err)
+	}
+	cmd, err := sandboxCommand(o.nono, file, o.Harness)
 	if err != nil {
 		return nil, err
 	}
 	logf("the harness runs in a sandbox (nono %s): write %s; read %s; files %s", NonoVersion,
 		strings.Join(p.Write, ", "), strings.Join(p.Read, ", "), strings.Join(p.ReadFiles, ", "))
+	logf("the sandbox network: %s", networkText(p))
 	return cmd, nil
+}
+
+// networkText says in one line what the harness may reach.
+func networkText(p policy) string {
+	var parts []string
+	for _, port := range p.LoopbackPorts {
+		parts = append(parts, "port "+strconv.Itoa(port)+" on this computer (the hub)")
+	}
+	parts = append(parts, p.Domains...)
+	if len(p.Domains) <= 1 && len(p.LoopbackPorts) <= 1 {
+		parts = append(parts, "nothing else; if the harness cannot reach its model, add its host to agent.sandbox-hosts")
+	}
+	return strings.Join(parts, ", ")
 }
 
 // withSandboxHint adds the hint about a denied path to the error of a harness that stopped while
@@ -257,5 +390,6 @@ func (o Options) withSandboxHint(h interface{ Done() <-chan struct{} }, err erro
 func sandboxHint() string {
 	return "the harness runs in a sandbox, and a path that it needs may be denied. " +
 		"Ask nono: nono why --path <path> --op read. Give the harness the path in agent.sandbox-allow " +
-		"(read and write) or agent.sandbox-read (read only) in your configuration file"
+		"(read and write) or agent.sandbox-read (read only), and a host in agent.sandbox-hosts, " +
+		"in your configuration file"
 }

@@ -87,6 +87,8 @@ type agentFile struct {
 	// read access. Only the launcher sets them, never the definition of a team agent.
 	SandboxAllow []string `yaml:"sandbox-allow" office:"path"`
 	SandboxRead  []string `yaml:"sandbox-read" office:"path"`
+	// SandboxHosts are hosts that the harness may reach besides the hub, for example its model.
+	SandboxHosts []string `yaml:"sandbox-hosts"`
 	// TokenCheck is how often the runner of a team agent renews the token of the agent.
 	TokenCheck string `yaml:"token-check" office:"duration"`
 	// MCP are more MCP servers for the harness, by name, in the form of mcp.json (mcp.go).
@@ -149,6 +151,7 @@ const (
 	keySandbox    = "agent.sandbox"
 	keySandboxRW  = "agent.sandbox-allow"
 	keySandboxR   = "agent.sandbox-read"
+	keySandboxH   = "agent.sandbox-hosts"
 	keyTokenCheck = "agent.token-check"
 	keyMCP        = "agent.mcp"
 	keyStartup    = "agent.startup"

@@ -1041,6 +1041,15 @@ run the command again. --sandbox off (key agent.sandbox) starts the harness with
 with the rights of your user. Only you can turn it off, with the flag or in your files: a team agent
 definition cannot.
 
+What the harness may reach in the sandbox: its working directory (--cwd), the private directory
+of the runner, its own state folders (opencode and kiro-cli are known), and the hub. Files with
+".protected." in the name are never granted, also inside the working directory: the definition of a
+team agent is one. Everything else is denied, among it your keys, shell files and history. The
+network holds the hub and the hosts of the remote MCP servers in agent.mcp. A harness needs its model:
+add that host as agent.sandbox-hosts (a plain name such as api.example.com, with every port).
+agent.sandbox-allow and agent.sandbox-read add folders. When the harness stops at its start,
+ask nono: nono why --path <path> --op read.
+
 Permission: the runner offers the harness no file system and no terminal. By default it allows
 a call of an office tool unless its kind is execute, edit, delete or move, and rejects every
 other call. With --allow it allows exactly the calls whose title matches one of the patterns

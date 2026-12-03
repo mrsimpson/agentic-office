@@ -1806,7 +1806,8 @@ the tool nono, which the runner starts as an outside program; the office does no
 does not link it. The runner builds the policy for each run: read and write access to the working
 directory and to the private runtime directory, read access to the token file or key file, the
 skills, and the state of the harness that it knows, and a list of hosts that the harness may reach:
-the hub, the model and what the agent launcher names. Everything else is denied, among it the
+the hub and what the agent launcher names, among it the host of the model of the harness, which the
+runner cannot know. Everything else is denied, among it the
 credentials, shell configuration and history of the user. A file whose name holds ".protected." is
 never granted, even inside the working directory: the definition of a team agent has such a name,
 so a harness cannot read or change its own definition. The agent launcher can add paths and

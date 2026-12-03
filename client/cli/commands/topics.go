@@ -71,6 +71,9 @@ Configuration files (YAML, strict)
   agent.allow             --allow                      the office tools only
   agent.cwd               --cwd                        the current directory
   agent.sandbox           --sandbox                    nono (or off: no sandbox)
+  agent.sandbox-allow     (none)                       none; folders that the harness may also write
+  agent.sandbox-read      (none)                       none; folders that the harness may also read
+  agent.sandbox-hosts     (none)                       none; hosts that the harness may reach besides the hub
   agent.token-check       --token-check                20s
   agent.mcp               (none)                       none
   agent.startup           (none)                       none

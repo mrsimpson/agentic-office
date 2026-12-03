@@ -73,7 +73,10 @@ type Options struct {
 	// access and with read access (agent.sandbox-allow, agent.sandbox-read). They come from the
 	// configuration of the launcher only, never from the definition of a team agent.
 	SandboxAllow, SandboxRead []string
-	// nono is the path of nono when the sandbox is on, set by Run.
+	// SandboxHosts are hosts that the harness may reach besides the hub (agent.sandbox-hosts), for
+	// example its model. The hosts of the remote MCP servers of MCP come in too.
+	SandboxHosts []string
+	// nono is the path of nono when the sandbox is on; Run sets it.
 	nono string
 	// Stderr receives the log of the runner and the stderr of the harness. Nil: os.Stderr.
 	Stderr io.Writer
@@ -95,6 +98,14 @@ func Run(ctx context.Context, o Options) error {
 		return err
 	}
 	o.nono = nono
+	if nono != "" {
+		// The profile of this run lies in the runtime directory; it goes when the run ends.
+		defer func() {
+			if cfg, err := absConfig(o.Config); err == nil {
+				_ = os.Remove(profilePath(cfg.RuntimeDir))
+			}
+		}()
+	}
 	switch {
 	case o.Task != "" && o.Session != "":
 		return errors.New("a task and a session exclude each other")

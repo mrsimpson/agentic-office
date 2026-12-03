@@ -611,10 +611,11 @@ const FakeNonoVersion = "0.82.0"
 
 // fakeNonoDir returns a directory with a program "nono" for the tests of the agent runner. It
 // answers "nono --version" with the version of NONO_DOUBLE_VERSION or FakeNonoVersion. For
-// "nono run OPTIONS -- COMMAND", it writes its arguments as one line to the file NONO_DOUBLE_RECORD
-// (if set) and starts COMMAND without a sandbox. Environ puts it first in the PATH of every process
-// of a test, so that the tests of the agent runner need no real nono. A test of the sandbox itself
-// replaces PATH.
+// "nono run OPTIONS -- COMMAND", it appends its arguments as one line to the file
+// NONO_DOUBLE_RECORD and copies the profile (--profile FILE) to NONO_DOUBLE_RECORD.profile (both
+// only if the variable is set), and starts COMMAND without a sandbox. Environ puts it first in the
+// PATH of every process of a test, so that the tests of the agent runner need no real nono. A test
+// of the sandbox itself replaces PATH.
 func fakeNonoDir() string {
 	fakeNonoOnce.Do(func() {
 		dir, err := os.MkdirTemp("", "office-contracttest-nono-")
@@ -626,7 +627,10 @@ if [ "$1" = "--version" ]; then echo "nono ${NONO_DOUBLE_VERSION:-` + FakeNonoVe
 if [ "$1" = "run" ]; then
   if [ -n "$NONO_DOUBLE_RECORD" ]; then echo "$*" >> "$NONO_DOUBLE_RECORD"; fi
   shift
-  while [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done
+  while [ $# -gt 0 ] && [ "$1" != "--" ]; do
+    if [ "$1" = "--profile" ] && [ -n "$NONO_DOUBLE_RECORD" ]; then cp "$2" "$NONO_DOUBLE_RECORD.profile"; fi
+    shift
+  done
   shift
   exec "$@"
 fi

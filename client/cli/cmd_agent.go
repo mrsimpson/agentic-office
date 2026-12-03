@@ -29,10 +29,10 @@ type AgentOptions struct {
 	// Sandbox is SandboxNono or SandboxOff (agent.sandbox, --sandbox; dec-agent-sandbox).
 	Sandbox string
 	// SandboxAllow and SandboxRead add paths to the sandbox (agent.sandbox-allow, agent.sandbox-read).
-	SandboxAllow, SandboxRead []string
-	Office                    string // this binary, for the MCP server of the harness
-	Version                   string
-	Stderr                    io.Writer
+	SandboxAllow, SandboxRead, SandboxHosts []string
+	Office                                  string // this binary, for the MCP server of the harness
+	Version                                 string
+	Stderr                                  io.Writer
 	// Wake is the wake strategy (dec-agent-runner-delivery): WakeTurnEnd, WakeLLM or
 	// WakeDecisionModel.
 	Wake string
@@ -303,7 +303,7 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		return RunAgent(e.ctx, AgentOptions{MCP: servers, Startup: s.list(keyStartup), StartupTimeout: startupTimeout, Config: agentCfg, Session: session, Task: taskText, Role: r, Harness: harness,
-			Allow: s.list(keyAllow), AlsoAllow: teamAllow, Cwd: s.str(keyCwd), Sandbox: s.str(keySandbox), SandboxAllow: s.list(keySandboxRW), SandboxRead: s.list(keySandboxR), Office: office, Version: Version, Stderr: e.stderr,
+			Allow: s.list(keyAllow), AlsoAllow: teamAllow, Cwd: s.str(keyCwd), Sandbox: s.str(keySandbox), SandboxAllow: s.list(keySandboxRW), SandboxRead: s.list(keySandboxR), SandboxHosts: s.list(keySandboxH), Office: office, Version: Version, Stderr: e.stderr,
 			Wake: s.str(keyStrategy), DecideCommand: s.str(keyCommand), DecideURL: s.str(keyURL),
 			DecideModel: s.str(keyModel), DecideKey: key, DecideThreshold: threshold, DecideTimeout: timeout, TokenCheck: check})
 	}

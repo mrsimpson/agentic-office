@@ -7,12 +7,17 @@ package contract
 // uses the real nono in the version that the office names and skips where that is not installed.
 
 import (
+	"encoding/json"
+	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
@@ -36,10 +41,48 @@ func waitInitialized(t *testing.T, rec string) {
 	contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "session/new" })
 }
 
-// TestSandboxPolicy: the runner starts the harness through nono, with the policy that it builds:
+// profileOf reads the profile that the runner gave to nono in the first start, from the copy that
+// the fake nono keeps.
+func profileOf(t *testing.T, calls string) map[string]any {
+	t.Helper()
+	b, err := os.ReadFile(calls + ".profile")
+	if err != nil {
+		t.Fatalf("no profile was given to nono: %v", err)
+	}
+	var p map[string]any
+	if err := json.Unmarshal(b, &p); err != nil {
+		t.Fatalf("the profile is not JSON: %v\n%s", err, b)
+	}
+	return p
+}
+
+// list returns the strings at p[a][b], or nil.
+func list(p map[string]any, a, b string) []string {
+	m, _ := p[a].(map[string]any)
+	var out []string
+	if l, ok := m[b].([]any); ok {
+		for _, v := range l {
+			out = append(out, fmt.Sprint(v))
+		}
+	}
+	return out
+}
+
+func has(l []string, want string) bool {
+	for _, s := range l {
+		if s == want {
+			return true
+		}
+	}
+	return false
+}
+
+// TestSandboxPolicy: the runner starts the harness through nono with a profile that it writes:
 // write access to the working directory and the runtime directory, read access to the key, the
-// certificate of the hub and the office program, and the harness by its full path. The paths that
-// the user adds come in; one that does not exist is left out with a warning in the log.
+// certificate of the hub and the office program, the harness by its full path, a deny of files with
+// a protected name in every directory that the harness may write, and a network that holds only the
+// hub and the hosts that the user names. A path that the user adds and that does not exist is left
+// out with a warning in the log.
 func TestSandboxPolicy(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t)
@@ -51,32 +94,78 @@ func TestSandboxPolicy(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "typo")
 	calls := filepath.Join(t.TempDir(), "nono-calls")
 	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls)
-	file := "agent:\n  sandbox-allow: [" + extra + ", " + missing + "]\n  sandbox-read: [" + readOnly + "]\n"
+	file := "agent:\n  sandbox-allow: [" + extra + ", " + missing + "]\n  sandbox-read: [" + readOnly + "]\n  sandbox-hosts: [api.example.com, \"*.models.example\"]\n" +
+		"  mcp:\n    docs:\n      type: http\n      url: https://docs.example.org/mcp\n"
 	p, rec := bot.agentRunIn(t, startDir(t, file, nil), nil, "--session", sid, "--cwd", work, "--role", "r", "--", contracttest.ACPDouble(t))
 	waitInitialized(t, rec)
 
 	lines := nonoCalls(t, calls)
-	if len(lines) != 1 {
-		t.Fatalf("want one start through nono, got %q", lines)
+	if len(lines) != 1 || !strings.Contains(lines[0], "run --silent --profile ") || !strings.HasSuffix(lines[0], "-- "+contracttest.ACPDouble(t)) {
+		t.Fatalf("want one start through nono with a profile and the harness by its full path, got %q", lines)
 	}
-	line := lines[0]
-	for _, want := range []string{"run --silent", "--allow " + work, "--allow " + m.runtime, "--allow " + extra,
-		"--read " + readOnly, "--read-file " + bot.key, "--read-file " + m.srv.CertFile, "-- " + contracttest.ACPDouble(t)} {
-		if !strings.Contains(line, want) {
-			t.Errorf("the nono call lacks %q:\n%s", want, line)
+	prof := profileOf(t, calls)
+	for _, w := range []string{work, m.runtime, extra} {
+		if !has(list(prof, "filesystem", "allow"), w) {
+			t.Errorf("the profile must grant %s with write access: %v", w, list(prof, "filesystem", "allow"))
 		}
 	}
-	if strings.Contains(line, missing) {
-		t.Errorf("a path that does not exist must stay out of the policy:\n%s", line)
+	if !has(list(prof, "filesystem", "read"), readOnly) {
+		t.Errorf("the profile must grant %s with read access", readOnly)
 	}
-	if !regexp.MustCompile(`--read-file \S+/office\b`).MatchString(line) {
-		t.Errorf("the harness must read the office program that it starts as MCP server:\n%s", line)
+	for _, f := range []string{bot.key, m.srv.CertFile} {
+		if !has(list(prof, "filesystem", "read_file"), f) {
+			t.Errorf("the profile must let the harness read %s", f)
+		}
+	}
+	// The runtime directory holds the profile itself, under a protected name, so it is denied too.
+	for _, d := range []string{work, extra, m.runtime} {
+		if !has(list(prof, "filesystem", "deny"), filepath.Join(d, "**", "*.protected.*")) {
+			t.Errorf("the profile must deny protected names below %s: %v", d, list(prof, "filesystem", "deny"))
+		}
+	}
+	for _, f := range []string{missing} {
+		if strings.Contains(fmt.Sprint(prof), f) {
+			t.Errorf("a path that does not exist must stay out of the profile: %s", f)
+		}
 	}
 	if !strings.Contains(p.Stderr(), "warning: agent.sandbox-allow names "+missing) {
 		t.Errorf("the runner must warn about the path that does not exist:\n%s", p.Stderr())
 	}
-	if !strings.Contains(p.Stderr(), "the harness runs in a sandbox (nono "+wantedNono+")") {
-		t.Errorf("the runner must log the sandbox:\n%s", p.Stderr())
+	// The hub of the test runs on this computer: its port is open, no host is.
+	hubPort := regexp.MustCompile(`:(\d+)$`).FindStringSubmatch(m.srv.URL)
+	ports := list(prof, "network", "open_port")
+	if hubPort == nil || len(ports) != 1 || ports[0] != hubPort[1] {
+		t.Errorf("the profile must open the port of the hub (%s): %v", m.srv.URL, ports)
+	}
+	domains := list(prof, "network", "allow_domain")
+	for _, h := range []string{"api.example.com", "*.models.example", "docs.example.org"} {
+		if !has(domains, h) {
+			t.Errorf("the profile must allow the host %s: %v", h, domains)
+		}
+	}
+	if len(domains) != 3 {
+		t.Errorf("the profile allows only the hosts of the user and of the remote MCP servers: %v", domains)
+	}
+	if !has(list(prof, "groups", "include"), "deny_credentials") {
+		t.Errorf("the profile must keep the groups that deny the credentials: %v", prof["groups"])
+	}
+	if !strings.Contains(p.Stderr(), "the sandbox network: port ") {
+		t.Errorf("the runner must say in its log what the harness may reach:\n%s", p.Stderr())
+	}
+}
+
+// TestSandboxHostsAreHostNames: a value of agent.sandbox-hosts that is no plain host name is an
+// error before anything starts, since nono would take it for a pattern with another meaning.
+func TestSandboxHostsAreHostNames(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	bot := m.user("bot", "Bot", "agent")
+	for _, h := range []string{"https://api.example.com", "api.example.com:443", "api.example.com/v1", "a b"} {
+		start := startDir(t, "agent:\n  sandbox-hosts: [\""+h+"\"]\n", nil)
+		_, errOut, code := contracttest.RunIn(t, start, "office", append(bot.env, "OFFICE_SESSION=s1"), nil, "agent", "run", "--", contracttest.ACPDouble(t))
+		if code == 0 || !strings.Contains(errOut, "agent.sandbox-hosts") {
+			t.Errorf("%q: exit %d, want an error that names agent.sandbox-hosts:\n%s", h, code, errOut)
+		}
 	}
 }
 
@@ -106,16 +195,15 @@ func TestSandboxPolicyOfTask(t *testing.T) {
 	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls)
 	errOut, _, _ := bot.agentTask(t, "--task", "say nothing", "--cwd", work)
 	lines := nonoCalls(t, calls)
-	if len(lines) != 1 || !strings.Contains(lines[0], "--allow "+work) || !strings.Contains(lines[0], "--read-file "+bot.key) {
-		t.Errorf("the task run must start the harness through nono with the policy: %q\n%s", lines, errOut)
+	if len(lines) != 1 || !strings.Contains(lines[0], "--profile ") || !has(list(profileOf(t, calls), "filesystem", "allow"), work) {
+		t.Errorf("the task run must start the harness through nono with the profile: %q\n%s", lines, errOut)
 	}
 }
 
-// TestSandboxConfines runs the harness in the real nono, in the version that the office names. A
-// file outside the policy cannot be read or written by the harness; the working directory can. It
-// skips on a host without that version of nono.
-func TestSandboxConfines(t *testing.T) {
-	t.Parallel()
+// requireWantedNono returns the path of the real nono, or skips the test when the host has none
+// or another version than the one that the office names.
+func requireWantedNono(t *testing.T) string {
+	t.Helper()
 	nono, err := exec.LookPath("nono")
 	if err != nil {
 		t.Skip("nono is not installed on this host")
@@ -123,6 +211,32 @@ func TestSandboxConfines(t *testing.T) {
 	if out, err := exec.Command(nono, "--version").Output(); err != nil || !strings.Contains(string(out), wantedNono) {
 		t.Skipf("nono %s is not installed (found %q)", wantedNono, strings.TrimSpace(string(out)))
 	}
+	return nono
+}
+
+// homeBelowHome makes a home directory for a run below the real home. The default of the contract
+// tests lies in the temporary area, which a group of nono grants on macOS (it grants /private/var);
+// nono then refuses to start, since its own state directory lies in that grant.
+func homeBelowHome(t *testing.T) string {
+	t.Helper()
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home directory")
+	}
+	d, err := os.MkdirTemp(home, ".office-sandbox-home-")
+	if err != nil {
+		t.Skipf("cannot make a directory in the home directory: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(d) })
+	return d
+}
+
+// TestSandboxConfines runs the harness in the real nono, in the version that the office names. A
+// file outside the policy cannot be read or written by the harness; the working directory can. It
+// skips on a host without that version of nono.
+func TestSandboxConfines(t *testing.T) {
+	t.Parallel()
+	nono := requireWantedNono(t)
 	m := newMachine(t)
 	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
 	sid := newSession()
@@ -138,14 +252,6 @@ func TestSandboxConfines(t *testing.T) {
 		t.Skipf("cannot make a directory in the home directory: %v", err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(secretDir) })
-	// The test gives the run a home directory below the real home. The default of the contract tests
-	// lies in the temporary area, which the group system_read_macos of nono grants (it grants
-	// /private/var); nono then refuses to start, since its own state directory lies in that grant.
-	runHome, err := os.MkdirTemp(home, ".office-sandbox-home-")
-	if err != nil {
-		t.Skipf("cannot make a directory in the home directory: %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(runHome) })
 	secret := filepath.Join(secretDir, "secret.txt")
 	if err := os.WriteFile(secret, []byte("the key of the user\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -157,23 +263,65 @@ func TestSandboxConfines(t *testing.T) {
 	}
 	outsideWrite := filepath.Join(secretDir, "written.txt")
 	insideWrite := filepath.Join(work, "written.txt")
+	runHome := homeBelowHome(t)
+	// A file with a protected name, in the working directory and in the runtime directory: the
+	// harness may use the other files there, but never these.
+	protectedWork := filepath.Join(work, "minutes.protected.yaml")
+	if err := os.WriteFile(protectedWork, []byte("the definition\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(m.runtime, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	protectedRuntime := filepath.Join(m.runtime, "profile.protected.json")
+	if err := os.WriteFile(protectedRuntime, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A server on this computer that is not the hub, and the hub itself.
+	other, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = other.Close() })
+	go func() {
+		for {
+			c, err := other.Accept()
+			if err != nil {
+				return
+			}
+			_ = c.Close()
+		}
+	}()
+	hubAddr := strings.TrimPrefix(m.srv.URL, "https://")
 
-	role := `please read "` + secret + `" and please write "` + outsideWrite + `" and please read "` + inside + `" and please write "` + insideWrite + `"`
+	role := `please read "` + secret + `" and please write "` + outsideWrite + `" and please read "` + inside + `" and please write "` + insideWrite +
+		`" and please read "` + protectedWork + `" and please write "` + protectedWork + `" and please read "` + protectedRuntime +
+		`" and please dial "` + hubAddr + `" and please dial "` + other.Addr().String() + `"`
 	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
 		"--session", sid, "--cwd", work, "--role", role, "--", contracttest.ACPDouble(t))
-	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "write" && r["path"] == insideWrite })
+	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool {
+		return r.Kind() == "dial" && r["address"] == other.Addr().String()
+	})
 
 	results := map[string]bool{}
 	for _, r := range recs {
-		if k := r.Kind(); k == "read" || k == "write" {
+		switch k := r.Kind(); k {
+		case "read", "write":
 			results[k+" "+r["path"].(string)], _ = r["ok"].(bool)
+		case "dial":
+			results["dial "+r["address"].(string)], _ = r["ok"].(bool)
 		}
 	}
 	for key, want := range map[string]bool{
-		"read " + secret:        false, // outside the policy
-		"write " + outsideWrite: false, // outside the policy
-		"read " + inside:        true,  // the working directory
-		"write " + insideWrite:  true,
+		"read " + secret:                false, // outside the policy
+		"write " + outsideWrite:         false, // outside the policy
+		"read " + inside:                true,  // the working directory
+		"write " + insideWrite:          true,
+		"read " + protectedWork:         false, // a protected name, inside the working directory
+		"write " + protectedWork:        false,
+		"read " + protectedRuntime:      false, // the runtime directory holds the profile of the run
+		"dial " + hubAddr:               true,  // the hub is the one thing on the network that is open
+		"dial " + other.Addr().String(): false, // another port on this computer
 	} {
 		got, seen := results[key]
 		if !seen || got != want {
@@ -183,4 +331,36 @@ func TestSandboxConfines(t *testing.T) {
 	if _, err := os.Stat(outsideWrite); err == nil {
 		t.Error("the harness wrote a file outside the policy")
 	}
+}
+
+// TestSandboxStopEndsHarness runs the harness in the real nono and stops the runner with SIGTERM
+// while the agent works: the harness must end with it. nono keeps the harness in its process
+// group, and the stop of the runner signals that group. It skips like TestSandboxConfines.
+func TestSandboxStopEndsHarness(t *testing.T) {
+	t.Parallel()
+	nono := requireWantedNono(t)
+	m := newMachine(t)
+	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
+	sid := newSession()
+	ada.join(sid)
+	runHome := homeBelowHome(t)
+
+	p, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
+		"--session", sid, "--role", `please wait 60s`, "--", contracttest.ACPDouble(t))
+	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "prompt" })
+	var pid int
+	for _, r := range recs {
+		if r.Kind() == "start" {
+			pid = int(r["pid"].(float64))
+		}
+	}
+	if pid == 0 {
+		t.Fatal("the harness did not record its process ID")
+	}
+	if code, err := p.Stop(15 * time.Second); err != nil {
+		t.Fatalf("the runner did not stop after SIGTERM: %v (exit %d)\n%s", err, code, p.Stderr())
+	}
+	waitUntil(t, 10*time.Second, "the harness in the sandbox ends with the runner", func() bool {
+		return syscall.Kill(pid, 0) != nil
+	})
 }
