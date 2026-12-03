@@ -115,6 +115,10 @@ type policy struct {
 	// network is closed.
 	Domains       []string
 	LoopbackPorts []int
+	// WSL2Insecure is set on Windows Subsystem for Linux with a kernel older than 6.7: nono cannot
+	// force the network rules there and refuses to run, unless the profile says that the runner
+	// accepts this (the maintainer decided that the files are worth protecting, dec-agent-sandbox).
+	WSL2Insecure bool
 }
 
 // harnessState returns the directories that a known harness needs for its own state: its login,
@@ -136,6 +140,35 @@ func harnessState(name, home string) []string {
 		return []string{data, filepath.Join(home, ".kiro")}
 	}
 	return nil
+}
+
+// procDir is where the kernel tells its version. A test points OFFICE_PROC_DIR to a folder of its
+// own, since the real one cannot say "WSL2" on the computer of a test.
+func procDir() string {
+	if d := os.Getenv("OFFICE_PROC_DIR"); d != "" {
+		return d
+	}
+	return "/proc"
+}
+
+// wsl2Degraded reports whether the runner is on WSL2 with a kernel older than 6.7, where nono
+// cannot force the network rules, and the kernel it found. The kernel names itself in
+// <proc>/sys/kernel/osrelease, for example "6.6.87.2-microsoft-standard-WSL2".
+func wsl2Degraded() (bool, string) {
+	b, err := os.ReadFile(filepath.Join(procDir(), "sys", "kernel", "osrelease"))
+	if err != nil {
+		return false, ""
+	}
+	rel := strings.TrimSpace(string(b))
+	low := strings.ToLower(rel)
+	if !strings.Contains(low, "microsoft") || !strings.Contains(low, "wsl2") {
+		return false, rel
+	}
+	var major, minor int
+	if _, err := fmt.Sscanf(rel, "%d.%d", &major, &minor); err != nil {
+		return true, rel // a kernel that names itself WSL2 and no version: assume the worst
+	}
+	return major < 6 || (major == 6 && minor < 7), rel
 }
 
 // harnessProgram returns the name of the program that a harness command starts. It sees through
@@ -327,12 +360,16 @@ func (p policy) profile(name string) ([]byte, error) {
 	if len(p.LoopbackPorts) > 0 {
 		netw["open_port"] = p.LoopbackPorts
 	}
-	return json.MarshalIndent(map[string]any{
+	prof := map[string]any{
 		"meta":       map[string]string{"name": name},
 		"groups":     map[string]any{"include": []string{"deny_credentials", "deny_shell_configs", "deny_shell_history"}},
 		"filesystem": fs,
 		"network":    netw,
-	}, "", "  ")
+	}
+	if p.WSL2Insecure {
+		prof["security"] = map[string]any{"wsl2_proxy_policy": "insecure_proxy"}
+	}
+	return json.MarshalIndent(prof, "", "  ")
 }
 
 // unique returns the sorted list without doubles and empty entries.
@@ -403,6 +440,12 @@ func (o Options) harnessCommand(logf func(string, ...any)) ([]string, error) {
 		Harness: o.Harness, Allow: o.SandboxAllow, Read: o.SandboxRead, Hub: o.Config.Hub, Hosts: hosts, Home: home, Logf: logf})
 	if err != nil {
 		return nil, err
+	}
+	if degraded, kernel := wsl2Degraded(); degraded {
+		p.WSL2Insecure = true
+		logf("WARNING: this is WSL2 with the kernel %s, older than 6.7. nono cannot force the network rules here: "+
+			"the files of the harness are protected, but its NETWORK IS OPEN, and it can reach any host. "+
+			"Update the kernel of WSL2 to 6.7 or newer to close the gap (wsl --update).", kernel)
 	}
 	data, err := p.profile("office-agent")
 	if err != nil {

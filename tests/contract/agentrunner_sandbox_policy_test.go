@@ -209,6 +209,56 @@ func TestSandboxKnowsHarnessBehindEnv(t *testing.T) {
 	}
 }
 
+// TestSandboxWSL2: on WSL2 with a kernel older than 6.7, nono cannot force the network rules and
+// refuses to run unless the profile accepts that. The runner then accepts it, and warns at the start
+// and in its log that the network is open. With a newer kernel, or on another system, there is no
+// warning and the profile is the strict one. The kernel is named in a folder of the test
+// (OFFICE_PROC_DIR), which stands for /proc.
+func TestSandboxWSL2(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, release string
+		warns         bool
+	}{
+		{"WSL2 6.6", "6.6.87.2-microsoft-standard-WSL2", true},
+		{"WSL2 5.15", "5.15.167.4-microsoft-standard-WSL2", true},
+		{"WSL2 6.7", "6.7.0-microsoft-standard-WSL2", false},
+		{"WSL2 6.12", "6.12.20.1-microsoft-standard-WSL2", false},
+		{"plain Linux 6.1", "6.1.0-13-amd64", false},
+		{"Linux that mentions Microsoft but not WSL2", "6.1.0-azure-microsoft", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			m := newMachine(t)
+			ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
+			sid := newSession()
+			ada.join(sid)
+			proc := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(proc, "sys", "kernel"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(proc, "sys", "kernel", "osrelease"), []byte(c.release+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			calls := filepath.Join(t.TempDir(), "nono-calls")
+			bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls, "OFFICE_PROC_DIR="+proc)
+			p, rec := bot.agentRunIn(t, startDir(t, "", nil), nil, "--session", sid, "--role", "r", "--", contracttest.ACPDouble(t))
+			waitInitialized(t, rec)
+			sec, _ := profileOf(t, calls)["security"].(map[string]any)
+			warned := strings.Contains(p.Stderr(), "WARNING: this is WSL2") && strings.Contains(p.Stderr(), "NETWORK IS OPEN")
+			if warned != c.warns {
+				t.Errorf("warning: got %t, want %t:\n%s", warned, c.warns, p.Stderr())
+			}
+			if got := sec["wsl2_proxy_policy"] == "insecure_proxy"; got != c.warns {
+				t.Errorf("the profile must accept the open network exactly when the runner warns: got %t, want %t (%v)", got, c.warns, sec)
+			}
+			if c.warns && !strings.Contains(p.Stderr(), c.release) {
+				t.Errorf("the warning must name the kernel %s:\n%s", c.release, p.Stderr())
+			}
+		})
+	}
+}
+
 // TestSandboxOffStartsHarnessDirectly: with the sandbox off, nono is not used at all.
 func TestSandboxOffStartsHarnessDirectly(t *testing.T) {
 	t.Parallel()

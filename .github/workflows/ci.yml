@@ -195,15 +195,17 @@ jobs:
           cat > "$P/wide.json" <<EOF
           {"meta":{"name":"wide"},"filesystem":{"allow":["$P/work","$P/secret"]}}
           EOF
-          for mode in default supervised; do
-            if [ "$mode" = supervised ]; then el=true; else el=false; fi
+          for mode in default supervised nodeny; do
+            el=false; deny="\"$P/work/**/*.protected.*\""
+            if [ "$mode" = supervised ]; then el=true; fi
+            if [ "$mode" = nodeny ]; then deny=""; fi
             cat > "$P/p.json" <<EOF
           {"meta":{"name":"p"},"security":{"capability_elevation":$el},
-           "filesystem":{"allow":["$P/work"],"read_file":["$P/wide.json","$P/child.sh","$nono"],"deny":["$P/work/**/*.protected.*"]}}
+           "filesystem":{"allow":["$P/work"],"read_file":["$P/wide.json","$P/child.sh","$nono"],"deny":[$deny]}}
           EOF
             echo "== $mode mode"
-            (cd "$P/work" && timeout 90 "$nono" run -s --profile "$P/p.json" -- sh "$P/child.sh" 2>&1 < /dev/null | head -30)
-            echo "  (exit code of nono: ${PIPESTATUS[0]}; 124 means it waited for an approval)"
+            (cd "$P/work" && timeout 90 "$nono" run -s --profile "$P/p.json" -- sh "$P/child.sh" > "$P/out.txt" 2>&1 < /dev/null; echo "  (exit code of nono: $?; 124 means it waited for an approval)" >> "$P/out.txt")
+            head -30 "$P/out.txt"
           done
           uname -r
       - name: Vet and contract tests
