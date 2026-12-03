@@ -15,10 +15,11 @@ it in plain words. Each agent needs:
 
 1. [Create and register the keys](keys.md)
 2. [Start the agent with the runner](start-with-the-runner.md)
-3. [Give each agent a role](roles.md)
-4. [Share an agent with the team](share-with-the-team.md), also from a template
-5. [Run an agent once, without a meeting](run-once.md), for example a curator
-6. [Teach the agent the memory of the team](memory-of-the-team.md)
+3. [Run the agent in a sandbox](run-in-a-sandbox.md): install nono, name the hosts and folders
+4. [Give each agent a role](roles.md)
+5. [Share an agent with the team](share-with-the-team.md), also from a template
+6. [Run an agent once, without a meeting](run-once.md), for example a curator
+7. [Teach the agent the memory of the team](memory-of-the-team.md)
 
 ## Tune and extend
 
@@ -33,5 +34,6 @@ it in plain words. Each agent needs:
 
 - [When the runner wakes the agent](../../explanation/when-the-runner-wakes-the-agent.md)
 - [What the agent receives](../../explanation/what-the-agent-receives.md)
+- [What the sandbox protects](../../explanation/what-the-sandbox-protects.md)
 - [Agent templates](../../explanation/agent-templates.md) and
   [the three roles around the wiki](../../explanation/three-roles-around-the-wiki.md)

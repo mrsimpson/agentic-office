@@ -366,3 +366,43 @@ severity: low
 mitigation: The link works once and lives until the session ends, at most 24 hours; a guest who opens it only waits, and a human member in the session admits or sends away by name; a guest token lives at most 12 hours and opens only the guest commands; the link names one session and no tenant data (dec-guest-access)
 :::
 ```
+
+## The sandbox of the harness does not cover everything
+
+The sandbox limits what a harness can read, write and reach (`dec-agent-sandbox`), but some gaps
+remain. The harness has to read its model credentials, so an agent can read them. On Windows with
+the Subsystem for Linux and the standard kernel, the network rules are not enforced, so there the
+network is open and only files are protected. The network rules limit hosts, methods and paths,
+but they neither remove cookies nor filter secrets in what an allowed request carries. The
+temporary directory of the user is readable and writable by default, so a harness can leave a file
+there for another program to find. The model services that the runner knows are open to every
+account at those services, so a harness can reach its own account there, and a stolen secret could
+leave through an account of an attacker. A user who turns the sandbox off, or who
+adds broad paths, removes the protection. On Linux, the files with a protected name and the
+project file are not protected: the system cannot deny a path inside a granted folder, so an agent
+can change its own definition and the settings of its next start there.
+
+```arc42
+:::risk
+id: risk-sandbox-gaps
+title: The sandbox of the harness leaves gaps
+severity: medium
+mitigation: The runner warns loudly at start and in its log when the network rules are not enforced; the user guide says what the sandbox protects and what it does not; the runner warns at the start and in its log that protected names and the project file do not hold on Linux, and a user keeps them outside the working directory there; the runner puts no secret in the temporary directory, and the list of model services is short, readable in one file and tested against the real services; keeping the model credentials from the harness is a later step (OPEN: test the credential injection of nono); OPEN: whether a filter for cookies and content is worth a proxy in the runner
+:::
+```
+
+## The sandbox tool changes fast
+
+The office needs one outside tool for the sandbox (`dec-agent-sandbox`). Its options and its policy
+format change between versions, and it removes old names. The office pins one version and checks it,
+so a user has to install exactly that version, and a release of the tool does not help until the
+office moves the pin.
+
+```arc42
+:::risk
+id: risk-sandbox-tool-drift
+title: The sandbox tool changes and the office pins one version
+severity: medium
+mitigation: Every command of the agent runner checks the pinned version and ends with the wanted version and the download link; the contract tests use a fake tool for the check, so they run everywhere, and tests that need the real tool run where it is installed; the pin moves in one change with a test of the harnesses that the user guide names (OPEN: test on Linux and on Windows with the Subsystem for Linux)
+:::
+```

@@ -17,6 +17,7 @@ import (
 // reads it again, so it never runs a definition that it does not understand.
 const (
 	definitionDir    = "agents"
+	definitionSuffix = ".protected.yaml"
 	definitionSchema = "office.agent.v1"
 )
 
@@ -74,7 +75,7 @@ type definitionFile struct {
 
 // AgentDefinition reads the definition of a team agent of the tenant of the client.
 func (c *hubClient) AgentDefinition(ctx context.Context, agentID string) (*coreapi.AgentDefinition, error) {
-	f, err := c.ReadFile(ctx, definitionDir+"/"+agentID+".yaml")
+	f, err := c.ReadFile(ctx, definitionDir+"/"+agentID+definitionSuffix)
 	if err != nil {
 		return nil, fmt.Errorf("the definition of the team agent %s: %w", agentID, err)
 	}

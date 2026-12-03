@@ -880,7 +880,7 @@ sequenceDiagram
     bb_tenants->>bb_identity: the caller is a tenant admin? create the agent in the tenant roster
     bb_identity-->>bb_tenants: created, or refused because the ID is taken
     bb_tenants-->>bb_client_core: created
-    bb_client_core-->>bb_cli: write agents/minutes.yaml in the clone
+    bb_client_core-->>bb_cli: write agents/minutes.protected.yaml in the clone
     bb_cli->>bb_git_access: git push of the definition, token as password
     bb_git_access->>bb_artifacts: check the file with its schema
     bb_artifacts->>bb_tenants: the owner of the schema checks the definition

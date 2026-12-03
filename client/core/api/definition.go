@@ -3,7 +3,7 @@ package coreapi
 import "strings"
 
 // AgentDefinition is the definition of a team agent (dec-team-agents): the file
-// agents/<agent ID>.yaml of the tenant, with the fields of the schema office.agent.v1. It holds
+// agents/<agent ID>.protected.yaml of the tenant, with the fields of the schema office.agent.v1. It holds
 // nothing that depends on one computer: the harness, the working directory and the credentials of
 // a model come from the computer of the agent launcher.
 type AgentDefinition struct {

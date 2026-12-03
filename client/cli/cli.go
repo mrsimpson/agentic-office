@@ -249,7 +249,7 @@ func RunContext(ctx context.Context, args []string, stdin io.Reader, stdout, std
 	if err != nil {
 		return e.fail(usagef("%v", err))
 	}
-	if !ownsConnection[name] {
+	if !ownsConnection[name] && !(name == "mcp" && os.Getenv(coreapi.EnvNoConfigFiles) != "") {
 		start, err := os.Getwd()
 		if err != nil {
 			return e.fail(err)

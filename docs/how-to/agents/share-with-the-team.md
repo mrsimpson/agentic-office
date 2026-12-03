@@ -14,7 +14,7 @@ Three steps bring a team agent to your team:
    office team-agent list --tenant acme       # every member can list them
    ```
 
-2. Any member writes the definition: a YAML file at `agents/minutes.yaml` in the clone of the
+2. Any member writes the definition: a YAML file at `agents/minutes.protected.yaml` in the clone of the
    tenant (see [Work on files in a local directory](../participate/local-files.md)), and
    pushes it with Git. The hub checks the file against the schema `office.agent.v1`, and Git
    keeps every version.
@@ -57,7 +57,7 @@ office team-agent create archive --template archivist --tenant acme
 office team-agent create curator --template curator --tenant acme
 ```
 
-The hub writes the definition as `agents/<agent>.yaml` in the tenant, so you can skip step 2.
+The hub writes the definition as `agents/<agent>.protected.yaml` in the tenant, so you can skip step 2.
 Without `--name`, the agent gets the display name of the template. From then on the file is
 yours: members change it with Git, and a new release never changes it. The first start asks for
 your confirmation, as in step 3.
@@ -77,7 +77,7 @@ curator with a task, see [Run an agent once, without a meeting](run-once.md).
 - **One agent launcher for each session.** If someone else already runs `minutes` in the
   session, your runner stops with "already joined". After that runner has left, you can start it.
   The same agent can run in other sessions at the same time.
-- **No agent changes a definition.** A push of an agent that changes `agents/*.yaml` is refused,
+- **No agent changes a definition.** A push of an agent that changes `agents/*.protected.yaml` is refused,
   so an agent cannot rewrite its own role or the role of another agent. Members change it, with
   their own keys.
 - **Leaving ends it.** The token of the agent stops working at once when you leave the tenant,

@@ -40,12 +40,12 @@ func cmdTeamAgentCreate(e *env, fs *flag.FlagSet) func([]string) error {
 		}
 		if *template != "" {
 			e.done(map[string]any{"agentId": args[0], "tenantId": e.cfg.Tenant, "template": *template, "definitionVersion": version},
-				"created the team agent %s in the tenant %s with the definition of the template %s (version %s); change it in %s/%s.yaml in the clone of the tenant\n",
+				"created the team agent %s in the tenant %s with the definition of the template %s (version %s); change it in %s/%s.protected.yaml in the clone of the tenant\n",
 				args[0], e.cfg.Tenant, *template, version, definitionDir, args[0])
 			return nil
 		}
 		e.done(map[string]any{"agentId": args[0], "tenantId": e.cfg.Tenant},
-			"created the team agent %s in the tenant %s; write its definition as %s/%s.yaml in the clone of the tenant\n",
+			"created the team agent %s in the tenant %s; write its definition as %s/%s.protected.yaml in the clone of the tenant\n",
 			args[0], e.cfg.Tenant, definitionDir, args[0])
 		return nil
 	}

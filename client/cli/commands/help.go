@@ -968,10 +968,10 @@ event types to the agent.`,
 person, and has no key: every member of the tenant can start it with "office agent run
 --team-agent" (see "office help agent run"). The agent ID is a participant ID, so it is
 unique in the whole hub and never used again. The definition of the agent is a file of the
-tenant, agents/<agent>.yaml, that members change with Git (see "office help agent run").
+tenant, agents/<agent>.protected.yaml, that members change with Git (see "office help agent run").
 --name is the display name (default: the display name of the template, else the agent ID).
 --template names an agent template that the hub ships (see "office team-agent templates"): the
-hub writes its definition as agents/<agent>.yaml in the repository of the tenant. From then on
+hub writes its definition as agents/<agent>.protected.yaml in the repository of the tenant. From then on
 the file belongs to the tenant, and members change it with Git.`,
 		Examples: []string{`office team-agent create minutes --name "Minutes keeper" --tenant acme`, `office team-agent create notes --template note-taker --tenant acme`}},
 	{Name: "team-agent templates", Group: groupAgents, Summary: "list the agent templates that the hub ships",
@@ -1009,7 +1009,7 @@ the output is {"hasTheme": false}.`,
 tenant without a theme is not an error.`,
 		Examples: []string{"office tenant-theme remove --tenant acme"}},
 	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed, or run it once with a task",
-		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--token-check D] -- <harness command>",
+		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--sandbox nono|off] [--token-check D] -- <harness command>",
 		Details: `Claude Code, opencode and Kiro work in turns: they finish a turn and wait. The runner starts the
 harness (the program after "--") as an Agent Client Protocol (ACP) agent, hands it the office
 tools of this meeting, tells it its role and wakes it. It joins the session with this key
@@ -1033,6 +1033,28 @@ as a bearer token and is never logged. The runner refuses model flags with turn-
 model fails (error, time-out after --decide-timeout, an answer outside the contract), the
 runner falls back to turn-end.
 
+Sandbox: by default the runner starts the harness inside a sandbox of the program nono, so the
+harness cannot reach more than the runner allows. It needs exactly nono 0.82.0. Before it does
+anything else, the command checks for it. If nono is missing or another version is installed, the
+command exits with 1 and says which version to install and where to download it; install it and
+run the command again. --sandbox off (key agent.sandbox) starts the harness without a sandbox,
+with the rights of your user. Only you can turn it off, with the flag or in your files: a team agent
+definition cannot.
+
+What the harness may reach in the sandbox: its working directory (--cwd), the private directory
+of the runner, its own state folders (opencode and kiro-cli are known), and the hub. Files with
+".protected." in the name are never granted, also inside the working directory: the definition of a
+team agent is one. So is the folder .office of the project file, which the next start reads. On Linux,
+nono cannot deny inside a granted folder: there these two are not protected, and the log of the runner
+says so; keep them outside the working directory. Everything else is denied, among it your keys, shell files and history. The
+network holds the hub, the hosts of the remote MCP servers in agent.mcp, and the model services
+that the runner knows (Kiro, Amazon Q and Amazon Bedrock, in every region). For another model, add
+its host as agent.sandbox-hosts: a name such as api.example.com, *.example.com or api.*.example.com
+(a "*" stands for one whole part; every port of the host is open).
+agent.sandbox-allow and agent.sandbox-read add folders. nono prints what it
+denied when the harness ends, and the log of the runner (stderr) holds it. When the harness stops at its
+start, ask nono: nono why --path <path> --op read.
+
 Permission: the runner offers the harness no file system and no terminal. By default it allows
 a call of an office tool unless its kind is execute, edit, delete or move, and rejects every
 other call. With --allow it allows exactly the calls whose title matches one of the patterns
@@ -1050,7 +1072,7 @@ gives the runner a token as the agent. The agent joins and writes under its own 
 commits and records name you and the version of its definition. The harness gets only the token
 of the agent, never your key, and every start of the same agent in the same session by another
 member is refused ("already joined"). The role, the extra tools and the wake strategy come from
-the definition, a YAML file of the tenant at agents/<agent>.yaml with the schema office.agent.v1:
+the definition, a YAML file of the tenant at agents/<agent>.protected.yaml with the schema office.agent.v1:
 
   schema: office.agent.v1
   role: You keep the minutes of the weekly.

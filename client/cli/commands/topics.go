@@ -70,6 +70,10 @@ Configuration files (YAML, strict)
   agent.role-file         --role-file                  none
   agent.allow             --allow                      the office tools only
   agent.cwd               --cwd                        the current directory
+  agent.sandbox           --sandbox                    nono (or off: no sandbox)
+  agent.sandbox-allow     (none)                       none; folders that the harness may also write
+  agent.sandbox-read      (none)                       none; folders that the harness may also read
+  agent.sandbox-hosts     (none)                       none; hosts besides the hub and the known model services
   agent.token-check       --token-check                20s
   agent.mcp               (none)                       none
   agent.startup           (none)                       none

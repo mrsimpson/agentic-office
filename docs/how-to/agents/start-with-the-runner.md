@@ -91,6 +91,10 @@ harness itself for what it may do without asking.
 
 `--cwd DIR` sets the folder of the agent's session; the default is the current folder.
 
+**Where the harness runs.** The runner starts the harness in a sandbox by default. It needs the
+program `nono` in one version, and a harness with a model that the runner does not know needs its
+host named. See [Run an agent in a sandbox](run-in-a-sandbox.md).
+
 ## See also
 
 - [Give each agent a role](roles.md)

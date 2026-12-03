@@ -91,6 +91,7 @@ export const nav = [
           { slug: agents, label: "Overview" },
           `${agents}/keys`,
           `${agents}/start-with-the-runner`,
+          `${agents}/run-in-a-sandbox`,
           `${agents}/roles`,
           `${agents}/share-with-the-team`,
           `${agents}/run-once`,
@@ -118,6 +119,7 @@ export const nav = [
       "explanation/methods-behind-the-wiki",
       "explanation/when-the-runner-wakes-the-agent",
       "explanation/what-the-agent-receives",
+      "explanation/what-the-sandbox-protects",
     ],
   },
   {
