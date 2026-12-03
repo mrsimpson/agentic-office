@@ -69,6 +69,12 @@ type Options struct {
 	// Sandbox is SandboxNono or SandboxOff (dec-agent-sandbox). The zero value is an error, so a
 	// caller never starts a harness without a sandbox by mistake.
 	Sandbox string
+	// SandboxAllow and SandboxRead are paths that the user adds to the sandbox, with read and write
+	// access and with read access (agent.sandbox-allow, agent.sandbox-read). They come from the
+	// configuration of the launcher only, never from the definition of a team agent.
+	SandboxAllow, SandboxRead []string
+	// nono is the path of nono when the sandbox is on, set by Run.
+	nono string
 	// Stderr receives the log of the runner and the stderr of the harness. Nil: os.Stderr.
 	Stderr io.Writer
 	// Dial dials the office hub (if-client-core).
@@ -84,9 +90,11 @@ func Run(ctx context.Context, o Options) error {
 		return errors.New("no harness command")
 	}
 	// Before anything else: a run that cannot have its sandbox does not join, authenticate or start.
-	if _, err := requireSandbox(ctx, o.Sandbox); err != nil {
+	nono, err := requireSandbox(ctx, o.Sandbox)
+	if err != nil {
 		return err
 	}
+	o.nono = nono
 	switch {
 	case o.Task != "" && o.Session != "":
 		return errors.New("a task and a session exclude each other")
@@ -104,6 +112,7 @@ func Run(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
+	o.Config = cfg
 	if o.Cwd == "" {
 		if o.Cwd, err = os.Getwd(); err != nil {
 			return err
@@ -181,7 +190,11 @@ func Run(ctx context.Context, o Options) error {
 // startHarness starts the harness and opens its ACP session with the office MCP server. The
 // harness becomes the harness of the runner.
 func (r *runner) startHarness(ctx context.Context) error {
-	h, err := acpclient.Start(r.o.Harness, r.o.Stderr, r.logf, acpclient.Rule{Globs: r.o.Allow, Also: r.o.AlsoAllow})
+	command, err := r.o.harnessCommand(r.logf)
+	if err != nil {
+		return err
+	}
+	h, err := acpclient.Start(command, r.o.Stderr, r.logf, acpclient.Rule{Globs: r.o.Allow, Also: r.o.AlsoAllow})
 	if err != nil {
 		return err
 	}
@@ -192,7 +205,7 @@ func (r *runner) startHarness(ctx context.Context) error {
 	if err := h.Open(ctx, r.o.Cwd, append([]acp.McpServer{{Stdio: &r.office}}, r.extra...), r.o.Version); err != nil {
 		h.Stop()
 		r.logf("harness stopped")
-		return err
+		return r.o.withSandboxHint(h, err)
 	}
 	return nil
 }

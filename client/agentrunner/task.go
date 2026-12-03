@@ -35,6 +35,7 @@ func runTask(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
+	o.Config = cfg
 	if o.Cwd == "" {
 		if o.Cwd, err = os.Getwd(); err != nil {
 			return err
@@ -85,7 +86,11 @@ func runTask(ctx context.Context, o Options) error {
 	}
 	office := acp.McpServerStdio{Name: "office", Command: o.Office, Args: []string{"mcp"}, Env: officeEnv}
 
-	h, err := acpclient.Start(o.Harness, o.Stderr, logf, acpclient.Rule{Globs: o.Allow, Also: o.AlsoAllow})
+	command, err := o.harnessCommand(logf)
+	if err != nil {
+		return err
+	}
+	h, err := acpclient.Start(command, o.Stderr, logf, acpclient.Rule{Globs: o.Allow, Also: o.AlsoAllow})
 	if err != nil {
 		return err
 	}
@@ -94,7 +99,7 @@ func runTask(ctx context.Context, o Options) error {
 		logf("harness stopped")
 	}()
 	if err := h.Open(ctx, o.Cwd, append([]acp.McpServer{{Stdio: &office}}, extra...), o.Version); err != nil {
-		return err
+		return o.withSandboxHint(h, err)
 	}
 	logf("sending the task")
 	t, err := h.Prompt(ctx, taskPrompt(o.Role, o.Task))

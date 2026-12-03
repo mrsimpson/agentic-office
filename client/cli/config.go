@@ -83,6 +83,10 @@ type agentFile struct {
 	Cwd      string   `yaml:"cwd" office:"path"`
 	// Sandbox is "nono" or "off": whether the runner starts the harness in a sandbox.
 	Sandbox string `yaml:"sandbox"`
+	// SandboxAllow and SandboxRead add paths to the sandbox, with read and write access and with
+	// read access. Only the launcher sets them, never the definition of a team agent.
+	SandboxAllow []string `yaml:"sandbox-allow" office:"path"`
+	SandboxRead  []string `yaml:"sandbox-read" office:"path"`
 	// TokenCheck is how often the runner of a team agent renews the token of the agent.
 	TokenCheck string `yaml:"token-check" office:"duration"`
 	// MCP are more MCP servers for the harness, by name, in the form of mcp.json (mcp.go).
@@ -143,6 +147,8 @@ const (
 	keyAllow      = "agent.allow"
 	keyCwd        = "agent.cwd"
 	keySandbox    = "agent.sandbox"
+	keySandboxRW  = "agent.sandbox-allow"
+	keySandboxR   = "agent.sandbox-read"
 	keyTokenCheck = "agent.token-check"
 	keyMCP        = "agent.mcp"
 	keyStartup    = "agent.startup"

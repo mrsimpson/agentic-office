@@ -609,19 +609,30 @@ var (
 // It is the version that the runner is built for (agentrunner.NonoVersion).
 const FakeNonoVersion = "0.82.0"
 
-// fakeNonoDir returns a directory with a program "nono" that only answers "nono --version", with
-// the version of NONO_DOUBLE_VERSION or FakeNonoVersion. Environ puts it first in the PATH of every
-// process of a test, so that the tests of the agent runner pass the version check without the real
-// tool. A test of the sandbox itself replaces PATH.
+// fakeNonoDir returns a directory with a program "nono" for the tests of the agent runner. It
+// answers "nono --version" with the version of NONO_DOUBLE_VERSION or FakeNonoVersion. For
+// "nono run OPTIONS -- COMMAND", it writes its arguments as one line to the file NONO_DOUBLE_RECORD
+// (if set) and starts COMMAND without a sandbox. Environ puts it first in the PATH of every process
+// of a test, so that the tests of the agent runner need no real nono. A test of the sandbox itself
+// replaces PATH.
 func fakeNonoDir() string {
 	fakeNonoOnce.Do(func() {
 		dir, err := os.MkdirTemp("", "office-contracttest-nono-")
 		if err != nil {
 			return
 		}
-		script := "#!/bin/sh\n" +
-			"if [ \"$1\" = \"--version\" ]; then echo \"nono ${NONO_DOUBLE_VERSION:-" + FakeNonoVersion + "}\"; exit 0; fi\n" +
-			"echo \"the fake nono only answers --version\" >&2\nexit 1\n"
+		script := `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "nono ${NONO_DOUBLE_VERSION:-` + FakeNonoVersion + `}"; exit 0; fi
+if [ "$1" = "run" ]; then
+  if [ -n "$NONO_DOUBLE_RECORD" ]; then echo "$*" >> "$NONO_DOUBLE_RECORD"; fi
+  shift
+  while [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done
+  shift
+  exec "$@"
+fi
+echo "the fake nono answers --version and run only" >&2
+exit 1
+`
 		if os.WriteFile(filepath.Join(dir, "nono"), []byte(script), 0o755) == nil {
 			fakeNonoPath = dir
 		}
