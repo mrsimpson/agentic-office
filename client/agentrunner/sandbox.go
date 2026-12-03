@@ -96,8 +96,9 @@ func sandboxError(problem string) error {
 }
 
 // protectedName is the file name that the sandbox never grants to the harness, also inside a
-// directory that it may write: the definition of a team agent and the profile of the sandbox of
-// an agent have it (dec-agent-sandbox).
+// directory that it may write: the definition of a team agent and the profile of an agent have it
+// (dec-agent-sandbox). On macOS the deny holds for files that are made later too; on Linux it
+// covers the files that exist at the start, and nono refuses to start if there is one.
 const protectedName = "*.protected.*"
 
 // policy is what the sandbox lets the harness reach: the runner builds it for each run, and no
@@ -207,9 +208,10 @@ func buildPolicy(in sandboxInput) (policy, error) {
 	allow := existing(in.Allow, "agent.sandbox-allow")
 	p.Write = append(p.Write, allow...)
 	p.Read = append(p.Read, existing(in.Read, "agent.sandbox-read")...)
-	// A protected name is denied where the harness works and where the user lets it write, and in
-	// the runtime directory, which holds the profile of the run under such a name.
-	p.Protect = append([]string{in.Cwd, in.RuntimeDir}, allow...)
+	// A protected name is denied where the harness works and where the user lets it write. On
+	// Linux, nono cannot deny inside a granted folder: if such a file exists there, it refuses to
+	// start, which is the safe outcome (see the hint in sandboxHint).
+	p.Protect = append([]string{in.Cwd}, allow...)
 	for _, f := range in.Files {
 		if f != "" {
 			p.ReadFiles = append(p.ReadFiles, f)
@@ -326,10 +328,16 @@ func sandboxCommand(nono, profile string, harness []string) ([]string, error) {
 	return append([]string{nono, "run", "--profile", profile, "--", prog}, harness[1:]...), nil
 }
 
-// profilePath is the file of the profile of this run, in the runtime directory. Its name is
-// protected, so the harness can neither read nor change the profile that confines it.
-func profilePath(runtimeDir string) string {
-	return filepath.Join(runtimeDir, fmt.Sprintf("sandbox-%d.protected.json", os.Getpid()))
+// profilePath is the file of the profile of this run. It lies in the cache directory of the user,
+// below no folder that the harness may use, so the harness can neither read nor change it. A deny
+// rule would not do: on Linux, nono refuses to start when a deny rule lies inside a folder that it
+// grants, and the runtime directory is such a folder.
+func profilePath() (string, error) {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("find the cache directory for the profile of the sandbox: %w", err)
+	}
+	return filepath.Join(dir, "agentic-office", "sandbox", fmt.Sprintf("sandbox-%d.json", os.Getpid())), nil
 }
 
 // harnessCommand returns the command that starts the harness: the harness itself with the sandbox
@@ -362,9 +370,12 @@ func (o Options) harnessCommand(logf func(string, ...any)) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	file := profilePath(o.Config.RuntimeDir)
-	if err := os.MkdirAll(o.Config.RuntimeDir, 0o700); err != nil {
-		return nil, fmt.Errorf("make the runtime directory: %w", err)
+	file, err := profilePath()
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		return nil, fmt.Errorf("make the folder of the profile of the sandbox: %w", err)
 	}
 	if err := os.WriteFile(file, data, 0o600); err != nil {
 		return nil, fmt.Errorf("write the profile of the sandbox: %w", err)
@@ -409,5 +420,7 @@ func sandboxHint() string {
 	return "the harness runs in a sandbox, and a path that it needs may be denied. " +
 		"Ask nono: nono why --path <path> --op read. Give the harness the path in agent.sandbox-allow " +
 		"(read and write) or agent.sandbox-read (read only), and a host in agent.sandbox-hosts, " +
-		"in your configuration file. The log of the runner shows what nono denied"
+		"in your configuration file. The log of the runner shows what nono denied. On Linux, nono refuses to start " +
+		"when a file with \".protected.\" in its name lies inside a folder that the harness may use (for example " +
+		"the folder of a team agent definition inside the working directory): choose a --cwd that does not hold it"
 }

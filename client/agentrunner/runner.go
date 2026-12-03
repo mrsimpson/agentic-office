@@ -105,8 +105,8 @@ func Run(ctx context.Context, o Options) error {
 	if nono != "" {
 		// The profile of this run lies in the runtime directory; it goes when the run ends.
 		defer func() {
-			if cfg, err := absConfig(o.Config); err == nil {
-				_ = os.Remove(profilePath(cfg.RuntimeDir))
+			if f, err := profilePath(); err == nil {
+				_ = os.Remove(f)
 			}
 		}()
 	}

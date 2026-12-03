@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -117,10 +118,20 @@ func TestSandboxPolicy(t *testing.T) {
 			t.Errorf("the profile must let the harness read %s", f)
 		}
 	}
-	// The runtime directory holds the profile itself, under a protected name, so it is denied too.
-	for _, d := range []string{work, extra, m.runtime} {
+	for _, d := range []string{work, extra} {
 		if !has(list(prof, "filesystem", "deny"), filepath.Join(d, "**", "*.protected.*")) {
 			t.Errorf("the profile must deny protected names below %s: %v", d, list(prof, "filesystem", "deny"))
+		}
+	}
+	// The profile itself lies in no folder that the harness may use: on Linux, nono cannot deny
+	// inside a granted folder.
+	pf := regexp.MustCompile(`--profile (\S+)`).FindStringSubmatch(lines[0])
+	if pf == nil {
+		t.Fatalf("no profile in the call of nono: %s", lines[0])
+	}
+	for _, d := range []string{work, extra, readOnly, m.runtime} {
+		if strings.HasPrefix(pf[1], d+string(os.PathSeparator)) {
+			t.Errorf("the profile %s lies inside %s, which the harness may use", pf[1], d)
 		}
 	}
 	for _, f := range []string{missing} {
@@ -292,19 +303,6 @@ func TestSandboxConfines(t *testing.T) {
 	outsideWrite := filepath.Join(secretDir, "written.txt")
 	insideWrite := filepath.Join(work, "written.txt")
 	runHome := homeBelowHome(t)
-	// A file with a protected name, in the working directory and in the runtime directory: the
-	// harness may use the other files there, but never these.
-	protectedWork := filepath.Join(work, "minutes.protected.yaml")
-	if err := os.WriteFile(protectedWork, []byte("the definition\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(m.runtime, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	protectedRuntime := filepath.Join(m.runtime, "profile.protected.json")
-	if err := os.WriteFile(protectedRuntime, []byte("{}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	// A server on this computer that is not the hub, and the hub itself.
 	other, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -323,7 +321,6 @@ func TestSandboxConfines(t *testing.T) {
 	hubAddr := strings.TrimPrefix(m.srv.URL, "https://")
 
 	role := `please read "` + secret + `" and please write "` + outsideWrite + `" and please read "` + inside + `" and please write "` + insideWrite +
-		`" and please read "` + protectedWork + `" and please write "` + protectedWork + `" and please read "` + protectedRuntime +
 		`" and please dial "` + hubAddr + `" and please dial "` + other.Addr().String() + `"`
 	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
 		"--session", sid, "--cwd", work, "--role", role, "--", contracttest.ACPDouble(t))
@@ -345,9 +342,6 @@ func TestSandboxConfines(t *testing.T) {
 		"write " + outsideWrite:         false, // outside the policy
 		"read " + inside:                true,  // the working directory
 		"write " + insideWrite:          true,
-		"read " + protectedWork:         false, // a protected name, inside the working directory
-		"write " + protectedWork:        false,
-		"read " + protectedRuntime:      false, // the runtime directory holds the profile of the run
 		"dial " + hubAddr:               true,  // the hub is the one thing on the network that is open
 		"dial " + other.Addr().String(): false, // another port on this computer
 	} {
@@ -480,6 +474,71 @@ func TestSandboxKnownModelHosts(t *testing.T) {
 	for _, u := range refused {
 		if ok, seen := got[u]; !seen || ok {
 			t.Errorf("%s must be refused (seen %t, reached %t)", u, seen, ok)
+		}
+	}
+}
+
+// TestSandboxProtectedNames: a file whose name holds ".protected." lies in the working directory,
+// the one folder that the harness may write. On macOS the harness cannot read or change it, and
+// still uses the other files. On Linux, nono cannot deny inside a granted folder and refuses to
+// start: the harness does not run, which is the safe outcome, and the log says why.
+func TestSandboxProtectedNames(t *testing.T) {
+	t.Parallel()
+	nono := requireWantedNono(t)
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+		t.Skipf("the sandbox is not tested on %s", runtime.GOOS)
+	}
+	m := newMachine(t)
+	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
+	sid := newSession()
+	ada.join(sid)
+	runHome := homeBelowHome(t)
+	work := t.TempDir()
+	protected := filepath.Join(work, "minutes.protected.yaml")
+	plain := filepath.Join(work, "plain.yaml")
+	for _, f := range []string{protected, plain} {
+		if err := os.WriteFile(f, []byte("content\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	role := `please read "` + protected + `" and please write "` + protected + `" and please read "` + plain + `" and please write "` + filepath.Join(work, "new.protected.yaml") + `"`
+	p, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
+		"--session", sid, "--cwd", work, "--role", role, "--", contracttest.ACPDouble(t))
+
+	if runtime.GOOS == "linux" {
+		select {
+		case <-p.Done():
+		case <-time.After(patience):
+			t.Fatal("the runner did not end although nono must refuse to start")
+		}
+		if code := p.Cmd.ProcessState.ExitCode(); code == 0 {
+			t.Errorf("the runner must fail when nono refuses to start, exit %d", code)
+		}
+		if !strings.Contains(p.Stderr(), "overlaps allowed parent") || !strings.Contains(p.Stderr(), "choose a --cwd") {
+			t.Errorf("the log must say why the harness did not start, and what to do:\n%s", p.Stderr())
+		}
+		if recs := contracttest.ReadACPRecords(t, rec); len(recs) != 0 {
+			t.Errorf("the harness must not have run: %d records", len(recs))
+		}
+		return
+	}
+	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool {
+		return r.Kind() == "write" && r["path"] == filepath.Join(work, "new.protected.yaml")
+	})
+	results := map[string]bool{}
+	for _, r := range recs {
+		if k := r.Kind(); k == "read" || k == "write" {
+			results[k+" "+r["path"].(string)], _ = r["ok"].(bool)
+		}
+	}
+	for key, want := range map[string]bool{
+		"read " + protected:  false,
+		"write " + protected: false,
+		"read " + plain:      true,
+		"write " + filepath.Join(work, "new.protected.yaml"): false, // also a file that is made later
+	} {
+		if got, seen := results[key]; !seen || got != want {
+			t.Errorf("%s: could do it %t (seen %t), want %t", key, got, seen, want)
 		}
 	}
 }
