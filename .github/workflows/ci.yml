@@ -152,6 +152,26 @@ jobs:
         run: echo ~/protobuf-tools >> "$GITHUB_PATH"
       - name: Generated code matches the contracts
         run: make check-generated
+      # The sandbox of the agent runner needs nono in the pinned version (dec-agent-sandbox). The
+      # tests of the sandbox itself skip without it, so install it here: Linux is where Landlock
+      # runs, and macOS is where the sandbox was first tested (#426). The version comes from the
+      # code, so that the pin moves in one place; the download is checked against the published
+      # checksums. `nono setup --check-only` logs what the kernel of the runner supports.
+      - name: nono for the tests of the sandbox
+        run: |
+          version=$(sed -n 's/^const NonoVersion = "\(.*\)"/\1/p' client/agentrunner/sandbox.go)
+          test -n "$version"
+          name="nono-v${version}-$(uname -m)-unknown-linux-gnu.tar.gz"
+          base="https://github.com/nolabs-ai/nono/releases/download/v${version}"
+          mkdir -p ~/nono-bin
+          cd ~/nono-bin
+          curl -fsSL -O "$base/$name" -O "$base/SHA256SUMS.txt"
+          grep " $name\$" SHA256SUMS.txt | sha256sum -c -
+          tar xzf "$name" nono
+          echo ~/nono-bin >> "$GITHUB_PATH"
+          ./nono --version
+          uname -r
+          ./nono setup --check-only || true
       - name: Vet and contract tests
         run: make contract
 
