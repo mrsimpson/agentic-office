@@ -160,6 +160,44 @@ func harnessProgram(cmd []string) string {
 	return ""
 }
 
+// harnessBinaries returns the programs that a harness command starts, by their full path, and the
+// files that their links point to: the program itself, and the one behind env ("env -u NAME kiro-cli
+// acp"). The harness must be able to read them. Where the program lies in a folder that nono does
+// not grant (the folder ~/.local/bin on Linux, a temporary folder), nono cannot run it and says so
+// only as "exit code 127".
+func harnessBinaries(cmd []string) []string {
+	if len(cmd) == 0 {
+		return nil
+	}
+	names := []string{cmd[0]}
+	if filepath.Base(cmd[0]) == "env" {
+		if p := harnessProgram(cmd); p != "" {
+			// harnessProgram returns the base name; find the word itself in the command.
+			for _, w := range cmd[1:] {
+				if filepath.Base(w) == p {
+					names = append(names, w)
+					break
+				}
+			}
+		}
+	}
+	var out []string
+	for _, n := range names {
+		path, err := exec.LookPath(n)
+		if err != nil {
+			continue
+		}
+		if abs, err := filepath.Abs(path); err == nil {
+			path = abs
+		}
+		out = append(out, path)
+		if real, err := filepath.EvalSymlinks(path); err == nil && real != path {
+			out = append(out, real)
+		}
+	}
+	return out
+}
+
 // sandboxInput is what the policy of one run is made of.
 type sandboxInput struct {
 	// Cwd is the working directory of the harness.
@@ -361,7 +399,7 @@ func (o Options) harnessCommand(logf func(string, ...any)) ([]string, error) {
 		}
 	}
 	p, err := buildPolicy(sandboxInput{Cwd: o.Cwd, RuntimeDir: o.Config.RuntimeDir,
-		Files:   append([]string{o.Config.KeyFile, o.Config.TokenFile, o.Config.CACert, o.Office}, o.ConfigFiles...),
+		Files:   append(append([]string{o.Config.KeyFile, o.Config.TokenFile, o.Config.CACert, o.Office}, o.ConfigFiles...), harnessBinaries(o.Harness)...),
 		Harness: o.Harness, Allow: o.SandboxAllow, Read: o.SandboxRead, Hub: o.Config.Hub, Hosts: hosts, Home: home, Logf: logf})
 	if err != nil {
 		return nil, err

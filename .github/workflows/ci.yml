@@ -172,6 +172,40 @@ jobs:
           ./nono --version
           uname -r
           ./nono setup --check-only || true
+      # A probe, not a test: what does Landlock do with a deny rule inside a granted folder, and does
+      # the supervised mode of nono (seccomp-notify) enforce it? And can a sandboxed program start
+      # a second nono with a wider profile? The answers decide how the runner protects files with a
+      # protected name on Linux (#426). Remove this step when the answers are in the architecture.
+      - name: Probe nono on Linux
+        continue-on-error: true
+        run: |
+          nono=~/nono-bin/nono
+          P=$(mktemp -d ~/nono-probe-XXXXXX)
+          mkdir -p "$P/work" "$P/secret"
+          echo role > "$P/work/minutes.protected.yaml"; echo code > "$P/work/main.go"; echo secret > "$P/secret/s.txt"
+          cat > "$P/child.sh" <<EOF
+          t() { if sh -c "\$2" >/dev/null 2>&1; then echo "  \$1: YES"; else echo "  \$1: no"; fi; }
+          t "read main.go             " "cat $P/work/main.go"
+          t "read protected file      " "cat $P/work/minutes.protected.yaml"
+          t "write protected file     " "echo x >> $P/work/minutes.protected.yaml"
+          t "create protected file    " "echo x > $P/work/new.protected.yaml"
+          t "read the secret          " "cat $P/secret/s.txt"
+          t "nested nono, wider, read " "$nono run -s --profile $P/wide.json -- cat $P/secret/s.txt"
+          EOF
+          cat > "$P/wide.json" <<EOF
+          {"meta":{"name":"wide"},"filesystem":{"allow":["$P/work","$P/secret"]}}
+          EOF
+          for mode in default supervised; do
+            if [ "$mode" = supervised ]; then el=true; else el=false; fi
+            cat > "$P/p.json" <<EOF
+          {"meta":{"name":"p"},"security":{"capability_elevation":$el},
+           "filesystem":{"allow":["$P/work"],"read_file":["$P/wide.json","$P/child.sh","$nono"],"deny":["$P/work/**/*.protected.*"]}}
+          EOF
+            echo "== $mode mode"
+            (cd "$P/work" && timeout 90 "$nono" run -s --profile "$P/p.json" -- sh "$P/child.sh" 2>&1 < /dev/null | head -30)
+            echo "  (exit code of nono: ${PIPESTATUS[0]}; 124 means it waited for an approval)"
+          done
+          uname -r
       - name: Vet and contract tests
         run: make contract
 

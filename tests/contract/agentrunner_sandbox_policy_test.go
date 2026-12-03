@@ -113,7 +113,8 @@ func TestSandboxPolicy(t *testing.T) {
 	if !has(list(prof, "filesystem", "read"), readOnly) {
 		t.Errorf("the profile must grant %s with read access", readOnly)
 	}
-	for _, f := range []string{bot.key, m.srv.CertFile} {
+	// The harness program itself: where it lies in a folder that nono does not grant, nono cannot run it.
+	for _, f := range []string{bot.key, m.srv.CertFile, contracttest.ACPDouble(t)} {
 		if !has(list(prof, "filesystem", "read_file"), f) {
 			t.Errorf("the profile must let the harness read %s", f)
 		}
