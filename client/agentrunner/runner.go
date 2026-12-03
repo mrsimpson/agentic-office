@@ -73,6 +73,10 @@ type Options struct {
 	// access and with read access (agent.sandbox-allow, agent.sandbox-read). They come from the
 	// configuration of the launcher only, never from the definition of a team agent.
 	SandboxAllow, SandboxRead []string
+	// ConfigFiles are the configuration files that the office program reads when the harness starts
+	// it as MCP server (the user file of the client). The harness may read these files and no other
+	// file of the configuration folder, which also holds the key of the user.
+	ConfigFiles []string
 	// SandboxHosts are hosts that the harness may reach besides the hub (agent.sandbox-hosts), for
 	// example its model. The hosts of the remote MCP servers of MCP come in too.
 	SandboxHosts []string

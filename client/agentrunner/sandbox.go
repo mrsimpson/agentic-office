@@ -137,6 +137,28 @@ func harnessState(name, home string) []string {
 	return nil
 }
 
+// harnessProgram returns the name of the program that a harness command starts. It sees through
+// env, as in "env -u NAME kiro-cli acp", which starts kiro-cli: the options and the assignments of
+// env do not name the harness.
+func harnessProgram(cmd []string) string {
+	if len(cmd) == 0 {
+		return ""
+	}
+	if filepath.Base(cmd[0]) != "env" {
+		return filepath.Base(cmd[0])
+	}
+	for i := 1; i < len(cmd); i++ {
+		switch a := cmd[i]; {
+		case a == "-u" || a == "--unset" || a == "-C" || a == "--chdir":
+			i++ // the option takes a value
+		case strings.HasPrefix(a, "-"), strings.Contains(a, "="):
+		default:
+			return filepath.Base(a)
+		}
+	}
+	return ""
+}
+
 // sandboxInput is what the policy of one run is made of.
 type sandboxInput struct {
 	// Cwd is the working directory of the harness.
@@ -164,14 +186,12 @@ type sandboxInput struct {
 func buildPolicy(in sandboxInput) (policy, error) {
 	var p policy
 	p.Write = append(p.Write, in.Cwd, in.RuntimeDir)
-	if len(in.Harness) > 0 {
-		for _, d := range harnessState(filepath.Base(in.Harness[0]), in.Home) {
-			if err := os.MkdirAll(d, 0o700); err != nil {
-				in.Logf("warning: cannot make %s, the state directory of the harness: %v", d, err)
-				continue
-			}
-			p.Write = append(p.Write, d)
+	for _, d := range harnessState(harnessProgram(in.Harness), in.Home) {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			in.Logf("warning: cannot make %s, the state directory of the harness: %v", d, err)
+			continue
 		}
+		p.Write = append(p.Write, d)
 	}
 	existing := func(list []string, what string) []string {
 		var out []string
@@ -332,7 +352,7 @@ func (o Options) harnessCommand(logf func(string, ...any)) ([]string, error) {
 		}
 	}
 	p, err := buildPolicy(sandboxInput{Cwd: o.Cwd, RuntimeDir: o.Config.RuntimeDir,
-		Files:   []string{o.Config.KeyFile, o.Config.TokenFile, o.Config.CACert, o.Office},
+		Files:   append([]string{o.Config.KeyFile, o.Config.TokenFile, o.Config.CACert, o.Office}, o.ConfigFiles...),
 		Harness: o.Harness, Allow: o.SandboxAllow, Read: o.SandboxRead, Hub: o.Config.Hub, Hosts: hosts, Home: home, Logf: logf})
 	if err != nil {
 		return nil, err

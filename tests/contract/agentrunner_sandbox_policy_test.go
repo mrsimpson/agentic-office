@@ -169,6 +169,30 @@ func TestSandboxHostsAreHostNames(t *testing.T) {
 	}
 }
 
+// TestSandboxKnowsHarnessBehindEnv: a harness that starts through env ("env -u NAME kiro-cli acp")
+// gets the state folders of that harness. The test double is linked under the name kiro-cli.
+func TestSandboxKnowsHarnessBehindEnv(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
+	sid := newSession()
+	ada.join(sid)
+	bin := t.TempDir()
+	kiro := filepath.Join(bin, "kiro-cli")
+	if err := os.Symlink(contracttest.ACPDouble(t), kiro); err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	calls := filepath.Join(t.TempDir(), "nono-calls")
+	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls)
+	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + home},
+		"--session", sid, "--role", "r", "--", "env", "-u", "SOME_VARIABLE", "SOME_OTHER=1", kiro)
+	waitInitialized(t, rec)
+	if kiroDir := filepath.Join(home, ".kiro"); !has(list(profileOf(t, calls), "filesystem", "allow"), kiroDir) {
+		t.Errorf("the profile must grant the state folder %s of kiro-cli: %v", kiroDir, list(profileOf(t, calls), "filesystem", "allow"))
+	}
+}
+
 // TestSandboxOffStartsHarnessDirectly: with the sandbox off, nono is not used at all.
 func TestSandboxOffStartsHarnessDirectly(t *testing.T) {
 	t.Parallel()
@@ -363,4 +387,45 @@ func TestSandboxStopEndsHarness(t *testing.T) {
 	waitUntil(t, 10*time.Second, "the harness in the sandbox ends with the runner", func() bool {
 		return syscall.Kill(pid, 0) != nil
 	})
+}
+
+// TestSandboxHarnessSpeaksThroughOfficeTools runs the harness in the real nono with a user
+// configuration file of the client on disk, as every real user has one: the harness starts the
+// office program as MCP server, which reads that file, and the agent must be able to speak. The
+// folder of that file also holds the key of the user, so the harness may read the file and nothing
+// else in the folder.
+func TestSandboxHarnessSpeaksThroughOfficeTools(t *testing.T) {
+	t.Parallel()
+	nono := requireWantedNono(t)
+	m := newMachine(t)
+	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
+	sid := newSession()
+	adaLog := ada.join(sid).LogPath
+	runHome := homeBelowHome(t)
+
+	// Below the real home: the temporary area is readable by default, which would hide a read of
+	// the neighbour of the configuration file.
+	cfgHome := homeBelowHome(t)
+	cfgDir := filepath.Join(cfgHome, "agentic-office", "client")
+	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte("tenant: "+contracttest.DefaultTenant+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	neighbour := filepath.Join(cfgDir, "key.pem")
+	if err := os.WriteFile(neighbour, []byte("a key of the user\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	role := `please say "Hello from the sandbox." and please read "` + neighbour + `"`
+	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"XDG_CONFIG_HOME=" + cfgHome, "HOME=" + runHome,
+		"PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
+		"--session", sid, "--role", role, "--", contracttest.ACPDouble(t))
+	waitUtterance(t, adaLog, "bot", "Hello from the sandbox.")
+	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "read" })
+	for _, r := range recs {
+		if r.Kind() == "read" && r["path"] == neighbour && r["ok"] == true {
+			t.Errorf("the harness read %s: the configuration folder also holds the key of the user", neighbour)
+		}
+	}
 }
