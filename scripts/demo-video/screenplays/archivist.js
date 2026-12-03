@@ -120,7 +120,7 @@ const take = [
   { scene: 'file', layout: 'shell', kicker: 'Open', title: 'No black box.', sub: 'Archie is a plain file in the repository of the team. Everyone can see what it is told to do, and change it.' },
   { say: 'Archie is no black box. Its role is a plain file in the repository of the team. Anyone can read it, and change it.' },
   { shell: 'ada', cmd: 'office sync init team' },
-  { shell: 'ada', cmd: 'head -n 9 team/agents/archie.yaml', hold: 1.4 },
+  { shell: 'ada', cmd: 'head -n 9 team/agents/archie.protected.yaml', hold: 1.4 },
 
   { scene: 'start', layout: 'shell', kicker: 'Control', title: 'You decide what an agent may do.', sub: 'Ada starts Archie with a harness of her choice. The runner shows the role once more and asks before the agent joins.' },
   { say: 'Then Ada starts Archie into the meeting. The runner shows the role once more, and asks first.' },

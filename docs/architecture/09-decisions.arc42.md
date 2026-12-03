@@ -1807,7 +1807,9 @@ does not link it. The runner builds the policy for each run: read and write acce
 directory and to the private runtime directory, read access to the token file or key file, the
 skills, and the state of the harness that it knows, and a list of hosts that the harness may reach:
 the hub, the model and what the agent launcher names. Everything else is denied, among it the
-credentials, shell configuration and history of the user. The agent launcher can add paths and
+credentials, shell configuration and history of the user. A file whose name holds ".protected." is
+never granted, even inside the working directory: the definition of a team agent has such a name,
+so a harness cannot read or change its own definition. The agent launcher can add paths and
 hosts in its own settings, but a team agent definition never widens the policy (`dec-team-agents`).
 The sandbox is on by default; the user can turn it off in the settings of the agent launcher. If
 the sandbox is on and cannot be used, the runner refuses to start the harness. The office names

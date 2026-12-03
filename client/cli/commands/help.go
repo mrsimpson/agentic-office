@@ -968,10 +968,10 @@ event types to the agent.`,
 person, and has no key: every member of the tenant can start it with "office agent run
 --team-agent" (see "office help agent run"). The agent ID is a participant ID, so it is
 unique in the whole hub and never used again. The definition of the agent is a file of the
-tenant, agents/<agent>.yaml, that members change with Git (see "office help agent run").
+tenant, agents/<agent>.protected.yaml, that members change with Git (see "office help agent run").
 --name is the display name (default: the display name of the template, else the agent ID).
 --template names an agent template that the hub ships (see "office team-agent templates"): the
-hub writes its definition as agents/<agent>.yaml in the repository of the tenant. From then on
+hub writes its definition as agents/<agent>.protected.yaml in the repository of the tenant. From then on
 the file belongs to the tenant, and members change it with Git.`,
 		Examples: []string{`office team-agent create minutes --name "Minutes keeper" --tenant acme`, `office team-agent create notes --template note-taker --tenant acme`}},
 	{Name: "team-agent templates", Group: groupAgents, Summary: "list the agent templates that the hub ships",
@@ -1058,7 +1058,7 @@ gives the runner a token as the agent. The agent joins and writes under its own 
 commits and records name you and the version of its definition. The harness gets only the token
 of the agent, never your key, and every start of the same agent in the same session by another
 member is refused ("already joined"). The role, the extra tools and the wake strategy come from
-the definition, a YAML file of the tenant at agents/<agent>.yaml with the schema office.agent.v1:
+the definition, a YAML file of the tenant at agents/<agent>.protected.yaml with the schema office.agent.v1:
 
   schema: office.agent.v1
   role: You keep the minutes of the weekly.

@@ -1,6 +1,6 @@
 # Curator task: ingest ONE area of the wiki
 
-You are the curator (role in agents/curator.yaml of the clone). This is one of six parallel runs; each run owns
+You are the curator (role in agents/curator.protected.yaml of the clone). This is one of six parallel runs; each run owns
 one area of the wiki. Work alone, nobody can answer: decide by yourself.
 
 - You run in your own git worktree (the caller started you with isolation). Work only there and in your own
