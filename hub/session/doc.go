@@ -94,7 +94,10 @@
 //     the archive writer like session.ended. After the import the session is like any other. The
 //     state counts the utterances of imported speakers and keeps their running digest
 //     (sessionimportv1.ImportDigest), rebuilt from the log on a restore. A page with a base whose
-//     count and digest match extends the session after its last event, until it ends.
+//     count and digest match extends the session after its last event, until it ends. The state
+//     keeps the original time of every imported utterance: the latest one that counts is the
+//     original time of the session (release.State.OriginalTime), which the records of the session
+//     carry, and the list returns the earliest and the latest one as the original period.
 //   - Activity (dec-agent-activity, activity.go): the Service also realizes the session activity
 //     (if-session-activity). It keeps the latest activity of each participant in memory only,
 //     never in the Store, the archive or a stream of the log. A report lives ActivityTTL. The

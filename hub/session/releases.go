@@ -394,21 +394,22 @@ func (s *Service) releaseState(sid string) (release.State, error) {
 		return release.State{}, err
 	}
 	defer st.mu.Unlock()
-	switch {
-	case st.lastID == 0:
+	if st.lastID == 0 {
 		return release.State{}, release.ErrNoSession
-	case st.released:
-		return release.State{Status: release.Released}, nil
-	case st.held:
-		return release.State{Status: release.Held}, nil
-	case st.ended:
-		var at time.Time
-		if s.rel != nil {
-			at = s.rel.deadline(sid)
-		}
-		return release.State{Status: release.Waiting, Deadline: at}, nil
 	}
-	return release.State{Status: release.Open}, nil
+	rs := release.State{Status: release.Open, OriginalTime: st.originalTime()}
+	switch {
+	case st.released:
+		rs.Status = release.Released
+	case st.held:
+		rs.Status = release.Held
+	case st.ended:
+		rs.Status = release.Waiting
+		if s.rel != nil {
+			rs.Deadline = s.rel.deadline(sid)
+		}
+	}
+	return rs, nil
 }
 
 // releaseStatus is releaseState in the form of the session commands.

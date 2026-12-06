@@ -101,6 +101,19 @@ func summarize(sid string, evs []*sessionstreamv1.Event) *summary {
 			break
 		}
 	}
+	// The original period of an imported conversation, from the utterances that count.
+	for _, m := range messages {
+		t := m.GetUtteranceFinal().GetOriginalTime()
+		if cut := sum.s.TrimmedAfterEventId; t == nil || (cut != 0 && m.GetId() > cut) {
+			continue
+		}
+		if sum.s.OriginalStartedAt == nil || t.AsTime().Before(sum.s.OriginalStartedAt.AsTime()) {
+			sum.s.OriginalStartedAt = t
+		}
+		if sum.s.OriginalEndedAt == nil || t.AsTime().After(sum.s.OriginalEndedAt.AsTime()) {
+			sum.s.OriginalEndedAt = t
+		}
+	}
 	return sum
 }
 

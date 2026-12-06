@@ -24,3 +24,16 @@ office session import design.json --session design-review
 The file must start with every message that the session holds, unchanged and in the same order.
 The office then adds only the new speakers and the messages after them. The same file again adds
 nothing. Only you, if you imported the session, can extend it, and only before the session ends.
+
+## Keep the order of old conversations
+
+The office records an imported session when you import it. So the start, the end and the times of
+its records are the time of the import, not of the conversation. Give every message its `time` in
+the import file. Then the office keeps the original time and passes it on:
+
+- `office session list` and the portal show the original period of the session.
+- Every note, minutes and decision of the session carries `original_time` (`originalTime` in
+  `--json`): the latest time of the imported messages when the record was written.
+
+Order imported sessions and their records by these times, not by `time` or by ID. A staged record
+that an older office wrote gets the field with its next change.

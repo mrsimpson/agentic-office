@@ -1019,7 +1019,11 @@ derive records from an imported session through the existing interfaces, without
 Readers recognise an imported session by its first event. The new events are a new revision of
 the session schema (`dec-session-schema`). A conversation that goes on stays one session, and the
 log never loses or changes what it held. Imported utterances of an extension can follow live events
-of the session. OPEN: nobody can mark an imported sentence off the record, because the speakers
+of the session. The hub records an imported session when the import runs, so its own times say
+nothing about the conversation. The original time of each utterance is therefore kept and passed
+on: the session list names the original period of an imported session, and every record that names
+the session carries the latest original time of the session at the time of its write. Readers
+order imported sessions and their records by these times. OPEN: nobody can mark an imported sentence off the record, because the speakers
 are not participants with a key. **Rejected:** a
 separate part of the hub with its own log (two writers); a signature per imported message (it
 would claim an order the hub never saw); ending the session with the import (participants could

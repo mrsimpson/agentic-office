@@ -1026,6 +1026,9 @@ func cmdSessionList(e *env, fs *flag.FlagSet) func([]string) error {
 			mark := ""
 			if s.GetImported() {
 				mark = " (imported)"
+				if from, to := s.GetOriginalStartedAt(), s.GetOriginalEndedAt(); from != nil && to != nil {
+					mark = " (imported, original " + from.AsTime().UTC().Format(time.RFC3339) + " to " + to.AsTime().UTC().Format(time.RFC3339) + ")"
+				}
 			}
 			fmt.Fprintf(e.stdout, "%s%s\t%s\t%s\t%s\t%s\n", s.GetSessionId(), mark, s.GetStartedAt().AsTime().UTC().Format(time.RFC3339), end,
 				last, strings.Join(who, ", "))

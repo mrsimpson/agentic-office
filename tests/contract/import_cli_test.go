@@ -230,7 +230,7 @@ func TestCLISessionList(t *testing.T) {
 	if s["sessionId"] != "review-old" || s["imported"] != true || s["startedAt"] == nil {
 		t.Errorf("session in the list: %v", s)
 	}
-	if out, _, code := ada.run("session", "list"); code != 0 || !strings.HasPrefix(out, "review-old (imported)\t") {
+	if out, _, code := ada.run("session", "list"); code != 0 || !strings.HasPrefix(out, "review-old (imported, original 2026-11-06T10:00:00Z to 2026-11-06T10:00:30Z)\t") {
 		t.Errorf("text: exit %d, %q", code, out)
 	}
 	ada.fails(2, "usage", "session", "list", "extra")

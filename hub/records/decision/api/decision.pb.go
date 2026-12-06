@@ -140,7 +140,12 @@ type Decision struct {
 	// superseded_by is set in a response with the IDs of the decisions that list this one in
 	// supersedes, in ascending order. It is derived and never stored. A decision with superseded_by
 	// is superseded. The IDs include only decisions that the caller may read.
-	SupersededBy  []uint32 `protobuf:"varint,14,rep,packed,name=superseded_by,json=supersededBy,proto3" json:"superseded_by,omitempty"`
+	SupersededBy []uint32 `protobuf:"varint,14,rep,packed,name=superseded_by,json=supersededBy,proto3" json:"superseded_by,omitempty"`
+	// original_time is set for a decision of an imported session (dec-session-import): the latest
+	// original time of the imported utterances of the session when the hub wrote the decision. It tells
+	// when the conversation took place; time tells only when the import was described. The hub sets
+	// it. Order the records of imported sessions by it.
+	OriginalTime  *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=original_time,json=originalTime,proto3" json:"original_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -269,6 +274,13 @@ func (x *Decision) GetSupersedes() []uint32 {
 func (x *Decision) GetSupersededBy() []uint32 {
 	if x != nil {
 		return x.SupersededBy
+	}
+	return nil
+}
+
+func (x *Decision) GetOriginalTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OriginalTime
 	}
 	return nil
 }
@@ -821,7 +833,7 @@ var File_office_decision_v1_decision_proto protoreflect.FileDescriptor
 
 const file_office_decision_v1_decision_proto_rawDesc = "" +
 	"\n" +
-	"!office/decision/v1/decision.proto\x12\x12office.decision.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd6\x03\n" +
+	"!office/decision/v1/decision.proto\x12\x12office.decision.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x04\n" +
 	"\bDecision\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x122\n" +
@@ -842,7 +854,8 @@ const file_office_decision_v1_decision_proto_rawDesc = "" +
 	"\n" +
 	"supersedes\x18\r \x03(\rR\n" +
 	"supersedes\x12#\n" +
-	"\rsuperseded_by\x18\x0e \x03(\rR\fsupersededBy\"\x91\x02\n" +
+	"\rsuperseded_by\x18\x0e \x03(\rR\fsupersededBy\x12?\n" +
+	"\roriginal_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\foriginalTime\"\x91\x02\n" +
 	"\x15RecordDecisionRequest\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x12\n" +
@@ -933,22 +946,23 @@ var file_office_decision_v1_decision_proto_goTypes = []any{
 var file_office_decision_v1_decision_proto_depIdxs = []int32{
 	0,  // 0: office.decision.v1.Decision.author_kind:type_name -> office.decision.v1.AuthorKind
 	10, // 1: office.decision.v1.Decision.time:type_name -> google.protobuf.Timestamp
-	1,  // 2: office.decision.v1.RecordDecisionResponse.decision:type_name -> office.decision.v1.Decision
-	1,  // 3: office.decision.v1.ChangeDecisionResponse.decision:type_name -> office.decision.v1.Decision
-	1,  // 4: office.decision.v1.ListDecisionsResponse.decisions:type_name -> office.decision.v1.Decision
-	2,  // 5: office.decision.v1.DecisionService.RecordDecision:input_type -> office.decision.v1.RecordDecisionRequest
-	8,  // 6: office.decision.v1.DecisionService.ListDecisions:input_type -> office.decision.v1.ListDecisionsRequest
-	4,  // 7: office.decision.v1.DecisionService.ChangeDecision:input_type -> office.decision.v1.ChangeDecisionRequest
-	6,  // 8: office.decision.v1.DecisionService.RemoveDecision:input_type -> office.decision.v1.RemoveDecisionRequest
-	3,  // 9: office.decision.v1.DecisionService.RecordDecision:output_type -> office.decision.v1.RecordDecisionResponse
-	9,  // 10: office.decision.v1.DecisionService.ListDecisions:output_type -> office.decision.v1.ListDecisionsResponse
-	5,  // 11: office.decision.v1.DecisionService.ChangeDecision:output_type -> office.decision.v1.ChangeDecisionResponse
-	7,  // 12: office.decision.v1.DecisionService.RemoveDecision:output_type -> office.decision.v1.RemoveDecisionResponse
-	9,  // [9:13] is the sub-list for method output_type
-	5,  // [5:9] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	10, // 2: office.decision.v1.Decision.original_time:type_name -> google.protobuf.Timestamp
+	1,  // 3: office.decision.v1.RecordDecisionResponse.decision:type_name -> office.decision.v1.Decision
+	1,  // 4: office.decision.v1.ChangeDecisionResponse.decision:type_name -> office.decision.v1.Decision
+	1,  // 5: office.decision.v1.ListDecisionsResponse.decisions:type_name -> office.decision.v1.Decision
+	2,  // 6: office.decision.v1.DecisionService.RecordDecision:input_type -> office.decision.v1.RecordDecisionRequest
+	8,  // 7: office.decision.v1.DecisionService.ListDecisions:input_type -> office.decision.v1.ListDecisionsRequest
+	4,  // 8: office.decision.v1.DecisionService.ChangeDecision:input_type -> office.decision.v1.ChangeDecisionRequest
+	6,  // 9: office.decision.v1.DecisionService.RemoveDecision:input_type -> office.decision.v1.RemoveDecisionRequest
+	3,  // 10: office.decision.v1.DecisionService.RecordDecision:output_type -> office.decision.v1.RecordDecisionResponse
+	9,  // 11: office.decision.v1.DecisionService.ListDecisions:output_type -> office.decision.v1.ListDecisionsResponse
+	5,  // 12: office.decision.v1.DecisionService.ChangeDecision:output_type -> office.decision.v1.ChangeDecisionResponse
+	7,  // 13: office.decision.v1.DecisionService.RemoveDecision:output_type -> office.decision.v1.RemoveDecisionResponse
+	10, // [10:14] is the sub-list for method output_type
+	6,  // [6:10] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_office_decision_v1_decision_proto_init() }

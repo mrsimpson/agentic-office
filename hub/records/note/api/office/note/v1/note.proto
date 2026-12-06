@@ -62,6 +62,11 @@ message Note {
   // stub is set in a response for a staged note that the caller may not read: only the id is
   // set then. It is never stored.
   bool stub = 10;
+  // original_time is set for a note of an imported session (dec-session-import): the latest
+  // original time of the imported utterances of the session when the hub wrote the note. It tells
+  // when the conversation took place; time tells only when the import was described. The hub sets
+  // it. Order the records of imported sessions by it.
+  google.protobuf.Timestamp original_time = 11;
 }
 
 message AddNoteRequest {

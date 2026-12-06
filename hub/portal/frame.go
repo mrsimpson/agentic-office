@@ -209,9 +209,11 @@ func (h *Handler) tenant(w http.ResponseWriter, r *http.Request, escaped, page s
 // sessionRow is a session in the list of a tenant.
 type sessionRow struct {
 	SessionId, Href, Started, Ended string
-	Running, Imported               bool
-	Deleted, Trimmed                bool
-	Participants                    []participantChip
+	// Original is the original period of an imported conversation, or empty.
+	Original          string
+	Running, Imported bool
+	Deleted, Trimmed  bool
+	Participants      []participantChip
 }
 
 type participantChip struct {
@@ -231,6 +233,9 @@ func sessionRows(tenant string, ss []*sessionlistv1.Session) []sessionRow {
 			Deleted: s.GetDeleted(), Trimmed: s.GetTrimmedAfterEventId() != 0}
 		if !row.Running {
 			row.Ended = s.GetEndedAt().AsTime().UTC().Format(layout)
+		}
+		if from, to := s.GetOriginalStartedAt(), s.GetOriginalEndedAt(); from != nil && to != nil {
+			row.Original = from.AsTime().UTC().Format(layout) + " to " + to.AsTime().UTC().Format(layout)
 		}
 		for _, p := range s.GetParticipants() {
 			row.Participants = append(row.Participants, participantChip{ParticipantId: p.GetParticipantId(), Name: p.GetDisplayName(),

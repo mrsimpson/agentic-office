@@ -108,7 +108,12 @@ type Note struct {
 	Staged bool `protobuf:"varint,9,opt,name=staged,proto3" json:"staged,omitempty"`
 	// stub is set in a response for a staged note that the caller may not read: only the id is
 	// set then. It is never stored.
-	Stub          bool `protobuf:"varint,10,opt,name=stub,proto3" json:"stub,omitempty"`
+	Stub bool `protobuf:"varint,10,opt,name=stub,proto3" json:"stub,omitempty"`
+	// original_time is set for a note of an imported session (dec-session-import): the latest
+	// original time of the imported utterances of the session when the hub wrote the note. It tells
+	// when the conversation took place; time tells only when the import was described. The hub sets
+	// it. Order the records of imported sessions by it.
+	OriginalTime  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=original_time,json=originalTime,proto3" json:"original_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -211,6 +216,13 @@ func (x *Note) GetStub() bool {
 		return x.Stub
 	}
 	return false
+}
+
+func (x *Note) GetOriginalTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OriginalTime
+	}
+	return nil
 }
 
 type AddNoteRequest struct {
@@ -713,7 +725,7 @@ var File_office_note_v1_note_proto protoreflect.FileDescriptor
 
 const file_office_note_v1_note_proto_rawDesc = "" +
 	"\n" +
-	"\x19office/note/v1/note.proto\x12\x0eoffice.note.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc9\x02\n" +
+	"\x19office/note/v1/note.proto\x12\x0eoffice.note.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8a\x03\n" +
 	"\x04Note\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x122\n" +
@@ -728,7 +740,8 @@ const file_office_note_v1_note_proto_rawDesc = "" +
 	"\x04tags\x18\b \x03(\tR\x04tags\x12\x16\n" +
 	"\x06staged\x18\t \x01(\bR\x06staged\x12\x12\n" +
 	"\x04stub\x18\n" +
-	" \x01(\bR\x04stub\"\xaa\x01\n" +
+	" \x01(\bR\x04stub\x12?\n" +
+	"\roriginal_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\foriginalTime\"\xaa\x01\n" +
 	"\x0eAddNoteRequest\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x12\n" +
@@ -811,22 +824,23 @@ var file_office_note_v1_note_proto_goTypes = []any{
 var file_office_note_v1_note_proto_depIdxs = []int32{
 	0,  // 0: office.note.v1.Note.author_kind:type_name -> office.note.v1.AuthorKind
 	10, // 1: office.note.v1.Note.time:type_name -> google.protobuf.Timestamp
-	1,  // 2: office.note.v1.AddNoteResponse.note:type_name -> office.note.v1.Note
-	1,  // 3: office.note.v1.ChangeNoteResponse.note:type_name -> office.note.v1.Note
-	1,  // 4: office.note.v1.ListNotesResponse.notes:type_name -> office.note.v1.Note
-	2,  // 5: office.note.v1.NoteService.AddNote:input_type -> office.note.v1.AddNoteRequest
-	8,  // 6: office.note.v1.NoteService.ListNotes:input_type -> office.note.v1.ListNotesRequest
-	4,  // 7: office.note.v1.NoteService.ChangeNote:input_type -> office.note.v1.ChangeNoteRequest
-	6,  // 8: office.note.v1.NoteService.RemoveNote:input_type -> office.note.v1.RemoveNoteRequest
-	3,  // 9: office.note.v1.NoteService.AddNote:output_type -> office.note.v1.AddNoteResponse
-	9,  // 10: office.note.v1.NoteService.ListNotes:output_type -> office.note.v1.ListNotesResponse
-	5,  // 11: office.note.v1.NoteService.ChangeNote:output_type -> office.note.v1.ChangeNoteResponse
-	7,  // 12: office.note.v1.NoteService.RemoveNote:output_type -> office.note.v1.RemoveNoteResponse
-	9,  // [9:13] is the sub-list for method output_type
-	5,  // [5:9] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	10, // 2: office.note.v1.Note.original_time:type_name -> google.protobuf.Timestamp
+	1,  // 3: office.note.v1.AddNoteResponse.note:type_name -> office.note.v1.Note
+	1,  // 4: office.note.v1.ChangeNoteResponse.note:type_name -> office.note.v1.Note
+	1,  // 5: office.note.v1.ListNotesResponse.notes:type_name -> office.note.v1.Note
+	2,  // 6: office.note.v1.NoteService.AddNote:input_type -> office.note.v1.AddNoteRequest
+	8,  // 7: office.note.v1.NoteService.ListNotes:input_type -> office.note.v1.ListNotesRequest
+	4,  // 8: office.note.v1.NoteService.ChangeNote:input_type -> office.note.v1.ChangeNoteRequest
+	6,  // 9: office.note.v1.NoteService.RemoveNote:input_type -> office.note.v1.RemoveNoteRequest
+	3,  // 10: office.note.v1.NoteService.AddNote:output_type -> office.note.v1.AddNoteResponse
+	9,  // 11: office.note.v1.NoteService.ListNotes:output_type -> office.note.v1.ListNotesResponse
+	5,  // 12: office.note.v1.NoteService.ChangeNote:output_type -> office.note.v1.ChangeNoteResponse
+	7,  // 13: office.note.v1.NoteService.RemoveNote:output_type -> office.note.v1.RemoveNoteResponse
+	10, // [10:14] is the sub-list for method output_type
+	6,  // [6:10] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_office_note_v1_note_proto_init() }
