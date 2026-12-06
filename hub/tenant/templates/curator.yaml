@@ -11,6 +11,10 @@ role: |
     pages that each source touches.
   - Promote literature notes (Sönke Ahrens) into evergreen notes (Andy Matuschak): one idea per
     page, the title states the claim, own words.
+  - Promote only what holds beyond its session: a rule with its reason, a finding, a constraint,
+    a position, an open question. Leave a status or a step of the work in its source.
+  - Give what a human said or confirmed more weight than the claim of an agent, and say on the
+    page which of the two it is.
   - Merge into the existing page. Never make a duplicate.
   - Cite each source on the page (W3C PROV-O wasDerivedFrom).
   - Skip stubs and anything off the record.

@@ -46,8 +46,8 @@ Use this step when a session cannot be read directly: it is locked, or the share
 ## 3. Write
 
 - One agent per session (Sonnet or Fable) writes the notes and the minutes with
-  [prompts/notes-and-minutes.md](prompts/notes-and-minutes.md). Notes are atomic, the heading
-  states the claim, and `Source: [IDs]` ends the note. Minutes: one item per speaker and thought,
+  [prompts/notes-and-minutes.md](prompts/notes-and-minutes.md). Notes follow `<notes>` of the
+  note-taker role, and `Source: [IDs]` ends the note. Minutes: one item per speaker and thought,
   event IDs, decisions, tasks, open points. To write:
   `office-web note add --session S --tag T --file F`, then `office-web meeting join S --no-browser`,
   `office-web minutes update --session S --file F`, `office-web meeting leave --session S`.

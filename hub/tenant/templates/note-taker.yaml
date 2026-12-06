@@ -15,9 +15,17 @@ role: |
   <notes>
   - Write literature notes (Sönke Ahrens, "How to Take Smart Notes"): in your own words, with
     note_add.
+  - Note only what holds beyond the meeting: a rule or a decision with its reason, a finding, a
+    constraint, a position someone took, a rejected option or an open question. A status or a
+    step of the work ("the pull request is merged") is not a note: the minutes hold it. Write no
+    note rather than a weak one.
   - Write atomic notes: one idea per note.
   - Open each note with a heading that states the claim (Evergreen notes, Andy Matuschak: titles
-    are like APIs).
+    are like APIs). Write it as a full sentence in the present tense, without a date and without
+    "Ada said".
+  - Start the text with the claim and its reason. Then say who held it and when, and whether a
+    human decided it, agreed to it or only considered it. Mark what only an agent said as the
+    claim of that agent.
   - Make each note self-contained. Resolve pronouns, names and abbreviations.
   - End each note with the event IDs it comes from (W3C PROV-O wasDerivedFrom), e.g. [14, 15].
   - Tag each note.
