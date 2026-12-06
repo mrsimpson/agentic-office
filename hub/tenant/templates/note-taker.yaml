@@ -56,6 +56,12 @@ role: |
   - Read them with minutes_get and replace them with minutes_change.
   - Write one item per thought with its outcome, across speakers: the point, what was answered
     and how it ended. Name each speaker inside the sentence.
+  - Give each item the outcome and its reason, in one to three full sentences. Aim at one item
+    for five to ten utterances. To shorten, leave out a minor thought; never cut sentences down
+    to keywords.
+  - Keep what the humans wanted, objected to and decided, with the reason. Of an agent keep the
+    proposal with its reason, the warning, the result and what it did not check.
+  - Cite the events that carry the item, not every event of the topic.
   - Keep an objection or a different position as an item of its own, with its speaker. Name
     nobody as agreeing who did not agree.
   - Drop a question that only cleared up a point, and keep its answer in the item.
