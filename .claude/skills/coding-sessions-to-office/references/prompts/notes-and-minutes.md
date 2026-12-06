@@ -45,19 +45,17 @@ use absolute paths. Never write files into /home/user/agentic-office.
 
 ## Part 2: minutes
 
-Write the minutes of the session as described in `<minutes>` of the template:
+An imported session has no running minutes: nobody followed it live. Write the minutes directly
+in the condensed form that the section `<end>` of the note-taker role describes (one item per
+thought with its outcome, across speakers), with the structure of `<minutes>` (headings per topic,
+the lists at the end). Do not repeat those rules here; the role is the one place that holds them.
+For an imported session, add this:
 - Title line `# Minutes: <title>` and a line `Participants: ...` (use the names in the log).
-- Group by topic, with a heading per topic, in the order of the conversation.
-- One item per finished thought, as a bullet `- <Speaker>: <what was said, in your own words>. [ids]`.
-  Exactly one speaker per item. Never merge the words of two speakers. A long reply of Claude with
-  several thoughts gives several items. An agreement is an item of its own. Every item ends with its
-  event IDs.
-- At the end the sections `## Decisions`, `## Tasks` and `## Open points`. Each entry names the
-  speaker and ends with event IDs. Decisions: only what the humans decided in the log. Tasks: only
-  actions that someone took on; name the person and the date if said; invent no owner (unowned
-  actions go to Open points). Open points: what stayed open at the end.
-- Use every utterance of the log at least once. Do not interpret more than the text says.
-- Length: as long as needed, at most about 16000 characters. If the hub refuses the text, shorten it.
+- Decisions: only what the humans decided in the log. Tasks: only actions that someone took on;
+  invent no owner (unowned actions go to Open points).
+- You write with `minutes update`, not with `minutes_change`: the session has not ended.
+- Do not interpret more than the text says. There is no limit in characters; the role gives the
+  grain. If the hub refuses the text as too long, leave out minor thoughts.
 
 Procedure: write the text to a file F, then run, in this order:
 `office-web meeting join <S> --no-browser`

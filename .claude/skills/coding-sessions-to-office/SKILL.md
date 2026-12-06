@@ -86,9 +86,10 @@ released sources into wiki pages. You write no pages.
 it and do not copy it. A note ends with the event IDs of the source sentences. Write it as soon as
 something holds beyond the session. Run `note list` first: no duplicates.
 
-**Minutes** are the running record of the session, written at the end of the work or on request.
-Structure and rules are under `<minutes>` of the template: one item per finished thought, exactly
-one speaker, event IDs, one heading per topic, and at the end decisions, tasks and open points.
+**Minutes** of a past session are written in the condensed form, because nobody followed the
+session live: one item per thought with its outcome, across speakers. The rules are in the section
+`<end>` of the template, the structure in `<minutes>` (one heading per topic, event IDs, and at the
+end decisions, tasks and open points). Follow them and do not copy them.
 `minutes update` replaces the whole text. Start with the text of the last `minutes.updated` in the
 log. Write the text to a file F and run:
 `office-web meeting join S --no-browser`, `office-web minutes update --session S --file F`,
