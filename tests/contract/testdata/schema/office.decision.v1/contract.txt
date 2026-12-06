@@ -17,5 +17,6 @@ field office.decision.v1.Decision 000011 context json=context type=string
 field office.decision.v1.Decision 000012 consequences json=consequences type=string
 field office.decision.v1.Decision 000013 supersedes json=supersedes type=list of uint32
 field office.decision.v1.Decision 000014 superseded_by json=supersededBy type=list of uint32
+field office.decision.v1.Decision 000015 original_time json=originalTime type=google.protobuf.Timestamp
 message google.protobuf.Timestamp
 message office.decision.v1.Decision

@@ -12,5 +12,6 @@ field office.minutes.v1.Minutes 000006 time json=time type=google.protobuf.Times
 field office.minutes.v1.Minutes 000007 command_id json=commandId type=string
 field office.minutes.v1.Minutes 000008 staged json=staged type=bool
 field office.minutes.v1.Minutes 000009 stub json=stub type=bool
+field office.minutes.v1.Minutes 000010 original_time json=originalTime type=google.protobuf.Timestamp
 message google.protobuf.Timestamp
 message office.minutes.v1.Minutes
