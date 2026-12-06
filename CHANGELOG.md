@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.14](https://github.com/mrsimpson/agentic-office/compare/v0.4.13...v0.4.14) (2026-12-06)
+
+
+### Features
+
+* **hub:** note taker condenses the stored minutes after the end ([da0affa](https://github.com/mrsimpson/agentic-office/commit/da0affa05f91dd4540a632f8ec9f3b2ed71c4a86)), closes [#435](https://github.com/mrsimpson/agentic-office/issues/435)
+* **hub:** note taker writes lasting statements, curator promotes only those ([f9a8097](https://github.com/mrsimpson/agentic-office/commit/f9a809737e5341e7aca1c3ea30fee513c0476d5e)), closes [#435](https://github.com/mrsimpson/agentic-office/issues/435)
+* **hub:** say in the role how to condense, and let the import skill follow it ([1676363](https://github.com/mrsimpson/agentic-office/commit/167636361c5ef234882a20086a778aa7f0163ec6)), closes [#435](https://github.com/mrsimpson/agentic-office/issues/435)
+* keep the original time of imported sessions and their records ([2e55ceb](https://github.com/mrsimpson/agentic-office/commit/2e55ceb974e3b4b744050306e0632e3230b57434)), closes [#437](https://github.com/mrsimpson/agentic-office/issues/437)
+
 ## [0.4.13](https://github.com/mrsimpson/agentic-office/compare/v0.4.12...v0.4.13) (2026-12-02)
 
 
