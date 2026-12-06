@@ -13,5 +13,6 @@ field office.note.v1.Note 000007 command_id json=commandId type=string
 field office.note.v1.Note 000008 tags json=tags type=list of string
 field office.note.v1.Note 000009 staged json=staged type=bool
 field office.note.v1.Note 000010 stub json=stub type=bool
+field office.note.v1.Note 000011 original_time json=originalTime type=google.protobuf.Timestamp
 message google.protobuf.Timestamp
 message office.note.v1.Note

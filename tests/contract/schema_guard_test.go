@@ -117,11 +117,17 @@ func eventTypesText() string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// checkRecorded compares the contract of a schema with its recorded form.
-func checkRecorded(t *testing.T, schema, got string) {
+// checkRecorded compares the contract of a schema with its recorded form. With additive set, the
+// recorded form may grow by fields: see onlyNewFields.
+func checkRecorded(t *testing.T, schema, got string, additive bool) {
 	t.Helper()
 	file := filepath.Join(schemaDir, filepath.FromSlash(schema), "contract.txt")
+	want, err := os.ReadFile(file)
 	if os.Getenv(updateSchemaEnv) != "" {
+		if err == nil && got != string(want) && !(additive && onlyNewFields(string(want), got)) {
+			t.Fatalf("the contract of schema %q changed in more than new fields; %s stays as it is. A new schema needs "+
+				"its own contract: see \"Schema guard\" in tests/README.md.\n%s", schema, file, lineDiff(string(want), got))
+		}
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -130,16 +136,33 @@ func checkRecorded(t *testing.T, schema, got string) {
 		}
 		return
 	}
-	want, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatalf("schema %q has no recorded contract (%v). A new schema needs one: see \"Schema guard\" in tests/README.md", schema, err)
 	}
 	if got == string(want) {
 		return
 	}
+	if additive && onlyNewFields(string(want), got) {
+		t.Errorf("the contract of schema %q has new fields that %s does not record. Record them: see \"Schema guard\" in "+
+			"tests/README.md.\n%s", schema, file, lineDiff(string(want), got))
+		return
+	}
 	t.Errorf("the contract changed, but the schema is still %q. A change of a stored form needs a new schema "+
 		"and a migration of the stored data (dec-session-schema): see \"Schema guard\" in tests/README.md. "+
 		"Do not change %s.\n%s", schema, file, lineDiff(string(want), got))
+}
+
+// onlyNewFields reports whether got is want plus new fields, and nothing else: no line of want is
+// gone or changed, and every new line is a field. A reader ignores a field it does not know, and
+// a file without the field stays valid, so a new field keeps stored records usable in both
+// directions. A new enum value or message does not: an older reader cannot read it.
+func onlyNewFields(want, got string) bool {
+	for _, l := range strings.Split(lineDiff(want, got), "\n") {
+		if !strings.HasPrefix(l, "+ field ") {
+			return false
+		}
+	}
+	return true
 }
 
 // lineDiff lists the lines that only one of the texts has.
@@ -171,10 +194,11 @@ func lineDiff(want, got string) string {
 // changes an event, a field, a JSON name or an event type must give the session a new schema.
 func TestSchemaGuardSessionContract(t *testing.T) {
 	t.Parallel()
-	checkRecorded(t, sessionstreamv1.Schema, contractText((&sessionstreamv1.Event{}).ProtoReflect().Descriptor(), (&sessionstreamv1.SignedTreeHead{}).ProtoReflect().Descriptor())+eventTypesText())
+	checkRecorded(t, sessionstreamv1.Schema, contractText((&sessionstreamv1.Event{}).ProtoReflect().Descriptor(), (&sessionstreamv1.SignedTreeHead{}).ProtoReflect().Descriptor())+eventTypesText(), false)
 }
 
-// The stored form of every record type is the one recorded for its schema.
+// The stored form of every record type is the one recorded for its schema. A record schema may
+// grow by fields; the recorded form then grows with it (onlyNewFields).
 func TestSchemaGuardRecordContracts(t *testing.T) {
 	t.Parallel()
 	records := map[string]protoreflect.MessageDescriptor{
@@ -188,7 +212,7 @@ func TestSchemaGuardRecordContracts(t *testing.T) {
 			t.Errorf("schema %q of the records has no contract in this test", schema)
 			continue
 		}
-		checkRecorded(t, schema, contractText(rec))
+		checkRecorded(t, schema, contractText(rec), true)
 	}
 }
 

@@ -222,8 +222,16 @@ code no longer reads the stored data of an older schema. Its files lie in
 
 The guard covers the session schema and the schemas of the records (decision, minutes, note).
 
-When `TestSchemaGuardSessionContract` or `TestSchemaGuardRecordContracts` fails, you changed a
-stored form. Do this in the same change:
+A record schema may grow by fields. A reader ignores a field that it does not know, and a file
+without the field stays valid, so stored records stay usable in both directions. When you add a
+field to a record, record it: run `make build`, then
+`OFFICE_BIN_DIR=bin OFFICE_UPDATE_SCHEMA=1 go test -count=1 -run TestSchemaGuardRecordContracts ./tests/contract/`.
+The run refuses to write when the contract changed in more than new fields. Every other change of
+a record (a field that is gone, renamed or of another type, a new enum value) and every change of
+the session needs a new schema.
+
+When `TestSchemaGuardSessionContract` or `TestSchemaGuardRecordContracts` fails for another reason,
+you changed a stored form. Do this in the same change:
 
 1. Give the contract a new schema: the next revision of the session schema, or the next version
    of the record schema. Never change the `contract.txt` of an existing schema.
