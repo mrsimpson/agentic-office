@@ -48,6 +48,10 @@ type State struct {
 	// Deadline is when the hub releases the session, while the status is Waiting. It can be zero
 	// while the hub has no deadline for the session, for example during a retry.
 	Deadline time.Time
+	// OriginalTime is the latest original time of the imported utterances of the session that
+	// count (dec-session-import). It is zero for a session that is not imported or whose
+	// utterances have no original time. A record that names the session carries it.
+	OriginalTime time.Time
 }
 
 // ErrNoSession is the error of Checker.State for a session that has no event.

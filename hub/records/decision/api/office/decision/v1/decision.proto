@@ -99,6 +99,11 @@ message Decision {
   // supersedes, in ascending order. It is derived and never stored. A decision with superseded_by
   // is superseded. The IDs include only decisions that the caller may read.
   repeated uint32 superseded_by = 14;
+  // original_time is set for a decision of an imported session (dec-session-import): the latest
+  // original time of the imported utterances of the session when the hub wrote the decision. It tells
+  // when the conversation took place; time tells only when the import was described. The hub sets
+  // it. Order the records of imported sessions by it.
+  google.protobuf.Timestamp original_time = 15;
 }
 
 message RecordDecisionRequest {

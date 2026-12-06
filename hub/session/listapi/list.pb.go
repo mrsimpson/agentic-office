@@ -144,8 +144,14 @@ type Session struct {
 	// original_time of an imported utterance does not. Empty for a session without a message. The
 	// time grows with the log, so a client sees at once whether a message was added.
 	LastMessageAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_message_at,json=lastMessageAt,proto3" json:"last_message_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// original_started_at and original_ended_at are the earliest and the latest original_time of
+	// the imported utterances that count: an utterance after the trim point does not. They tell
+	// when the imported conversation took place. Empty for a session that is not imported, or
+	// whose utterances have no original time.
+	OriginalStartedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=original_started_at,json=originalStartedAt,proto3" json:"original_started_at,omitempty"`
+	OriginalEndedAt   *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=original_ended_at,json=originalEndedAt,proto3" json:"original_ended_at,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
@@ -230,6 +236,20 @@ func (x *Session) GetTrimmedAfterEventId() uint32 {
 func (x *Session) GetLastMessageAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.LastMessageAt
+	}
+	return nil
+}
+
+func (x *Session) GetOriginalStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OriginalStartedAt
+	}
+	return nil
+}
+
+func (x *Session) GetOriginalEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OriginalEndedAt
 	}
 	return nil
 }
@@ -320,7 +340,7 @@ const file_office_sessionlist_v1_list_proto_rawDesc = "" +
 	"\x13ListSessionsRequest\x12'\n" +
 	"\x0finclude_deleted\x18\x01 \x01(\bR\x0eincludeDeleted\"R\n" +
 	"\x14ListSessionsResponse\x12:\n" +
-	"\bsessions\x18\x01 \x03(\v2\x1e.office.sessionlist.v1.SessionR\bsessions\"\x91\x03\n" +
+	"\bsessions\x18\x01 \x03(\v2\x1e.office.sessionlist.v1.SessionR\bsessions\"\xa5\x04\n" +
 	"\aSession\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x129\n" +
@@ -331,7 +351,10 @@ const file_office_sessionlist_v1_list_proto_rawDesc = "" +
 	"\fparticipants\x18\x05 \x03(\v2\".office.sessionlist.v1.ParticipantR\fparticipants\x12\x18\n" +
 	"\adeleted\x18\x06 \x01(\bR\adeleted\x123\n" +
 	"\x16trimmed_after_event_id\x18\a \x01(\rR\x13trimmedAfterEventId\x12B\n" +
-	"\x0flast_message_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\rlastMessageAt\"\xc7\x01\n" +
+	"\x0flast_message_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\rlastMessageAt\x12J\n" +
+	"\x13original_started_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x11originalStartedAt\x12F\n" +
+	"\x11original_ended_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\x0foriginalEndedAt\"\xc7\x01\n" +
 	"\vParticipant\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
@@ -368,14 +391,16 @@ var file_office_sessionlist_v1_list_proto_depIdxs = []int32{
 	4, // 2: office.sessionlist.v1.Session.ended_at:type_name -> google.protobuf.Timestamp
 	3, // 3: office.sessionlist.v1.Session.participants:type_name -> office.sessionlist.v1.Participant
 	4, // 4: office.sessionlist.v1.Session.last_message_at:type_name -> google.protobuf.Timestamp
-	5, // 5: office.sessionlist.v1.Participant.kind:type_name -> office.sessionstream.v1.ParticipantKind
-	0, // 6: office.sessionlist.v1.SessionListService.ListSessions:input_type -> office.sessionlist.v1.ListSessionsRequest
-	1, // 7: office.sessionlist.v1.SessionListService.ListSessions:output_type -> office.sessionlist.v1.ListSessionsResponse
-	7, // [7:8] is the sub-list for method output_type
-	6, // [6:7] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	4, // 5: office.sessionlist.v1.Session.original_started_at:type_name -> google.protobuf.Timestamp
+	4, // 6: office.sessionlist.v1.Session.original_ended_at:type_name -> google.protobuf.Timestamp
+	5, // 7: office.sessionlist.v1.Participant.kind:type_name -> office.sessionstream.v1.ParticipantKind
+	0, // 8: office.sessionlist.v1.SessionListService.ListSessions:input_type -> office.sessionlist.v1.ListSessionsRequest
+	1, // 9: office.sessionlist.v1.SessionListService.ListSessions:output_type -> office.sessionlist.v1.ListSessionsResponse
+	9, // [9:10] is the sub-list for method output_type
+	8, // [8:9] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_office_sessionlist_v1_list_proto_init() }

@@ -239,6 +239,7 @@ func (p *participant) imported() bool {
 type utterance struct {
 	speaker      string
 	offTheRecord bool
+	original     time.Time // original_time of an imported utterance, or zero
 }
 
 // apply updates the state with one event of the log. It fails only if the event cannot be a leaf
@@ -275,6 +276,9 @@ func (st *state) apply(ev *sessionstreamv1.Event) error {
 		}
 	case *sessionstreamv1.Event_UtteranceFinal:
 		st.utterances[ev.GetId()] = &utterance{speaker: p.UtteranceFinal.GetParticipantId()}
+		if t := p.UtteranceFinal.GetOriginalTime(); t != nil {
+			st.utterances[ev.GetId()].original = t.AsTime()
+		}
 	case *sessionstreamv1.Event_UtteranceOffTheRecord:
 		if u := st.utterances[p.UtteranceOffTheRecord.GetUtteranceEventId()]; u != nil {
 			u.offTheRecord = true
@@ -314,6 +318,19 @@ func (st *state) apply(ev *sessionstreamv1.Event) error {
 			Modality: u.GetModality(), Time: u.GetOriginalTime()})
 	}
 	return nil
+}
+
+// originalTime returns the latest original time of the imported utterances that count: an
+// utterance after the trim point does not. It is zero for a session without such an utterance.
+// The caller holds st.mu.
+func (st *state) originalTime() time.Time {
+	var last time.Time
+	for id, u := range st.utterances {
+		if (st.trimmedAt == 0 || id <= st.trimmedAt) && u.original.After(last) {
+			last = u.original
+		}
+	}
+	return last
 }
 
 // addReader adds a participant to the readers of the staging area, once.
@@ -1127,10 +1144,14 @@ func (s *Service) storeMinutes(ctx context.Context, st *state, sessionID, comman
 		kind = pt.joined.GetParticipantJoined().GetKind()
 		name = pt.joined.GetParticipantJoined().GetDisplayName()
 	}
-	_, _, err := s.minutes.StoreMinutes(ctx, &minutesv1.Minutes{
+	m := &minutesv1.Minutes{
 		CommandId: MinutesCommandPrefix + commandID, SessionId: sessionID,
 		Text: text, AuthorParticipantId: author, AuthorKind: authorKind(kind),
-	}, name)
+	}
+	if at := st.originalTime(); !at.IsZero() {
+		m.OriginalTime = timestamppb.New(at)
+	}
+	_, _, err := s.minutes.StoreMinutes(ctx, m, name)
 	if err != nil {
 		return connect.NewError(connect.CodeInternal, "store the minutes: "+err.Error())
 	}

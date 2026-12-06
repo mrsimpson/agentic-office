@@ -891,12 +891,16 @@ changes nothing makes no new revision. --json prints {"task": ..., "duplicate": 
 		Usage: "session list",
 		Details: `Lists the sessions of the tenant in which you took part or that you imported, the newest
 first; a tenant admin sees every session of the tenant. Each line: the session (marked when it was
-imported), the start, the end or "running", the time of the last message or "-", and the
-participants (all times UTC). The last message is the last utterance, as the hub recorded it; for
-an imported session this is the time of the import, not the original time. A client that keeps the
-value it saw learns from one call which sessions have new messages. --json prints
-{"sessions": [{"sessionId", "startedAt", "endedAt", "lastMessageAt", "imported", "participants": [...]}]}.
-"lastMessageAt" is left out for a session without a message.`,
+imported, with the original period of the conversation), the start, the end or "running", the time
+of the last message or "-", and the participants (all times UTC). The start, the end and the last
+message are as the hub recorded them; for an imported session they are the time of the import. The
+original period is the earliest and the latest time of the imported messages; order imported
+sessions by it. A client that keeps the last message it saw learns from one call which sessions
+have new messages. --json prints
+{"sessions": [{"sessionId", "startedAt", "endedAt", "lastMessageAt", "imported", "originalStartedAt",
+"originalEndedAt", "participants": [...]}]}.
+"lastMessageAt" is left out for a session without a message; "originalStartedAt" and
+"originalEndedAt" for a session that is not imported or whose messages have no time.`,
 		Examples: []string{"office session list", "office session list --json"}},
 
 	{Name: "session release", Group: groupRecords, Summary: "release what an ended session created",

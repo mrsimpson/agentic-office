@@ -18,8 +18,10 @@ import (
 	identityv1 "github.com/mrsimpson/agentic-office/hub/identity/api"
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
+	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
 	sessionimportv1 "github.com/mrsimpson/agentic-office/hub/session/importapi"
+	sessionlistv1 "github.com/mrsimpson/agentic-office/hub/session/listapi"
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
 	"github.com/mrsimpson/agentic-office/hub/session/streamapi/events"
 	"github.com/mrsimpson/agentic-office/hub/session/streamapi/merkle"
@@ -227,6 +229,125 @@ func TestImportThenDeriveRecords(t *testing.T) {
 	ds, err := im.a.Decision.ListDecisions(ctx, &decisionv1.ListDecisionsRequest{SessionId: im.sid})
 	if err != nil || len(ds.GetDecisions()) != 1 {
 		t.Fatalf("decisions of the imported session: %v, %v", ds, err)
+	}
+}
+
+// TestImportKeepsOriginalTime: the session list returns the original period of an imported
+// conversation, and a note, a decision and the minutes of the session carry original_time: the
+// latest original time of the import when the hub wrote the record. A change of a staged record
+// takes the latest original time again, so a record that an older hub wrote gets the field with
+// its next change. A session that is not imported has no original period, and its records have
+// no original_time.
+func TestImportKeepsOriginalTime(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	im := newImporter(t, srv, "scribe")
+	at := func(day int) *timestamppb.Timestamp {
+		return timestamppb.New(time.Date(2020, 3, day, 9, 0, 0, 0, time.UTC))
+	}
+	said := func(speaker, text string, day int) *sessionimportv1.ImportedUtterance {
+		u := utt(speaker, text)
+		u.Time = at(day)
+		return u
+	}
+	first := []*sessionimportv1.ImportedUtterance{said("ada", "We ship on Friday.", 2), said("claude", "I will write the notes.", 4),
+		utt("ada", "This one has no time.")}
+	im.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(), Utterances: first, Complete: true})
+	ctx := testCtx(t)
+	period := func() (from, to *timestamppb.Timestamp) {
+		t.Helper()
+		res, err := im.a.Sessions.ListSessions(ctx, &sessionlistv1.ListSessionsRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range res.GetSessions() {
+			if s.GetSessionId() == im.sid {
+				return s.GetOriginalStartedAt(), s.GetOriginalEndedAt()
+			}
+		}
+		t.Fatalf("the list does not have session %s", im.sid)
+		return nil, nil
+	}
+	same := func(what string, got, want *timestamppb.Timestamp) {
+		t.Helper()
+		if got == nil || !got.AsTime().Equal(want.AsTime()) {
+			t.Fatalf("%s: got %v, want %v", what, got.AsTime(), want.AsTime())
+		}
+	}
+	from, to := period()
+	same("original start of the session", from, at(2))
+	same("original end of the session", to, at(4))
+
+	note, err := im.a.Note.AddNote(ctx, &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: "The team ships on Fridays.",
+		AuthorParticipantId: "scribe", SessionId: im.sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same("original_time of the note", note.GetNote().GetOriginalTime(), at(4))
+	dec, err := im.a.Decision.RecordDecision(ctx, &decisionv1.RecordDecisionRequest{CommandId: coreapi.NewCommandID(),
+		Text: "We ship on Friday.", AuthorParticipantId: "scribe", SessionId: im.sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same("original_time of the decision", dec.GetDecision().GetOriginalTime(), at(4))
+
+	// The importer extends the conversation: the period grows, and a change takes the new end.
+	im.ok(&sessionimportv1.ImportConversationRequest{Base: baseOf(first...), Participants: people(),
+		Utterances: []*sessionimportv1.ImportedUtterance{said("ada", "It worked.", 9)}})
+	if _, to = period(); true {
+		same("original end after the extension", to, at(9))
+	}
+	changed, err := im.a.Note.ChangeNote(ctx, &notev1.ChangeNoteRequest{CommandId: coreapi.NewCommandID(), Id: note.GetNote().GetId(),
+		SessionId: im.sid, Text: "The team ships on Fridays.", AuthorParticipantId: "scribe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same("original_time of the changed note", changed.GetNote().GetOriginalTime(), at(9))
+
+	// A list returns the stored note with the field.
+	notes, err := im.a.Note.ListNotes(ctx, &notev1.ListNotesRequest{SessionId: im.sid})
+	if err != nil || len(notes.GetNotes()) != 1 {
+		t.Fatalf("notes of the session: %v, %v", notes, err)
+	}
+	same("original_time of the listed note", notes.GetNotes()[0].GetOriginalTime(), at(9))
+
+	s := im.a.Commands
+	if _, err := s.Join(ctx, &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateMinutes(ctx, &sessioncommandsv1.UpdateMinutesRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID(),
+		ParticipantId: "scribe", Text: "# Design review"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.EndSession(ctx, &sessioncommandsv1.EndSessionRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID(),
+		ParticipantId: "scribe"}); err != nil {
+		t.Fatal(err)
+	}
+	m, err := im.a.Minutes.GetMinutes(ctx, &minutesv1.GetMinutesRequest{SessionId: im.sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same("original_time of the minutes", m.GetMinutes().GetOriginalTime(), at(9))
+
+	// A live session has no original time.
+	live := srv.Participant(t, "ada", "Ada", human)
+	lsid := coreapi.NewCommandID()
+	if _, err := live.Commands.Join(ctx, &sessioncommandsv1.JoinRequest{SessionId: lsid, CommandId: coreapi.NewCommandID()}); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := live.Note.AddNote(ctx, &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: "A live note.",
+		AuthorParticipantId: "ada", SessionId: lsid})
+	if err != nil || ln.GetNote().GetOriginalTime() != nil {
+		t.Fatalf("note of a live session: %v, %v", ln, err)
+	}
+	res, err := live.Sessions.ListSessions(ctx, &sessionlistv1.ListSessionsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range res.GetSessions() {
+		if s.GetSessionId() == lsid && (s.GetOriginalStartedAt() != nil || s.GetOriginalEndedAt() != nil) {
+			t.Fatalf("a live session has an original period: %v", s)
+		}
 	}
 }
 

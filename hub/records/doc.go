@@ -57,6 +57,12 @@
 //     PermissionDenied. The hub sets author_kind (human or agent) from the token. A stage link
 //     cannot read or write records. Any member may write records and read the released ones; rights by
 //     role are open (#14, #15, #22).
+//   - Original time (dec-session-import): a record that names an imported session carries
+//     original_time, the latest original time of the imported utterances of the session
+//     (release.State.OriginalTime) when the part wrote the record. The part sets it on every
+//     create and change, so a staged record without it gets it with its next change; the meeting
+//     session sets it for the minutes that it stores. The field is additive: a file without it is
+//     valid, and a record of a session that is not imported leaves it out.
 //   - Decisions have the sections of an Architecture Decision Record after Michael Nygard: the
 //     text is the decision (required, one clear sentence), and the optional fields title (one line,
 //     up to check.MaxDecisionTitle characters), context and consequences (Markdown, up to

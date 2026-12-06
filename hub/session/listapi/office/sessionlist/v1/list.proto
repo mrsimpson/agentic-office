@@ -51,6 +51,12 @@ message Session {
   // original_time of an imported utterance does not. Empty for a session without a message. The
   // time grows with the log, so a client sees at once whether a message was added.
   google.protobuf.Timestamp last_message_at = 8;
+  // original_started_at and original_ended_at are the earliest and the latest original_time of
+  // the imported utterances that count: an utterance after the trim point does not. They tell
+  // when the imported conversation took place. Empty for a session that is not imported, or
+  // whose utterances have no original time.
+  google.protobuf.Timestamp original_started_at = 9;
+  google.protobuf.Timestamp original_ended_at = 10;
 }
 
 message Participant {

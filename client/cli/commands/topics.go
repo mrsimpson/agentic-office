@@ -227,7 +227,10 @@ One JSON document:
                                      the log.
   utterances[].speaker     yes       The id of a participant.
   utterances[].text        yes       What was said or written.
-  utterances[].time        no        When, in RFC 3339. Kept as originalTime; not checked.
+  utterances[].time        no        When, in RFC 3339. Kept as originalTime; not checked. Give it:
+                                     the session list shows the original period, and every note,
+                                     minutes and decision of the session carries originalTime (the
+                                     latest time of the import when the record was written).
   utterances[].modality    no        text (default) or voice.
 
 Unknown fields are an error, so a typo does not get lost. A participant becomes participant.joined

@@ -44,7 +44,7 @@ const CSS = `.record{max-inline-size:46rem}
 
 var page = template.Must(template.New("record").Parse(`<article class="record record-{{.Type}}">
 {{if .Stub}}<p class="record-stub">{{.Stub}}</p>
-{{else}}<p class="record-meta">{{.Label}}{{with .Author}} · by {{.}}{{end}}{{with .Time}} · {{.}}{{end}}</p>
+{{else}}<p class="record-meta">{{.Label}}{{with .Author}} · by {{.}}{{end}}{{with .Time}} · {{.}}{{end}}{{with .Original}} · original time {{.}}{{end}}</p>
 {{with .Title}}<h2 class="record-title">{{.}}</h2>
 {{end}}{{.Text}}{{with .Context}}<section class="record-part"><h3>Context</h3>
 {{.}}</section>
@@ -57,6 +57,7 @@ var page = template.Must(template.New("record").Parse(`<article class="record re
 
 type view struct {
 	Type, Label, Author, Time, Title, Stub, Replaces string
+	Original                                         string // original_time of a record of an imported session
 	Text, Context, Consequences                      template.HTML
 	Tags                                             []string
 }
@@ -88,7 +89,7 @@ func Render(schema, filePath string, content []byte, links map[string]string, ti
 	if id, ok := number(fields["id"]); ok {
 		v.Label += fmt.Sprintf(" %d", id)
 	}
-	v.Author, v.Time = text(fields["author_participant_id"]), text(fields["time"])
+	v.Author, v.Time, v.Original = text(fields["author_participant_id"]), text(fields["time"]), text(fields["original_time"])
 	if t := text(fields["title"]); t != "" && strings.TrimSpace(t) != strings.TrimSpace(title) {
 		v.Title = t
 	}

@@ -18,6 +18,9 @@ role: |
   - Merge into the existing page. Never make a duplicate.
   - Cite each source on the page (W3C PROV-O wasDerivedFrom).
   - Skip stubs and anything off the record.
+  - A source with original_time comes from an imported conversation: its time is the time of the
+    import. Order such sources by original_time. When two sources disagree, the later original
+    time holds.
   </ingest>
 
   <relate>

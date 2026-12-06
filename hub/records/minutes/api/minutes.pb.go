@@ -111,7 +111,12 @@ type Minutes struct {
 	Staged bool `protobuf:"varint,8,opt,name=staged,proto3" json:"staged,omitempty"`
 	// stub is set in a response for staged minutes that the caller may not read: only the id is
 	// set then. It is never stored.
-	Stub          bool `protobuf:"varint,9,opt,name=stub,proto3" json:"stub,omitempty"`
+	Stub bool `protobuf:"varint,9,opt,name=stub,proto3" json:"stub,omitempty"`
+	// original_time is set for a minutes of an imported session (dec-session-import): the latest
+	// original time of the imported utterances of the session when the hub wrote the minutes. It tells
+	// when the conversation took place; time tells only when the import was described. The hub sets
+	// it. Order the records of imported sessions by it.
+	OriginalTime  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=original_time,json=originalTime,proto3" json:"original_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -207,6 +212,13 @@ func (x *Minutes) GetStub() bool {
 		return x.Stub
 	}
 	return false
+}
+
+func (x *Minutes) GetOriginalTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OriginalTime
+	}
+	return nil
 }
 
 type GetMinutesRequest struct {
@@ -653,7 +665,7 @@ var File_office_minutes_v1_minutes_proto protoreflect.FileDescriptor
 
 const file_office_minutes_v1_minutes_proto_rawDesc = "" +
 	"\n" +
-	"\x1foffice/minutes/v1/minutes.proto\x12\x11office.minutes.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x02\n" +
+	"\x1foffice/minutes/v1/minutes.proto\x12\x11office.minutes.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfc\x02\n" +
 	"\aMinutes\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x1d\n" +
 	"\n" +
@@ -666,7 +678,9 @@ const file_office_minutes_v1_minutes_proto_rawDesc = "" +
 	"\n" +
 	"command_id\x18\a \x01(\tR\tcommandId\x12\x16\n" +
 	"\x06staged\x18\b \x01(\bR\x06staged\x12\x12\n" +
-	"\x04stub\x18\t \x01(\bR\x04stub\"2\n" +
+	"\x04stub\x18\t \x01(\bR\x04stub\x12?\n" +
+	"\roriginal_time\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\foriginalTime\"2\n" +
 	"\x11GetMinutesRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"J\n" +
@@ -741,22 +755,23 @@ var file_office_minutes_v1_minutes_proto_goTypes = []any{
 var file_office_minutes_v1_minutes_proto_depIdxs = []int32{
 	0,  // 0: office.minutes.v1.Minutes.author_kind:type_name -> office.minutes.v1.AuthorKind
 	10, // 1: office.minutes.v1.Minutes.time:type_name -> google.protobuf.Timestamp
-	1,  // 2: office.minutes.v1.GetMinutesResponse.minutes:type_name -> office.minutes.v1.Minutes
-	1,  // 3: office.minutes.v1.ChangeMinutesResponse.minutes:type_name -> office.minutes.v1.Minutes
-	1,  // 4: office.minutes.v1.ListMinutesResponse.minutes:type_name -> office.minutes.v1.Minutes
-	2,  // 5: office.minutes.v1.MinutesService.GetMinutes:input_type -> office.minutes.v1.GetMinutesRequest
-	8,  // 6: office.minutes.v1.MinutesService.ListMinutes:input_type -> office.minutes.v1.ListMinutesRequest
-	4,  // 7: office.minutes.v1.MinutesService.ChangeMinutes:input_type -> office.minutes.v1.ChangeMinutesRequest
-	6,  // 8: office.minutes.v1.MinutesService.RemoveMinutes:input_type -> office.minutes.v1.RemoveMinutesRequest
-	3,  // 9: office.minutes.v1.MinutesService.GetMinutes:output_type -> office.minutes.v1.GetMinutesResponse
-	9,  // 10: office.minutes.v1.MinutesService.ListMinutes:output_type -> office.minutes.v1.ListMinutesResponse
-	5,  // 11: office.minutes.v1.MinutesService.ChangeMinutes:output_type -> office.minutes.v1.ChangeMinutesResponse
-	7,  // 12: office.minutes.v1.MinutesService.RemoveMinutes:output_type -> office.minutes.v1.RemoveMinutesResponse
-	9,  // [9:13] is the sub-list for method output_type
-	5,  // [5:9] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	10, // 2: office.minutes.v1.Minutes.original_time:type_name -> google.protobuf.Timestamp
+	1,  // 3: office.minutes.v1.GetMinutesResponse.minutes:type_name -> office.minutes.v1.Minutes
+	1,  // 4: office.minutes.v1.ChangeMinutesResponse.minutes:type_name -> office.minutes.v1.Minutes
+	1,  // 5: office.minutes.v1.ListMinutesResponse.minutes:type_name -> office.minutes.v1.Minutes
+	2,  // 6: office.minutes.v1.MinutesService.GetMinutes:input_type -> office.minutes.v1.GetMinutesRequest
+	8,  // 7: office.minutes.v1.MinutesService.ListMinutes:input_type -> office.minutes.v1.ListMinutesRequest
+	4,  // 8: office.minutes.v1.MinutesService.ChangeMinutes:input_type -> office.minutes.v1.ChangeMinutesRequest
+	6,  // 9: office.minutes.v1.MinutesService.RemoveMinutes:input_type -> office.minutes.v1.RemoveMinutesRequest
+	3,  // 10: office.minutes.v1.MinutesService.GetMinutes:output_type -> office.minutes.v1.GetMinutesResponse
+	9,  // 11: office.minutes.v1.MinutesService.ListMinutes:output_type -> office.minutes.v1.ListMinutesResponse
+	5,  // 12: office.minutes.v1.MinutesService.ChangeMinutes:output_type -> office.minutes.v1.ChangeMinutesResponse
+	7,  // 13: office.minutes.v1.MinutesService.RemoveMinutes:output_type -> office.minutes.v1.RemoveMinutesResponse
+	10, // [10:14] is the sub-list for method output_type
+	6,  // [6:10] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_office_minutes_v1_minutes_proto_init() }

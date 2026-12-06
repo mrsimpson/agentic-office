@@ -49,6 +49,7 @@ type sessionView struct {
 	Running                   bool
 	Source, ImportTitle       string // set for an imported session
 	Importer                  string
+	Original                  string // the original period of an imported conversation, or empty
 	Participants              []participantChip
 	Lines                     []lineView
 	Minutes                   template.HTML
@@ -387,6 +388,7 @@ func viewOf(sid string, evs []*sessionstreamv1.Event) sessionView {
 	names := map[string]participantChip{}
 	lines := map[uint32]int{} // event ID of an utterance -> index in v.Lines
 	var minutes string
+	var originalFrom, originalTo time.Time // the original period of the imported utterances shown
 	// The latest trim and delete count (dec-session-trim-delete); a trim at or after session.ended
 	// removes the cut.
 	var endID, cut uint32
@@ -445,6 +447,12 @@ func viewOf(sid string, evs []*sessionstreamv1.Event) sessionView {
 			at := ev.GetTime()
 			if u.GetOriginalTime() != nil {
 				at = u.GetOriginalTime()
+				if t := at.AsTime(); originalFrom.IsZero() || t.Before(originalFrom) {
+					originalFrom = t
+				}
+				if t := at.AsTime(); t.After(originalTo) {
+					originalTo = t
+				}
 			}
 			who := names[u.GetParticipantId()]
 			if who.Name == "" {
@@ -472,6 +480,9 @@ func viewOf(sid string, evs []*sessionstreamv1.Event) sessionView {
 		case *sessionstreamv1.Event_SessionEnded:
 			v.Running, v.Ended = false, ev.GetTime().AsTime().UTC().Format(timeLayout)
 		}
+	}
+	if !originalFrom.IsZero() {
+		v.Original = originalFrom.UTC().Format(timeLayout) + " to " + originalTo.UTC().Format(timeLayout)
 	}
 	kept := v.Lines[:0]
 	for _, l := range v.Lines {
