@@ -73,18 +73,18 @@ What is different for you than for the live note-taker:
 - You write decisions only as guidelines (next section), not every decision.
 - You read the event IDs for the source sentences from the log. Imported sessions have them too.
 - When an orchestrator agent started a session, the log holds only the brief and the final
-  report. Write a few notes from it and mark what only Claude claims.
+  report. Such a session often gets no note. Write one only for a finding that holds beyond the
+  session, and mark what only Claude or the orchestrator claims.
 
 After you, the curator works: [references/curator.yaml](references/curator.yaml). It turns the
 released sources into wiki pages. You write no pages.
 
 ## Three kinds of entries
 
-**Note** (`office-web note add --session S --tag T`). This is the normal case. A note is atomic:
-the heading states the claim, the note is clear without the session, it names the date, and it
-ends with the event IDs of the source sentences (rules: `<notes>` of the template). It records one
-fact, one reason, one rejected alternative, one constraint, one lesson or one open question.
-Write it as soon as something is worth remembering. Run `note list` first: no duplicates.
+**Note** (`office-web note add --session S --tag T`). This is the normal case. The section
+`<notes>` of the template says what is worth a note and how its heading and text are built; follow
+it and do not copy it. A note ends with the event IDs of the source sentences. Write it as soon as
+something holds beyond the session. Run `note list` first: no duplicates.
 
 **Minutes** are the running record of the session, written at the end of the work or on request.
 Structure and rules are under `<minutes>` of the template: one item per finished thought, exactly
