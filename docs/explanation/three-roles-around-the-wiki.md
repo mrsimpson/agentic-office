@@ -41,10 +41,15 @@ was released.
 - It corrects transcription errors first, when it is sure of the right words, for example a
   name or a number that the speech recognition heard wrongly. The original sentence stays in the
   log.
-- It writes the minutes as one item per finished thought. An item has one speaker. It never
-  merges the words of two speakers, so a reader can tell who said what.
+- During the meeting it writes the minutes as one item per finished thought. An item has one
+  speaker. It never merges the words of two speakers, so a reader can tell who said what.
+- After the end it condenses the stored minutes once, before the release: one item per thought
+  with its outcome, across speakers, with each speaker named in the sentence. An objection stays
+  an item of its own. A person can also start the note taker with this task later, as long as the
+  meeting is not released.
 - It records decisions with their reason and effects, creates tasks and writes short notes. Each
-  note holds one idea, and it is complete without the meeting.
+  note holds one idea that holds beyond the meeting, and it is complete without the meeting. A
+  status or a step of the work is not a note.
 
 ## The archivist
 
