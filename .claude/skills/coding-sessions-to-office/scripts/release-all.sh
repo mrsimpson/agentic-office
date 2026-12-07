@@ -10,7 +10,8 @@
 #   --no-release   only join and end the sessions; the hub then releases after the grace period
 #                  (24 hours unless the tenant sets another one), and you can hold a session
 #                  before with: office session hold <session>
-#   session ...    only these sessions; without them, every running session that starts with ccr-
+#   session ...    only these sessions; without them, every running session that starts with ccr-,
+#                  the oldest conversation first (by its original time)
 #
 # A release is final: the hub writes it into the Git history of the tenant with you as author.
 # If the hub finds a quote that is off the record, the session ends, but it is not released.
@@ -38,7 +39,8 @@ echo "You are: $(office whoami --tenant "$tenant" 2>&1 | tail -1) (tenant $tenan
 
 if [ ${#sessions[@]} -eq 0 ]; then
   mapfile -t sessions < <(office session list --tenant "$tenant" --json \
-    | jq -r '.sessions[] | select(.sessionId | startswith("ccr-")) | select(.endedAt | not) | .sessionId')
+    | jq -r '[.sessions[] | select(.sessionId | startswith("ccr-")) | select(.endedAt | not)]
+             | sort_by(.originalStartedAt // .startedAt) | .[].sessionId')
 fi
 if [ ${#sessions[@]} -eq 0 ]; then
   echo "No sessions to process."

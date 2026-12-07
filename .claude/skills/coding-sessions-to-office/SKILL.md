@@ -45,6 +45,10 @@ The commands, the prompt templates and the pitfalls are in the [handbook](refere
 - When an agent joins and leaves, the hub releases the session.
 - Ending an imported session that has no human member releases it at once.
 - Released notes and minutes never change. Record new ones.
+- The times of an imported session and of its records are the time of the import. The time of the
+  conversation is in `originalStartedAt` and `originalEndedAt` of `session list --json` and in
+  `originalTime` of every note, minutes and decision of the session. Order by these, never by
+  `time` or by ID. Release the oldest conversation first; `scripts/release-all.sh` does.
 - After an end, the Stop hook starts a new session with the suffix `-2`, `-3`.
 - The curator runs as Fable sub-agents under `claude-web` when an agent cannot start the team agent.
 - Every parallel agent works in its own git worktree.
