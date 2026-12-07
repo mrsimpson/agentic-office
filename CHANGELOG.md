@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.15](https://github.com/mrsimpson/agentic-office/compare/v0.4.14...v0.4.15) (2026-12-07)
+
+
+### Features
+
+* let the author of a note say when its statement was made ([bc1691d](https://github.com/mrsimpson/agentic-office/commit/bc1691d914796885cc6c6c8dd02576155fe194a9)), closes [#442](https://github.com/mrsimpson/agentic-office/issues/442)
+
+
+### Documentation
+
+* **skill:** order imported sessions by their original time ([2d27999](https://github.com/mrsimpson/agentic-office/commit/2d27999c0d7fe310a2fad5a4d17f5ed15e326af1)), closes [#437](https://github.com/mrsimpson/agentic-office/issues/437)
+
 ## [0.4.14](https://github.com/mrsimpson/agentic-office/compare/v0.4.13...v0.4.14) (2026-12-06)
 
 
