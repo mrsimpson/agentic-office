@@ -22,8 +22,8 @@ option go_package = "github.com/mrsimpson/agentic-office/hub/records/note/api;no
 
 service NoteService {
   // AddNote adds a note. It is idempotent by command_id: a repeated request returns the stored
-  // note with duplicate set. The same command_id with another text, author, session or tags
-  // fails with already_exists.
+  // note with duplicate set. The same command_id with another text, author, session, tags or
+  // original_time fails with already_exists.
   rpc AddNote(AddNoteRequest) returns (AddNoteResponse);
   // ListNotes returns notes with an ID greater than after_id, oldest first.
   rpc ListNotes(ListNotesRequest) returns (ListNotesResponse);
@@ -63,9 +63,10 @@ message Note {
   // set then. It is never stored.
   bool stub = 10;
   // original_time is set for a note of an imported session (dec-session-import): the latest
-  // original time of the imported utterances of the session when the hub wrote the note. It tells
-  // when the conversation took place; time tells only when the import was described. The hub sets
-  // it. Order the records of imported sessions by it.
+  // original time of the imported utterances of the session when the hub wrote the note, or the
+  // time that the author gave for the statement of the note (AddNoteRequest, ChangeNoteRequest).
+  // It tells when the conversation took place; time tells only when the import was described.
+  // Order the records of imported sessions by it.
   google.protobuf.Timestamp original_time = 11;
 }
 
@@ -82,6 +83,12 @@ message AddNoteRequest {
   // tags are optional keywords, for example "budget". A tag is one line and not blank. The hub
   // removes the spaces around a tag and drops a tag that is repeated.
   repeated string tags = 5;
+  // original_time says when the statement of the note was made in the original conversation.
+  // Optional, and only for a note of an imported session: it must lie in the original period of
+  // the session (the earliest to the latest original time of its imported utterances), else the
+  // call fails with invalid_argument. Without it, the note gets the latest original time of the
+  // session.
+  google.protobuf.Timestamp original_time = 6;
 }
 
 message AddNoteResponse {
@@ -101,6 +108,12 @@ message ChangeNoteRequest {
   string author_participant_id = 5;
   // tags replace the tags of the note, cleaned up like in AddNoteRequest.
   repeated string tags = 6;
+  // original_time says when the statement of the note was made in the original conversation.
+  // Optional, and only for a note of an imported session: it must lie in the original period of
+  // the session (the earliest to the latest original time of its imported utterances), else the
+  // call fails with invalid_argument. Without it, the note keeps its original time; a note that
+  // has none gets the latest original time of the session.
+  google.protobuf.Timestamp original_time = 7;
 }
 
 message ChangeNoteResponse {

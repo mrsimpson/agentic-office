@@ -320,17 +320,22 @@ func (st *state) apply(ev *sessionstreamv1.Event) error {
 	return nil
 }
 
-// originalTime returns the latest original time of the imported utterances that count: an
-// utterance after the trim point does not. It is zero for a session without such an utterance.
-// The caller holds st.mu.
-func (st *state) originalTime() time.Time {
-	var last time.Time
+// originalPeriod returns the earliest and the latest original time of the imported utterances
+// that count: an utterance after the trim point does not. Both are zero for a session without
+// such an utterance. The caller holds st.mu.
+func (st *state) originalPeriod() (first, last time.Time) {
 	for id, u := range st.utterances {
-		if (st.trimmedAt == 0 || id <= st.trimmedAt) && u.original.After(last) {
+		if u.original.IsZero() || (st.trimmedAt != 0 && id > st.trimmedAt) {
+			continue
+		}
+		if first.IsZero() || u.original.Before(first) {
+			first = u.original
+		}
+		if u.original.After(last) {
 			last = u.original
 		}
 	}
-	return last
+	return first, last
 }
 
 // addReader adds a participant to the readers of the staging area, once.
@@ -1148,7 +1153,7 @@ func (s *Service) storeMinutes(ctx context.Context, st *state, sessionID, comman
 		CommandId: MinutesCommandPrefix + commandID, SessionId: sessionID,
 		Text: text, AuthorParticipantId: author, AuthorKind: authorKind(kind),
 	}
-	if at := st.originalTime(); !at.IsZero() {
+	if _, at := st.originalPeriod(); !at.IsZero() {
 		m.OriginalTime = timestamppb.New(at)
 	}
 	_, _, err := s.minutes.StoreMinutes(ctx, m, name)

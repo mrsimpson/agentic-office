@@ -422,7 +422,11 @@ func (s *Server) addTools(srv *sdk.Server) {
 			if blank(in.Text) {
 				return nil, usagef("text is required")
 			}
-			res, err := c.AddNote(ctx, in.Text, in.Session, in.Tags)
+			original, err := originalTime(in.OriginalTime)
+			if err != nil {
+				return nil, err
+			}
+			res, err := c.AddNote(ctx, in.Text, in.Session, in.Tags, original)
 			if err != nil {
 				return nil, err
 			}
@@ -472,7 +476,11 @@ func (s *Server) addTools(srv *sdk.Server) {
 			if in.ID == 0 || blank(in.Text) || blank(in.Session) {
 				return nil, usagef("id, text and session are required")
 			}
-			res, err := c.ChangeNote(ctx, in.ID, in.Session, in.Text, in.Tags)
+			original, err := originalTime(in.OriginalTime)
+			if err != nil {
+				return nil, err
+			}
+			res, err := c.ChangeNote(ctx, in.ID, in.Session, in.Text, in.Tags, original)
 			if err != nil {
 				return nil, err
 			}
@@ -641,4 +649,16 @@ func (s *Server) addTools(srv *sdk.Server) {
 			}
 			return map[string]any{"participantId": pid, "keyId": c.KeyID()}, nil
 		})
+}
+
+// originalTime reads the input originalTime of note_add and note_change. Empty is the zero time.
+func originalTime(v string) (time.Time, error) {
+	if v == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, v)
+	if err != nil {
+		return time.Time{}, usagef("originalTime %q is not a time in RFC 3339, for example 2026-03-02T09:00:00Z", v)
+	}
+	return t, nil
 }

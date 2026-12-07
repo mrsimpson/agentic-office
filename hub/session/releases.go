@@ -397,7 +397,8 @@ func (s *Service) releaseState(sid string) (release.State, error) {
 	if st.lastID == 0 {
 		return release.State{}, release.ErrNoSession
 	}
-	rs := release.State{Status: release.Open, OriginalTime: st.originalTime()}
+	rs := release.State{Status: release.Open}
+	rs.OriginalStart, rs.OriginalTime = st.originalPeriod()
 	switch {
 	case st.released:
 		rs.Status = release.Released

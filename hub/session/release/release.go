@@ -52,6 +52,9 @@ type State struct {
 	// count (dec-session-import). It is zero for a session that is not imported or whose
 	// utterances have no original time. A record that names the session carries it.
 	OriginalTime time.Time
+	// OriginalStart is the earliest original time of those utterances, or zero. OriginalStart to
+	// OriginalTime is the original period of the session.
+	OriginalStart time.Time
 }
 
 // ErrNoSession is the error of Checker.State for a session that has no event.

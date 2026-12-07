@@ -17,7 +17,6 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/mrsimpson/agentic-office/hub/archive/storage"
 	"github.com/mrsimpson/agentic-office/hub/archive/watch"
@@ -603,8 +602,8 @@ type target struct {
 	session string
 	// author is the author of the change; empty means the hub.
 	author storage.Author
-	// original is the original time of the session of the record, or nil (original_time).
-	original *timestamppb.Timestamp
+	// original is the original period of the session of the record (original_time).
+	original period
 }
 
 // found returns the stored record of a command, or false.

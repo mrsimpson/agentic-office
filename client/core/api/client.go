@@ -238,8 +238,10 @@ type Client interface {
 	// parts of an Architecture Decision Record (the zero value sets none).
 	RecordDecision(ctx context.Context, text, sessionID string, sections DecisionSections) (*decisionv1.RecordDecisionResponse, error)
 	ListDecisions(ctx context.Context, after uint32, sessionID string, limit uint32) ([]*decisionv1.Decision, error)
-	// AddNote adds a note in Markdown with optional tags.
-	AddNote(ctx context.Context, text, sessionID string, tags []string) (*notev1.AddNoteResponse, error)
+	// AddNote adds a note in Markdown with optional tags. original says when the statement of the
+	// note was made in an imported conversation; the zero time leaves it to the hub. ChangeNote
+	// takes it the same way.
+	AddNote(ctx context.Context, text, sessionID string, tags []string, original time.Time) (*notev1.AddNoteResponse, error)
 	ListNotes(ctx context.Context, after uint32, sessionID string, limit uint32) ([]*notev1.Note, error)
 	GetMinutes(ctx context.Context, sessionID string) (*minutesv1.Minutes, error)
 	ListMinutes(ctx context.Context, after uint32, sessionID string, limit uint32) ([]*minutesv1.Minutes, error)
@@ -249,7 +251,7 @@ type Client interface {
 	// A change replaces text and all of sections: a part left empty clears the stored one.
 	ChangeDecision(ctx context.Context, id uint32, sessionID, text string, sections DecisionSections) (*decisionv1.ChangeDecisionResponse, error)
 	RemoveDecision(ctx context.Context, id uint32, sessionID string) (*decisionv1.RemoveDecisionResponse, error)
-	ChangeNote(ctx context.Context, id uint32, sessionID, text string, tags []string) (*notev1.ChangeNoteResponse, error)
+	ChangeNote(ctx context.Context, id uint32, sessionID, text string, tags []string, original time.Time) (*notev1.ChangeNoteResponse, error)
 	RemoveNote(ctx context.Context, id uint32, sessionID string) (*notev1.RemoveNoteResponse, error)
 	ChangeMinutes(ctx context.Context, id uint32, sessionID, text string) (*minutesv1.ChangeMinutesResponse, error)
 	RemoveMinutes(ctx context.Context, id uint32, sessionID string) (*minutesv1.RemoveMinutesResponse, error)

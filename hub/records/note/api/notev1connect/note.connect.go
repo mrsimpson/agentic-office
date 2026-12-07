@@ -83,8 +83,8 @@ var (
 // NoteServiceClient is a client for the office.note.v1.NoteService service.
 type NoteServiceClient interface {
 	// AddNote adds a note. It is idempotent by command_id: a repeated request returns the stored
-	// note with duplicate set. The same command_id with another text, author, session or tags
-	// fails with already_exists.
+	// note with duplicate set. The same command_id with another text, author, session, tags or
+	// original_time fails with already_exists.
 	AddNote(context.Context, *api.AddNoteRequest) (*api.AddNoteResponse, error)
 	// ListNotes returns notes with an ID greater than after_id, oldest first.
 	ListNotes(context.Context, *api.ListNotesRequest) (*api.ListNotesResponse, error)
@@ -111,8 +111,8 @@ func NewNoteServiceClient(client *connect.Client) NoteServiceClient {
 // NoteServiceHandler is an implementation of the office.note.v1.NoteService service.
 type NoteServiceHandler interface {
 	// AddNote adds a note. It is idempotent by command_id: a repeated request returns the stored
-	// note with duplicate set. The same command_id with another text, author, session or tags
-	// fails with already_exists.
+	// note with duplicate set. The same command_id with another text, author, session, tags or
+	// original_time fails with already_exists.
 	AddNote(context.Context, *api.AddNoteRequest) (*api.AddNoteResponse, error)
 	// ListNotes returns notes with an ID greater than after_id, oldest first.
 	ListNotes(context.Context, *api.ListNotesRequest) (*api.ListNotesResponse, error)

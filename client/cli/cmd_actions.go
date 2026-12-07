@@ -634,12 +634,33 @@ func idList(ids []uint32) string {
 	return strings.Join(parts, ", ")
 }
 
+// originalTimeUsage describes --original-time of "note add" and "note change".
+const originalTimeUsage = "when the statement of the note was made in an imported conversation, in RFC 3339 " +
+	"(for example 2026-03-02T09:00:00Z); it must lie in the original period of the session"
+
+// originalTime reads the value of --original-time. An empty value is the zero time.
+func originalTime(v string) (time.Time, error) {
+	if v == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, v)
+	if err != nil {
+		return time.Time{}, usagef("--original-time %q is not a time in RFC 3339, for example 2026-03-02T09:00:00Z", v)
+	}
+	return t, nil
+}
+
 func cmdNoteAdd(e *env, fs *flag.FlagSet) func([]string) error {
 	file := fs.String("file", "", "read the text from this file (- for stdin)")
 	var tags stringList
 	fs.Var(&tags, "tag", "a tag of the note; repeat it for more tags")
+	originalFlag := fs.String("original-time", "", originalTimeUsage)
 	return func(args []string) error {
 		text, err := e.readRecordText(args, *file, "note add")
+		if err != nil {
+			return err
+		}
+		original, err := originalTime(*originalFlag)
 		if err != nil {
 			return err
 		}
@@ -648,7 +669,7 @@ func cmdNoteAdd(e *env, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		// Only an explicit --session links the note to a session.
-		res, err := c.AddNote(e.ctx, text, e.session, tags)
+		res, err := c.AddNote(e.ctx, text, e.session, tags, original)
 		if err != nil {
 			return err
 		}
@@ -1051,12 +1072,14 @@ func recordID(args []string, use string) (uint32, []string, error) {
 
 // cmdRecordChange is "decision change", "note change" and "minutes change": they change a staged
 // record of the session --session before its release.
-func cmdRecordChange(what string, tagged bool, change func(e *env, c coreapi.Client, id uint32, text string, tags []string) (proto.Message, bool, error)) func(*env, *flag.FlagSet) func([]string) error {
+func cmdRecordChange(what string, tagged bool, change func(e *env, c coreapi.Client, id uint32, text string, tags []string, original time.Time) (proto.Message, bool, error)) func(*env, *flag.FlagSet) func([]string) error {
 	return func(e *env, fs *flag.FlagSet) func([]string) error {
 		file := fs.String("file", "", "read the text from this file (- for stdin)")
 		var tags stringList
+		originalFlag := new(string)
 		if tagged {
 			fs.Var(&tags, "tag", "a tag of the note; repeat it for more tags. The tags replace the old ones")
+			originalFlag = fs.String("original-time", "", originalTimeUsage+". Without it, the note keeps its original time")
 		}
 		use := what + " change <id> <text> | --file F --session S"
 		return func(args []string) error {
@@ -1072,7 +1095,11 @@ func cmdRecordChange(what string, tagged bool, change func(e *env, c coreapi.Cli
 			if err != nil {
 				return err
 			}
-			r, dup, err := change(e, c, id, text, tags)
+			original, err := originalTime(*originalFlag)
+			if err != nil {
+				return err
+			}
+			r, dup, err := change(e, c, id, text, tags, original)
 			if err != nil {
 				return err
 			}
@@ -1157,15 +1184,15 @@ var (
 		res, err := c.RemoveDecision(e.ctx, id, e.session)
 		return res.GetDuplicate(), err
 	})
-	cmdNoteChange = cmdRecordChange("note", true, func(e *env, c coreapi.Client, id uint32, text string, tags []string) (proto.Message, bool, error) {
-		res, err := c.ChangeNote(e.ctx, id, e.session, text, tags)
+	cmdNoteChange = cmdRecordChange("note", true, func(e *env, c coreapi.Client, id uint32, text string, tags []string, original time.Time) (proto.Message, bool, error) {
+		res, err := c.ChangeNote(e.ctx, id, e.session, text, tags, original)
 		return res.GetNote(), res.GetDuplicate(), err
 	})
 	cmdNoteRemove = cmdRecordRemove("note", func(e *env, c coreapi.Client, id uint32) (bool, error) {
 		res, err := c.RemoveNote(e.ctx, id, e.session)
 		return res.GetDuplicate(), err
 	})
-	cmdMinutesChange = cmdRecordChange("minutes", false, func(e *env, c coreapi.Client, id uint32, text string, _ []string) (proto.Message, bool, error) {
+	cmdMinutesChange = cmdRecordChange("minutes", false, func(e *env, c coreapi.Client, id uint32, text string, _ []string, _ time.Time) (proto.Message, bool, error) {
 		res, err := c.ChangeMinutes(e.ctx, id, e.session, text)
 		return res.GetMinutes(), res.GetDuplicate(), err
 	})

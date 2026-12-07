@@ -234,9 +234,9 @@ func TestImportThenDeriveRecords(t *testing.T) {
 
 // TestImportKeepsOriginalTime: the session list returns the original period of an imported
 // conversation, and a note, a decision and the minutes of the session carry original_time: the
-// latest original time of the import when the hub wrote the record. A change of a staged record
-// takes the latest original time again, so a record that an older hub wrote gets the field with
-// its next change. A session that is not imported has no original period, and its records have
+// latest original time of the import when the hub wrote the record. A changed record keeps its
+// original time, and a record that an older hub wrote gets the field with its next change. The
+// author of a note may say when its statement was made, inside the original period of the session. A session that is not imported has no original period, and its records have
 // no original_time.
 func TestImportKeepsOriginalTime(t *testing.T) {
 	t.Parallel()
@@ -297,19 +297,45 @@ func TestImportKeepsOriginalTime(t *testing.T) {
 	if _, to = period(); true {
 		same("original end after the extension", to, at(9))
 	}
+	// A change without original_time keeps the one that the note has.
 	changed, err := im.a.Note.ChangeNote(ctx, &notev1.ChangeNoteRequest{CommandId: coreapi.NewCommandID(), Id: note.GetNote().GetId(),
 		SessionId: im.sid, Text: "The team ships on Fridays.", AuthorParticipantId: "scribe"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	same("original_time of the changed note", changed.GetNote().GetOriginalTime(), at(9))
+	same("original_time of the changed note", changed.GetNote().GetOriginalTime(), at(4))
+	// The author says when the statement was made: on a change and on a new note.
+	changed, err = im.a.Note.ChangeNote(ctx, &notev1.ChangeNoteRequest{CommandId: coreapi.NewCommandID(), Id: note.GetNote().GetId(),
+		SessionId: im.sid, Text: "The team ships on Fridays.", AuthorParticipantId: "scribe", OriginalTime: at(2)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same("original_time that the author gave on a change", changed.GetNote().GetOriginalTime(), at(2))
+	dated, err := im.a.Note.AddNote(ctx, &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: "The release worked.",
+		AuthorParticipantId: "scribe", SessionId: im.sid, OriginalTime: at(5)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same("original_time that the author gave on a new note", dated.GetNote().GetOriginalTime(), at(5))
+	// A time outside the original period of the session is refused, before and after it.
+	for _, day := range []int{1, 10} {
+		if _, err := im.a.Note.AddNote(ctx, &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: "Out of the period.",
+			AuthorParticipantId: "scribe", SessionId: im.sid, OriginalTime: at(day)}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("a new note with day %d: want invalid_argument, got %v", day, err)
+		}
+		if _, err := im.a.Note.ChangeNote(ctx, &notev1.ChangeNoteRequest{CommandId: coreapi.NewCommandID(), Id: note.GetNote().GetId(),
+			SessionId: im.sid, Text: "x", AuthorParticipantId: "scribe", OriginalTime: at(day)}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("a change with day %d: want invalid_argument, got %v", day, err)
+		}
+	}
 
 	// A list returns the stored note with the field.
 	notes, err := im.a.Note.ListNotes(ctx, &notev1.ListNotesRequest{SessionId: im.sid})
-	if err != nil || len(notes.GetNotes()) != 1 {
+	if err != nil || len(notes.GetNotes()) != 2 {
 		t.Fatalf("notes of the session: %v, %v", notes, err)
 	}
-	same("original_time of the listed note", notes.GetNotes()[0].GetOriginalTime(), at(9))
+	same("original_time of the first listed note", notes.GetNotes()[0].GetOriginalTime(), at(2))
+	same("original_time of the second listed note", notes.GetNotes()[1].GetOriginalTime(), at(5))
 
 	s := im.a.Commands
 	if _, err := s.Join(ctx, &sessioncommandsv1.JoinRequest{SessionId: im.sid, CommandId: coreapi.NewCommandID()}); err != nil {
@@ -339,6 +365,12 @@ func TestImportKeepsOriginalTime(t *testing.T) {
 		AuthorParticipantId: "ada", SessionId: lsid})
 	if err != nil || ln.GetNote().GetOriginalTime() != nil {
 		t.Fatalf("note of a live session: %v, %v", ln, err)
+	}
+	for _, sid := range []string{lsid, ""} {
+		if _, err := live.Note.AddNote(ctx, &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: "A dated live note.",
+			AuthorParticipantId: "ada", SessionId: sid, OriginalTime: at(3)}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("original_time without an imported session (%q): want invalid_argument, got %v", sid, err)
+		}
 	}
 	res, err := live.Sessions.ListSessions(ctx, &sessionlistv1.ListSessionsRequest{})
 	if err != nil {
