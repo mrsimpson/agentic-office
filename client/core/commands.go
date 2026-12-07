@@ -697,12 +697,17 @@ func (c *hubClient) ListDecisions(ctx context.Context, after uint32, sessionID s
 }
 
 // AddNote adds a note in Markdown. The author is the caller. sessionID and tags may be empty.
-func (c *hubClient) AddNote(ctx context.Context, text, sessionID string, tags []string) (*notev1.AddNoteResponse, error) {
+// original says when the statement of the note was made in an imported conversation; zero leaves
+// it to the hub.
+func (c *hubClient) AddNote(ctx context.Context, text, sessionID string, tags []string, original time.Time) (*notev1.AddNoteResponse, error) {
 	pid, err := c.ParticipantID(ctx)
 	if err != nil {
 		return nil, err
 	}
 	req := &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: text, AuthorParticipantId: pid, SessionId: sessionID, Tags: tags}
+	if !original.IsZero() {
+		req.OriginalTime = timestamppb.New(original)
+	}
 	var res *notev1.AddNoteResponse
 	err = retry(ctx, func() (err error) {
 		res, err = c.note.AddNote(ctx, req)
@@ -764,12 +769,15 @@ func (c *hubClient) RemoveDecision(ctx context.Context, id uint32, sessionID str
 }
 
 // ChangeNote changes a staged note before the release of its session. The author is the caller.
-func (c *hubClient) ChangeNote(ctx context.Context, id uint32, sessionID, text string, tags []string) (*notev1.ChangeNoteResponse, error) {
+func (c *hubClient) ChangeNote(ctx context.Context, id uint32, sessionID, text string, tags []string, original time.Time) (*notev1.ChangeNoteResponse, error) {
 	pid, err := c.ParticipantID(ctx)
 	if err != nil {
 		return nil, err
 	}
 	req := &notev1.ChangeNoteRequest{CommandId: coreapi.NewCommandID(), Id: id, SessionId: sessionID, Text: text, AuthorParticipantId: pid, Tags: tags}
+	if !original.IsZero() {
+		req.OriginalTime = timestamppb.New(original)
+	}
 	var res *notev1.ChangeNoteResponse
 	err = retry(ctx, func() (err error) {
 		res, err = c.note.ChangeNote(ctx, req)

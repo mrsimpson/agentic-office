@@ -811,10 +811,13 @@ decisions that supersede it ("supersededBy" in --json; the hub derives it and ne
 --json prints {"decisions": [...]}, with title, context, consequences and supersedes if set.`,
 		Examples: []string{"office decision list --after 10 --limit 20"}},
 	{Name: "note add", Group: groupRecords, Summary: "add a note",
-		Usage: "note add <text> | --file F [--tag T]... [--session S]",
+		Usage: "note add <text> | --file F [--tag T]... [--original-time T] [--session S]",
 		Details: `The text is Markdown. The hub stores the note as a Markdown file with front matter
 (notes/NNNNNN.md). --tag adds a tag; repeat it for more tags. Like a decision, a note is linked to
 a session only with an explicit --session, and it waits for the release of that session.
+A note of an imported session carries "originalTime", the time of the conversation. The hub sets it
+to the latest time of the imported messages. --original-time says when the statement of the note
+was made; it must lie in the original period of the session ("office session list").
 --json prints {"note": ..., "duplicate": ...}.`,
 		Examples: []string{`office note add "Ask the bank about the loan."`, `office note add --tag budget --tag bank --file note.md`}},
 	{Name: "note list", Group: groupRecords, Summary: "list notes",
@@ -848,9 +851,11 @@ its path was taken; from then on everyone reads the file at that path. --json pr
 "duplicate": ...}.`,
 		Examples: []string{"office decision remove 4 --session weekly"}},
 	{Name: "note change", Group: groupRecords, Summary: "change a staged note before the release",
-		Usage: "note change <id> <text> | --file F [--tag T]... --session S",
+		Usage: "note change <id> <text> | --file F [--tag T]... [--original-time T] --session S",
 		Details: `Replaces the text and the tags of a note that waits for the release of its session, with
-the rules of "decision change". --json prints {"note": ..., "duplicate": ...}.`,
+the rules of "decision change". --original-time sets the original time of a note of an imported
+session, as for "note add"; without it, the note keeps the one it has.
+--json prints {"note": ..., "duplicate": ...}.`,
 		Examples: []string{`office note change 7 --session weekly --tag bank "Ask the bank about the loan in May."`}},
 	{Name: "note remove", Group: groupRecords, Summary: "remove a staged note before the release",
 		Usage:    "note remove <id> --session S",

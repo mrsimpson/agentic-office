@@ -35,5 +35,16 @@ the import file. Then the office keeps the original time and passes it on:
 - Every note, minutes and decision of the session carries `original_time` (`originalTime` in
   `--json`): the latest time of the imported messages when the record was written.
 
+A long conversation runs for days. Say when the statement of a note was made, and the note
+carries that time instead:
+
+```sh
+office note add --session design-review --original-time 2026-03-02T09:00:00Z "The team ships on Fridays."
+office note change 7 --session design-review --original-time 2026-03-02T09:00:00Z --file note.md
+```
+
+The time must lie in the original period of the session. A change without `--original-time` keeps
+the time that the note has.
+
 Order imported sessions and their records by these times, not by `time` or by ID. A staged record
 that an older office wrote gets the field with its next change.

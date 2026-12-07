@@ -60,8 +60,12 @@
 //   - Original time (dec-session-import): a record that names an imported session carries
 //     original_time, the latest original time of the imported utterances of the session
 //     (release.State.OriginalTime) when the part wrote the record. The part sets it on every
-//     create and change, so a staged record without it gets it with its next change; the meeting
-//     session sets it for the minutes that it stores. The field is additive: a file without it is
+//     create, and on a change of a staged record that has none, so a record of an older hub gets
+//     it with its next change; a changed record keeps the one it has. The meeting session sets it
+//     for the minutes that it stores. The author of a note may name the original time of its
+//     statement on AddNote and ChangeNote: the part takes it when it lies in the original period
+//     of the session (release.State.OriginalStart to OriginalTime), else the call is
+//     InvalidArgument, also for a session without such a period and for a note without a session. The field is additive: a file without it is
 //     valid, and a record of a session that is not imported leaves it out.
 //   - Decisions have the sections of an Architecture Decision Record after Michael Nygard: the
 //     text is the decision (required, one clear sentence), and the optional fields title (one line,

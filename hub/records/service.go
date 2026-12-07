@@ -281,36 +281,63 @@ func (s *Service) tookPart(ctx context.Context, sessionID, pid string) error {
 // the release status and the area disagree then, so a write waits. It returns errReleased when the
 // area is gone or its release is done (the area keeps only what the release kept back).
 //
-// It also returns the original time of the session (release.State.OriginalTime), which a record
-// of the session carries; it is set with a nil error and with errReleased.
-func (s *Service) releasing(ctx context.Context, sessionID string) (time.Time, error) {
+// It also returns the original period of the session (release.State), from which a record of
+// the session takes its original time; it is set with a nil error and with errReleased.
+func (s *Service) releasing(ctx context.Context, sessionID string) (period, error) {
 	st, err := s.sessions.State(ctx, sessionID)
 	if errors.Is(err, release.ErrNoSession) {
-		return time.Time{}, errNotParticipant()
+		return period{}, errNotParticipant()
 	}
 	if err != nil {
-		return time.Time{}, connect.NewError(connect.CodeInternal, "ask the meeting session: "+err.Error())
+		return period{}, connect.NewError(connect.CodeInternal, "ask the meeting session: "+err.Error())
 	}
+	orig := period{from: st.OriginalStart, to: st.OriginalTime}
 	if st.Status != release.Released {
-		return st.OriginalTime, nil
+		return orig, nil
 	}
 	if a, err := s.opts.Staging.Area(ctx, sessionID); err == nil {
 		if a.Release != nil && a.Release.Done {
-			return st.OriginalTime, errReleased // the area keeps only what the release kept back
+			return orig, errReleased // the area keeps only what the release kept back
 		}
-		return time.Time{}, connect.NewError(connect.CodeUnavailable, "the session is being released; repeat the command")
+		return period{}, connect.NewError(connect.CodeUnavailable, "the session is being released; repeat the command")
 	} else if !errors.Is(err, storage.ErrNoArea) {
-		return time.Time{}, connect.NewError(connect.CodeInternal, "read the staging area: "+err.Error())
+		return period{}, connect.NewError(connect.CodeInternal, "read the staging area: "+err.Error())
 	}
-	return st.OriginalTime, errReleased
+	return orig, errReleased
 }
 
-// stamp is the original_time of a record for the original time of its session, or nil.
-func stamp(at time.Time) *timestamppb.Timestamp {
-	if at.IsZero() {
+// period is the original period of an imported session: the earliest and the latest original
+// time of its imported utterances. Both are zero for a session that is not imported or whose
+// utterances have no original time.
+type period struct{ from, to time.Time }
+
+// check reports an error for an original time that an author gave and that the period does not
+// hold. No given time is fine.
+func (p period) check(given *timestamppb.Timestamp) error {
+	switch {
+	case given == nil:
+		return nil
+	case p.to.IsZero():
+		return invalid("original_time needs an imported session whose utterances have a time")
+	case given.AsTime().Before(p.from) || given.AsTime().After(p.to):
+		return invalid(fmt.Sprintf("original_time must lie in the original period of the session, %s to %s",
+			p.from.UTC().Format(time.RFC3339Nano), p.to.UTC().Format(time.RFC3339Nano)))
+	}
+	return nil
+}
+
+// original returns the original_time of a record: the time that the author gave, else the one
+// that the record has, else the end of the period. It is nil for a session without a period.
+func (p period) original(given, stored *timestamppb.Timestamp) *timestamppb.Timestamp {
+	switch {
+	case given != nil:
+		return given
+	case stored != nil:
+		return stored
+	case p.to.IsZero():
 		return nil
 	}
-	return timestamppb.New(at)
+	return timestamppb.New(p.to)
 }
 
 // errReleased tells route that the session is released.
@@ -328,14 +355,14 @@ func (s *Service) route(ctx context.Context, sessionID string, c tokencheck.Call
 	if err := s.tookPart(ctx, sessionID, c.ParticipantID); err != nil {
 		return target{}, err
 	}
-	at, err := s.releasing(ctx, sessionID)
+	orig, err := s.releasing(ctx, sessionID)
 	switch {
 	case errors.Is(err, errReleased):
-		return target{author: author, original: stamp(at)}, nil
+		return target{author: author, original: orig}, nil
 	case err != nil:
 		return target{}, err
 	}
-	return target{session: sessionID, author: author, original: stamp(at)}, nil
+	return target{session: sessionID, author: author, original: orig}, nil
 }
 
 // readerOf returns whether the caller may read the staged records of a session: a tenant admin,
@@ -363,10 +390,11 @@ func (s *Service) readerOf(ctx context.Context, c tokencheck.Caller) reader {
 // create stores a new record of a client: the stored record of a repeated command at once,
 // otherwise at the place that route gives.
 //
-// set writes the original time of the session into the record, for a record of an imported
-// session (original_time of the contracts).
+// set writes the original time into the record, for a record of an imported session
+// (original_time of the contracts): given, the time that the author named, or without it the end
+// of the original period of the session.
 func create[T record](ctx context.Context, s *Service, c *collection[T], r T, same func(stored, r T) bool, text string,
-	who tokencheck.Caller, set func(T, *timestamppb.Timestamp)) (T, bool, error) {
+	who tokencheck.Caller, given *timestamppb.Timestamp, set func(T, *timestamppb.Timestamp)) (T, bool, error) {
 	var zero T
 	if prev, isStaged, ok := c.found(r.GetCommandId()); ok {
 		if !same(prev, r) {
@@ -378,16 +406,20 @@ func create[T record](ctx context.Context, s *Service, c *collection[T], r T, sa
 	if err != nil {
 		return zero, false, err
 	}
-	set(r, to.original)
+	if err := to.original.check(given); err != nil {
+		return zero, false, err
+	}
+	set(r, to.original.original(given, nil))
 	return c.add(ctx, r, same, text, to)
 }
 
 // edit changes a staged record, or removes it when mutate is nil, for a participant of its
 // session. It returns the stored result of a repeated command and true.
-// mutate gets the original time of the session, which the changed record carries (original_time
-// of the contracts); it is nil for a session that is not imported.
+// given is the original time that the author named, or nil. mutate gets a function that returns
+// the original time of the changed record for the one it has (original_time of the contracts):
+// given, else the one it has, else the end of the original period of the session.
 func edit[T record](ctx context.Context, s *Service, c *collection[T], who tokencheck.Caller, id uint32, sessionID, cid, digest string,
-	mutate func(T, *timestamppb.Timestamp) T) (T, bool, error) {
+	given *timestamppb.Timestamp, mutate func(T, func(stored *timestamppb.Timestamp) *timestamppb.Timestamp) T) (T, bool, error) {
 	var zero T
 	if prev, ok, err := c.changed(cid, digest); err != nil || ok {
 		return prev, ok, err
@@ -439,7 +471,7 @@ func edit[T record](ctx context.Context, s *Service, c *collection[T], who token
 		}
 		return zero, false, connect.NewError(connect.CodeNotFound, fmt.Sprintf("%s %d was removed", c.kind, id))
 	}
-	at, err := s.releasing(ctx, w.session)
+	orig, err := s.releasing(ctx, w.session)
 	switch {
 	case errors.Is(err, errReleased):
 		return zero, false, connect.NewError(connect.CodeFailedPrecondition,
@@ -447,9 +479,14 @@ func edit[T record](ctx context.Context, s *Service, c *collection[T], who token
 	case err != nil:
 		return zero, false, err
 	}
+	if err := orig.check(given); err != nil {
+		return zero, false, err
+	}
 	var apply func(T) T
 	if mutate != nil {
-		apply = func(r T) T { return mutate(r, stamp(at)) }
+		apply = func(r T) T {
+			return mutate(r, func(stored *timestamppb.Timestamp) *timestamppb.Timestamp { return orig.original(given, stored) })
+		}
 	}
 	r, err := c.change(ctx, id, w.session, cid, digest, storageAuthor(who.ParticipantID, who.DisplayName), apply)
 	return r, false, err
@@ -557,7 +594,7 @@ func (s *Service) RecordDecision(ctx context.Context, req *decisionv1.RecordDeci
 		func(a, b *decisionv1.Decision) bool {
 			return a.GetText() == b.GetText() && a.GetAuthorParticipantId() == b.GetAuthorParticipantId() && a.GetSessionId() == b.GetSessionId() &&
 				sameFields(a, b)
-		}, req.GetText(), who, func(d *decisionv1.Decision, original *timestamppb.Timestamp) { d.OriginalTime = original })
+		}, req.GetText(), who, nil, func(d *decisionv1.Decision, original *timestamppb.Timestamp) { d.OriginalTime = original })
 	if err != nil {
 		return nil, err
 	}
@@ -577,9 +614,9 @@ func (s *Service) ChangeDecision(ctx context.Context, req *decisionv1.ChangeDeci
 	ak := map[kind]decisionv1.AuthorKind{kindHuman: decisionv1.AuthorKind_AUTHOR_KIND_HUMAN, kindAgent: decisionv1.AuthorKind_AUTHOR_KIND_AGENT}[k]
 	d, dup, err := edit(ctx, s, s.decisions, who, req.GetId(), req.GetSessionId(), req.GetCommandId(),
 		digest("change", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId(), req.GetText(), f.title, f.context, f.consequences, f.supersedes),
-		func(d *decisionv1.Decision, original *timestamppb.Timestamp) *decisionv1.Decision {
+		nil, func(d *decisionv1.Decision, original func(*timestamppb.Timestamp) *timestamppb.Timestamp) *decisionv1.Decision {
 			d.Text, d.AuthorParticipantId, d.AuthorKind, d.Time = req.GetText(), req.GetAuthorParticipantId(), ak, timestamppb.Now()
-			d.OriginalTime = original
+			d.OriginalTime = original(d.GetOriginalTime())
 			d.Title, d.Context, d.Consequences, d.Supersedes = f.title, f.context, f.consequences, f.supersedes
 			return d
 		})
@@ -596,7 +633,7 @@ func (s *Service) RemoveDecision(ctx context.Context, req *decisionv1.RemoveDeci
 		return nil, err
 	}
 	_, dup, err := edit(ctx, s, s.decisions, who, req.GetId(), req.GetSessionId(), req.GetCommandId(),
-		digest("remove", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId()), nil)
+		digest("remove", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId()), nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -628,8 +665,9 @@ func (s *Service) AddNote(ctx context.Context, req *notev1.AddNoteRequest) (*not
 		AuthorParticipantId: req.GetAuthorParticipantId(), AuthorKind: ak, SessionId: req.GetSessionId(), Time: timestamppb.Now(), Tags: tags},
 		func(a, b *notev1.Note) bool {
 			return a.GetText() == b.GetText() && a.GetAuthorParticipantId() == b.GetAuthorParticipantId() && a.GetSessionId() == b.GetSessionId() &&
-				slices.Equal(a.GetTags(), b.GetTags())
-		}, req.GetText(), who, func(n *notev1.Note, original *timestamppb.Timestamp) { n.OriginalTime = original })
+				slices.Equal(a.GetTags(), b.GetTags()) &&
+				(req.GetOriginalTime() == nil || a.GetOriginalTime().AsTime().Equal(req.GetOriginalTime().AsTime()))
+		}, req.GetText(), who, req.GetOriginalTime(), func(n *notev1.Note, original *timestamppb.Timestamp) { n.OriginalTime = original })
 	if err != nil {
 		return nil, err
 	}
@@ -648,10 +686,10 @@ func (s *Service) ChangeNote(ctx context.Context, req *notev1.ChangeNoteRequest)
 	}
 	ak := map[kind]notev1.AuthorKind{kindHuman: notev1.AuthorKind_AUTHOR_KIND_HUMAN, kindAgent: notev1.AuthorKind_AUTHOR_KIND_AGENT}[k]
 	n, dup, err := edit(ctx, s, s.notes, who, req.GetId(), req.GetSessionId(), req.GetCommandId(),
-		digest("change", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId(), req.GetText(), tags),
-		func(n *notev1.Note, original *timestamppb.Timestamp) *notev1.Note {
+		digest("change", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId(), req.GetText(), tags, req.GetOriginalTime().AsTime()),
+		req.GetOriginalTime(), func(n *notev1.Note, original func(*timestamppb.Timestamp) *timestamppb.Timestamp) *notev1.Note {
 			n.Text, n.Tags, n.AuthorParticipantId, n.AuthorKind, n.Time = req.GetText(), tags, req.GetAuthorParticipantId(), ak, timestamppb.Now()
-			n.OriginalTime = original
+			n.OriginalTime = original(n.GetOriginalTime())
 			return n
 		})
 	if err != nil {
@@ -667,7 +705,7 @@ func (s *Service) RemoveNote(ctx context.Context, req *notev1.RemoveNoteRequest)
 		return nil, err
 	}
 	_, dup, err := edit(ctx, s, s.notes, who, req.GetId(), req.GetSessionId(), req.GetCommandId(),
-		digest("remove", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId()), nil)
+		digest("remove", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId()), nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -733,9 +771,9 @@ func (s *Service) ChangeMinutes(ctx context.Context, req *minutesv1.ChangeMinute
 	ak := map[kind]minutesv1.AuthorKind{kindHuman: minutesv1.AuthorKind_AUTHOR_KIND_HUMAN, kindAgent: minutesv1.AuthorKind_AUTHOR_KIND_AGENT}[k]
 	m, dup, err := edit(ctx, s, s.minutes, who, req.GetId(), req.GetSessionId(), req.GetCommandId(),
 		digest("change", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId(), req.GetText()),
-		func(m *minutesv1.Minutes, original *timestamppb.Timestamp) *minutesv1.Minutes {
+		nil, func(m *minutesv1.Minutes, original func(*timestamppb.Timestamp) *timestamppb.Timestamp) *minutesv1.Minutes {
 			m.Text, m.AuthorParticipantId, m.AuthorKind, m.Time = req.GetText(), req.GetAuthorParticipantId(), ak, timestamppb.Now()
-			m.OriginalTime = original
+			m.OriginalTime = original(m.GetOriginalTime())
 			return m
 		})
 	if err != nil {
@@ -751,7 +789,7 @@ func (s *Service) RemoveMinutes(ctx context.Context, req *minutesv1.RemoveMinute
 		return nil, err
 	}
 	_, dup, err := edit(ctx, s, s.minutes, who, req.GetId(), req.GetSessionId(), req.GetCommandId(),
-		digest("remove", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId()), nil)
+		digest("remove", req.GetId(), req.GetSessionId(), req.GetAuthorParticipantId()), nil, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -408,6 +408,8 @@ type NoteIn struct {
 	Text    string   `json:"text" jsonschema:"The text in Markdown. Never include a sentence that is off the record."`
 	Tags    []string `json:"tags,omitempty" jsonschema:"Tags of the note, for example [\"budget\"]. Use the tags that similar notes and pages already use."`
 	Session string   `json:"session,omitempty" jsonschema:"Link the note to this session. Default: no session (unlike the session commands)."`
+	// OriginalTime is the original_time of the note, in RFC 3339.
+	OriginalTime string `json:"originalTime,omitempty" jsonschema:"Only for a note of an imported session: when the statement of the note was made, in RFC 3339, inside the original period of the session. Default: the latest time of the imported messages."`
 }
 
 // ChangeIn is the input of decision_change, note_change and minutes_change.
@@ -416,6 +418,8 @@ type ChangeIn struct {
 	Text    string   `json:"text" jsonschema:"The new text. Never include a sentence that is off the record."`
 	Tags    []string `json:"tags,omitempty" jsonschema:"Only note_change: the new tags of the note; they replace the old ones."`
 	Session string   `json:"session" jsonschema:"The session of the record."`
+	// OriginalTime is the new original_time of a note, in RFC 3339.
+	OriginalTime string `json:"originalTime,omitempty" jsonschema:"Only note_change, for a note of an imported session: when the statement of the note was made, in RFC 3339, inside the original period of the session. Default: the note keeps its original time."`
 }
 
 // RemoveIn is the input of decision_remove, note_remove and minutes_remove.
