@@ -1663,18 +1663,21 @@ ingest state is no record and no source: it changes, and its target is its ident
   the change, and the history holds the earlier values. When two callers set the same target, the
   later call wins. No push writes or changes an ingest state: the hub vouches for its author, its
   time and the release check.
-- **The queue.** A source is in the queue when no document cites it and the ingested date of its
-  session, or its own for a source without a session, is not later than the time the hub wrote the
-  source. The original time of an imported session does not count.
+- **The queue.** A source is in the queue when the ingested date of its session, or its own for a
+  source without a session, is not later than the time the hub wrote the source. Citations no
+  longer decide the queue; they still show which documents draw on a source. The original time of
+  an imported session does not count.
 
 **Consequences:**
 
-- The queue holds what no agent has read since its last ingest, so it can become empty.
+- The queue holds what no agent has read since its last ingest, so it can become empty. An ingest
+  that ends without setting the date leaves its sources in the queue, even when pages cite them.
 - A note that comes later, a record that the release kept back and that a participant records
   again, and every source of a cleared date are in the queue again.
-- The date means "nothing more to add to the pages as they were then". A source whose citing page
-  is removed later does not return to the queue. Clearing the date of its session brings it back.
-- A wrong date hides every uncited source of a session. The history of the archive shows who set
+- The date means "read, and nothing more to add to the pages as they were then". A source whose
+  citing page is removed later does not return to the queue. Clearing the date of its session
+  brings it back.
+- A wrong date hides every source of a session. The history of the archive shows who set
   it, and the same command repairs it.
 - The wiki part keeps following only the artifact repository. It groups sources by session but
   reads nothing of a session. The artifact check describes the session and the time of a record,
