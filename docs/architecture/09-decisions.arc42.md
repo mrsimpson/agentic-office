@@ -1637,6 +1637,57 @@ addresses: qg-usability, con-no-intelligence
 :::
 ```
 
+## An ingest mark records a source that adds nothing new
+
+**Context:** The ingest queue holds the released sources that no document cites
+(`concept-wiki`). A citation is the only trace that an ingest leaves. Some sources add nothing new
+to the pages, for example a session that repeats what the wiki already says. No page cites them, so
+they stay in the queue for good. Every ingest reads them again, and the size of the queue no longer
+tells whether the office has ingested what it knows. The LLM wiki pattern records every ingest in a
+log file, which `dec-wiki` rejects.
+
+**Decision:** An agent that reads a source and finds nothing new for the pages writes an ingest
+mark for that source. A mark covers exactly one source and says in one line why it adds nothing.
+It never changes, and it is not a source. A source that a page cites needs no mark, so a mark is
+the exception. The wiki part counts a source with a mark as ingested, the same as a cited source.
+The agent writes its marks in its clone and pushes them together with the pages of the same ingest,
+so that one ingest is one change of the archive. The artifact check knows the type of the mark and
+describes which source it covers.
+
+**Consequences:** The queue holds only what no agent has read yet, so it can become empty. Whether
+a source is ingested stays a lookup in the derived view: a mark is a small file, and the wiki part
+reads it once. The history of the archive shows who marked a source and when. A wrong mark hides a
+source from the queue; a later ingest that finds something cites the source in a page, and the
+mark does no harm. A correction of a source is a new source without a mark, so it enters the queue.
+An agent without a clone cannot write a mark.
+
+**Rejected:**
+
+- One record per ingest run: a run is no concept of the office, and the wiki part would have to
+  compare its list with the sources.
+- One record per session: a note outside a session has no session, and a later correction would
+  need a comparison of lists.
+- Citing the source in a page that already holds its knowledge: it fills the sources of pages with
+  evidence that adds nothing, and a session without a topic has no page.
+- A dismissal in the portal: the wiki part writes nothing, and an agent works in its clone.
+- A call in the records interface that writes many records at once: the agent that ingests works in
+  its clone, and a push already carries many files.
+
+OPEN:
+
+- Which part owns the type of the mark: the records part or the documents part.
+- Whether agents without a clone need a way to write a mark.
+
+```arc42
+:::decision
+id: dec-ingest-mark
+title: An ingest mark records a source that adds nothing new
+status: proposed
+date: 2026-12-08
+addresses: qg-usability, qg-performance, con-no-intelligence
+:::
+```
+
 ## A staging repository per tenant holds what a session has not released
 
 **Context:** What a session creates waits for a release by a human before every member sees it
