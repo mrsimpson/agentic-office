@@ -49,7 +49,6 @@ h2 { margin: 1.8rem 0 0.6rem; font-size: 0.78rem; font-weight: 600; letter-spaci
 .empty { color: var(--muted); }
 .back { margin: 1rem 0; }
 .name { font-weight: 600; overflow-wrap: anywhere; }
-.session-id { display: block; color: var(--muted); overflow-wrap: anywhere; }
 
 summary { cursor: pointer; }
 .db-notification { margin-block-end: 1.25rem; max-inline-size: 40rem; }
