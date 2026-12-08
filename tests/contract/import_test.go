@@ -383,6 +383,35 @@ func TestImportKeepsOriginalTime(t *testing.T) {
 	}
 }
 
+// TestImportTitleInList: the session list returns the title of an imported conversation, so a
+// reader can tell the sessions apart. A session that is not imported has no title.
+func TestImportTitleInList(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	im := newImporter(t, srv, "scribe")
+	im.ok(&sessionimportv1.ImportConversationRequest{Conversation: conversation(), Participants: people(),
+		Utterances: []*sessionimportv1.ImportedUtterance{utt("ada", "We ship on Friday.")}, Complete: true})
+	res, err := im.a.Sessions.ListSessions(testCtx(t), &sessionlistv1.ListSessionsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, s := range res.GetSessions() {
+		switch {
+		case s.GetSessionId() == im.sid:
+			found = true
+			if s.GetTitle() != "Design review" {
+				t.Fatalf("title of the imported session: got %q, want %q", s.GetTitle(), "Design review")
+			}
+		case !s.GetImported() && s.GetTitle() != "":
+			t.Fatalf("a session that is not imported has a title: %v", s)
+		}
+	}
+	if !found {
+		t.Fatalf("the list does not have session %s", im.sid)
+	}
+}
+
 // TestImportRules: what a page must contain, and when the hub rejects it.
 func TestImportRules(t *testing.T) {
 	t.Parallel()

@@ -4,6 +4,7 @@ package portal
 // give to the page template. Plain Go data; no file is read.
 
 import (
+	"cmp"
 	"strings"
 
 	identityv1 "github.com/mrsimpson/agentic-office/hub/identity/api"
@@ -64,7 +65,7 @@ func sessionList() []sessionRow {
 	running := row("weekly-planning", "2026-11-27 09:30", "", human("ada", "Ada Lovelace"), human("grace", "Grace Hopper-von Neumann of the Alexandria Institute"),
 		agent("minutes-keeper", "Minutes keeper"), human("kai", "Kai"), human("noor", "Noor Al-Sayed"), agent("researcher", "Researcher"))
 	imported := row("customer-interview", "2026-11-22 14:00", "2026-11-22 14:45", human("customer", "Customer contact"), human("interviewer", "Interviewer"))
-	imported.Imported = true
+	imported.Imported, imported.Title = true, "Customer interview, 22 November"
 	deleted := row("old-experiment", "2026-10-02 10:00", "2026-10-02 10:20", human("ada", "Ada Lovelace"))
 	deleted.Deleted = true
 	trimmed := row("weekly-planning-ended", "2026-11-20 09:30", "2026-11-20 10:30", human("ada", "Ada Lovelace"), agent("minutes-keeper", "Minutes keeper"))
@@ -128,7 +129,7 @@ func previewPages() []previewPage {
 	sessionPage := func(name, title, id string, v sessionView, notice, errMsg string) previewPage {
 		v.Release.CSRF = csrfPreview
 		return previewPage{name: name, title: title, active: web.SessionsPath(tenantID), tenant: tenantID, me: admin,
-			data: map[string]any{"Title": id, "Section": "Session", "Mode": "session", "Session": v, "Back": web.SessionsPath(tenantID),
+			data: map[string]any{"Title": cmp.Or(v.heading(), id), "Section": "Session", "Mode": "session", "Session": v, "Back": web.SessionsPath(tenantID),
 				"CSRF": csrfPreview, "Notice": notice, "Error": errMsg}}
 	}
 	for _, state := range []string{"open", "waiting", "held", "released"} {

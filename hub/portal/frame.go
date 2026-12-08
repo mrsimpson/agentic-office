@@ -209,6 +209,8 @@ func (h *Handler) tenant(w http.ResponseWriter, r *http.Request, escaped, page s
 // sessionRow is a session in the list of a tenant.
 type sessionRow struct {
 	SessionId, Href, Started, Ended string
+	// Title is the title of an imported conversation, or empty.
+	Title string
 	// Original is the original period of an imported conversation, or empty.
 	Original          string
 	Running, Imported bool
@@ -228,7 +230,7 @@ func sessionRows(tenant string, ss []*sessionlistv1.Session) []sessionRow {
 	const layout = "2006-01-02 15:04"
 	var rows []sessionRow
 	for _, s := range ss {
-		row := sessionRow{SessionId: s.GetSessionId(), Href: web.SessionPath(tenant, s.GetSessionId()), Started: s.GetStartedAt().AsTime().UTC().Format(layout),
+		row := sessionRow{SessionId: s.GetSessionId(), Title: s.GetTitle(), Href: web.SessionPath(tenant, s.GetSessionId()), Started: s.GetStartedAt().AsTime().UTC().Format(layout),
 			Running: s.GetEndedAt() == nil, Imported: s.GetImported(),
 			Deleted: s.GetDeleted(), Trimmed: s.GetTrimmedAfterEventId() != 0}
 		if !row.Running {

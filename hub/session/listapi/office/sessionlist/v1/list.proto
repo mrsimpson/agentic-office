@@ -57,6 +57,10 @@ message Session {
   // whose utterances have no original time.
   google.protobuf.Timestamp original_started_at = 9;
   google.protobuf.Timestamp original_ended_at = 10;
+  // title is the title of an imported conversation (session.imported). Empty for a session that
+  // is not imported or was imported without a title. Show the title where a reader picks a
+  // session; the session_id stays the name that commands take.
+  string title = 11;
 }
 
 message Participant {

@@ -150,8 +150,12 @@ type Session struct {
 	// whose utterances have no original time.
 	OriginalStartedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=original_started_at,json=originalStartedAt,proto3" json:"original_started_at,omitempty"`
 	OriginalEndedAt   *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=original_ended_at,json=originalEndedAt,proto3" json:"original_ended_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// title is the title of an imported conversation (session.imported). Empty for a session that
+	// is not imported or was imported without a title. Show the title where a reader picks a
+	// session; the session_id stays the name that commands take.
+	Title         string `protobuf:"bytes,11,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
@@ -254,6 +258,13 @@ func (x *Session) GetOriginalEndedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Session) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 type Participant struct {
 	state         protoimpl.MessageState    `protogen:"open.v1"`
 	ParticipantId string                    `protobuf:"bytes,1,opt,name=participant_id,json=participantId,proto3" json:"participant_id,omitempty"`
@@ -340,7 +351,7 @@ const file_office_sessionlist_v1_list_proto_rawDesc = "" +
 	"\x13ListSessionsRequest\x12'\n" +
 	"\x0finclude_deleted\x18\x01 \x01(\bR\x0eincludeDeleted\"R\n" +
 	"\x14ListSessionsResponse\x12:\n" +
-	"\bsessions\x18\x01 \x03(\v2\x1e.office.sessionlist.v1.SessionR\bsessions\"\xa5\x04\n" +
+	"\bsessions\x18\x01 \x03(\v2\x1e.office.sessionlist.v1.SessionR\bsessions\"\xbb\x04\n" +
 	"\aSession\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x129\n" +
@@ -354,7 +365,8 @@ const file_office_sessionlist_v1_list_proto_rawDesc = "" +
 	"\x0flast_message_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\rlastMessageAt\x12J\n" +
 	"\x13original_started_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x11originalStartedAt\x12F\n" +
 	"\x11original_ended_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\x0foriginalEndedAt\"\xc7\x01\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\x0foriginalEndedAt\x12\x14\n" +
+	"\x05title\x18\v \x01(\tR\x05title\"\xc7\x01\n" +
 	"\vParticipant\x12%\n" +
 	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +

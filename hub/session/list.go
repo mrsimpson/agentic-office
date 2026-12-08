@@ -66,6 +66,7 @@ func summarize(sid string, evs []*sessionstreamv1.Event) *summary {
 		switch {
 		case ev.GetSessionImported() != nil:
 			sum.s.Imported, sum.importer = true, ev.GetActorParticipantId()
+			sum.s.Title = ev.GetSessionImported().GetTitle()
 		case ev.GetParticipantJoined() != nil:
 			j := ev.GetParticipantJoined()
 			if seen[j.GetParticipantId()] {
