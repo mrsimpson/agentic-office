@@ -227,10 +227,10 @@ func TestCLISessionList(t *testing.T) {
 		t.Fatalf("list: %v", v)
 	}
 	s := ss[0].(map[string]any)
-	if s["sessionId"] != "review-old" || s["imported"] != true || s["startedAt"] == nil {
+	if s["sessionId"] != "review-old" || s["title"] != "Design review" || s["imported"] != true || s["startedAt"] == nil {
 		t.Errorf("session in the list: %v", s)
 	}
-	if out, _, code := ada.run("session", "list"); code != 0 || !strings.HasPrefix(out, "review-old (imported, original 2026-11-06T10:00:00Z to 2026-11-06T10:00:30Z)\t") {
+	if out, _, code := ada.run("session", "list"); code != 0 || !strings.HasPrefix(out, "review-old (imported, original 2026-11-06T10:00:00Z to 2026-11-06T10:00:30Z) \"Design review\"\t") {
 		t.Errorf("text: exit %d, %q", code, out)
 	}
 	ada.fails(2, "usage", "session", "list", "extra")

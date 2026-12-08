@@ -43,6 +43,14 @@ func markdownHTML(s string) template.HTML {
 
 const timeLayout = "2006-01-02 15:04"
 
+// heading names the session on its page: the title of an imported conversation, else the ID.
+func (v sessionView) heading() string {
+	if v.ImportTitle != "" {
+		return v.ImportTitle
+	}
+	return v.SessionId
+}
+
 // sessionView is one session as the page shows it, built from its log and its records.
 type sessionView struct {
 	SessionId, Started, Ended string
@@ -293,7 +301,7 @@ func (h *Handler) sessionPage(w http.ResponseWriter, r *http.Request, c *backend
 	if q := extra.refusal; q != nil {
 		v.Release.Quotes, v.Release.QuoteToken, v.Release.AnywayCommand = q.GetQuotes(), q.GetQuoteToken(), extra.refusedCmd
 	}
-	h.render(w, extra.status, c.me, web.SessionsPath(tenant), tenant, map[string]any{"Title": sid, "Section": "Session", "Mode": "session",
+	h.render(w, extra.status, c.me, web.SessionsPath(tenant), tenant, map[string]any{"Title": v.heading(), "Section": "Session", "Mode": "session",
 		"Session": v, "Back": web.SessionsPath(tenant), "CSRF": csrf(ck.Value), "Notice": extra.notice, "Error": extra.error})
 }
 
