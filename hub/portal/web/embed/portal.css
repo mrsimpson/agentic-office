@@ -208,6 +208,9 @@ pre code, pre code:not([class]) { background-color: transparent; padding: 0; }
 @media (min-width: 40em) { .more-panel { position: absolute; inset-inline-start: 0; inset-block-start: 100%; z-index: 5; } }
 @media (max-width: 39.99em) { .more[open] { flex: 1 1 100%; } .more-panel { inline-size: auto; box-shadow: none; } }
 .more-panel .db-stack { align-items: flex-start; }
+.more-id { margin: 0; }
+.more-id dt { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.more-id dd { margin: 0.1rem 0 0; overflow-wrap: anywhere; }
 
 /* The minutes read as a page of their own, with a side panel that says where they are in the wiki. */
 .minutes-layout { display: grid; grid-template-columns: minmax(0, 46rem) minmax(15rem, 22rem); gap: 2rem 3rem; align-items: start; }
