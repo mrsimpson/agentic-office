@@ -10,7 +10,8 @@
 {{if or .Href (eq .State "queue")}}<p class="small">{{if .Href}}<a class="db-link" href="{{.Href}}" data-wiki-page="{{.Path}}">Open in the wiki</a>{{end}}{{if eq .State "queue"}}{{if .Href}} · {{end}}<a class="db-link" href="{{.QueueHref}}">Ingest queue</a>{{end}}</p>{{end}}
 {{if .CitedBy}}<h3>Cited by</h3>
 <ul class="refs" data-cited-by>{{range .CitedBy}}<li data-cited-by-entry="{{.Path}}"><a class="db-link name" data-wrap="true" href="{{.Href}}">{{.Title}}</a>{{if .Changed}}<br><small>changed {{.Changed}} UTC{{if .Older}}, a cited source is newer{{end}}</small>{{end}}</li>{{end}}</ul>{{end}}
-{{if or .Stored .Released .Written}}<details class="meta"><summary>Details</summary><dl class="facts">
+{{if or .Stored .Released .Written $.ImportTitle}}<details class="meta"><summary>Details</summary><dl class="facts">
+{{if $.ImportTitle}}<dt>Session ID</dt><dd data-session-id><code>{{$.SessionId}}</code></dd>{{end}}
 {{if .Stored}}<dt>Stored by the hub</dt><dd>{{.Stored}} UTC</dd>{{end}}
 {{if .Written}}<dt>Last change</dt><dd>{{.Written}} UTC</dd>{{end}}
 {{if .Released}}<dt>Released</dt><dd data-released>{{.Released}} UTC{{if .ReleasedBy}} by {{.ReleasedBy.Name}}{{else}} by the hub{{end}}</dd>{{end}}
