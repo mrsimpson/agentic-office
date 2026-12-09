@@ -2312,3 +2312,38 @@ date: 2026-11-30
 addresses: qg-confidentiality, qg-usability, dec-session-end-milestone
 :::
 ```
+
+## A participant can hear the agents; the voice runs on their device
+
+**Context:** Agents contribute text. A participant who is in a meeting room, or away from the stage,
+cannot read it. The architecture planned speech output for a later stage (`concept-participant-model`).
+The ears have no echo cancellation (`con-own-voice-only`), so speech from a loudspeaker could reach the
+microphone of the same participant. **Decision:** A participant who asks for it (`--speak`) hears the
+text of utterances of agents. A new building block, the voice, follows the local log, and a speech program
+of the device makes the sound: the system program first (`say` on macOS, `spd-say` or `espeak-ng` on Linux),
+or a command of the user for a local neural engine such as Piper or Kokoro. The text goes to the program on
+its standard input or as one argument, never as part of a shell string. The voice is separate from the ears, so
+a human without a microphone can listen. It speaks only what comes after the join, one utterance at a time,
+never text off the record, and a correction replaces the text of an utterance that waits. A human who speaks,
+or the pause of the owner, cuts the speech and drops what waits, and only a limited number of utterances wait.
+While the speech runs, the ears do not capture: this mute is local and is no pause event. **Consequences:**
+The hub and the network know nothing of the voice. Confidentiality does not change, because the voice speaks
+only text that the owner may read in the local log. With a command of the user that sends text to a cloud
+service, the text leaves the device; the user chooses that command (`risk-speech-text-leaves`). While an agent
+speaks, the owner cannot interrupt it by voice, because the ears are muted: the owner types or pauses.
+**Rejected:** synthesis on the hub (it would put audio and a model on the server, against `con-no-intelligence`,
+and send audio over the network); a cloud speech service by default (the text would leave the device);
+echo cancellation (the ears do not have it, and it is a hard problem); the voice print as the only protection
+against echo (it can fail and costs false drops of the owner); voicing humans too (people hear each other).
+OPEN: Which command contract do Piper and Kokoro need for streaming speech, and should the office ship a
+helper for them? OPEN: Should an agent be voiced in a different voice from other agents?
+
+```arc42
+:::decision
+id: dec-voice-out
+title: Speech output of agent utterances on the device of the participant
+status: proposed
+date: 2026-12-09
+addresses: con-own-voice-only, qg-confidentiality, qg-usability, concept-participant-model, risk-speech-echo, risk-speech-text-leaves
+:::
+```

@@ -425,3 +425,31 @@ severity: medium
 mitigation: Every command of the agent runner checks the pinned version and ends with the wanted version and the download link; the contract tests use a fake tool for the check, so they run everywhere, and tests that need the real tool run where it is installed; the pin moves in one change with a test of the harnesses that the user guide names (OPEN: test on Linux and on Windows with the Subsystem for Linux)
 :::
 ```
+
+## Speech output reaches the microphone
+
+While an agent speaks aloud, the sound can reach the microphone of the same participant. The ears have no echo
+cancellation, and the voice print is no sure protection.
+
+```arc42
+:::risk
+id: risk-speech-echo
+title: Speech output reaches the microphone of the same participant
+severity: low
+mitigation: The ears of the participant do not capture while the voice speaks, and the signal is local, so no pause event shows (dec-voice-out); a human who speaks cuts the speech
+:::
+```
+
+## Spoken text leaves the device
+
+The voice hands text to a speech program that the user chooses. A program that sends the text to a cloud
+service sends text of the session to a third party.
+
+```arc42
+:::risk
+id: risk-speech-text-leaves
+title: A cloud speech command sends session text out of the device
+severity: medium
+mitigation: The default is the speech program of the system, which runs locally; a command in OFFICE_SPEAK_COMMAND is the choice of the user and the how-to says that a cloud service gets the text; text off the record is never handed to a speech program (dec-voice-out)
+:::
+```

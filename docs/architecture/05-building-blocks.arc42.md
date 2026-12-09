@@ -1490,7 +1490,7 @@ path: hub/tenant/check
 ## Participant client
 
 Runs locally on every participant's computer and is the same for humans and agents. It contains
-the CLI, the MCP server, the log replicator, the artifact sync, the agent runner and, optionally, the ears. Unlike the
+the CLI, the MCP server, the log replicator, the artifact sync, the agent runner and, optionally, the ears and the voice. Unlike the
 hub, the client may contain models (`dec-models-in-client`): the speech model of the ears, and a
 decision model that the user brings for the agent runner.
 
@@ -1513,7 +1513,7 @@ id: bb-participant-client-whitebox
 view: building-block
 notation: mermaid
 roots: bb-participant-client
-aliases: bb_participant_client=bb-participant-client, bb_agent_runner=bb-agent-runner, bb_cli=bb-cli, bb_client_core=bb-client-core, bb_ears=bb-ears, bb_mcp=bb-mcp, bb_replicator=bb-replicator, bb_sync=bb-sync, bb_updater=bb-updater
+aliases: bb_participant_client=bb-participant-client, bb_agent_runner=bb-agent-runner, bb_cli=bb-cli, bb_client_core=bb-client-core, bb_ears=bb-ears, bb_mcp=bb-mcp, bb_replicator=bb-replicator, bb_sync=bb-sync, bb_updater=bb-updater, bb_voice=bb-voice
 :::
 ```
 
@@ -1528,6 +1528,7 @@ flowchart LR
         bb_replicator[Log replicator]
         bb_sync[Artifact sync]
         bb_updater[Client updater]
+        bb_voice[Voice]
     end
     bb_agent_runner -->|if-client-core| bb_client_core
     bb_agent_runner -->|if-replication| bb_replicator
@@ -1543,6 +1544,7 @@ flowchart LR
     bb_cli -->|if-sync| bb_sync
     bb_cli -->|if-update| bb_updater
     bb_sync -->|if-client-core| bb_client_core
+    bb_voice -->|if-local-log| bb_replicator
 ```
 
 ### CLI
@@ -1613,6 +1615,21 @@ provider: bb-participant-client
 x-realized-by: bb-ears
 protocol: Local audio device
 path: client/ears/audio
+:::
+```
+
+### Audio output
+
+The participant's local audio device, reached through a speech program of the device (`dec-voice-out`).
+
+```arc42
+:::interface
+id: if-audio-out
+title: Audio output
+provider: bb-participant-client
+x-realized-by: bb-voice
+protocol: Local speech program (text in, sound out)
+path: client/voice/audio
 :::
 ```
 
@@ -1984,6 +2001,31 @@ technology: Go / whisper.cpp, including its voice activity detection; speaker mo
 requires: if-client-core, if-session-stream
 implements: concept-edge-transcription, concept-test-strategy
 path: client/ears
+:::
+```
+
+
+### Voice
+
+Only for participants who ask for it (`--speak`). Pipeline: local session log → agent utterances →
+queue → speech program of the device. It speaks the text of utterances of agents, one at a time, in
+the order of the log. It speaks nothing from before the join, nothing off the record, and nothing
+of humans: a human who speaks cuts the speech and drops what waits, because people get the floor.
+It is separate from the ears, so a human without a microphone can listen too. While it speaks, the
+ears of the same participant do not capture, so the loudspeaker does not feed the microphone. This is
+a local signal and no pause event, so the stage shows nothing (`dec-voice-out`). Only text is
+used: the hub and the network know nothing of the voice, and the text is what the owner may read in the
+local log anyway.
+
+```arc42
+:::building-block
+id: bb-voice
+title: Voice
+parent: bb-participant-client
+technology: Go; speech program of the device (say, spd-say, espeak-ng or a command of the user)
+requires: if-local-log, if-session-stream
+implements: concept-speech-output
+path: client/voice
 :::
 ```
 

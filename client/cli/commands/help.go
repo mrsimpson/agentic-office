@@ -298,7 +298,7 @@ that the effective strategy does not use.`,
 
 	// Meeting.
 	{Name: "meeting join", Group: groupMeeting, Summary: "join a meeting, start the local log and print its path",
-		Usage: "meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic [--mic-device NAME] | --wav FILE] [ears flags]",
+		Usage: "meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic [--mic-device NAME] | --wav FILE] [ears flags] [--speak [--voice NAME]]",
 		Details: `Joins the session (it exists as soon as someone joins), starts the log replicator and prints
 the path of your local log: <runtime dir>/<session>/<participant>.jsonl, one compact JSON line
 per event, append-only. A participant joins once; joining again, also from a second device,
@@ -318,6 +318,9 @@ Use a headset, or make a voice print first ("office voice enrol"): then the ears
 of other people, and you can use loudspeakers. A missing speech model is downloaded once; before join, the ears check the
 models, the WAV file or the recorder, and if something is missing you do not join. "office help
 ears" lists the flags and variables of the ears.
+
+With --speak the client speaks the text of agent utterances aloud on your computer, with or without
+a microphone. The ears do not capture while it speaks. "office help speech" says how.
 
 If you run join in a directory that "office sync init" set up, or in a worktree of it, the
 replicator also keeps that clone up to date while it runs, like "office sync follow". Nothing

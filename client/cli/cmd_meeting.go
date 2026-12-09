@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
@@ -117,6 +118,59 @@ var ListModels func(o ModelOptions) (ModelList, error)
 var StartEars func(ctx context.Context, c coreapi.Speaker, sessionID string, opts EarsOptions,
 	status func(cmdID, text string, s coreapi.Status), paused func() bool) error
 
+// VoiceOptions tell the voice what to speak (client/voice).
+type VoiceOptions struct {
+	// Log is the local session log; Self is the participant of the owner; JoinEventID is the ID of
+	// the join event: what the log holds up to it is history and is not spoken.
+	Log         string
+	Self        string
+	JoinEventID uint32
+	// Voice is the name of the voice of the speech program. Empty means OFFICE_SPEAK_VOICE, then
+	// the default voice of the system.
+	Voice string
+	// Speaking is set to true while the speech runs. The ears do not capture then, so that the
+	// microphone does not hear the loudspeaker. It is a local signal and no pause event.
+	Speaking *atomic.Bool
+	// Report prints a problem of the speech. Set by the CLI.
+	Report func(text string)
+}
+
+// CheckVoice is called before join --speak. It looks for a speech program, so that a join fails
+// at once with a clear error when there is none. Nil means the voice is not built in.
+var CheckVoice func(voice string) error
+
+// StartVoice is the hook for the voice (client/voice). It speaks the text of agent utterances
+// of the local log until ctx ends, the session ends or the owner leaves.
+var StartVoice func(ctx context.Context, o VoiceOptions) error
+
+// speakOptions are the options --speak and --voice of join.
+type speakOptions struct {
+	on    bool
+	voice string
+}
+
+// voiceLine is how a problem of the speech is printed.
+func (e *env) voiceLine(text string) {
+	e.progress("voice: " + strings.ReplaceAll(text, "\n", " "))
+}
+
+// startVoice runs the voice of a join with --speak in the background and returns the function
+// that the ears use as their pause: the pause of the participant, or the speech.
+func startVoice(ctx context.Context, j *coreapi.Joined, sp speakOptions, report func(string), paused func() bool) func() bool {
+	if !sp.on {
+		return paused
+	}
+	speaking := new(atomic.Bool)
+	go func() {
+		err := StartVoice(ctx, VoiceOptions{Log: j.Paths.Log, Self: j.ParticipantID, JoinEventID: j.Result.GetEvent().GetId(),
+			Voice: sp.voice, Speaking: speaking, Report: report})
+		if err != nil && ctx.Err() == nil {
+			report(err.Error())
+		}
+	}()
+	return func() bool { return paused() || speaking.Load() }
+}
+
 func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 	name := fs.String("name", "", "display name in this session (default: the registered name); a guest with an invitation link must give it")
 	fg := fs.Bool("foreground", false, "stay in the foreground; the replicator stops when this process ends")
@@ -139,13 +193,16 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&eo.VoicePrint, "voice-print", "", "voice print file (env OFFICE_VOICE_PRINT, default <data dir>/voiceprint.json, if it is there)")
 	fs.BoolVar(&eo.Debug, "debug", false, "report the measurements of the voice print for every sentence (env OFFICE_EARS_DEBUG)")
 	fs.BoolVar(&eo.NoVoicePrint, "no-voice-print", false, "ignore the voice print: the ears then need a headset")
+	speak := fs.Bool("speak", false, "speak the text of agent utterances aloud on this computer (env OFFICE_SPEAK_COMMAND, OFFICE_SPEAK_VOICE); "+
+		"the ears do not capture while it speaks")
+	voice := fs.String("voice", "", "voice of the speech program for --speak (env OFFICE_SPEAK_VOICE, default the voice of the system)")
 	noView := fs.Bool("no-view", false, "at a terminal: do not show the session view; join returns at once, as it does for a script")
 	noBrowser := fs.Bool("no-browser", false, "as a guest: do not open the stage in the browser (it opens only when a person is at the terminal)")
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("usage: office meeting join <session | link for a guest> [--name N] [--foreground] [--no-view] [--no-browser] [--mic [--mic-device NAME] | --wav FILE] " +
 				"[--language L] [--fast] [--model NAME|FILE] [--vocabulary FILE] [--context] [--vad-model F] [--threads N] " +
-				"[--end-silence D] [--turn-silence D] [--voice-print FILE | --no-voice-print] [--debug]")
+				"[--end-silence D] [--turn-silence D] [--voice-print FILE | --no-voice-print] [--debug] [--speak [--voice NAME]]")
 		}
 		// A link for a guest instead of a session: an invitation, or the command that the page of
 		// the meeting shows to an admitted guest (dec-guest-access).
@@ -162,6 +219,21 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 		}
 		if ears && StartEars == nil {
 			return errEarsNotImplemented
+		}
+		sp := speakOptions{on: *speak, voice: *voice}
+		if !sp.on && sp.voice != "" {
+			return usagef("--voice needs --speak")
+		}
+		if sp.on {
+			if StartVoice == nil || CheckVoice == nil {
+				return errors.New("--speak needs the voice, which is not built in; join without it")
+			}
+			if isGuest {
+				return usagef("--speak is not available for a guest: a guest has no local log to follow")
+			}
+			if err := CheckVoice(sp.voice); err != nil {
+				return err
+			}
 		}
 		if eo.VoicePrint != "" && eo.NoVoicePrint {
 			return usagef("use --voice-print or --no-voice-print, not both")
@@ -188,7 +260,7 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 		// terminal: nobody reads the view there.
 		agent := j.Result.GetEvent().GetParticipantJoined().GetKind() == sessionstreamv1.ParticipantKind_PARTICIPANT_KIND_AGENT
 		view := !e.json && !*noView && !agent && e.atTerminal()
-		rep, err := startReplicator(e, j, *fg || ears || view, view)
+		rep, err := startReplicator(e, j, *fg || ears || sp.on || view, view)
 		if err != nil {
 			return err
 		}
@@ -201,9 +273,9 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 		}
 		switch {
 		case view:
-			return runSessionTUI(e, c, j, eo, ears, rep)
-		case *fg || ears:
-			return runGateway(e, c, j, eo, ears, rep)
+			return runSessionTUI(e, c, j, eo, ears, sp, rep)
+		case *fg || ears || sp.on:
+			return runGateway(e, c, j, eo, ears, sp, rep)
 		}
 		return nil
 	}
@@ -372,7 +444,7 @@ func (e *env) joinAsGuest(inv coreapi.Invitation, name string, noBrowser, ears, 
 // --mic and --wav without a terminal or with --json. With ears it also runs the ears; the view
 // stays when the audio of a WAV file is over. It ends with q, with the session, when the
 // participant leaves, or when the replicator stops. If the ears fail, join stops with their error.
-func runGateway(e *env, c coreapi.Client, j *coreapi.Joined, opts EarsOptions, ears bool, rep *replicatorProc) error {
+func runGateway(e *env, c coreapi.Client, j *coreapi.Joined, opts EarsOptions, ears bool, sp speakOptions, rep *replicatorProc) error {
 	ctx, cancel := context.WithCancel(e.ctx)
 	defer cancel()
 	gw := &gatewayView{e: e, c: c, sid: j.SessionID, pid: j.ParticipantID, log: j.Paths.Log, joinEventID: j.Result.GetEvent().GetId()}
@@ -382,18 +454,22 @@ func runGateway(e *env, c coreapi.Client, j *coreapi.Joined, opts EarsOptions, e
 		gw.local = local
 		opts.Report = gw.earsReport
 		opts.Names = followNames(ctx, j.Paths.Log)
+		earsPaused := startVoice(ctx, j, sp, e.voiceLine, gw.paused.Load)
 		go func() {
 			err := StartEars(ctx, c, j.SessionID, opts, func(cmdID, text string, s coreapi.Status) {
 				select {
 				case local <- localStatus{cmdID, text, s}:
 				case <-ctx.Done():
 				}
-			}, gw.paused.Load)
+			}, earsPaused)
 			if err != nil && ctx.Err() == nil {
 				earsErr <- fmt.Errorf("ears: %w", err)
 				cancel()
 			}
 		}()
+	}
+	if !ears {
+		startVoice(ctx, j, sp, e.voiceLine, gw.paused.Load)
 	}
 	viewDone := make(chan error, 1)
 	go func() { viewDone <- gw.run(ctx) }()

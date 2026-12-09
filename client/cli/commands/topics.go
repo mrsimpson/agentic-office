@@ -290,6 +290,34 @@ such as <v-click>, "{{ }}" outside code, images, an unknown layout, and a deck o
 are allowed. A deck has at least one slide. The same deck always gives the same output.
 `, "\n"),
 
+	"speech": strings.TrimLeft(`
+Speech: hear the agents
+
+"office meeting join <session> --speak" speaks the text of agent utterances aloud on your computer.
+It works with or without a microphone. Only text is used; the hub and the network know nothing of
+it.
+
+- It speaks what agents say after you joined, one sentence at a time, in the order of the log.
+  Sentences of people, your own sentences and sentences off the record are never spoken. A
+  correction replaces the text of a sentence that still waits.
+- When a person speaks, or you pause, the speech stops and what waits is dropped. At most 5
+  sentences wait; the oldest are dropped first, and the client says so on stderr.
+- While the speech runs, the ears do not capture, so the microphone does not hear the loudspeaker.
+  This is not a pause: nobody sees it. Because of it, your own voice cannot stop the speech; type
+  or press m.
+- --speak is not available for a guest, who has no local log.
+
+The speech program runs as your user. The client tries, in this order, say (macOS), spd-say and
+espeak-ng. If none is installed, join fails and you do not join. --voice NAME or OFFICE_SPEAK_VOICE
+chooses the voice: for say a name from "say -v ?", for spd-say a synthesis voice, for espeak-ng a
+voice or language such as de.
+Choose another program with OFFICE_SPEAK_COMMAND, which is run with "sh -c" and wins over the
+programs above. It reads the text from stdin, speaks it, and ends when it has finished. It gets
+the voice in OFFICE_SPEAK_VOICE. For example, with Piper:
+  OFFICE_SPEAK_COMMAND='piper --model de_DE-thorsten-medium.onnx --output-raw | aplay -q -r 22050 -f S16_LE -t raw'
+A command that sends the text to a cloud service sends the text of the meeting to that service.
+`, "\n"),
+
 	"ears": strings.TrimLeft(`
 The ears: speak into the meeting
 

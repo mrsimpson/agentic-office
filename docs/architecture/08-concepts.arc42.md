@@ -9,7 +9,7 @@ the session the roles are the same, outside it a guest has no rights. The kind s
 reasons: the stage marks agents as agents, and only speech needs consent to be recorded.
 
 An utterance is an utterance, whatever its channel. Human speech is voice. Typed remarks and an
-agent's contributions are text. Later, speech output will voice text utterances, and the model stays the same.
+agent's contributions are text. Speech output voices the text utterances of agents on the device of a participant who asks for it (`concept-speech-output`), and the model stays the same.
 
 ```arc42
 :::concept
@@ -111,6 +111,24 @@ biometric data (Art. 9 GDPR) and need explicit consent.
 :::concept
 id: concept-edge-transcription
 title: Local transcription; only text leaves the device
+category: privacy
+:::
+```
+
+## Speech output at the edge
+
+A participant who asks for it hears the text utterances of agents. The voice runs on their own device
+and uses only the text of the local log, so no audio crosses the network and the hub stays free of audio.
+A speech program of the device makes the sound (`dec-voice-out`). The voice speaks one utterance at a time
+and gives the floor to people: when a human speaks, or the owner pauses, it stops and drops what waits.
+While it speaks, the ears of the same participant do not capture, so the loudspeaker does not feed the
+microphone. This is a local signal and no pause event: the stage shows no pause every time an agent speaks.
+Text that is off the record is never spoken.
+
+```arc42
+:::concept
+id: concept-speech-output
+title: Speech output on the device; text in, sound out
 category: privacy
 :::
 ```
