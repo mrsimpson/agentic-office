@@ -201,13 +201,30 @@ mitigation: An imported session is marked by its first event, with its source an
 A participant can write an artifact with Git and so does not pass the interface of its type. If
 the rules of Git access differ from the rules of the interface, one way accepts what the other
 refuses, or the hub shows an artifact that its type cannot read.
+A pushed record carries the time that the pusher writes, and the hub does not check it. A record
+with an old time in a session with an ingested date stays out of the ingest queue.
 
 ```arc42
 :::risk
 id: risk-push-bypass
 title: A push goes around the rules of the types
 severity: medium
-mitigation: Every push passes the rules of Git access: author, ref, file types and the schema that a file names; the part that owns a type uses one check of its schemas for its own interface and for pushes (dec-artifact-sync)
+mitigation: Every push passes the rules of Git access: author, ref, file types and the schema that a file names; no push changes a stub or a file that only the hub writes, such as an ingest state; the part that owns a type uses one check of its schemas for its own interface and for pushes (dec-artifact-sync); the history of the archive shows who pushed a record with an old time
+:::
+```
+
+## A wrong ingested date hides a session
+
+Every participant of a tenant, a team agent too, can set the ingested date of a released session.
+A date that is too late hides every source of the session from the ingest queue, and no agent
+reads it again.
+
+```arc42
+:::risk
+id: risk-wrong-ingested-date
+title: A wrong ingested date hides a session
+severity: low
+mitigation: The date cannot lie in the future; the history of the archive shows who set it and when; any participant can change or clear it, and the session is back in the queue (dec-ingest-state)
 :::
 ```
 

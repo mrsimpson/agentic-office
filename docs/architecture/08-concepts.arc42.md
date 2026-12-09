@@ -213,8 +213,8 @@ runs (`dec-guest-access`). For
 every other member of the tenant the session does not exist. This holds for its events, its tree
 heads and proofs, its activities and the list of sessions. The ingest state of a session
 (`dec-ingest-state`) names only the session: every participant of the tenant may set it once the
-session is released, and a session that is not released gets the same answer as one that does
-not exist. A participant who joins a running
+session is released. Every caller gets the same answer for a session that is not released as for
+one that does not exist. A participant who joins a running
 session reads its history from its join on. The records and other artifacts of a session are read by
 every member of the tenant once they are released; until then, only the readers of the session
 read them (`concept-session-release`).
@@ -403,9 +403,10 @@ from page to page.
 
 - **Ingest.** An agent reads a new source and writes or updates the pages that the source touches.
   It links them and cites the source. At the end, it sets the ingested date of the session, also
-  when the session added nothing new (`dec-ingest-state`). The released sources that the hub
-  wrote at or after the ingested date of their session, or that no date covers, are the queue.
-  Citations do not decide the queue.
+  when the session added nothing new (`dec-ingest-state`). The queue holds the released sources
+  that no ingested date covers: those without a date, and those that carry a time at or after the
+  date of their session, or their own date for a source without a session. Citations do not decide
+  the queue.
 - **Query.** An agent answers a question from the pages, with the artifacts it used. A good answer
   may become a new page.
 - **Lint.** An agent looks for contradictions, outdated statements, pages without links to them,
@@ -430,7 +431,8 @@ staged artifact works.
 **Example.** During a session, an agent added a note about a new price. The session ends, and a
 human member who took part releases its minutes and the note. The agent that claimed the ingest in the
 session ingests both: it updates the page about the customer, adds the price to the page about
-pricing, links both pages, and cites the minutes and the note. Later, a human searches for "price"
+pricing, links both pages, and cites the minutes and the note. Then it sets the ingested date of
+the session, and both sources leave the ingest queue. Later, a human searches for "price"
 in the portal. The search finds the pricing page, its backlinks lead to the customer page, and its
 sources lead to the minutes and the note.
 
@@ -457,11 +459,11 @@ for a release in a staging area (`dec-staging-repository`).
 | Session log | every utterance and event of a session | the log grows; it is never shared with the tenant |
 | Records | minutes, notes, decisions | never; a correction is a new record |
 | Work artifacts | slides, documents | yes, with the version check of their type |
-| Ingest state | the ingested date of a released session or source | yes; only the hub writes it, never a push |
 
-The records are the sources of the wiki, and documents are its pages (`concept-wiki`). The ingest
-state is no record and no source: it says how far agents have read the sources
-(`dec-ingest-state`). There is no
+The records are the sources of the wiki, and documents are its pages (`concept-wiki`). Agents also
+leave the ingest state: the ingested date of a released session or source (`dec-ingest-state`). It
+is no record and no source, and it can change. A participant sets it through the hub; no push
+writes it. There is no
 public transcript: a session shares its minutes, if it has any, and the other artifacts it creates.
 Tasks are not held: the real task lives in the task tool of the team, so holding its small artifact
 would protect nothing.
@@ -554,14 +556,16 @@ team trusts the human who releases to know that agents may still write in their 
 
 **Into the wiki.** Agents ingest only released records. They use what the records say, not what
 they heard in the session, because only the readers of a session read it but every member reads
-the wiki. A page cites records, never a session.
+the wiki. A page cites records, never a session. An ingest ends with the ingested date of the
+session.
 
 **Example.** In the weekly meeting, Ada, Ben and an agent take part. The agent keeps the minutes and
 adds a note about a new price. Ben says a sentence about a colleague and marks it off the record a
 minute later; the agent takes it out of the running minutes. Ada ends the meeting, reads the staged
 minutes in the portal and releases; the hub finds no quote of Ben's sentence. The minutes and the
 note move into the artifact repository in one commit with Ada as its author. The agent that claimed
-the ingest in the meeting updates the pricing page and cites both records.
+the ingest in the meeting updates the pricing page, cites both records and sets the ingested date
+of the session.
 
 OPEN: who releases when no human member who took part is available, for example tenant admins as a
 fallback or a quorum of the humans (#194).
