@@ -84,13 +84,14 @@ minutes (see <a href="/agentic-office/pr-424-docs/how-to/participate/release-a-s
 reads it in the portal (<code dir="auto">office portal link</code>). The start page of your tenant is the home of the
 wiki, and <strong>Wiki</strong> in the navigation leads back to it:</p>
 <ul>
-<li><strong>Home</strong>: three tiles count the ingest queue, the broken links and the minutes that no document
-cites yet. Under <strong>Needs review</strong> you find these minutes. Below, every artifact shows with its
+<li><strong>Home</strong>: three tiles count the ingest queue, the broken links and the minutes in the ingest
+queue. Under <strong>Needs review</strong> you find these minutes. Below, every artifact shows with its
 title, summary and tags. Click a tag to see only the artifacts with it; the number next to a tag
 counts its artifacts.</li>
 <li><strong>An artifact</strong>: its text, with the links between artifacts as links between pages of the portal,
 its links and the pages that link to it (backlinks). A document also shows the sources it cites;
-a decision, minutes or a note shows the documents that cite it. Under <strong>Source</strong> you can always
+a decision, minutes or a note shows the documents that cite it, and whether an agent has read
+it (its ingested date) or it waits in the ingest queue. Under <strong>Source</strong> you can always
 read the file as written, with its front matter. This also works when the page cannot show a
 file, for example a file larger than 1 MiB.</li>
 <li><strong>How far to trust an artifact</strong>: the page shows the status, the owner and the reviews of a
@@ -101,7 +102,9 @@ released it and when. For a released artifact, the last author is who wrote it i
 word in the title or the tags counts more than one in the text. The best hits come first.</li>
 <li><strong>Broken links</strong>: every link and every cited source that leads nowhere, with the artifact that
 has it.</li>
-<li><strong>Ingest queue</strong>: the decisions, minutes and notes that no document cites yet.</li>
+<li><strong>Ingest queue</strong>: the decisions, minutes and notes that no agent has read since they were
+written. An agent takes a source out of the queue when it sets the ingested date of its meeting
+(<code dir="auto">office ingest set</code>), after it brought the source into the pages.</li>
 </ul>
 <p>An artifact that waits for the release of its session is not in the wiki yet.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="see-also">See also</h2><a class="sl-anchor-link" href="#see-also"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “See also”</span></a></div>

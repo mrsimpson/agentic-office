@@ -104,6 +104,8 @@ and open a pull request with <code dir="auto">Closes #&lt;n&gt;</code> in its de
 before you push, and <code dir="auto">make e2e-all</code> when you change the ears, the session log, the archive or
 the restore. Enable auto-merge on the pull request: it merges when the required CI checks
 (<code dir="auto">.github/workflows/ci.yml</code>) pass. Never push to <code dir="auto">main</code> directly.</li>
+<li>Do not enable auto-merge on a pull request that proposes an architecture change (a new or
+changed decision, concept or building block). The maintainer reviews and merges it.</li>
 <li>Use Conventional Commits.</li>
 <li>When you hit a problem during implementation (a bug, a gap in the architecture, a blocked
 dependency), open a new issue yourself: describe the problem, what you tried, and what you need.
