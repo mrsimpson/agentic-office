@@ -272,7 +272,8 @@ enum values, and for the session also the dotted type of every event. Comments d
 <li><code dir="auto">log.jsonl</code> and <code dir="auto">tree-head.yaml</code> are a stored session of a session schema, written by a hub of
 that schema.</li>
 </ul>
-<p>The guard covers the session schema and the schemas of the records (decision, minutes, note).</p>
+<p>The guard covers the session schema, the schemas of the records (decision, minutes, note) and the
+schema of the ingest state (<code dir="auto">dec-ingest-state</code>).</p>
 <p>A record schema may grow by fields. A reader ignores a field that it does not know, and a file
 without the field stays valid, so stored records stay usable in both directions. When you add a
 field to a record, record it: run <code dir="auto">make build</code>, then
