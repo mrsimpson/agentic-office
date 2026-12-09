@@ -425,10 +425,7 @@ func authorOf(ctx context.Context) storage.Author {
 	if c.ParticipantID == "" {
 		return storage.Author{}
 	}
-	name := c.DisplayName
-	if name == "" {
-		name = c.ParticipantID
-	}
+	name := c.Author()
 	return storage.ParticipantAuthor(name, c.ParticipantID)
 }
 

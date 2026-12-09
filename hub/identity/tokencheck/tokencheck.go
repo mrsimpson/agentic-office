@@ -60,6 +60,10 @@ type Caller struct {
 	// DefinitionVersion is the version of the definition that the agent launcher confirmed, as the
 	// token as the team agent names it.
 	DefinitionVersion string
+	// AuthorName is the name under which what the caller writes is recorded, for example as the
+	// author of a commit. It is empty when that is DisplayName. A team agent has one: its display
+	// name with the version of the definition, while DisplayName is the name that views show.
+	AuthorName string
 	// StageSessionID is set for the token of a stage link. Such a token may only read the
 	// session stream of this session. A stage link with an identity (dec-stage-input) also has
 	// ParticipantID, DisplayName and Kind, and may send a text utterance in this session as that
@@ -74,6 +78,18 @@ type Caller struct {
 	Expires time.Time
 	// Done is closed when the token expires or its key is revoked.
 	Done <-chan struct{}
+}
+
+// Author returns the name under which what the caller writes is recorded: AuthorName, else
+// DisplayName, else the participant ID.
+func (c Caller) Author() string {
+	switch {
+	case c.AuthorName != "":
+		return c.AuthorName
+	case c.DisplayName != "":
+		return c.DisplayName
+	}
+	return c.ParticipantID
 }
 
 type callerKey struct{}

@@ -313,10 +313,7 @@ func (s *Service) locate(ctx context.Context, p string) (place, error) {
 
 // author is the author of a commit of the caller.
 func author(c tokencheck.Caller) storage.Author {
-	name := c.DisplayName
-	if name == "" {
-		name = c.ParticipantID
-	}
+	name := c.Author()
 	return storage.ParticipantAuthor(name, c.ParticipantID)
 }
 

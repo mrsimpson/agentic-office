@@ -89,7 +89,7 @@ func (s *Service) SetIngestedDate(ctx context.Context, req *ingestv1.SetIngested
 		msg = "Ingest state: " + targetName(st) + " ingested until " + st.Until.Format(time.RFC3339)
 	}
 	// No base: when two callers set the same target, the later call wins (dec-ingest-state).
-	if _, err := s.opts.Archive.Commit(ctx, storage.Change{Message: msg, Author: storageAuthor(c.ParticipantID, c.DisplayName),
+	if _, err := s.opts.Archive.Commit(ctx, storage.Change{Message: msg, Author: storageAuthor(c.ParticipantID, c.Author()),
 		Files: []storage.File{file}}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "write the ingest state: "+err.Error())
 	}

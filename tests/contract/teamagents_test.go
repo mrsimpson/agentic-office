@@ -11,12 +11,14 @@ import (
 	"testing"
 
 	"connectrpc.com/connect/v2"
+	"golang.org/x/net/html"
 
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 	archivev1 "github.com/mrsimpson/agentic-office/hub/archive/api"
 	identityv1 "github.com/mrsimpson/agentic-office/hub/identity/api"
 	"github.com/mrsimpson/agentic-office/hub/identity/api/auth"
 	userv1 "github.com/mrsimpson/agentic-office/hub/identity/userapi"
+	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
 	tenantv1 "github.com/mrsimpson/agentic-office/hub/tenant/api"
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
@@ -127,6 +129,9 @@ func TestTeamAgentToken(t *testing.T) {
 		t.Fatalf("token as the team agent: %v", res)
 	}
 	who, err := agent.Identity.WhoAmI(testCtx(t), &identityv1.WhoAmIRequest{})
+	if err == nil && who.GetDisplayName() != "Minutes (agent launcher Bob)" {
+		t.Errorf("the display name of the team agent shows no version: %q", who.GetDisplayName())
+	}
 	if err != nil || who.GetParticipantId() != "minutes" || who.GetKind() != identityv1.ActorKind_ACTOR_KIND_AGENT ||
 		who.GetSystemAdmin() || len(who.GetMemberships()) != 1 || who.GetMemberships()[0].GetTenantId() != "acme" || who.GetMemberships()[0].GetTenantAdmin() {
 		t.Fatalf("whoami as the team agent: %v, %v", who, err)
@@ -163,6 +168,10 @@ func TestTeamAgentJoinsOnce(t *testing.T) {
 	pj := first.GetResult().GetEvent().GetParticipantJoined()
 	if pj.GetParticipantId() != "minutes" || pj.GetAgentLauncher() != "bob" || pj.GetDefinitionVersion() != "v-bob" {
 		t.Fatalf("join of the team agent: %v", first)
+	}
+	// The name that the views show has no version; the join keeps the version in its own field.
+	if pj.GetDisplayName() != "Minutes (agent launcher Bob)" {
+		t.Errorf("the display name in the join of the team agent: %q", pj.GetDisplayName())
 	}
 
 	byAda, _ := teamAgentOf(t, srv, ada, "minutes", "v-ada")
@@ -574,5 +583,36 @@ func TestTeamAgentUpdateRefusals(t *testing.T) {
 		if a.GetAgentId() == "notes" && a.GetDisplayName() != "Notes" || a.GetAgentId() == "gone" && a.GetDisplayName() != "Gone" {
 			t.Errorf("a refused update changed %v", a)
 		}
+	}
+}
+
+// A team agent shows as "Minutes (agent launcher Bob)": the stage and the session log carry no
+// version of the definition, which means nothing to a reader. What the agent writes still names the
+// version: the author of a record in the archive.
+func TestTeamAgentShownWithoutVersion(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	ada := srv.Participant(t, "ada", "Ada", human)
+	bob := srv.Participant(t, "bob", "Bob", human)
+	if err := createTeamAgent(t, ada, "acme", "minutes", "Minutes"); err != nil {
+		t.Fatal(err)
+	}
+	const version = "0123456789abcdef0123"
+	agent, _ := teamAgentOf(t, srv, bob, "minutes", version)
+	if _, err := agent.Commands.Join(testCtx(t), &sessioncommandsv1.JoinRequest{SessionId: "weekly", CommandId: coreapi.NewCommandID()}); err != nil {
+		t.Fatal(err)
+	}
+
+	st := openStage(t, srv, stageLink(t, bob, "weekly"))
+	n := st.wait("participants", "the team agent", func(n *html.Node) bool { return participantEl(n, "minutes") != nil })
+	if shown := text(participantEl(n, "minutes")); !strings.Contains(shown, "Minutes (agent launcher Bob)") || strings.Contains(shown, "definition") || strings.Contains(shown, "0123456789ab") {
+		t.Errorf("the stage shows the team agent as %q", shown)
+	}
+
+	if _, err := agent.Note.AddNote(testCtx(t), &notev1.AddNoteRequest{CommandId: coreapi.NewCommandID(), Text: "A note of the agent.", AuthorParticipantId: "minutes"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := contracttest.Git(t, srv.TenantRepoDir("acme"), "log", "-1", "--format=%an"); !strings.Contains(got, "Minutes (agent launcher Bob, definition 0123456789ab)") {
+		t.Errorf("the author of the record of the team agent: %q", got)
 	}
 }
