@@ -285,6 +285,10 @@ func TestDecisionSectionsPush(t *testing.T) {
 	refused(t, srv, contracttest.DefaultTenant, before, out, code, "remote:", "title must be one line", "the decision itself", "later than this decision")
 	p.commitFile("decisions/000003.yaml", strings.NewReplacer("id: 1", "id: 3", "command_id: c-1", "command_id: c-3").Replace(decisionFile)+"title: Third\nsupersedes: [1, 2]\n")
 	p.mustPush()
+	// The hub takes over a push in the background, so the decisions appear shortly after it.
+	waitFor(t, "the pushed decisions", func() bool {
+		return len(listDecisions(t, ada, &decisionv1.ListDecisionsRequest{})) == 3
+	})
 	ds := listDecisions(t, ada, &decisionv1.ListDecisionsRequest{})
 	wantIDs(t, "pushed decisions", ds, 1, 2, 3)
 	if ds[0].GetTitle() != "Language" || !slices.Equal(ds[0].GetSupersededBy(), []uint32{2, 3}) || !slices.Equal(ds[2].GetSupersedes(), []uint32{1, 2}) {
