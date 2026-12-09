@@ -26,9 +26,13 @@ type AgentOptions struct {
 	// definition of a team agent names.
 	AlsoAllow []string
 	Cwd       string
-	Office    string // this binary, for the MCP server of the harness
-	Version   string
-	Stderr    io.Writer
+	// Sandbox is SandboxNono or SandboxOff (agent.sandbox, --sandbox; dec-agent-sandbox).
+	Sandbox string
+	// SandboxAllow and SandboxRead add paths to the sandbox (agent.sandbox-allow, agent.sandbox-read).
+	SandboxAllow, SandboxRead, SandboxHosts []string
+	Office                                  string // this binary, for the MCP server of the harness
+	Version                                 string
+	Stderr                                  io.Writer
 	// Wake is the wake strategy (dec-agent-runner-delivery): WakeTurnEnd, WakeLLM or
 	// WakeDecisionModel.
 	Wake string
@@ -52,6 +56,17 @@ type AgentOptions struct {
 	Startup        []string
 	StartupTimeout time.Duration
 }
+
+// The values of --sandbox (agent.sandbox) (dec-agent-sandbox).
+const (
+	SandboxNono = "nono"
+	SandboxOff  = "off"
+)
+
+// CheckSandbox is the hook that checks that the sandbox is usable, before the command does anything
+// else. The wiring of the participant client sets it, so that the CLI does not depend on the
+// runner. It returns an error that says what to install.
+var CheckSandbox func(ctx context.Context, sandbox string) error
 
 // The wake strategies of --wake.
 const (
@@ -81,7 +96,7 @@ func (s *stringList) Set(v string) error { *s = append(*s, v); return nil }
 // agentFlags maps the flags of "office agent run" to the keys of the configuration files.
 var agentFlags = []struct{ flag, key string }{
 	{"session", keySession}, {"role", keyRole}, {"role-file", keyRoleFile}, {"allow", keyAllow},
-	{"cwd", keyCwd}, {"wake", keyStrategy}, {"decide-cmd", keyCommand},
+	{"cwd", keyCwd}, {"sandbox", keySandbox}, {"wake", keyStrategy}, {"decide-cmd", keyCommand},
 	{"decide-url", keyURL}, {"decide-model", keyModel}, {"decide-threshold", keyThreshold},
 	{"decide-timeout", keyTimeout}, {"token-check", keyTokenCheck},
 }
@@ -124,6 +139,7 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 	var allow stringList
 	fs.Var(&allow, "allow", "allow tool calls whose title matches this pattern (* is any text); repeatable; default: the office tools only (agent.allow)")
 	cwd := fs.String("cwd", "", "working directory of the agent's session (default: the current directory) (agent.cwd)")
+	sandbox := fs.String("sandbox", SandboxNono, "start the harness in a sandbox ("+SandboxNono+": the program nono in the version that the office names) or without one ("+SandboxOff+": the harness has the rights of your user) (agent.sandbox)")
 	wake := fs.String("wake", WakeTurnEnd, "when to wake the agent: "+WakeTurnEnd+" (at each change of speaker), "+WakeLLM+" (a forwarding judge decides after each utterance) or "+WakeDecisionModel+" (a decision model decides after each utterance) (agent.wake.strategy)")
 	decideCmd := fs.String("decide-cmd", "", "with --wake "+WakeLLM+": a shell command that reads the request as JSON on stdin and writes the answer as JSON on stdout (agent.wake.command)")
 	decideURL := fs.String("decide-url", "", "with --wake "+WakeLLM+": base URL of an OpenAI-compatible API, for example http://127.0.0.1:11434/v1; with --wake "+WakeDecisionModel+": the full URL of a System One endpoint (key in "+EnvDecideKey+" or the variable that agent.wake.key-env names) (agent.wake.url)")
@@ -163,6 +179,9 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		case set["team-agent"] && (set["role"] || set["role-file"]):
 			return usagef("a team agent has its role in its definition: give no --role and no --role-file")
 		}
+		if set["sandbox"] && *sandbox != SandboxNono && *sandbox != SandboxOff {
+			return usagef("--sandbox must be %s or %s", SandboxNono, SandboxOff)
+		}
 		if _, ok := wakeKeys[*wake]; set["wake"] && !ok {
 			return usagef("--wake must be %s, %s or %s", WakeTurnEnd, WakeLLM, WakeDecisionModel)
 		}
@@ -176,6 +195,18 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		}
 		if v := os.Getenv(EnvSession); v != "" {
 			s.apply(layer{src: source{Kind: sourceEnv, From: EnvSession}, values: map[string]any{keySession: v}})
+		}
+		// The sandbox comes first: a run that cannot have it does nothing, not even ask for the
+		// confirmation of a team agent. Only the flag and the files set it (never a definition).
+		sandboxMode := s.str(keySandbox)
+		if set["sandbox"] {
+			sandboxMode = *sandbox
+		}
+		if CheckSandbox == nil {
+			return errors.New("this office binary has no agent runner")
+		}
+		if err := CheckSandbox(e.ctx, sandboxMode); err != nil {
+			return err
 		}
 		agentCfg := e.cfg
 		var teamAllow []string
@@ -213,7 +244,7 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 			s.apply(layer{src: source{Kind: sourceDefinition, From: "the definition of the team agent " + def.Agent}, values: values})
 		}
 		flagValues := map[string]any{"session": e.session, "role": *role, "role-file": *roleFile,
-			"allow": []string(allow), "cwd": *cwd, "wake": *wake,
+			"allow": []string(allow), "cwd": *cwd, "sandbox": *sandbox, "wake": *wake,
 			"decide-cmd": *decideCmd, "decide-url": *decideURL, "decide-model": *decideModel,
 			"decide-threshold": *decideThreshold, "decide-timeout": *decideTimeout,
 			"token-check": *tokenCheck}
@@ -272,7 +303,7 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		return RunAgent(e.ctx, AgentOptions{MCP: servers, Startup: s.list(keyStartup), StartupTimeout: startupTimeout, Config: agentCfg, Session: session, Task: taskText, Role: r, Harness: harness,
-			Allow: s.list(keyAllow), AlsoAllow: teamAllow, Cwd: s.str(keyCwd), Office: office, Version: Version, Stderr: e.stderr,
+			Allow: s.list(keyAllow), AlsoAllow: teamAllow, Cwd: s.str(keyCwd), Sandbox: s.str(keySandbox), SandboxAllow: s.list(keySandboxRW), SandboxRead: s.list(keySandboxR), SandboxHosts: s.list(keySandboxH), Office: office, Version: Version, Stderr: e.stderr,
 			Wake: s.str(keyStrategy), DecideCommand: s.str(keyCommand), DecideURL: s.str(keyURL),
 			DecideModel: s.str(keyModel), DecideKey: key, DecideThreshold: threshold, DecideTimeout: timeout, TokenCheck: check})
 	}

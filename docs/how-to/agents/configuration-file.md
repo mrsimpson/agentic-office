@@ -43,6 +43,11 @@ OFFICE_KEY="$CFG/agents/claude/key.pem" office agent run
 variables, for example `key-env: TYPESAFE_KEY` in one file and `key-env: CLOUDFLARE_KEY` in the
 other.
 
+The sandbox has its own keys, `agent.sandbox` and `agent.sandbox-hosts`, `agent.sandbox-allow` and
+`agent.sandbox-read` (see [Run an agent in a sandbox](run-in-a-sandbox.md)). Put them in your user
+file or give them as flags. The harness cannot change either, and it cannot change the project
+file on a Mac; on Linux it can (see the same page).
+
 Two keys are rarely needed: `agent.wake.timeout` (`--decide-timeout`, default `10s`) and
 `agent.token-check` (`--token-check`, default `20s`). The second one sets how often the runner of a
 team agent renews the token of the agent. It has no effect for a personal agent. Usually there is no

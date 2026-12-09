@@ -35,9 +35,10 @@ func main() {
 			Dial: core.Dial, NewReplicator: replicator.New, NewSync: artifactsync.New}
 		return s.Run(ctx, io.NopCloser(o.Stdin), nopWriteCloser{o.Stdout})
 	}
+	cli.CheckSandbox = agentrunner.CheckSandbox
 	cli.RunAgent = func(ctx context.Context, o cli.AgentOptions) error {
 		return agentrunner.Run(ctx, agentrunner.Options{Config: o.Config, Session: o.Session, Task: o.Task, Role: o.Role,
-			Harness: o.Harness, Allow: o.Allow, AlsoAllow: o.AlsoAllow, Cwd: o.Cwd, Office: o.Office, Version: o.Version, Stderr: o.Stderr,
+			Harness: o.Harness, Sandbox: o.Sandbox, SandboxAllow: o.SandboxAllow, SandboxRead: o.SandboxRead, SandboxHosts: o.SandboxHosts, Allow: o.Allow, AlsoAllow: o.AlsoAllow, Cwd: o.Cwd, Office: o.Office, Version: o.Version, Stderr: o.Stderr,
 			TokenCheck: o.TokenCheck, MCP: runnerServers(o.MCP), Startup: o.Startup, StartupTimeout: o.StartupTimeout, Dial: core.Dial, NewReplicator: replicator.New,
 			Wake: agentrunner.Wake{Strategy: o.Wake, Command: o.DecideCommand, URL: o.DecideURL, Model: o.DecideModel,
 				APIKey: o.DecideKey, Threshold: o.DecideThreshold, Timeout: o.DecideTimeout}})

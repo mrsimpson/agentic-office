@@ -1792,7 +1792,12 @@ session and one agent, it:
 - hands the harness the office memory skill (`if-office-memory-skill`, `dec-skills`);
 - runs the startup command of the agent launcher, if there is one, before it starts the harness
   (`dec-agent-mcp-servers`);
-- starts the agent harness, opens one ACP session, hands it the office tools as an MCP server with
+- starts the agent harness in a sandbox (`dec-agent-sandbox`): the runner builds the policy of the
+  sandbox from the working directory, the files it hands to the harness and the hosts that it
+  needs, so the harness cannot reach more, and it refuses to start the harness when the sandbox is
+  on and not available; the sandbox is a program that the office does not ship, and the runner
+  checks for the named version before it starts anything;
+- opens one ACP session with the harness, hands it the office tools as an MCP server with
   the key of the agent, together with the more MCP servers that the agent launcher configured, and sends a first prompt with the role of the agent, the meeting, how the
   agent takes part in the conversation unless its role says otherwise, and what only the runner
   knows: the session that everything from the meeting must name, and that tasks are not held;

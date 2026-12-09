@@ -201,7 +201,7 @@ func TestAgentTaskTeamAgent(t *testing.T) {
 	ada.ok("team-agent", "create", "curator", "--name", "Curator")
 	adaActor := ada.actorOf(t)
 	p := newPusher(t, m.srv, adaActor, "Ada", contracttest.DefaultTenant)
-	p.commitFile("agents/curator.yaml", "schema: office.agent.v1\nrole: |\n  You curate the wiki.\nallow: [fetch]\n")
+	p.commitFile("agents/curator.protected.yaml", "schema: office.agent.v1\nrole: |\n  You curate the wiki.\nallow: [fetch]\n")
 	p.mustPush()
 	version := definitionVersion(t, adaActor, "curator")
 

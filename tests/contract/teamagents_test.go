@@ -239,7 +239,7 @@ func TestTeamAgentTokenEnds(t *testing.T) {
 	wantCode(t, "after the agent launcher left the tenant", alive(cb), connect.CodeUnauthenticated)
 }
 
-// The definition is a file at agents/<agent ID>.yaml. A member pushes it with Git and the hub checks
+// The definition is a file at agents/<agent ID>.protected.yaml. A member pushes it with Git and the hub checks
 // the schema; an agent, a team agent too, changes no definition and removes none.
 func TestTeamAgentDefinitionFile(t *testing.T) {
 	t.Parallel()
@@ -263,25 +263,25 @@ func TestTeamAgentDefinitionFile(t *testing.T) {
 		"a role that is no text":         "schema: office.agent.v1\nrole: [x]\n",
 	} {
 		before := mainOf(t, srv, "acme")
-		p.commitFile("agents/minutes.yaml", content)
+		p.commitFile("agents/minutes.protected.yaml", content)
 		out, code := p.push()
-		refused(t, srv, "acme", before, out, code, "agents/minutes.yaml")
+		refused(t, srv, "acme", before, out, code, "agents/minutes.protected.yaml")
 		p.mustGit("reset", "-q", "--hard", "origin/main")
 	}
 	before := mainOf(t, srv, "acme")
 	p.commitFile("agents/a/b.yaml", goodDefinition)
 	out, code := p.push()
-	refused(t, srv, "acme", before, out, code, "agents/<agent ID>.yaml")
+	refused(t, srv, "acme", before, out, code, "agents/<agent ID>.protected.yaml")
 	p.mustGit("reset", "-q", "--hard", "origin/main")
 
-	p.commitFile("agents/minutes.yaml", goodDefinition)
+	p.commitFile("agents/minutes.protected.yaml", goodDefinition)
 	p.mustPush()
 
 	// A member changes it, and a member reads it through the archive.
 	pb := newPusher(t, srv, bob, "Bob", contracttest.DefaultTenant)
-	pb.commitFile("agents/minutes.yaml", strings.Replace(goodDefinition, "[fetch]", "[fetch, search]", 1))
+	pb.commitFile("agents/minutes.protected.yaml", strings.Replace(goodDefinition, "[fetch]", "[fetch, search]", 1))
 	pb.mustPush()
-	file, err := bob.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/minutes.yaml"})
+	file, err := bob.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/minutes.protected.yaml"})
 	if err != nil || file.GetFile().GetVersion() == "" || !strings.Contains(string(file.GetFile().GetContent()), "search") {
 		t.Fatalf("read the definition: %v, %v", file, err)
 	}
@@ -295,9 +295,11 @@ func TestTeamAgentDefinitionFile(t *testing.T) {
 		t.Fatalf("clone as the team agent: %d\n%s", code, out)
 	}
 	for name, mutate := range map[string]func(){
-		"a change":  func() { pa.write("agents/minutes.yaml", strings.Replace(goodDefinition, "minutes", "bosses", 1)) },
-		"a removal": func() { pa.mustGit("rm", "-q", "agents/minutes.yaml") },
-		"a copy":    func() { pa.write("agents/other.yaml", goodDefinition) },
+		"a change": func() {
+			pa.write("agents/minutes.protected.yaml", strings.Replace(goodDefinition, "minutes", "bosses", 1))
+		},
+		"a removal": func() { pa.mustGit("rm", "-q", "agents/minutes.protected.yaml") },
+		"a copy":    func() { pa.write("agents/other.protected.yaml", goodDefinition) },
 	} {
 		before := mainOf(t, srv, "acme")
 		mutate()
@@ -378,11 +380,11 @@ func TestTeamAgentWithKey(t *testing.T) {
 	// No agent changes a definition, also not with its own key.
 	pa := newPusher(t, srv, agent, "Minutes", contracttest.DefaultTenant)
 	pb := newPusher(t, srv, ada, "Ada", contracttest.DefaultTenant)
-	pb.commitFile("agents/minutes.yaml", goodDefinition)
+	pb.commitFile("agents/minutes.protected.yaml", goodDefinition)
 	pb.mustPush()
 	pa.mustGit("pull", "-q", "--ff-only", "origin", "main")
 	before := mainOf(t, srv, "acme")
-	pa.commitFile("agents/minutes.yaml", strings.Replace(goodDefinition, "minutes", "bosses", 1))
+	pa.commitFile("agents/minutes.protected.yaml", strings.Replace(goodDefinition, "minutes", "bosses", 1))
 	out, code := pa.push()
 	refused(t, srv, "acme", before, out, code, "no agent may change this file")
 
@@ -465,7 +467,7 @@ func TestAgentTemplatesAssignedToTeamAgents(t *testing.T) {
 		t.Fatalf("display names: %v", names)
 	}
 
-	file, err := bob.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/notes.yaml"})
+	file, err := bob.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/notes.protected.yaml"})
 	if err != nil {
 		t.Fatal(err)
 	}

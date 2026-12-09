@@ -18,7 +18,13 @@ const (
 	EnvKey        = "OFFICE_KEY"
 	EnvTokenFile  = "OFFICE_TOKEN_FILE"
 	EnvRuntimeDir = "OFFICE_RUNTIME_DIR"
-	EnvTenant     = "OFFICE_TENANT"
+	// EnvNoConfigFiles tells "office mcp" to take the connection from the environment alone and to
+	// read no configuration file. The runner sets it for the MCP server of the harness: the server
+	// gets everything it needs in its environment, and the harness has no right to read the files
+	// (the user file lies next to the key of the user, and the project file may be one that the
+	// harness must not even read, see dec-agent-sandbox).
+	EnvNoConfigFiles = "OFFICE_NO_CONFIG_FILES"
+	EnvTenant        = "OFFICE_TENANT"
 )
 
 // DefaultHub is the hub URL if OFFICE_HUB is not set.

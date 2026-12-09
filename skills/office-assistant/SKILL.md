@@ -71,7 +71,7 @@ For the first setup, follow https://mrsimpson.github.io/agentic-office/llms.txt.
 - A team agent belongs to the tenant, not to a person, and every member can start it. Create it
   with `office team-agent create <id>` (tenant admin only). It has no key and no `key:` or
   `agent.role-file` in the local configuration.
-- Its definition is the file `agents/<id>.yaml` with `schema: office.agent.v1`, `role`, and
+- Its definition is the file `agents/<id>.protected.yaml` with `schema: office.agent.v1`, `role`, and
   optionally `allow` and `wake.strategy`. It holds no command, folder, address or key. Do not use
   the same name as a personal agent folder `agents/<id>/`.
 - Change a definition only when the human asks. Show the change before you push it. Everyone who
@@ -79,6 +79,10 @@ For the first setup, follow https://mrsimpson.github.io/agentic-office/llms.txt.
 - Start it with `office agent run --team-agent <id> --session <session>`. Show the definition to
   the human and ask. Pass `--confirm <version>` only after the human said yes. Never confirm for
   them.
+- Never answer the question `Run it? [y/N]` yourself, and never pipe `y` or `yes` into it. Show
+  the definition to the human in the chat, say what is new since the version they confirmed last,
+  and wait for their answer. A version that you copied from the output of the runner is not a
+  confirmation by the human.
 - For a server without a human, a tenant admin registers a key for the team agent
   (`office key create` on the server, then `office admin key add <id> <public key>`). The server
   starts the agent with that key and `--confirm <version>`. Never print or send that key.

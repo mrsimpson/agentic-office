@@ -54,7 +54,7 @@ If a new release ships a better template, a tenant admin renews the agent:
 office team-agent update curator --template curator --tenant acme
 ```
 
-The hub replaces `agents/curator.yaml` with the current text of the template. Changes that
+The hub replaces `agents/curator.protected.yaml` with the current text of the template. Changes that
 members made to the file are gone from it, but Git keeps them in the history. Every agent
 launcher confirms the new definition again before the agent starts. `office team-agent templates
 --json` shows the current texts.

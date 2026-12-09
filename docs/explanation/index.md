@@ -18,6 +18,8 @@ These pages explain how the office works and why. They contain no steps. For ste
 
 - [When the runner wakes the agent](when-the-runner-wakes-the-agent.md)
 - [What the agent receives](what-the-agent-receives.md)
+- [What the sandbox protects](what-the-sandbox-protects.md): why the runner limits the harness twice,
+  and where the limits end.
 
 ## The technical view
 

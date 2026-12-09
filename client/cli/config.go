@@ -81,6 +81,14 @@ type agentFile struct {
 	RoleFile string   `yaml:"role-file" office:"path"`
 	Allow    []string `yaml:"allow"`
 	Cwd      string   `yaml:"cwd" office:"path"`
+	// Sandbox is "nono" or "off": whether the runner starts the harness in a sandbox.
+	Sandbox string `yaml:"sandbox"`
+	// SandboxAllow and SandboxRead add paths to the sandbox, with read and write access and with
+	// read access. Only the launcher sets them, never the definition of a team agent.
+	SandboxAllow []string `yaml:"sandbox-allow" office:"path"`
+	SandboxRead  []string `yaml:"sandbox-read" office:"path"`
+	// SandboxHosts are hosts that the harness may reach besides the hub, for example its model.
+	SandboxHosts []string `yaml:"sandbox-hosts"`
 	// TokenCheck is how often the runner of a team agent renews the token of the agent.
 	TokenCheck string `yaml:"token-check" office:"duration"`
 	// MCP are more MCP servers for the harness, by name, in the form of mcp.json (mcp.go).
@@ -140,6 +148,10 @@ const (
 	keyRoleFile   = "agent.role-file"
 	keyAllow      = "agent.allow"
 	keyCwd        = "agent.cwd"
+	keySandbox    = "agent.sandbox"
+	keySandboxRW  = "agent.sandbox-allow"
+	keySandboxR   = "agent.sandbox-read"
+	keySandboxH   = "agent.sandbox-hosts"
 	keyTokenCheck = "agent.token-check"
 	keyMCP        = "agent.mcp"
 	keyStartup    = "agent.startup"
@@ -167,6 +179,7 @@ var wakeKeys = map[string][]string{
 
 // The defaults of the settings that have one.
 var configDefaults = map[string]any{
+	keySandbox:    SandboxNono,
 	keyStrategy:   WakeTurnEnd,
 	keyThreshold:  0.5,
 	keyTimeout:    10 * time.Second,
@@ -386,7 +399,11 @@ func walkConfig(n *yaml.Node, t reflect.Type, prefix, root string, out map[strin
 				if e.Kind != yaml.ScalarNode || e.Tag != "!!str" {
 					return fmt.Errorf("line %d, key %s: want a list of texts", e.Line, key)
 				}
-				list = append(list, e.Value)
+				val := e.Value
+				if f.Tag.Get("office") == "path" && val != "" && !filepath.IsAbs(val) {
+					val = filepath.Join(root, val)
+				}
+				list = append(list, val)
 			}
 			out[key] = list
 		}
@@ -481,6 +498,9 @@ func (l layer) check() error {
 				return fmt.Errorf("key %s does not go with %s = %q", k, keyStrategy, v)
 			}
 		}
+	}
+	if v, ok := l.values[keySandbox].(string); ok && v != SandboxNono && v != SandboxOff {
+		return fmt.Errorf("key %s: must be %s or %s", keySandbox, SandboxNono, SandboxOff)
 	}
 	if v, ok := l.values[keyThreshold].(float64); ok && (v <= 0 || v > 1) {
 		return fmt.Errorf("key %s: must be above 0 and at most 1", keyThreshold)

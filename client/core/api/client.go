@@ -206,7 +206,7 @@ type Client interface {
 	// not an error. Only a tenant admin may.
 	RemoveTenantTheme(ctx context.Context) error
 	// AgentDefinition reads and checks the definition of a team agent of the tenant, the file
-	// agents/<agent ID>.yaml. A file that breaks the schema is an error with the reasons.
+	// agents/<agent ID>.protected.yaml. A file that breaks the schema is an error with the reasons.
 	AgentDefinition(ctx context.Context, agentID string) (*AgentDefinition, error)
 
 	// CreateDeck creates a slide deck "slides/<name>.md" in the Slidev format. sessionID may be

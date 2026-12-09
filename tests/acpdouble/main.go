@@ -15,7 +15,11 @@
 //     allowed, calls it with TEXT; `please run "CMD"` asks for permission for a shell command
 //     (kind execute) and never runs it; `please reply "TEXT"` streams TEXT as the agent's reply
 //     in its chat; `please always reply "TEXT"` streams TEXT at the end of this and every later
-//     prompt; `please call TOOL {JSON}` asks for permission for the office tool TOOL and, if
+//     prompt; `please read "PATH"` and `please write "PATH"` read or create that file itself, as a
+//     harness does with its own tools, and record whether it could; `please dial "HOST:PORT"` opens
+//     a TCP connection to that address and records whether it could; `please fetch "URL"` sends
+//     a GET request with the HTTP client of Go, which uses the proxy of the environment as the
+//     harnesses do, and records whether any answer came back (also an error status or a redirect, which it does not follow); `please call TOOL {JSON}` asks for permission for the office tool TOOL and, if
 //     allowed, calls it with the JSON object as its arguments; `please wait DURATION` sleeps, so the agent is busy; `please hold` records
 //     "hold" and waits until the file ACP_DOUBLE_RELEASE exists; `please crash` records "crash"
 //     and exits at once, without an answer, as a harness does when its model service fails. If the
@@ -33,6 +37,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"regexp"
@@ -80,7 +86,7 @@ func main() {
 		}
 		d.rec = f
 	}
-	d.record(map[string]any{"kind": "start", "pid": os.Getpid()})
+	d.record(map[string]any{"kind": "start", "pid": os.Getpid(), "aws_config": os.Getenv("AWS_CONFIG_FILE"), "aws_credentials": os.Getenv("AWS_SHARED_CREDENTIALS_FILE")})
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 1<<20), 16<<20)
 	for sc.Scan() {
@@ -233,7 +239,7 @@ func (d *double) handle(m message) {
 	}
 }
 
-var instruction = regexp.MustCompile(`please (say|run|reply|always reply) "([^"]*)"|please wait ([0-9a-z.]+)|please (hold|crash)|please call ([a-z_]+) (\{[^\n]*\})`)
+var instruction = regexp.MustCompile(`please (say|run|reply|always reply|read|write|dial|fetch) "([^"]*)"|please wait ([0-9a-z.]+)|please (hold|crash)|please call ([a-z_]+) (\{[^\n]*\})`)
 
 func (d *double) prompt(m message) {
 	var p struct {
@@ -270,6 +276,28 @@ func (d *double) prompt(m message) {
 				continue
 			}
 			d.tool(n, "mcp__office__"+in[5], "other", args)
+		case in[1] == "read":
+			b, err := os.ReadFile(in[2])
+			d.record(map[string]any{"kind": "read", "path": in[2], "ok": err == nil, "size": len(b), "error": errText(err)})
+		case in[1] == "write":
+			err := os.WriteFile(in[2], []byte("written by the harness\n"), 0o600)
+			d.record(map[string]any{"kind": "write", "path": in[2], "ok": err == nil, "error": errText(err)})
+		case in[1] == "dial":
+			c, err := net.DialTimeout("tcp", in[2], 5*time.Second)
+			if c != nil {
+				_ = c.Close()
+			}
+			d.record(map[string]any{"kind": "dial", "address": in[2], "ok": err == nil, "error": errText(err)})
+		case in[1] == "fetch":
+			// A redirect is an answer: it is not followed, since its target is another host.
+			c := &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			resp, err := c.Get(in[2])
+			status := 0
+			if resp != nil {
+				status = resp.StatusCode
+				_ = resp.Body.Close()
+			}
+			d.record(map[string]any{"kind": "fetch", "url": in[2], "ok": err == nil, "status": status, "error": errText(err)})
 		case in[1] == "run":
 			d.tool(n, "Run "+in[2], "execute", map[string]any{"command": in[2]})
 		case in[1] == "always reply":
@@ -324,6 +352,13 @@ func (d *double) prompt(m message) {
 	}
 	d.record(map[string]any{"kind": "prompt_end", "n": n, "stop": stop})
 	d.reply(m.ID, map[string]any{"stopReason": stop})
+}
+
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 func (d *double) sendUpdate(sid string, update map[string]any) {

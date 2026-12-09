@@ -756,3 +756,15 @@ title: Waiting room
 definition: The names of the guests of a session who wait for the admission of a human member; the meeting session keeps them next to the activities and never writes them to the log
 :::
 ```
+
+## Sandbox
+
+The operating system limit that the agent runner puts around a harness (`dec-agent-sandbox`).
+
+```arc42
+:::glossary-term
+id: term-sandbox
+title: Sandbox
+definition: A limit that the operating system enforces on a program, for example which files it may read or write and which hosts it may reach; the agent runner puts the harness in one, and the harness cannot widen it
+:::
+```
