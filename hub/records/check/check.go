@@ -1,6 +1,7 @@
 // Package check is the interface if-records-check of the building block Records
 // (docs/architecture/05-building-blocks.arc42.md): it checks one file of a record type
-// (decision, minutes or note) against the schema that the file names (dec-artifact-sync).
+// (decision, minutes or note), or an ingest state (ingest.go), against the schema that the file
+// names (dec-artifact-sync).
 //
 // The same check serves two callers, so every rule exists once. The artifacts part asks it before
 // the hub accepts a push. The records part asks it when it writes a record and when it reads the
@@ -53,10 +54,15 @@ const (
 // SchemaKey is the field of a stored record that names its schema.
 const SchemaKey = "schema"
 
-// Schemas returns the names of the schemas that this part owns.
+// Schemas returns the names of the schemas that this part owns: the three record types and the
+// ingest state.
 func Schemas() []string {
-	return []string{SchemaDecision, SchemaMinutes, SchemaNote}
+	return []string{SchemaDecision, SchemaMinutes, SchemaNote, SchemaIngest}
 }
+
+// NoPush reports whether no push may write, change or remove a file of the schema: the ingest
+// state, which only the hub writes (dec-ingest-state).
+func NoPush(schema string) bool { return schema == SchemaIngest }
 
 // TextKey is the field of the text. A note holds its text in the body, not in the front matter.
 const TextKey = "text"
@@ -234,6 +240,9 @@ type record interface {
 // in plain words, or nothing when the file is valid. A file is valid in one of two forms: a
 // record of the schema, or the stub of the schema (Stub), byte for byte.
 func Validate(schema, filePath string, content []byte) []string {
+	if schema == SchemaIngest {
+		return validateIngest(filePath, content)
+	}
 	t, ok := types[schema]
 	if !ok {
 		return []string{fmt.Sprintf("the schema %q is not a schema of the records", schema)}

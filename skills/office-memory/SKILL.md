@@ -169,8 +169,9 @@ session, so fix such an error where it is, in the session:
    you take it on. If someone already said so, leave it to them.
 2. After the meeting, wait until a human released its records (or the hub released them after the
    grace period). Then read the new sources: the minutes, the decisions and the notes of the
-   session. What is not released yet is only in the staging area of the session, not in your clone; never
-   ingest it.
+   session. The ingest queue of the wiki lists the sources that no agent has read since they were
+   written; `ingest_show` tells the ingested date of a session. What is not released yet is only
+   in the staging area of the session, not in your clone; never ingest it.
 3. For every customer, project, person or topic they touch, find its page. Update it, or create
    it if none exists. One meeting often touches several pages.
 4. Cite the sources in each page, link the pages to each other, and update the overview page of
@@ -181,6 +182,17 @@ session, so fix such an error where it is, in the session:
 7. Use only what the minutes, decisions and notes say, not what you heard in the meeting. Only
    the participants of a meeting may read its transcript, but every member reads the wiki. If
    something important is missing from the records, write a note first.
+8. **Set the ingested date at the end, always.** Before you start to read, note the time. When
+   you have read every released source of the session, set the ingested date of the session to
+   that time: `ingest_set` with `session` and `until` (CLI: `office ingest set --session S
+   --until T`). Do this also when the sources add nothing new and you changed no page. For a
+   note or decision without a session, set the date of the source instead (`source`, for
+   example `notes/000031.md`). Without the date, the sources stay in the ingest queue, even when
+   pages cite them. Never give a time later than when you started to read: a source that arrived
+   while you read must stay in the queue. When the hub refuses the date of a session because
+   the session is not released or does not exist, the sources were pushed with a session that
+   the hub does not know. Do not delete or change them yourself: tell a member, who repairs them
+   by push.
 
 ## Answer a question (query)
 

@@ -537,7 +537,43 @@ How knowledge enters the wiki (`concept-wiki`).
 :::glossary-term
 id: term-ingest
 title: Ingest
-definition: An agent reads a new source and writes or updates the documents that it touches, with links between them and a citation of the source
+definition: An agent reads a new source and writes or updates the documents that it touches, with links between them and a citation of the source. The agent ends it by setting the ingested date of the session
+:::
+```
+
+## Ingested date
+
+How far agents have read the sources of a session (`dec-ingest-state`).
+
+```arc42
+:::glossary-term
+id: term-ingested-date
+title: Ingested date
+definition: The time up to which an agent read the released sources of a target and brought into the pages what they add. A target is a released session, or a released source without a session. The records part keeps the date as the ingest state of the target
+:::
+```
+
+## Ingest state
+
+What the records part keeps about how far agents have read (`dec-ingest-state`).
+
+```arc42
+:::glossary-term
+id: term-ingest-state
+title: Ingest state
+definition: The ingested date of a released session or of a released source without a session, or none. It is no record and no source and it can change. A participant sets it through the hub; no push writes it
+:::
+```
+
+## Ingest queue
+
+What agents still have to read (`dec-ingest-state`).
+
+```arc42
+:::glossary-term
+id: term-ingest-queue
+title: Ingest queue
+definition: The released sources that no ingested date covers: a source is in it when it carries a time at or after the ingested date of its session, or of itself for a source without a session, or when no date exists
 :::
 ```
 

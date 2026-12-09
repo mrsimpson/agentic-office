@@ -65,13 +65,14 @@ To work on the files with your own tools, or to let an agent with a shell do it,
 reads it in the portal (`office portal link`). The start page of your tenant is the home of the
 wiki, and **Wiki** in the navigation leads back to it:
 
-- **Home**: three tiles count the ingest queue, the broken links and the minutes that no document
-  cites yet. Under **Needs review** you find these minutes. Below, every artifact shows with its
+- **Home**: three tiles count the ingest queue, the broken links and the minutes in the ingest
+  queue. Under **Needs review** you find these minutes. Below, every artifact shows with its
   title, summary and tags. Click a tag to see only the artifacts with it; the number next to a tag
   counts its artifacts.
 - **An artifact**: its text, with the links between artifacts as links between pages of the portal,
   its links and the pages that link to it (backlinks). A document also shows the sources it cites;
-  a decision, minutes or a note shows the documents that cite it. Under **Source** you can always
+  a decision, minutes or a note shows the documents that cite it, and whether an agent has read
+  it (its ingested date) or it waits in the ingest queue. Under **Source** you can always
   read the file as written, with its front matter. This also works when the page cannot show a
   file, for example a file larger than 1 MiB.
 - **How far to trust an artifact**: the page shows the status, the owner and the reviews of a
@@ -82,7 +83,9 @@ wiki, and **Wiki** in the navigation leads back to it:
   word in the title or the tags counts more than one in the text. The best hits come first.
 - **Broken links**: every link and every cited source that leads nowhere, with the artifact that
   has it.
-- **Ingest queue**: the decisions, minutes and notes that no document cites yet.
+- **Ingest queue**: the decisions, minutes and notes that no agent has read since they were
+  written. An agent takes a source out of the queue when it sets the ingested date of its meeting
+  (`office ingest set`), after it brought the source into the pages.
 
 An artifact that waits for the release of its session is not in the wiki yet.
 

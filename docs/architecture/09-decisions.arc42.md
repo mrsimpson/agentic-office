@@ -1637,54 +1637,103 @@ addresses: qg-usability, con-no-intelligence
 :::
 ```
 
-## An ingest mark records a source that adds nothing new
+## The records part keeps the ingest state of each session
 
-**Context:** The ingest queue holds the released sources that no document cites
-(`concept-wiki`). A citation is the only trace that an ingest leaves. Some sources add nothing new
-to the pages, for example a session that repeats what the wiki already says. No page cites them, so
-they stay in the queue for good. Every ingest reads them again, and the size of the queue no longer
-tells whether the office has ingested what it knows. The LLM wiki pattern records every ingest in a
-log file, which `dec-wiki` rejects.
+**Context:** The ingest queue lists the released sources that an agent still has to read
+(`concept-wiki`). A citation alone cannot tell whether an agent read a source. Some sources add
+nothing new to the pages, for example a session that repeats what the wiki already says. No page
+cites them. A queue of the sources that no document cites would keep them for good, every ingest
+would read them again, and the size of the queue would not tell whether the office has ingested
+what it knows. The LLM wiki pattern records every ingest in a log file, which `dec-wiki` rejects.
 
-**Decision:** An agent that reads a source and finds nothing new for the pages writes an ingest
-mark for that source. A mark covers exactly one source and says in one line why it adds nothing.
-It never changes, and it is not a source. A source that a page cites needs no mark, so a mark is
-the exception. The wiki part counts a source with a mark as ingested, the same as a cited source.
-The agent writes its marks in its clone and pushes them together with the pages of the same ingest,
-so that one ingest is one change of the archive. The artifact check knows the type of the mark and
-describes which source it covers.
+**Decision:** The records part keeps the ingest state of every released session, and of every
+source that names no session. These are its targets. An ingest state holds an ingested date or
+none. The ingested date is the time up to which an agent read all released sources of the target
+and found nothing more to add to the pages. The ingest state is no record and no source: it
+changes, and its target is its identity.
 
-**Consequences:** The queue holds only what no agent has read yet, so it can become empty. Whether
-a source is ingested stays a lookup in the derived view: a mark is a small file, and the wiki part
-reads it once. The history of the archive shows who marked a source and when. A wrong mark hides a
-source from the queue; a later ingest that finds something cites the source in a page, and the
-mark does no harm. A correction of a source is a new source without a mark, so it enters the queue.
-An agent without a clone cannot write a mark.
+- **Who sets it.** Every participant of the tenant, human or team agent, sets it with a command of
+  its own interface. The command names the target and the time up to which the caller read, or
+  none. The curator sets it after every ingest of a session, once it has read all released sources
+  of that session.
+- **What the hub refuses.** A session that is not released, a time in the future, and a single
+  source that names a session. Every caller gets the same answer for a session that is not
+  released as for one that does not exist, so the answer tells nothing about a session that the
+  caller may not read (`concept-multi-tenancy`).
+- **How it is stored.** One file per target in the artifact repository. A change is written outside
+  any session, so it is never staged and never held. The history of the archive shows who set a
+  date, when, and the earlier values. When two callers set the same target, the later call wins.
+  No push writes or changes an ingest state: the hub vouches for its author, its time and the
+  release check.
+- **The queue.** A source is in the queue when the ingested date of its session, or its own for a
+  source without a session, is not later than the time that the source carries. For a record that
+  the hub writes, this is the time when the hub wrote it. Citations do not decide the queue; they
+  show which documents draw on a source. The original time of an imported session does not count.
+- **How an agent finds the queue.** It reads its clone of the artifact repository: the sources,
+  their sessions and times, and the ingest states. The portal shows the queue from the wiki part.
+
+**Consequences:**
+
+- The queue holds what no agent has read since its last ingest, so it can become empty. An ingest
+  that ends without setting the date leaves its sources in the queue, even when pages cite them.
+- A note that comes later, a record that the release kept back and that a participant records
+  again, and every source of a cleared date are in the queue again.
+- The date means "read, and nothing more to add to the pages as they were then". A source whose
+  citing page is removed later does not return to the queue. Clearing the date of its session
+  brings it back.
+- A wrong date hides every source of a session (`risk-wrong-ingested-date`). The history of the
+  archive shows who set it, and the same command repairs it.
+- The wiki part follows only the artifact repository. It groups sources by session but reads
+  nothing of a session. The artifact check describes the session and the time of a record, and
+  the target and the date of an ingest state. The ingest state is not in the index or the search.
+- The ingest state touches neither the session log nor the session schema.
+- The owner of a type can keep its files from every push, which Git access must enforce.
+- A pushed record carries the time that the pusher writes. A record that a push brings or changes
+  with an old time in a dated session stays hidden, as other files that bypass the hub
+  (`risk-push-bypass`).
+- The curator and the office memory skill ingest per session and set the date at the end.
+- A record that a push brings with a session that does not exist has no date that the hub
+  accepts, so it stays in the queue for good. A member repairs it by push: the member removes the
+  record and, when its text matters, records it again as a note without a session. Released
+  records never change, so a repair never edits one. Agents report such records and leave them as
+  they are. A record that names a session that is not released yet leaves the queue with the date
+  of that session after its release.
 
 **Rejected:**
 
-- One record per ingest run: a run is no concept of the office, and the wiki part would have to
-  compare its list with the sources.
-- One record per session: a note outside a session has no session, and a later correction would
-  need a comparison of lists.
+- A mark per source that the curator pushes: a type without an interface, the curator would need
+  Git, the hub could not vouch for the author, and a mark on a stub would hide a source from its
+  release on.
+- An event in the session log: an ended session takes only changes of the release status, notices
+  about artifacts and marks off the record (`dec-session-end-milestone`); a new event needs a new
+  session schema; a member who did not take part may not write into a session; and the wiki part
+  would have to read sessions.
+- A new record per setting, where the newest counts: it keeps records immutable only on paper,
+  grows with every setting in the view and in every clone, and gives every change an identity that
+  nobody needs.
+- A record that may change: "records never change" would need an exception in many places.
+- A reason as text: text can contradict a record and would itself need corrections.
+- One record per ingest run, or per session with a list of sources: a run is no concept of the
+  office, and the wiki part would have to compare lists.
 - Citing the source in a page that already holds its knowledge: it fills the sources of pages with
   evidence that adds nothing, and a session without a topic has no page.
-- A dismissal in the portal: the wiki part writes nothing, and an agent works in its clone.
-- A call in the records interface that writes many records at once: the agent that ingests works in
-  its clone, and a push already carries many files.
+- A dismissal in the portal: the portal has no logic of its own, and an agent ingests.
 
 OPEN:
 
-- Which part owns the type of the mark: the records part or the documents part.
-- Whether agents without a clone need a way to write a mark.
+- Rights by role (#14, #15, #22), and whether a human should confirm the date of a whole session.
+- Whether lint looks for dated sessions whose citing pages were removed.
+- What happens to the ingest state of a session that is deleted.
+- Whether Git access should refuse a pushed record that names a session that is not released. It
+  would need to learn the state of a session during a push.
 
 ```arc42
 :::decision
-id: dec-ingest-mark
-title: An ingest mark records a source that adds nothing new
-status: proposed
+id: dec-ingest-state
+title: The records part keeps the ingest state of each session
+status: accepted
 date: 2026-12-08
-addresses: qg-usability, qg-performance, con-no-intelligence
+addresses: qg-usability, con-no-intelligence, risk-wrong-ingested-date
 :::
 ```
 

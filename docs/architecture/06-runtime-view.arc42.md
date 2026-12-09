@@ -356,8 +356,10 @@ the token and the tenant before Git reads the upload. Then Git runs the rules of
 new commits. The artifacts part passes the check of a changed file to the part of the hub that owns its
 schema; the diagram shows the records part. For a file that the push changes or removes, Git
 access also asks the artifacts part whether the old file is the stub of a staged artifact, and
-refuses the push if it is. Git access also asks the artifacts part for the hints of each changed
-file, such as a link of a document that leads nowhere in the state after the push, and shows them
+refuses the push if it is. For the old and the new state of every changed path, it asks whether
+the file is one that only the hub writes, such as the ingest state of a session, which the records
+part owns, and refuses the push if it is (`dec-ingest-state`). Git access also asks the artifacts
+part for the hints of each changed file, such as a link of a document that leads nowhere in the state after the push, and shows them
 to the participant; a hint never refuses the push. When an agent pushes, Git access also asks
 the artifacts part whether the old or the new file is one that no agent may change, such as the
 definition of a team agent, which Tenants owns, and refuses the push if it is
@@ -404,6 +406,9 @@ sequenceDiagram
     bb_artifacts-->>bb_git_access: the answer of the owner
     bb_git_access->>bb_artifacts: is the old file of a changed or removed path a stub?
     bb_artifacts-->>bb_git_access: the owner of its schema recognises its stub, or not
+    bb_git_access->>bb_artifacts: does only the hub write the old or the new file?
+    bb_artifacts->>bb_records: the owner of the schema of an ingest state says so
+    bb_artifacts-->>bb_git_access: refused for every push, or free
     bb_git_access->>bb_artifacts: hints for a changed file, links resolve in the new state
     bb_artifacts-->>bb_git_access: hints of the parts, for example a link of a document that leads nowhere
     bb_git_access->>bb_artifacts: for an agent: may no agent change this file?
@@ -460,7 +465,7 @@ sequenceDiagram
     bb_portal->>bb_identity: exchange the code
     bb_identity-->>bb_portal: access token of the key
     bb_portal->>bb_wiki: pages, ingest queue and broken links of the tenant, with the token
-    bb_wiki-->>bb_portal: artifacts, sources that no document cites, links that lead nowhere
+    bb_wiki-->>bb_portal: artifacts, sources that no ingested date covers, links that lead nowhere
     bb_portal->>bb_tenants: theme and display name of the tenant
     bb_tenants-->>bb_portal: theme, or none, and the name
     bb_portal-->>actor_human: start page of the tenant: the wiki home, in the look of the tenant
@@ -1140,8 +1145,11 @@ definition, checks the confirmed version and gets a token as the agent, as for a
 no session and starts no replicator. It hands the harness the skills, opens one ACP session with
 the office tools without a session, and sends one prompt with the role and the task. The agent
 reads and writes with the office tools and with Git; what it writes names the agent, the agent
-launcher and the confirmed version. A tool that needs a session takes it as an argument. When the
-turn has ended, the runner stops the harness and its process group and ends with success. If the
+launcher and the confirmed version. A tool that needs a session takes it as an argument. A curator
+that ingests ends each session it read by setting its ingested date (`dec-ingest-state`): the
+records part checks that the session is released and commits the date, and the wiki part takes
+the sources of the session out of the ingest queue when it sees the commit. When the turn has
+ended, the runner stops the harness and its process group and ends with success. If the
 turn fails or the harness stops, the runner ends with an error and does not start the harness again.
 
 ```arc42
@@ -1149,7 +1157,7 @@ turn fails or the harness stops, the runner ends with an error and does not star
 id: rs-agent-task
 title: An agent runs one task without a meeting
 trigger: A human, a cron job or a CI job starts the runner with a task and no session
-involves: bb-agent-runner, bb-client-core, bb-mcp, bb-identity, bb-participant-client, bb-office-hub
+involves: bb-agent-runner, bb-client-core, bb-mcp, bb-identity, bb-participant-client, bb-office-hub, bb-records, bb-wiki
 :::
 ```
 
@@ -1158,7 +1166,7 @@ involves: bb-agent-runner, bb-client-core, bb-mcp, bb-identity, bb-participant-c
 id: seq-agent-task
 notation: mermaid-sequence
 scenario: rs-agent-task
-aliases: bb_agent_runner=bb-agent-runner, bb_client_core=bb-client-core, bb_identity=bb-identity, bb_mcp=bb-mcp
+aliases: bb_agent_runner=bb-agent-runner, bb_client_core=bb-client-core, bb_identity=bb-identity, bb_mcp=bb-mcp, bb_records=bb-records, bb_wiki=bb-wiki
 :::
 ```
 
@@ -1168,12 +1176,18 @@ sequenceDiagram
     participant bb_client_core as Client core
     participant bb_identity as Identity
     participant bb_mcp as MCP server
+    participant bb_records as Records
+    participant bb_wiki as Wiki
     bb_agent_runner->>bb_client_core: start team agent curator with a task, definition confirmed
     bb_client_core->>bb_identity: token as the agent, launcher and version named
     bb_identity-->>bb_client_core: token for the agent
     bb_agent_runner->>bb_mcp: start the office tools without a session
     bb_agent_runner->>bb_agent_runner: one prompt with role and task, wait for the end of the turn
     bb_mcp->>bb_client_core: tool calls of the agent as the agent
+    bb_client_core->>bb_records: set the ingested date of a session it read
+    bb_records->>bb_records: check the release, commit the date
+    bb_records-->>bb_wiki: the archive tells of the commit
+    bb_wiki->>bb_wiki: take the sources of the session out of the queue
     bb_agent_runner->>bb_agent_runner: stop the harness and its process group, end with success or error
 ```
 

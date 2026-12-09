@@ -19,8 +19,15 @@
 //     a target of a link.
 //   - A link or a cited source leads somewhere when its path is a file of the repository or a
 //     directory with files; otherwise it is broken.
-//   - The ingest queue holds the sources (decisions, minutes, notes) that no artifact in the index
-//     cites in its sources. Only documents cite sources.
+//   - The ingest queue holds the sources (decisions, minutes, notes) that no agent has read since
+//     the last ingest (dec-ingest-state). The records part keeps the ingest state of a session, or
+//     of a source without a session, as a file whose description names its target and its
+//     ingested date. An ingest state is not in the index or the search; the view keeps the
+//     ingested date of each target. A source is in the queue when no ingested date covers it, or
+//     when the hub wrote it at or after the ingested date of its session (or its own for a source
+//     without a session). The time of a source is the time when the hub wrote it, never its
+//     original time. Citations do not decide the queue. GetArtifact tells whether a source is in
+//     the queue and which ingested date covers it.
 //   - The search is an inverted index in memory with BM25 (k1 = 1.2, b = 0.75) over four fields
 //     with weights: the title counts three times, the tags and the summary twice, the text once.
 //     The text is the content of the file without the front matter of a Markdown file. A word

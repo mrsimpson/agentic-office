@@ -20,6 +20,8 @@
 //     the part that owns the schema recognises it as the stub of its type (IsStub). Git access
 //     asks this for the old state of every path that a push changes or removes.
 //   - No agent may change a file of a schema that the owner keeps from agents (NoAgents).
+//   - No push may write, change or remove a file of a schema that the owner keeps from every push
+//     (NoPush), because only the hub writes it.
 //   - The parts may give hints for a file, such as a link of a document that leads nowhere
 //     (Hints). A hint never makes a file invalid. Git access shows them with a push.
 //   - The part that owns the type of a file describes it for the wiki (Describe): title,
@@ -77,6 +79,20 @@ func NoAgents(filePath string, content []byte) bool {
 	}
 	owner, ok := artifacts.Owner(schema)
 	return ok && owner.NoAgents
+}
+
+// NoPush reports whether no push may write, change or remove the file at filePath with the given
+// content: the file names a schema whose owner keeps its files from every push, because only the
+// hub writes them, such as the ingest state (dec-ingest-state). Git access asks this for the old
+// and the new state of every path that a push changes. A file that names no schema is not one of
+// them.
+func NoPush(filePath string, content []byte) bool {
+	_, schema, named, err := schemaOf(filePath, content)
+	if err != nil || !named {
+		return false
+	}
+	owner, ok := artifacts.Owner(schema)
+	return ok && owner.NoPush != nil && owner.NoPush(schema)
 }
 
 // Hints returns hints in plain words for the file at filePath, a path relative to the repository

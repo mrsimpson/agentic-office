@@ -26,8 +26,10 @@ the tenant reads the wiki.
 2. **After the meeting,** a human who took part releases the meeting. If nobody objects, the hub
    releases it after a grace period (24 hours by default). A sentence that a speaker marked off
    the record is never part of it.
-3. **When the sources are released,** the curator reads those that no page cites yet. It
-   updates the pages that each source touches, links them and cites the source.
+3. **When the sources are released,** the curator reads the sources of the meeting. It updates
+   the pages that each source touches, links them and cites the source. Then it sets the
+   ingested date of the meeting, also when the meeting added nothing new. The ingest queue
+   holds the sources that no agent has read since they were written.
 4. **Later,** anyone searches the wiki or follows the links. In the next meeting, the archivist
    brings in what the team already knows.
 

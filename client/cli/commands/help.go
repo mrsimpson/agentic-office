@@ -861,6 +861,24 @@ session, as for "note add"; without it, the note keeps the one it has.
 		Usage:    "note remove <id> --session S",
 		Details:  `Removes a note that waits for the release of its session, with the rules of "decision remove".`,
 		Examples: []string{"office note remove 7 --session weekly"}},
+	{Name: "ingest set", Group: groupRecords, Summary: "set the ingested date of a session after an ingest",
+		Usage: "ingest set (--session S | --source P) (--until T | --clear)",
+		Details: `Sets the ingested date of a released session (--session), or of a released source without a
+session (--source, a path such as notes/000012.md): the time up to which you read all its
+released sources and brought into the pages of the wiki what they add. Set it at the end of
+every ingest, also when the sources add nothing new. The ingest queue of the wiki holds the
+sources that the hub wrote at or after this date, or that no date covers. --until is a time in
+RFC 3339: the time when you started to read, never a later one, so that a source that arrived
+while you read stays in the queue. It must not lie in the future. --clear removes the date: the
+sources go back into the queue. Every participant of the tenant may set it; the commit of the
+hub records who did. A session that is not released, or does not exist, gets the same answer.
+--json prints {"state": ..., "unchanged": ...}.`,
+		Examples: []string{"office ingest set --session weekly --until 2026-12-08T09:00:00Z", "office ingest set --source notes/000012.md --clear"}},
+	{Name: "ingest show", Group: groupRecords, Summary: "show the ingested date of a session or a source",
+		Usage: "ingest show (--session S | --source P)",
+		Details: `Prints the ingested date of a session, or of a source without a session, or "none".
+--json prints {"state": ...}.`,
+		Examples: []string{"office ingest show --session weekly"}},
 	{Name: "minutes change", Group: groupRecords, Summary: "change the staged minutes before the release",
 		Usage: "minutes change <id> <text> | --file F --session S",
 		Details: `Replaces the text of the minutes that the hub stored when the session ended, while they

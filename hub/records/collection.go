@@ -1077,3 +1077,15 @@ func decode(schema string, data []byte, m proto.Message) error {
 	}
 	return protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(raw, m)
 }
+
+// releasedSession reports whether the artifact repository holds a released record at p, and the
+// session that it names ("" for none).
+func (c *collection[T]) releasedSession(p string) (session string, ok bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a, ok := c.art[p]
+	if !ok || a.stub {
+		return "", false
+	}
+	return a.rec.GetSessionId(), true
+}

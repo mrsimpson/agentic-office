@@ -198,6 +198,14 @@ var NoteAdd = &sdk.Tool{Name: "note_add", Title: "Add a note", Annotations: Addi
 var NoteList = &sdk.Tool{Name: "note_list", Title: "List notes", Annotations: ReadOnly,
 	Description: `List the notes, oldest first. Page with afterId (the last ID you have). Returns {"notes": […]}.`}
 
+// IngestSet is the tool ingest_set.
+var IngestSet = &sdk.Tool{Name: "ingest_set", Title: "Set the ingested date", Annotations: Additive,
+	Description: `Set the ingested date of a released session (session) or of a released source without a session (source, a path such as notes/000012.md) at the end of every ingest, also when its sources add nothing new to the pages. until is the time in RFC 3339 when you started to read its sources, never a later one and never in the future. clear removes the date, so the sources go back into the ingest queue. The ingest queue of the wiki holds the sources that the hub wrote at or after this date. Returns {"state", "unchanged"}.`}
+
+// IngestShow is the tool ingest_show.
+var IngestShow = &sdk.Tool{Name: "ingest_show", Title: "Show the ingested date", Annotations: ReadOnly,
+	Description: `Show the ingested date of a session (session) or of a source without a session (source). A state without ingestedUntil has no date. Returns {"state"}.`}
+
 // DecisionChange is the tool decision_change.
 var DecisionChange = &sdk.Tool{Name: "decision_change", Title: "Change a staged decision", Annotations: Additive,
 	Description: `Replace the text, title, context, consequences and supersedes of a decision that waits for the release of its session; a part that you leave empty is cleared, so send all parts again. session must be the session of the decision, and you must have taken part in it; you become the author. A released decision never changes: record a new one that refers to it. Never put a sentence that is off the record into it. Returns {"decision", "duplicate"}.`}
@@ -410,6 +418,14 @@ type NoteIn struct {
 	Session string   `json:"session,omitempty" jsonschema:"Link the note to this session. Default: no session (unlike the session commands)."`
 	// OriginalTime is the original_time of the note, in RFC 3339.
 	OriginalTime string `json:"originalTime,omitempty" jsonschema:"Only for a note of an imported session: when the statement of the note was made, in RFC 3339, inside the original period of the session. Default: the latest time of the imported messages."`
+}
+
+// IngestIn is the input of ingest_set and ingest_show.
+type IngestIn struct {
+	Session string `json:"session,omitempty" jsonschema:"A released session. Name either session or source."`
+	Source  string `json:"source,omitempty" jsonschema:"A released source without a session, as its path, for example notes/000012.md."`
+	Until   string `json:"until,omitempty" jsonschema:"ingest_set only: the time in RFC 3339 when you started to read the sources. Give either until or clear."`
+	Clear   bool   `json:"clear,omitempty" jsonschema:"ingest_set only: remove the ingested date."`
 }
 
 // ChangeIn is the input of decision_change, note_change and minutes_change.

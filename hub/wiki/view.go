@@ -6,6 +6,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/mrsimpson/agentic-office/hub/artifacts/check"
@@ -38,11 +39,47 @@ type view struct {
 	entries  map[string]*entry // the described artifacts that are not stubs
 	postings map[string]map[string]float64
 	totalLen float64
+	// ingested holds the ingested date of each target (dec-ingest-state), by ingestKey; ingestAt
+	// maps the path of an ingest state to its key.
+	ingested map[string]time.Time
+	ingestAt map[string]string
 }
 
 func newView() *view {
 	return &view{files: map[string]bool{}, dirs: map[string]int{}, entries: map[string]*entry{},
-		postings: map[string]map[string]float64{}}
+		postings: map[string]map[string]float64{}, ingested: map[string]time.Time{}, ingestAt: map[string]string{}}
+}
+
+// ingestKey is the key of a target of an ingest state: a session, or a source without a session.
+func ingestKey(session, source string) string {
+	if session != "" {
+		return "session\x00" + session
+	}
+	return "source\x00" + source
+}
+
+// ingestedUntil returns the ingested date that covers a source: the one of its session, or its
+// own for a source without a session. It is zero when there is none.
+func (v *view) ingestedUntil(e *entry) time.Time {
+	if e.desc.Session != "" {
+		return v.ingested[ingestKey(e.desc.Session, "")]
+	}
+	return v.ingested[ingestKey("", e.path)]
+}
+
+// queued reports whether a source is in the ingest queue: the hub wrote it at or after the
+// ingested date that covers it, or no ingested date covers it. A source without a time counts as
+// written at the start of time.
+func (v *view) queued(e *entry) bool {
+	if !e.desc.Source {
+		return false
+	}
+	until := v.ingestedUntil(e)
+	if until.IsZero() {
+		return true
+	}
+	written, _ := time.Parse(time.RFC3339Nano, e.desc.Time)
+	return !until.After(written)
 }
 
 // set puts the file at p with its content into the view.
@@ -56,6 +93,14 @@ func (v *view) set(p string, content []byte) {
 	v.drop(p)
 	d, ok := check.Describe(p, content)
 	if !ok || d.Stub {
+		return
+	}
+	if d.IsIngestState() {
+		// An ingest state is not in the index or the search; it only decides the queue.
+		if until, err := time.Parse(time.RFC3339Nano, d.IngestedUntil); err == nil {
+			k := ingestKey(d.IngestSession, d.IngestSource)
+			v.ingested[k], v.ingestAt[p] = until, k
+		}
 		return
 	}
 	e := &entry{path: p, desc: d, terms: map[string]float64{}}
@@ -95,8 +140,13 @@ func (v *view) remove(p string) {
 	v.drop(p)
 }
 
-// drop takes the entry of p out of the index and the search.
+// drop takes the entry of p out of the index and the search, and an ingest state at p out of the
+// view.
 func (v *view) drop(p string) {
+	if k, ok := v.ingestAt[p]; ok {
+		delete(v.ingestAt, p)
+		delete(v.ingested, k)
+	}
 	e := v.entries[p]
 	if e == nil {
 		return
@@ -121,17 +171,6 @@ func (v *view) sorted() []*entry {
 		out = append(out, e)
 	}
 	slices.SortFunc(out, func(a, b *entry) int { return strings.Compare(a.path, b.path) })
-	return out
-}
-
-// cited returns the paths that an entry cites as a source.
-func (v *view) cited() map[string]bool {
-	out := map[string]bool{}
-	for _, e := range v.entries {
-		for _, s := range e.sources {
-			out[s] = true
-		}
-	}
 	return out
 }
 

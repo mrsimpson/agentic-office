@@ -51,6 +51,9 @@
 //     asks the artifact check whether it is a stub (IsStub). A file next to a stub is not
 //     affected. No push writes the content of a stub either: only the hub writes stubs. The
 //     staging repository is never served, so a clone holds stubs, never staged content.
+//   - No push writes, changes or removes a file that only the hub writes, such as the ingest state
+//     of a session (dec-ingest-state). For every path that the push changes, the hook asks the
+//     artifact check (NoPush) for the old and the new state of the file.
 //   - The size is limited (risk-push-size) by three options: MaxPushBytes for the pack
 //     (receive.maxInputSize), MaxFileBytes for one file and MaxFiles for the number of changed
 //     files. The defaults are 32 MiB, 1 MiB and 500 files; the hub program sets them with

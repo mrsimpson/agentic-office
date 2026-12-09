@@ -1,6 +1,6 @@
 <aside class="panel" aria-label="The minutes in the wiki" data-panel>
-{{with .Panel}}<p class="metastrip">{{if eq .State "ingested"}}<span class="db-badge" data-semantic="successful" data-emphasis="weak" data-ingest="ingested">ingested</span> <span>{{len .CitedBy}} {{if eq (len .CitedBy) 1}}document cites{{else}}documents cite{{end}} these minutes.</span>
-{{else if eq .State "queue"}}<span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="queue">not ingested</span> <span>No document cites these minutes yet.</span>
+{{with .Panel}}<p class="metastrip">{{if eq .State "ingested"}}<span class="db-badge" data-semantic="successful" data-emphasis="weak" data-ingest="ingested">ingested</span> <span>An agent read the session up to {{.Ingested}} UTC. {{len .CitedBy}} {{if eq (len .CitedBy) 1}}document cites{{else}}documents cite{{end}} these minutes.</span>
+{{else if eq .State "queue"}}<span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="queue">not ingested</span> <span>No agent has read the session since they were written.</span>
 {{else if eq .State "staged"}}<span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="staged">not in the wiki yet</span> <span>They wait for the <a class="db-link" href="#release">release</a>.</span>
 {{else if eq .State "waiting"}}<span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="waiting">not in the wiki yet</span> <span>The wiki shows them in a moment.</span>
 {{else if eq .State "running"}}<span class="db-badge" data-semantic="neutral" data-emphasis="weak" data-ingest="running">running</span> <span>The hub stores them when the session ends.</span>

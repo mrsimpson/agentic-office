@@ -162,8 +162,8 @@ const acmePage = "# ACME GmbH\n\nA customer since 2025. See [pricing](../pricing
 
 // The index lists every artifact with its title, summary and tags, filtered by tag. Each artifact
 // has its links, backlinks, cited sources and the documents that cite it. Links and sources that
-// lead nowhere are listed. The released sources that no document cites are the ingest queue. The
-// search ranks by words.
+// lead nowhere are listed. The released sources without an ingested date are the ingest queue,
+// whether a document cites them or not. The search ranks by words.
 func TestWikiView(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
@@ -250,7 +250,7 @@ It starts in January.
 
 	wantList(t, "the broken links", brokenLinks(t, ada), []string{
 		"documents/pricing.md -> documents/missing.md", "documents/pricing.md -> minutes/000009.yaml (source)"})
-	wantList(t, "the ingest queue", wikiQueue(t, ada), []string{"decisions/000001.yaml", "minutes/000001.yaml"})
+	wantList(t, "the ingest queue", wikiQueue(t, ada), []string{"decisions/000001.yaml", "minutes/000001.yaml", "notes/000001.md"})
 
 	// The search: a word in the title and the tags ranks above a word in the text only; more
 	// words of the query rank higher; case does not matter; words match whole.
@@ -268,14 +268,14 @@ It starts in January.
 	}
 
 	// A note written through its interface joins the index and the queue. A document that cites
-	// it, changed through its interface, takes it out of the queue.
+	// it, changed through its interface, leaves it in the queue.
 	added := addTaggedNote(t, ada, "Ask the bank about the loan.", "", "bank")
 	notePath := "notes/000002.md"
 	if added.GetId() != 2 {
 		t.Fatalf("the new note has ID %d, want 2", added.GetId())
 	}
 	waitFor(t, "the new note in the queue", func() bool {
-		return slices.Equal(wikiQueue(t, ada), []string{"decisions/000001.yaml", "minutes/000001.yaml", notePath})
+		return slices.Equal(wikiQueue(t, ada), []string{"decisions/000001.yaml", "minutes/000001.yaml", "notes/000001.md", notePath})
 	})
 	wantList(t, "the artifacts tagged bank", wikiIndex(t, ada, "bank"), []string{notePath})
 	wantList(t, "search loan", wikiSearch(t, ada, "loan"), []string{notePath})
@@ -287,9 +287,11 @@ It starts in January.
 	if _, err := changeDocIn(t, ada, "", "documents/pricing.md", cites, f.GetVersion()); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the cited sources out of the queue", func() bool {
-		return slices.Equal(wikiQueue(t, ada), []string{"decisions/000001.yaml"})
+	waitFor(t, "the changed sources of the pricing page", func() bool {
+		return len(linkPaths(wikiArtifact(t, ada, "documents/pricing.md").GetSources())) == 3
 	})
+	wantList(t, "the ingest queue after the citation", wikiQueue(t, ada),
+		[]string{"decisions/000001.yaml", "minutes/000001.yaml", "notes/000001.md", notePath})
 	wantList(t, "the broken links after the change", brokenLinks(t, ada), []string{"documents/pricing.md -> documents/missing.md"})
 
 	// A push that removes a page: its links are gone, and a link to it is broken.

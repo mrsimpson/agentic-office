@@ -39,8 +39,9 @@
 //   - Next to the minutes stands a side panel (minutesPanel) that answers "are these minutes in the
 //     wiki?" from the wiki interface: stored minutes that wait for the release are "not in the wiki
 //     yet" (the wiki holds released files only); released minutes are in the ingest queue, or
-//     ingested when documents cite them (GetArtifact of the file, cited by, links, backlinks, the
-//     time of the release). If the wiki fails, the panel says that it cannot tell.
+//     ingested when an ingested date of their session covers them (dec-ingest-state). The panel
+//     uses GetArtifact of the file: queued, the ingested date, cited by, links, backlinks and the
+//     time of the release. If the wiki fails, the panel says that it cannot tell.
 //   - The page of a session also shows its release (release.go, concept-session-release): the
 //     status and the deadline from GetRelease of the session commands, and the staged artifacts,
 //     read through the archive read API, which serves the staged version to the readers of the
@@ -67,17 +68,18 @@
 //   - The wiki of a tenant (wiki.go, concept-wiki) asks the view of the wiki (if-wiki-api) with
 //     the tenant of the page; every member reads it. The start page of the tenant is the home:
 //     tiles with the size of the ingest queue, the number of broken links and the number of
-//     minutes in the queue (the sources whose schema is office.minutes.v1), the minutes that no
-//     document cites yet as "needs review", every tag with its count (?tag=<tag> filters), the
+//     minutes in the queue (the sources whose schema is office.minutes.v1), the minutes in the
+//     queue as "needs review", every tag with its count (?tag=<tag> filters), the
 //     pages, and the search box. It uses ListArtifacts, ListIngestQueue and ListBrokenLinks, and
 //     shows no trust data, because the list carries none. /wiki/a/<path> is one artifact: what the index says about
-//     it, its content from the archive read API, its links, its backlinks, its cited sources and
-//     the documents that cite it. A Markdown file shows its front matter as written (the status,
+//     it, its content from the archive read API, its links, its backlinks, its cited sources, the
+//     documents that cite it and, for a source, whether it is in the ingest queue and its ingested
+//     date. A Markdown file shows its front matter as written (the status,
 //     owner and reviews of a document) and its text rendered without raw HTML; a link in the text
 //     whose target the view knows as an artifact leads to the page of that artifact, and any other
 //     relative link shows only its text. Any other file shows as text. /wiki/search?q=<words> is
 //     a form without scripts and its hits, best first. /wiki/broken lists the links that lead
-//     nowhere, /wiki/queue the sources that no document cites yet. The view leaves out staged
+//     nowhere, /wiki/queue the sources that no agent has read since they were written. The view leaves out staged
 //     artifacts, so their pages give 404.
 //   - The start page of the portal (/portal/) lists the tenants of the user. A user with one tenant
 //     and no administration goes straight to the wiki home of that tenant.

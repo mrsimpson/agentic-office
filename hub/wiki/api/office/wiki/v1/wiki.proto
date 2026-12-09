@@ -3,8 +3,8 @@
 //
 // All artifacts of a tenant form its wiki. The hub follows the artifact repository of the tenant
 // and keeps a view of it: the index of the artifacts, the links and backlinks of each artifact,
-// the links that lead nowhere, the sources that no document cites yet (the ingest queue), and a
-// search by words. The part that owns a type describes its files (title, summary, tags, links,
+// the links that lead nowhere, the sources that no agent has read since the last ingest (the
+// ingest queue), and a search by words. The part that owns a type describes its files (title, summary, tags, links,
 // sources); this interface only shows what they describe. The view is read only: it writes
 // nothing, and the hub builds it again from the repository at start.
 //
@@ -18,6 +18,8 @@
 //   - A link leads somewhere when its path is a file of the repository or a directory with files.
 //   - A source is a decision, minutes or a note. A document cites it in the field sources of its
 //     front matter.
+//   - The ingest state of a session or of a source without a session (dec-ingest-state) is not
+//     in the index or the search. Its ingested date decides the ingest queue.
 //   - A file that the hub cannot describe, for example one that is not valid, is not in the view.
 //
 // The view follows each change of the repository, from a write through an interface of the hub
@@ -45,8 +47,11 @@ service WikiService {
   // ListBrokenLinks returns every link and every cited source that leads nowhere, ordered by the
   // path of the artifact that has it, then by its target.
   rpc ListBrokenLinks(ListBrokenLinksRequest) returns (ListBrokenLinksResponse);
-  // ListIngestQueue returns the sources that no document cites yet, ordered by path. A record of
-  // a session joins the queue when the session is released.
+  // ListIngestQueue returns the sources that no agent has read since the last ingest, ordered by
+  // path: the sources that the hub wrote at or after the ingested date of their session, or of
+  // themselves for a source without a session, and every source whose target has no ingested
+  // date (dec-ingest-state). Citations do not decide the queue. A record of a session joins the
+  // queue when the session is released.
   rpc ListIngestQueue(ListIngestQueueRequest) returns (ListIngestQueueResponse);
   // Search returns the artifacts that contain words of the query, best first (see SearchRequest).
   rpc Search(SearchRequest) returns (SearchResponse);
@@ -100,6 +105,12 @@ message GetArtifactResponse {
   repeated Artifact cited_by = 5;
   // trust tells a reader how far to trust the artifact.
   Trust trust = 6;
+  // queued is set for a source that is in the ingest queue (see ListIngestQueue).
+  bool queued = 7;
+  // ingested_until is the ingested date that covers a source: the one of its session, or its own
+  // for a source without a session. Unset when there is none, and for an artifact that is no
+  // source.
+  google.protobuf.Timestamp ingested_until = 8;
 }
 
 // Trust is what the hub knows, without a model, about how far a reader can trust an artifact

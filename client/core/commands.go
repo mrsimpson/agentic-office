@@ -23,6 +23,7 @@ import (
 	identityv1 "github.com/mrsimpson/agentic-office/hub/identity/api"
 	userv1 "github.com/mrsimpson/agentic-office/hub/identity/userapi"
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
+	ingestv1 "github.com/mrsimpson/agentic-office/hub/records/ingest/api"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
 	sessionactivityv1 "github.com/mrsimpson/agentic-office/hub/session/activityapi"
@@ -725,6 +726,35 @@ func (c *hubClient) ListNotes(ctx context.Context, after uint32, sessionID strin
 		return err
 	})
 	return res.GetNotes(), err
+}
+
+// SetIngestedDate sets the ingested date of a released session, or of a source without a session,
+// to until; the zero time clears it (dec-ingest-state). The author is the caller.
+func (c *hubClient) SetIngestedDate(ctx context.Context, sessionID, source string, until time.Time) (*ingestv1.SetIngestedDateResponse, error) {
+	pid, err := c.ParticipantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req := &ingestv1.SetIngestedDateRequest{SessionId: sessionID, Source: source, AuthorParticipantId: pid}
+	if !until.IsZero() {
+		req.IngestedUntil = timestamppb.New(until)
+	}
+	var res *ingestv1.SetIngestedDateResponse
+	err = retry(ctx, func() (err error) {
+		res, err = c.ingest.SetIngestedDate(ctx, req)
+		return err
+	})
+	return res, err
+}
+
+// GetIngestState returns the ingest state of a session or of a source without a session.
+func (c *hubClient) GetIngestState(ctx context.Context, sessionID, source string) (*ingestv1.IngestState, error) {
+	var res *ingestv1.GetIngestStateResponse
+	err := retry(ctx, func() (err error) {
+		res, err = c.ingest.GetIngestState(ctx, &ingestv1.GetIngestStateRequest{SessionId: sessionID, Source: source})
+		return err
+	})
+	return res.GetState(), err
 }
 
 // GetMinutes returns the stored minutes of an ended session.

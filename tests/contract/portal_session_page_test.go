@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/net/html"
 
@@ -164,8 +165,9 @@ func TestPortalSessionPageStructure(t *testing.T) {
 
 // The side panel of the minutes says what the portal can know from the interfaces of the hub:
 // staged minutes are not in the wiki (it holds released files only); after the release the wiki
-// holds them and lists them in the ingest queue until a document cites them; then the panel names
-// the documents that cite them. It also counts what the session produced, with links to the views.
+// holds them and lists them in the ingest queue until an agent sets the ingested date of the
+// session (dec-ingest-state); then the panel says up to when, and names the documents that cite
+// them. It also counts what the session produced, with links to the views.
 func TestPortalMinutesPanel(t *testing.T) {
 	t.Parallel()
 	m := newMeetingArgs(t, "-release-grace-period", "1h")
@@ -204,7 +206,7 @@ func TestPortalMinutesPanel(t *testing.T) {
 		t.Errorf("the state before the release: %s\n%s", s, text(panel))
 	}
 
-	// After the release: in the wiki, cited by no document.
+	// After the release: in the wiki and in the ingest queue.
 	if _, err := m.releaseBy(ada); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +231,7 @@ func TestPortalMinutesPanel(t *testing.T) {
 	if sem, _ := attr(badge, "data-semantic"); sem != "neutral" {
 		t.Errorf("the badge of the queue state is %q, want neutral", sem)
 	}
-	if got := text(panel); strings.Contains(got, "They wait in the ingest queue") || !strings.Contains(got, "No document cites these minutes yet") {
+	if got := text(panel); strings.Contains(got, "They wait in the ingest queue") || !strings.Contains(got, "No agent has read the session since they were written") {
 		t.Errorf("the sentence of the queue state: %q", got)
 	}
 	if h := hrefs(panel, "Ingest queue"); len(h) != 1 || h[0] != wikiPath(tenant, "/queue") {
@@ -243,12 +245,21 @@ func TestPortalMinutesPanel(t *testing.T) {
 		t.Errorf("what the session produced: %q", got)
 	}
 
-	// A document cites the minutes: ingested, and the panel names the document.
+	// A document cites the minutes: they stay in the queue.
 	p := newPusher(t, m.srv, m.a(ada), "Ada", tenant)
 	p.write("documents/hiring.md", "---\nschema: office.document.v1\ntitle: Hiring\nsources: ["+minutes+"]\n---\n# Hiring\n\nWe hire two people.\n")
 	p.commit("cite the minutes")
 	p.mustPush()
-	waitFor(t, "the minutes cited", func() bool { return !slices.Contains(wikiQueue(t, m.a(ada)), minutes) })
+	waitFor(t, "the minutes cited", func() bool { return len(artifactPaths(wikiArtifact(t, m.a(ada), minutes).GetCitedBy())) == 1 })
+	if s, panel := state(); s != "queue" {
+		t.Fatalf("the state after the citation: %s\n%s", s, text(panel))
+	}
+
+	// An agent sets the ingested date of the session: ingested, and the panel names the document.
+	if _, err := setIngested(t, m.a(ada), m.sid, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the minutes ingested", func() bool { return !slices.Contains(wikiQueue(t, m.a(ada)), minutes) })
 	s, panel = state()
 	if s != "ingested" {
 		t.Fatalf("the state after the citation: %s\n%s", s, text(panel))
@@ -274,7 +285,7 @@ func TestPortalMinutesPanel(t *testing.T) {
 	if links["decisions"] != "" || links["tasks"] != "" {
 		t.Errorf("the panel links views that hold nothing: %v", links)
 	}
-	if got := text(panel); !strings.Contains(got, "1 document cites these minutes.") {
+	if got := text(panel); !strings.Contains(got, "1 document cites these minutes.") || !strings.Contains(got, "An agent read the session up to") {
 		t.Errorf("the sentence of the ingested state: %q", got)
 	}
 }

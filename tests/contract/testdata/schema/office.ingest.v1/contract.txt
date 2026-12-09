@@ -1,0 +1,7 @@
+field google.protobuf.Timestamp 000001 seconds json=seconds type=int64
+field google.protobuf.Timestamp 000002 nanos json=nanos type=int32
+field office.ingest.v1.IngestState 000001 session_id json=sessionId type=string
+field office.ingest.v1.IngestState 000002 source json=source type=string
+field office.ingest.v1.IngestState 000003 ingested_until json=ingestedUntil type=google.protobuf.Timestamp
+message google.protobuf.Timestamp
+message office.ingest.v1.IngestState

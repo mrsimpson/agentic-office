@@ -116,6 +116,8 @@ func init() {
 		"decision remove":           cmdDecisionRemove,
 		"note change":               cmdNoteChange,
 		"note remove":               cmdNoteRemove,
+		"ingest set":                cmdIngestSet,
+		"ingest show":               cmdIngestShow,
 		"minutes change":            cmdMinutesChange,
 		"minutes remove":            cmdMinutesRemove,
 		"task create":               cmdTaskCreate,

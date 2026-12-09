@@ -46,6 +46,8 @@ Guidance for agents working in this repository.
   before you push, and `make e2e-all` when you change the ears, the session log, the archive or
   the restore. Enable auto-merge on the pull request: it merges when the required CI checks
   (`.github/workflows/ci.yml`) pass. Never push to `main` directly.
+- Do not enable auto-merge on a pull request that proposes an architecture change (a new or
+  changed decision, concept or building block). The maintainer reviews and merges it.
 - Use Conventional Commits.
 - When you hit a problem during implementation (a bug, a gap in the architecture, a blocked
   dependency), open a new issue yourself: describe the problem, what you tried, and what you need.

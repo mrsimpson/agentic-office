@@ -11,6 +11,7 @@ import (
 	identityv1 "github.com/mrsimpson/agentic-office/hub/identity/api"
 	userv1 "github.com/mrsimpson/agentic-office/hub/identity/userapi"
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
+	ingestv1 "github.com/mrsimpson/agentic-office/hub/records/ingest/api"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
 	sessionactivityv1 "github.com/mrsimpson/agentic-office/hub/session/activityapi"
@@ -244,6 +245,11 @@ type Client interface {
 	AddNote(ctx context.Context, text, sessionID string, tags []string, original time.Time) (*notev1.AddNoteResponse, error)
 	ListNotes(ctx context.Context, after uint32, sessionID string, limit uint32) ([]*notev1.Note, error)
 	GetMinutes(ctx context.Context, sessionID string) (*minutesv1.Minutes, error)
+	// SetIngestedDate sets the ingested date of a released session, or of a source without a
+	// session (exactly one of sessionID and source), to until; the zero time clears it
+	// (dec-ingest-state). GetIngestState reads it.
+	SetIngestedDate(ctx context.Context, sessionID, source string, until time.Time) (*ingestv1.SetIngestedDateResponse, error)
+	GetIngestState(ctx context.Context, sessionID, source string) (*ingestv1.IngestState, error)
 	ListMinutes(ctx context.Context, after uint32, sessionID string, limit uint32) ([]*minutesv1.Minutes, error)
 	// ChangeDecision, ChangeNote and ChangeMinutes change a staged record, and the Remove calls
 	// remove one, before the release of its session. sessionID must be the session of the record;

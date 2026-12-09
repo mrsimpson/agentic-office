@@ -20,6 +20,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/identity/api/identityv1connect"
 	"github.com/mrsimpson/agentic-office/hub/identity/userapi/userv1connect"
 	"github.com/mrsimpson/agentic-office/hub/records/decision/api/decisionv1connect"
+	"github.com/mrsimpson/agentic-office/hub/records/ingest/api/ingestv1connect"
 	"github.com/mrsimpson/agentic-office/hub/records/minutes/api/minutesv1connect"
 	"github.com/mrsimpson/agentic-office/hub/records/note/api/notev1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/activityapi/sessionactivityv1connect"
@@ -54,6 +55,7 @@ type hubClient struct {
 	decision    decisionv1connect.DecisionServiceClient
 	minutes     minutesv1connect.MinutesServiceClient
 	note        notev1connect.NoteServiceClient
+	ingest      ingestv1connect.IngestServiceClient
 	task        taskv1connect.TaskServiceClient
 	slides      slidesv1connect.SlidesServiceClient
 	document    documentv1connect.DocumentServiceClient
@@ -100,6 +102,7 @@ func Dial(cfg coreapi.Config) (coreapi.Client, error) {
 		decision:      decisionv1connect.NewDecisionServiceClient(cc),
 		minutes:       minutesv1connect.NewMinutesServiceClient(cc),
 		note:          notev1connect.NewNoteServiceClient(cc),
+		ingest:        ingestv1connect.NewIngestServiceClient(cc),
 		task:          taskv1connect.NewTaskServiceClient(cc),
 		slides:        slidesv1connect.NewSlidesServiceClient(cc),
 		document:      documentv1connect.NewDocumentServiceClient(cc),
