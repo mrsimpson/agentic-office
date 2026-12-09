@@ -321,11 +321,7 @@ func (s *Service) locate(ctx context.Context, p string) (place, error) {
 
 // author is the author of a commit of the caller.
 func author(c tokencheck.Caller) storage.Author {
-	name := c.DisplayName
-	if name == "" {
-		name = c.ParticipantID
-	}
-	return storage.ParticipantAuthor(name, c.ParticipantID)
+	return storage.ParticipantAuthor(c.Author(), c.ParticipantID)
 }
 
 // storeErr maps an error of a write to the staging area.

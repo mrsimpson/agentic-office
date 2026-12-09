@@ -167,10 +167,7 @@ func (h *Handler) serveGit(w http.ResponseWriter, r *http.Request, tenant, dir s
 		{"receive.fsckObjects", "true"},
 		{"receive.maxInputSize", strconv.FormatInt(h.opts.MaxPushBytes, 10)},
 	}
-	name := caller.DisplayName
-	if name == "" {
-		name = caller.ParticipantID
-	}
+	name := caller.Author()
 	env := []string{
 		"GIT_PROJECT_ROOT=" + dir,
 		"GIT_HTTP_EXPORT_ALL=1",

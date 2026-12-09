@@ -420,15 +420,22 @@ func (s *Service) agentCaller(t *token, launcher string, lu *userRecord, now tim
 	if m == nil || !m.active(now) {
 		return Caller{}, unauthenticated("the agent launcher is no member of the tenant any more")
 	}
-	return Caller{ParticipantID: t.agent, DisplayName: agentDisplayName(a.DisplayName, lu.DisplayName, t.version),
-		Kind: tokencheck.KindAgent, TeamTenant: t.agentTenant, AgentLauncher: launcher, LauncherName: lu.DisplayName,
+	return Caller{ParticipantID: t.agent, DisplayName: agentDisplayName(a.DisplayName, lu.DisplayName),
+		AuthorName: agentAuthorName(a.DisplayName, lu.DisplayName, t.version),
+		Kind:       tokencheck.KindAgent, TeamTenant: t.agentTenant, AgentLauncher: launcher, LauncherName: lu.DisplayName,
 		DefinitionVersion: t.version, Expires: t.expires, Done: t.done,
 		Tenants: []tokencheck.Membership{{TenantID: t.agentTenant, Role: tokencheck.RoleMember}}}, nil
 }
 
-// agentDisplayName is the name of a team agent as its token shows it, also as the author of what
-// it writes: the agent, the agent launcher and the version of the definition.
-func agentDisplayName(agent, launcher, version string) string {
+// agentDisplayName is the name that views show for a team agent: the agent and the agent
+// launcher. It has no version, which means nothing to a reader.
+func agentDisplayName(agent, launcher string) string {
+	return agent + " (agent launcher " + launcher + ")"
+}
+
+// agentAuthorName is the name of a team agent as the author of what it writes: the agent, the
+// agent launcher and the version of the definition that the launcher confirmed.
+func agentAuthorName(agent, launcher, version string) string {
 	if len(version) > 12 {
 		version = version[:12]
 	}
@@ -833,7 +840,7 @@ func (s *Service) IssueAgentToken(ctx context.Context, req *identityv1.IssueAgen
 	t := s.tokens[sha256.Sum256([]byte(tok))]
 	t.agent, t.agentTenant, t.version = req.GetAgentId(), req.GetTenantId(), v
 	return &identityv1.IssueAgentTokenResponse{AccessToken: tok, ExpiresAt: timestamppb.New(exp), ParticipantId: req.GetAgentId(),
-		DisplayName: agentDisplayName(a.DisplayName, c.DisplayName, v)}, nil
+		DisplayName: agentAuthorName(a.DisplayName, c.DisplayName, v)}, nil
 }
 
 // WhoAmI implements the RPC: the caller as the token check knows it.

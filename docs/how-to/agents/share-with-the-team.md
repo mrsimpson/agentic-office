@@ -83,8 +83,10 @@ curator with a task, see [Run an agent once, without a meeting](run-once.md).
 
 - **Your key stays yours.** The runner asks the hub for a token as the agent. The harness gets
   only that token, never your key.
-- **You can see who runs what.** The join of the agent in the session names you and the
-  version of the definition. The commits and records of the agent carry the same: for example
+- **You can see who runs what.** The stage, the portal and the terminal show the agent with
+  you as its agent launcher: `Minutes keeper (agent launcher Ada)`. The join of the agent in the
+  session log also names the version of the definition. The commits and records of the agent
+  carry the version in the author name, for example
   `Minutes keeper (agent launcher Ada, definition 3f9a1c0b2d4e)`.
 - **One agent launcher for each session.** If someone else already runs `minutes` in the
   session, your runner stops with "already joined". After that runner has left, you can start it.

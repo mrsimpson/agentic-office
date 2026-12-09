@@ -132,11 +132,7 @@ func (s *Service) commit(ctx context.Context, msg string, files []storage.File) 
 	c, _ := tokencheck.CallerFrom(ctx)
 	ch := storage.Change{Message: msg, Files: files}
 	if c.ParticipantID != "" {
-		name := c.DisplayName
-		if strings.TrimSpace(name) == "" {
-			name = c.ParticipantID
-		}
-		ch.Author = storage.ParticipantAuthor(name, c.ParticipantID)
+		ch.Author = storage.ParticipantAuthor(c.Author(), c.ParticipantID)
 	}
 	if _, err := s.repos.Hub().Commit(ctx, ch); err != nil {
 		return connect.NewError(connect.CodeInternal, err.Error())

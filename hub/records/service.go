@@ -348,7 +348,7 @@ var errReleased = errors.New("released")
 // Only a participant may name a session. It never runs while the part holds a lock, because the
 // meeting session may wait for the part at the same time (StoreMinutes).
 func (s *Service) route(ctx context.Context, sessionID string, c tokencheck.Caller) (target, error) {
-	author := storageAuthor(c.ParticipantID, c.DisplayName)
+	author := storageAuthor(c.ParticipantID, c.Author())
 	if sessionID == "" {
 		return target{author: author}, nil
 	}
@@ -443,7 +443,7 @@ func edit[T record](ctx context.Context, s *Service, c *collection[T], who token
 					return zero, false, connect.NewError(connect.CodeFailedPrecondition,
 						fmt.Sprintf("%s %d was not released with session %s; a removal must name that session", c.kind, id, sid))
 				}
-				return zero, false, c.discard(ctx, id, sid, cid, digest, storageAuthor(who.ParticipantID, who.DisplayName))
+				return zero, false, c.discard(ctx, id, sid, cid, digest, storageAuthor(who.ParticipantID, who.Author()))
 			}
 		}
 	}
@@ -488,7 +488,7 @@ func edit[T record](ctx context.Context, s *Service, c *collection[T], who token
 			return mutate(r, func(stored *timestamppb.Timestamp) *timestamppb.Timestamp { return orig.original(given, stored) })
 		}
 	}
-	r, err := c.change(ctx, id, w.session, cid, digest, storageAuthor(who.ParticipantID, who.DisplayName), apply)
+	r, err := c.change(ctx, id, w.session, cid, digest, storageAuthor(who.ParticipantID, who.Author()), apply)
 	return r, false, err
 }
 
