@@ -131,7 +131,7 @@ func runChecks(t *testing.T, validate func(schema, path string, content []byte) 
 // decision, minutes and a note, and rejects every other file with reasons.
 func TestRecordsCheck(t *testing.T) {
 	t.Parallel()
-	want := []string{"office.decision.v1", "office.minutes.v1", "office.note.v1"}
+	want := []string{"office.decision.v1", "office.ingest.v1", "office.minutes.v1", "office.note.v1"}
 	got := recordscheck.Schemas()
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
@@ -142,6 +142,11 @@ func TestRecordsCheck(t *testing.T) {
 		{"decision", d, "decisions/000001.yaml", decisionFile, ""},
 		{"minutes", m, "minutes/000001.yaml", minutesFile, ""},
 		{"note", n, "notes/000003.md", noteFile, ""},
+		{"the ingest state of a session", "office.ingest.v1", "ingest/sessions/s1.yaml", "schema: office.ingest.v1\nsession_id: s1\ningested_until: 2026-12-08T10:00:00Z\n", ""},
+		{"the ingest state of a source", "office.ingest.v1", "ingest/notes/000003.yaml", "schema: office.ingest.v1\nsource: notes/000003.md\ningested_until: 2026-12-08T10:00:00Z\n", ""},
+		{"an ingest state at another path", "office.ingest.v1", "ingest/sessions/s2.yaml", "schema: office.ingest.v1\nsession_id: s1\ningested_until: 2026-12-08T10:00:00Z\n", "belongs in ingest/sessions/s1.yaml"},
+		{"an ingest state with two targets", "office.ingest.v1", "ingest/sessions/s1.yaml", "schema: office.ingest.v1\nsession_id: s1\nsource: notes/000003.md\ningested_until: 2026-12-08T10:00:00Z\n", "exactly one of"},
+		{"an ingest state without a date", "office.ingest.v1", "ingest/sessions/s1.yaml", "schema: office.ingest.v1\nsession_id: s1\n", "ingested_until is missing"},
 		{"a note without tags", n, "notes/000003.md", replace(t, noteFile, "tags:\n  - bank\n", ""), ""},
 		{"a note with a session", n, "notes/000003.md", replace(t, noteFile, "command_id: c-3\n", "command_id: c-3\nsession_id: s1\n"), ""},
 		{"a note with Markdown over several lines", n, "notes/000003.md", replace(t, noteFile, "Call the bank.\n", "# Bank\n\n- Call the bank.\n- Ask about the loan.\n"), ""},

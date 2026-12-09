@@ -55,26 +55,33 @@ func TestRecordsDescription(t *testing.T) {
 		want    recordsdescribe.Description
 	}{
 		{"a decision", d, "decisions/000001.yaml", decisionFile,
-			recordsdescribe.Description{Title: "Use Go for every component."}},
+			recordsdescribe.Description{Title: "Use Go for every component.", Session: "s1", Time: "2026-11-16T10:00:00Z"}},
 		{"a note with tags", n, "notes/000003.md", noteFile,
-			recordsdescribe.Description{Title: "Call the bank.", Tags: []string{"bank"}}},
+			recordsdescribe.Description{Title: "Call the bank.", Tags: []string{"bank"}, Time: "2026-11-16T10:00:00Z"}},
 		{"minutes with a heading and links", m, "minutes/000007.yaml", linkedMinutes,
 			recordsdescribe.Description{
 				Title: "Weekly sync",
 				Summary: "We agreed on the plan and checked a site. Ask the bank again. " +
 					"See the plan once more, the top, a page and outside.",
-				Links: []string{"documents/plan.md", "notes/000003.md"},
+				Links:   []string{"documents/plan.md", "notes/000003.md"},
+				Session: "s1", Time: "2026-11-16T10:00:00Z",
 			}},
 		{"a note whose text links to a page", n, "notes/000003.md",
 			replace(t, noteFile, "Call the bank.\n", "Call the bank.\n\nThe terms are on [the page](../documents/bank.md).\n"),
 			recordsdescribe.Description{Title: "Call the bank.", Summary: "The terms are on the page.",
-				Tags: []string{"bank"}, Links: []string{"documents/bank.md"}}},
+				Tags: []string{"bank"}, Links: []string{"documents/bank.md"}, Time: "2026-11-16T10:00:00Z"}},
 		{"the stub of a decision", d, "decisions/000002.yaml", string(recordscheck.Stub(d)),
 			recordsdescribe.Description{Stub: true}},
 		{"the stub of minutes", m, "minutes/000002.yaml", string(recordscheck.Stub(m)),
 			recordsdescribe.Description{Stub: true}},
 		{"the stub of a note", n, "notes/000002.md", string(recordscheck.Stub(n)),
 			recordsdescribe.Description{Stub: true}},
+		{"the ingest state of a session", recordscheck.SchemaIngest, "ingest/sessions/s1.yaml",
+			"schema: office.ingest.v1\nsession_id: s1\ningested_until: 2026-12-08T10:00:00Z\n",
+			recordsdescribe.Description{Ingest: &recordsdescribe.IngestState{Session: "s1", Until: "2026-12-08T10:00:00Z"}}},
+		{"the ingest state of a source", recordscheck.SchemaIngest, "ingest/notes/000003.yaml",
+			"schema: office.ingest.v1\nsource: notes/000003.md\ningested_until: 2026-12-08T10:00:00Z\n",
+			recordsdescribe.Description{Ingest: &recordsdescribe.IngestState{Source: "notes/000003.md", Until: "2026-12-08T10:00:00Z"}}},
 	}
 	for _, c := range cases {
 		got, ok := recordsdescribe.Describe(c.schema, c.path, []byte(c.content))
@@ -232,14 +239,17 @@ func TestArtifactDescription(t *testing.T) {
 		want                artifactcheck.Description
 	}{
 		{"a decision", "decisions/000001.yaml", decisionFile, artifactcheck.Description{
-			Schema: "office.decision.v1", Title: "Use Go for every component.", Source: true}},
+			Schema: "office.decision.v1", Title: "Use Go for every component.", Source: true, Session: "s1", Time: "2026-11-16T10:00:00Z"}},
 		{"minutes", "minutes/000007.yaml", linkedMinutes, artifactcheck.Description{
 			Schema: "office.minutes.v1", Title: "Weekly sync",
 			Summary: "We agreed on the plan and checked a site. Ask the bank again. " +
 				"See the plan once more, the top, a page and outside.",
-			Links: []string{"documents/plan.md", "notes/000003.md"}, Source: true}},
+			Links: []string{"documents/plan.md", "notes/000003.md"}, Source: true, Session: "s1", Time: "2026-11-16T10:00:00Z"}},
 		{"a note", "notes/000003.md", noteFile, artifactcheck.Description{
-			Schema: "office.note.v1", Title: "Call the bank.", Tags: []string{"bank"}, Source: true}},
+			Schema: "office.note.v1", Title: "Call the bank.", Tags: []string{"bank"}, Source: true, Time: "2026-11-16T10:00:00Z"}},
+		{"the ingest state of a session", "ingest/sessions/s1.yaml",
+			"schema: office.ingest.v1\nsession_id: s1\ningested_until: 2026-12-08T10:00:00Z\n", artifactcheck.Description{
+				Schema: "office.ingest.v1", IngestSession: "s1", IngestedUntil: "2026-12-08T10:00:00Z"}},
 		{"a task", "tasks/000002.yaml", taskFile, artifactcheck.Description{
 			Schema: "office.task.v1", Title: "Buy milk"}},
 		{"a deck", "slides/budget.md", deckFile, artifactcheck.Description{

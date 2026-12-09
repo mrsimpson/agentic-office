@@ -220,7 +220,8 @@ code no longer reads the stored data of an older schema. Its files lie in
 - `log.jsonl` and `tree-head.yaml` are a stored session of a session schema, written by a hub of
   that schema.
 
-The guard covers the session schema and the schemas of the records (decision, minutes, note).
+The guard covers the session schema, the schemas of the records (decision, minutes, note) and the
+schema of the ingest state (`dec-ingest-state`).
 
 A record schema may grow by fields. A reader ignores a field that it does not know, and a file
 without the field stays valid, so stored records stay usable in both directions. When you add a

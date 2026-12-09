@@ -27,6 +27,7 @@ import (
 	coreapi "github.com/mrsimpson/agentic-office/client/core/api"
 	"github.com/mrsimpson/agentic-office/hub/records/check"
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
+	ingestv1 "github.com/mrsimpson/agentic-office/hub/records/ingest/api"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
@@ -205,6 +206,7 @@ func TestSchemaGuardRecordContracts(t *testing.T) {
 		check.SchemaDecision: (&decisionv1.Decision{}).ProtoReflect().Descriptor(),
 		check.SchemaMinutes:  (&minutesv1.Minutes{}).ProtoReflect().Descriptor(),
 		check.SchemaNote:     (&notev1.Note{}).ProtoReflect().Descriptor(),
+		check.SchemaIngest:   (&ingestv1.IngestState{}).ProtoReflect().Descriptor(),
 	}
 	for _, schema := range check.Schemas() {
 		rec, ok := records[schema]
