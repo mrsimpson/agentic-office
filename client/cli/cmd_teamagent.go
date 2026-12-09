@@ -51,6 +51,37 @@ func cmdTeamAgentCreate(e *env, fs *flag.FlagSet) func([]string) error {
 	}
 }
 
+func cmdTeamAgentUpdate(e *env, fs *flag.FlagSet) func([]string) error {
+	name := fs.String("name", "", "the new display name of the team agent")
+	template := fs.String("template", "", "name of an agent template: the hub writes its definition again for the agent (see office team-agent templates)")
+	return func(args []string) error {
+		if len(args) != 1 || (*name == "" && *template == "") {
+			return usagef("usage: office team-agent update <agent> [--name N] [--template T] (at least one flag)")
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		version, err := c.UpdateTeamAgent(e.ctx, args[0], *name, *template)
+		if err != nil {
+			return err
+		}
+		out := map[string]any{"agentId": args[0], "tenantId": e.cfg.Tenant}
+		var did []string
+		if *name != "" {
+			out["displayName"] = *name
+			did = append(did, "the display name "+*name)
+		}
+		if *template != "" {
+			out["template"] = *template
+			out["definitionVersion"] = version
+			did = append(did, fmt.Sprintf("the definition of the template %s (version %s; every agent launcher confirms it again)", *template, version))
+		}
+		e.done(out, "updated the team agent %s in the tenant %s: %s\n", args[0], e.cfg.Tenant, strings.Join(did, " and "))
+		return nil
+	}
+}
+
 func cmdTeamAgentTemplates(e *env, _ *flag.FlagSet) func([]string) error {
 	return func(args []string) error {
 		if len(args) != 0 {

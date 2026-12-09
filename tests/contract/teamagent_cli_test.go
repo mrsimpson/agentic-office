@@ -17,6 +17,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/identity/api/auth"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
 	sessionstreamv1 "github.com/mrsimpson/agentic-office/hub/session/streamapi"
+	tenantv1 "github.com/mrsimpson/agentic-office/hub/tenant/api"
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
 
@@ -291,4 +292,94 @@ func TestTeamAgentRunWithOwnKey(t *testing.T) {
 			t.Errorf("the harness of a team agent with a key gets its key, and no token file: %v", env)
 		}
 	}
+}
+
+// A tenant admin renews a team agent with "office team-agent update": the definition of a template
+// again, the display name, or both. The new definition makes every agent launcher confirm again.
+func TestTeamAgentUpdateCLI(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	ada, bob := m.user("ada", "Ada", "human"), m.user("bob", "Bob", "human")
+	ada.ok("team-agent", "create", "curator", "--template", "curator")
+	adaActor := ada.actorOf(t)
+	template := func(name string) string {
+		res, err := adaActor.Tenant.ListAgentTemplates(testCtx(t), &tenantv1.ListAgentTemplatesRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tpl := range res.GetTemplates() {
+			if tpl.GetName() == name {
+				return tpl.GetDefinition()
+			}
+		}
+		t.Fatalf("no template %s", name)
+		return ""
+	}
+	content := func() string {
+		res, err := adaActor.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/curator.yaml"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(res.GetFile().GetContent())
+	}
+
+	// The refusals.
+	bob.fails(1, "permission_denied", "team-agent", "update", "curator", "--template", "curator")
+	ada.fails(1, "not_found", "team-agent", "update", "nobody", "--name", "Nobody")
+	ada.fails(1, "invalid_argument", "team-agent", "update", "curator", "--template", "nothing")
+	if _, errOut, code := ada.run("team-agent", "update", "curator"); code != 2 || !strings.Contains(errOut, "at least one flag") {
+		t.Fatalf("no flag: exit %d, %q", code, errOut)
+	}
+
+	// The tenant changed the definition and an agent launcher confirmed it. The update writes the
+	// template again, so the agent launcher is asked again.
+	p := newPusher(t, m.srv, adaActor, "Ada", contracttest.DefaultTenant)
+	p.commitFile("agents/curator.yaml", "schema: office.agent.v1\nrole: An old curator.\n")
+	p.mustPush()
+	v1 := definitionVersion(t, adaActor, "curator")
+	sid := newSession()
+	ada.join(sid)
+	first, _ := ada.agentRun(t, sid, "--team-agent", "curator", "--confirm", v1)
+	waitUntil(t, patience, "the first run has started", func() bool { return strings.Contains(first.Stderr(), "joined") })
+	first.Kill()
+
+	updated := ada.ok("team-agent", "update", "curator", "--template", "curator")
+	v2, _ := updated["definitionVersion"].(string)
+	if updated["template"] != "curator" || v2 == "" || v2 == v1 || v2 != definitionVersion(t, adaActor, "curator") || content() != template("curator") {
+		t.Fatalf("update with a template: %v, file at %s", updated, definitionVersion(t, adaActor, "curator"))
+	}
+	_, errOut, code := ada.run("agent", "run", "--session", sid, "--team-agent", "curator", "--", contracttest.ACPDouble(t))
+	if code == 0 || !strings.Contains(errOut, v2) || !strings.Contains(errOut, "changed since the version that you confirmed") {
+		t.Fatalf("the agent launcher is not asked again: exit %d\n%s", code, errOut)
+	}
+
+	// The same text again writes nothing.
+	before := mainOf(t, m.srv, contracttest.DefaultTenant)
+	again := ada.ok("team-agent", "update", "curator", "--template", "curator")
+	if again["definitionVersion"] != v2 || mainOf(t, m.srv, contracttest.DefaultTenant) != before {
+		t.Fatalf("an update with the same text: %v", again)
+	}
+
+	// The name alone leaves the definition, and both together change both.
+	named := ada.ok("team-agent", "update", "curator", "--name", "Wiki curator")
+	if named["displayName"] != "Wiki curator" || named["definitionVersion"] != nil || mainOf(t, m.srv, contracttest.DefaultTenant) != before {
+		t.Fatalf("update with a name: %v", named)
+	}
+	if out, _, _ := bob.run("team-agent", "list"); !strings.Contains(out, "curator\tWiki curator") {
+		t.Fatalf("list: %q", out)
+	}
+	p.mustGit("pull", "-q", "--rebase")
+	p.commitFile("agents/curator.yaml", "schema: office.agent.v1\nrole: An old curator.\n")
+	p.mustPush()
+	both := ada.ok("team-agent", "update", "curator", "--name", "Curator", "--template", "note-taker")
+	if both["displayName"] != "Curator" || both["definitionVersion"] == "" || content() != template("note-taker") {
+		t.Fatalf("update with both: %v", both)
+	}
+	if out, _, _ := bob.run("team-agent", "list"); !strings.Contains(out, "curator\tCurator") {
+		t.Fatalf("list: %q", out)
+	}
+
+	// A removed agent is refused.
+	ada.ok("team-agent", "remove", "curator")
+	ada.fails(1, "failed_precondition", "team-agent", "update", "curator", "--name", "Back")
 }

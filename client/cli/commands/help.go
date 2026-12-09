@@ -1004,12 +1004,23 @@ the file belongs to the tenant, and members change it with Git.`,
 		Examples: []string{`office team-agent create minutes --name "Minutes keeper" --tenant acme`, `office team-agent create notes --template note-taker --tenant acme`}},
 	{Name: "team-agent templates", Group: groupAgents, Summary: "list the agent templates that the hub ships",
 		Usage:    "team-agent templates",
-		Details:  "Every member of the tenant may call it. With --json it also shows the text of each definition. Assign a template with \"office team-agent create --template\".",
+		Details:  "Every member of the tenant may call it. With --json it also shows the text of each definition. Assign a template with \"office team-agent create --template\", or renew an agent with \"office team-agent update --template\".",
 		Examples: []string{"office team-agent templates --json"}},
 	{Name: "team-agent list", Group: groupAgents, Summary: "list the team agents of the tenant",
 		Usage:    "team-agent list",
 		Details:  "Every member of the tenant may call it. A removed team agent shows as removed.",
 		Examples: []string{"office team-agent list --tenant acme"}},
+	{Name: "team-agent update", Group: groupAgents, Summary: "renew a team agent of the tenant: a newer template, a new display name",
+		Usage: "team-agent update <agent> [--name NAME] [--template TEMPLATE]",
+		Details: `Only a tenant admin of the tenant may call it. At least one of the two flags is required.
+--template names an agent template that the hub ships (see "office team-agent templates"): the
+hub writes its definition as agents/<agent>.yaml in the repository of the tenant, as "office
+team-agent create --template" does, and replaces the text that is there. A release can ship a
+better template; this is how an existing agent gets it. A file that has the text of the template
+already is not written again. Because the definition changes, every agent launcher confirms it
+again before the agent starts. --name changes the display name. A removed agent and an unknown
+agent are refused.`,
+		Examples: []string{`office team-agent update curator --template curator --tenant acme`, `office team-agent update curator --name "Wiki curator" --tenant acme`}},
 	{Name: "team-agent remove", Group: groupAgents, Summary: "end a team agent of the tenant",
 		Usage: "team-agent remove <agent>",
 		Details: `Only a tenant admin of the tenant may call it. The tokens of the agent stop working at once.

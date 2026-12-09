@@ -84,6 +84,9 @@ const (
 	// TenantServiceCreateTeamAgentProcedure is the procedure name of the TenantService's
 	// CreateTeamAgent RPC.
 	TenantServiceCreateTeamAgentProcedure = "/office.tenant.v1.TenantService/CreateTeamAgent"
+	// TenantServiceUpdateTeamAgentProcedure is the procedure name of the TenantService's
+	// UpdateTeamAgent RPC.
+	TenantServiceUpdateTeamAgentProcedure = "/office.tenant.v1.TenantService/UpdateTeamAgent"
 	// TenantServiceRemoveTeamAgentProcedure is the procedure name of the TenantService's
 	// RemoveTeamAgent RPC.
 	TenantServiceRemoveTeamAgentProcedure = "/office.tenant.v1.TenantService/RemoveTeamAgent"
@@ -131,6 +134,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     api.File_office_tenant_v1_tenant_proto.Services().ByName("TenantService").Methods().ByName("CreateTeamAgent"),
 			Procedure:  TenantServiceCreateTeamAgentProcedure,
+		}
+	})
+	tenantServiceUpdateTeamAgentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     api.File_office_tenant_v1_tenant_proto.Services().ByName("TenantService").Methods().ByName("UpdateTeamAgent"),
+			Procedure:  TenantServiceUpdateTeamAgentProcedure,
 		}
 	})
 	tenantServiceRemoveTeamAgentSpec = sync.OnceValue(func() connect.Spec {
@@ -193,6 +203,13 @@ type TenantServiceClient interface {
 	// definition of the agent in the repository of the tenant; from then on it is a file of the
 	// tenant like any other.
 	CreateTeamAgent(context.Context, *api.CreateTeamAgentRequest) (*api.CreateTeamAgentResponse, error)
+	// UpdateTeamAgent renews a team agent: it writes the definition of a shipped template again
+	// and changes the display name. Only a tenant admin of the tenant may. At least one of
+	// display_name and template is required, or the call fails with invalid_argument. An unknown
+	// template fails with invalid_argument, an unknown agent with not_found, and a removed agent
+	// with failed_precondition. A definition that already has the text of the template is not
+	// written again.
+	UpdateTeamAgent(context.Context, *api.UpdateTeamAgentRequest) (*api.UpdateTeamAgentResponse, error)
 	// RemoveTeamAgent ends a team agent and keeps its record. Its tokens stop working at once.
 	// Only a tenant admin of the tenant may.
 	RemoveTeamAgent(context.Context, *api.RemoveTeamAgentRequest) (*api.RemoveTeamAgentResponse, error)
@@ -234,6 +251,13 @@ type TenantServiceHandler interface {
 	// definition of the agent in the repository of the tenant; from then on it is a file of the
 	// tenant like any other.
 	CreateTeamAgent(context.Context, *api.CreateTeamAgentRequest) (*api.CreateTeamAgentResponse, error)
+	// UpdateTeamAgent renews a team agent: it writes the definition of a shipped template again
+	// and changes the display name. Only a tenant admin of the tenant may. At least one of
+	// display_name and template is required, or the call fails with invalid_argument. An unknown
+	// template fails with invalid_argument, an unknown agent with not_found, and a removed agent
+	// with failed_precondition. A definition that already has the text of the template is not
+	// written again.
+	UpdateTeamAgent(context.Context, *api.UpdateTeamAgentRequest) (*api.UpdateTeamAgentResponse, error)
 	// RemoveTeamAgent ends a team agent and keeps its record. Its tokens stop working at once.
 	// Only a tenant admin of the tenant may.
 	RemoveTeamAgent(context.Context, *api.RemoveTeamAgentRequest) (*api.RemoveTeamAgentResponse, error)
@@ -262,6 +286,7 @@ func RegisterTenantServiceHandler(server *connect.Server, svc TenantServiceHandl
 		connect.Method{Spec: tenantServiceRemoveTenantSpec(), Handler: adapter.removeTenant},
 		connect.Method{Spec: tenantServiceListTenantsSpec(), Handler: adapter.listTenants},
 		connect.Method{Spec: tenantServiceCreateTeamAgentSpec(), Handler: adapter.createTeamAgent},
+		connect.Method{Spec: tenantServiceUpdateTeamAgentSpec(), Handler: adapter.updateTeamAgent},
 		connect.Method{Spec: tenantServiceRemoveTeamAgentSpec(), Handler: adapter.removeTeamAgent},
 		connect.Method{Spec: tenantServiceListAgentTemplatesSpec(), Handler: adapter.listAgentTemplates},
 		connect.Method{Spec: tenantServiceListTeamAgentsSpec(), Handler: adapter.listTeamAgents},
@@ -288,6 +313,10 @@ func (UnimplementedTenantServiceHandler) ListTenants(context.Context, *api.ListT
 
 func (UnimplementedTenantServiceHandler) CreateTeamAgent(context.Context, *api.CreateTeamAgentRequest) (*api.CreateTeamAgentResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "office.tenant.v1.TenantService.CreateTeamAgent is not implemented")
+}
+
+func (UnimplementedTenantServiceHandler) UpdateTeamAgent(context.Context, *api.UpdateTeamAgentRequest) (*api.UpdateTeamAgentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "office.tenant.v1.TenantService.UpdateTeamAgent is not implemented")
 }
 
 func (UnimplementedTenantServiceHandler) RemoveTeamAgent(context.Context, *api.RemoveTeamAgentRequest) (*api.RemoveTeamAgentResponse, error) {
@@ -345,6 +374,14 @@ func (c *tenantServiceClient) ListTenants(ctx context.Context, req *api.ListTena
 func (c *tenantServiceClient) CreateTeamAgent(ctx context.Context, req *api.CreateTeamAgentRequest) (*api.CreateTeamAgentResponse, error) {
 	var res api.CreateTeamAgentResponse
 	if err := c.client.CallUnary(ctx, tenantServiceCreateTeamAgentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *tenantServiceClient) UpdateTeamAgent(ctx context.Context, req *api.UpdateTeamAgentRequest) (*api.UpdateTeamAgentResponse, error) {
+	var res api.UpdateTeamAgentResponse
+	if err := c.client.CallUnary(ctx, tenantServiceUpdateTeamAgentSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -442,6 +479,18 @@ func (h tenantServiceHandler) createTeamAgent(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.CreateTeamAgent(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h tenantServiceHandler) updateTeamAgent(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req api.UpdateTeamAgentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateTeamAgent(ctx, &req)
 	if err != nil {
 		return err
 	}

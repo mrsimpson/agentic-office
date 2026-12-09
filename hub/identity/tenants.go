@@ -102,6 +102,26 @@ func (s *Service) CreateTeamAgent(ctx context.Context, tenantID, id, displayName
 	})
 }
 
+// RenameTeamAgent implements roster.Roster.
+func (s *Service) RenameTeamAgent(ctx context.Context, tenantID, id, displayName string) error {
+	if strings.TrimSpace(displayName) == "" || strings.ContainsAny(displayName, "<>\n\r") {
+		return invalid("display_name is required, in one line and without < or >")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mutate(ctx, "System: rename team agent "+id+" of "+tenantID, func(st *state, now time.Time) error {
+		u := st.users[id]
+		if u == nil || u.Team != tenantID {
+			return notFound("no such team agent")
+		}
+		if !u.active(now) {
+			return precondition("the team agent was removed")
+		}
+		u.DisplayName = displayName
+		return nil
+	})
+}
+
 // RemoveTeamAgent implements roster.Roster.
 func (s *Service) RemoveTeamAgent(ctx context.Context, tenantID, id string) error {
 	s.mu.Lock()

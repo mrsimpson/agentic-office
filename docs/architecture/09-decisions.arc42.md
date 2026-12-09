@@ -1834,9 +1834,10 @@ on one computer or one hub (`bb-tenants`). Members change it with the file inter
 every file (`dec-artifact-sync`); no agent changes it. The harness, the working directory and the
 credentials of a model stay on the computer of the agent launcher. For a run without a human, for
 example on a server, a tenant admin may register a key for the agent; it then runs as a personal
-agent does (`dec-auth-keypair`). The rights stay coarse on purpose: a tenant admin creates and
-removes team agents and registers their keys, and every member lists, starts and changes every team
-agent of the tenant. **Consequences:** Nothing secret is distributed, so removing a member needs no
+agent does (`dec-auth-keypair`). The rights stay coarse on purpose: a tenant admin creates,
+renews and removes team agents and registers their keys, and every member lists, starts and changes
+every team agent of the tenant. Renewing changes the display name or writes the definition of a
+shipped template again (`dec-agent-templates`). **Consequences:** Nothing secret is distributed, so removing a member needs no
 key rotation, and a session shows who runs an agent and which definition it follows. Every member
 may change a definition, so a change can steer an agent that another member starts; the client asks
 for confirmation again after a change, which protects the agent launcher but is no check of the hub
@@ -1918,8 +1919,11 @@ through the tools that the office offers to every agent. Tenants checks every te
 schema when the hub starts, so a hub never ships a definition that it would refuse. The hub does
 not create agents by itself: assigning is an act of a tenant admin. **Consequences:** A new tenant
 has a working note taker, archivist and curator with one command each. A new release can ship better templates,
-but it never changes the agents that tenants already have; a tenant that wants the newer text
-copies it by hand. A template is a role text, so its quality is found by use, not by a test. The
+but it never changes an agent by itself; a tenant admin renews an agent with the newer text on
+purpose, and the new definition reaches the agent launcher only after a new confirmation. Renewing
+replaces the text that the tenant has, so a change that members made with Git is lost from the file
+(Git keeps it in the history); the hub writes nothing when the file has the text of the template
+already. A template is a role text, so its quality is found by use, not by a test. The
 hub writes the definition itself, so the file is the work of the hub, not of the tenant admin.
 **Rejected:** every new tenant gets the agents automatically (it takes away the choice, and the IDs
 are never reused); the client ships the templates (the version would depend on the computer of the

@@ -520,3 +520,59 @@ func TestAgentTemplatesNameTheirSemanticAnchors(t *testing.T) {
 		}
 	}
 }
+
+// A tenant admin renews a team agent through if-tenant-api: the definition of a shipped template
+// again, a new display name, or both. The refusals leave the agent as it was.
+func TestTeamAgentUpdateRefusals(t *testing.T) {
+	t.Parallel()
+	srv := contracttest.StartHub(t, nil)
+	ada := srv.Participant(t, "ada", "Ada", human) // tenant admin of acme
+	bob := srv.Participant(t, "bob", "Bob", human) // member
+	eve := srv.User(t, "eve", "Eve", human)        // no member
+	if err := createTeamAgent(t, ada, "acme", "notes", "Notes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := createTeamAgent(t, ada, "acme", "gone", "Gone"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ada.Tenant.RemoveTeamAgent(testCtx(t), &tenantv1.RemoveTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: "acme", AgentId: "gone"}); err != nil {
+		t.Fatal(err)
+	}
+	update := func(a *contracttest.Actor, tenant, id, name, template string) (*tenantv1.UpdateTeamAgentResponse, error) {
+		return a.Tenant.UpdateTeamAgent(testCtx(t), &tenantv1.UpdateTeamAgentRequest{CommandId: coreapi.NewCommandID(),
+			TenantId: tenant, AgentId: id, DisplayName: name, Template: template})
+	}
+	before := mainOf(t, srv, "acme")
+
+	_, err := update(bob, "acme", "notes", "Other", "")
+	wantCode(t, "update as a member", err, connect.CodePermissionDenied)
+	_, err = update(eve, "acme", "notes", "Other", "")
+	wantCode(t, "update as a user outside the tenant", err, connect.CodeNotFound)
+	_, err = update(ada, "nowhere", "notes", "Other", "")
+	wantCode(t, "update in a tenant that does not exist", err, connect.CodeNotFound)
+	_, err = update(ada, "acme", "notes", "", "")
+	wantCode(t, "neither a name nor a template", err, connect.CodeInvalidArgument)
+	_, err = update(ada, "acme", "notes", "", "no-such-template")
+	wantCode(t, "an unknown template", err, connect.CodeInvalidArgument)
+	_, err = update(ada, "acme", "notes", "Two\nlines", "")
+	wantCode(t, "a display name in two lines", err, connect.CodeInvalidArgument)
+	_, err = update(ada, "acme", "nobody", "Other", "")
+	wantCode(t, "an unknown agent", err, connect.CodeNotFound)
+	_, err = update(ada, "acme", "bob", "Other", "")
+	wantCode(t, "a user that is no team agent", err, connect.CodeNotFound)
+	_, err = update(ada, "acme", "gone", "Other", "note-taker")
+	wantCode(t, "a removed agent", err, connect.CodeFailedPrecondition)
+
+	if got := mainOf(t, srv, "acme"); got != before {
+		t.Errorf("a refused update wrote to the repository of the tenant")
+	}
+	as, err := bob.Tenant.ListTeamAgents(testCtx(t), &tenantv1.ListTeamAgentsRequest{TenantId: "acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range as.GetAgents() {
+		if a.GetAgentId() == "notes" && a.GetDisplayName() != "Notes" || a.GetAgentId() == "gone" && a.GetDisplayName() != "Gone" {
+			t.Errorf("a refused update changed %v", a)
+		}
+	}
+}

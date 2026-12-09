@@ -32,6 +32,17 @@ func (c *hubClient) CreateTeamAgent(ctx context.Context, agentID, displayName, t
 	return res.GetDefinitionVersion(), err
 }
 
+// UpdateTeamAgent renews a team agent of the tenant of the client. Only a tenant admin may.
+func (c *hubClient) UpdateTeamAgent(ctx context.Context, agentID, displayName, template string) (string, error) {
+	req := &tenantv1.UpdateTeamAgentRequest{CommandId: coreapi.NewCommandID(), TenantId: c.cfg.Tenant, AgentId: agentID, DisplayName: displayName, Template: template}
+	var res *tenantv1.UpdateTeamAgentResponse
+	err := retry(ctx, func() (err error) {
+		res, err = c.tenants.UpdateTeamAgent(ctx, req)
+		return err
+	})
+	return res.GetDefinitionVersion(), err
+}
+
 // ListAgentTemplates returns the agent templates that the hub ships.
 func (c *hubClient) ListAgentTemplates(ctx context.Context) ([]*tenantv1.AgentTemplate, error) {
 	var res *tenantv1.ListAgentTemplatesResponse

@@ -71,6 +71,13 @@ service TenantService {
   // definition of the agent in the repository of the tenant; from then on it is a file of the
   // tenant like any other.
   rpc CreateTeamAgent(CreateTeamAgentRequest) returns (CreateTeamAgentResponse);
+  // UpdateTeamAgent renews a team agent: it writes the definition of a shipped template again
+  // and changes the display name. Only a tenant admin of the tenant may. At least one of
+  // display_name and template is required, or the call fails with invalid_argument. An unknown
+  // template fails with invalid_argument, an unknown agent with not_found, and a removed agent
+  // with failed_precondition. A definition that already has the text of the template is not
+  // written again.
+  rpc UpdateTeamAgent(UpdateTeamAgentRequest) returns (UpdateTeamAgentResponse);
   // RemoveTeamAgent ends a team agent and keeps its record. Its tokens stop working at once.
   // Only a tenant admin of the tenant may.
   rpc RemoveTeamAgent(RemoveTeamAgentRequest) returns (RemoveTeamAgentResponse);
@@ -146,6 +153,24 @@ message CreateTeamAgentRequest {
 message CreateTeamAgentResponse {
   // definition_version is the version of the definition that the hub wrote, or empty when no
   // template was named.
+  string definition_version = 1;
+}
+
+message UpdateTeamAgentRequest {
+  string command_id = 1;
+  string tenant_id = 2;
+  string agent_id = 3;
+  // display_name is the new display name, one line of text without "<" and ">", or empty to keep
+  // the display name.
+  string display_name = 4;
+  // template is the name of an agent template (ListAgentTemplates) whose definition replaces the
+  // definition of the agent, or empty to keep the definition.
+  string template = 5;
+}
+
+message UpdateTeamAgentResponse {
+  // definition_version is the version of the definition of the agent after the call, or empty
+  // when no template was named.
   string definition_version = 1;
 }
 
