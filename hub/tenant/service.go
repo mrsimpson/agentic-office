@@ -189,31 +189,95 @@ func (s *Service) CreateTeamAgent(ctx context.Context, req *tenantv1.CreateTeamA
 		if tpl == nil {
 			return nil
 		}
-		// The agent ID is new, so no definition of it exists yet. The hub writes the file itself,
-		// as the hub, because the push rules protect a definition against agents.
-		repo, err := s.repos.Tenant(req.GetTenantId())
-		if err != nil {
-			return connect.NewError(connect.CodeInternal, err.Error())
-		}
-		path := check.FilePath(req.GetAgentId())
-		_, err = repo.Commit(ctx, storage.Change{
-			Message: "feat(agents): assign the template " + tpl.name + " to " + req.GetAgentId(),
-			Files:   []storage.File{{Path: path, Data: tpl.definition, Base: storage.NoFile}},
-		})
-		if err != nil {
-			return connect.NewError(connect.CodeInternal, "the team agent exists, but its definition was not written: "+err.Error())
-		}
-		files, err := repo.Read(ctx, path)
-		if err != nil || len(files) != 1 {
-			return connect.NewError(connect.CodeInternal, "read the definition that was written")
-		}
-		res.DefinitionVersion = files[0].Version
-		return nil
+		// The agent ID is new, so no definition of it exists yet.
+		var err error
+		res.DefinitionVersion, err = s.writeDefinition(ctx, req.GetTenantId(), req.GetAgentId(), tpl, "assign the template "+tpl.name+" to "+req.GetAgentId())
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out.(*tenantv1.CreateTeamAgentResponse), nil
+}
+
+// writeDefinition writes the definition of the template as the definition of the agent in the
+// repository of the tenant and returns the version of the file. The hub writes the file itself, as
+// the hub, because the push rules protect a definition against agents. A file that has the text of
+// the template already is not written again. A file that changes during the call is a conflict.
+func (s *Service) writeDefinition(ctx context.Context, tenantID, agentID string, tpl *agentTemplate, what string) (string, error) {
+	repo, err := s.repos.Tenant(tenantID)
+	if err != nil {
+		return "", connect.NewError(connect.CodeInternal, err.Error())
+	}
+	path := check.FilePath(agentID)
+	base := storage.NoFile
+	old, err := repo.Read(ctx, path)
+	if err != nil {
+		return "", connect.NewError(connect.CodeInternal, "read the definition: "+err.Error())
+	}
+	if len(old) == 1 {
+		if string(old[0].Data) == string(tpl.definition) {
+			return old[0].Version, nil
+		}
+		base = old[0].Version
+	}
+	_, err = repo.Commit(ctx, storage.Change{
+		Message: "feat(agents): " + what,
+		Files:   []storage.File{{Path: path, Data: tpl.definition, Base: base}},
+	})
+	if err != nil {
+		return "", connect.NewError(connect.CodeInternal, "the definition was not written: "+err.Error())
+	}
+	files, err := repo.Read(ctx, path)
+	if err != nil || len(files) != 1 {
+		return "", connect.NewError(connect.CodeInternal, "read the definition that was written")
+	}
+	return files[0].Version, nil
+}
+
+func (s *Service) UpdateTeamAgent(ctx context.Context, req *tenantv1.UpdateTeamAgentRequest) (*tenantv1.UpdateTeamAgentResponse, error) {
+	if err := member(ctx, req.GetTenantId(), true); err != nil {
+		return nil, err
+	}
+	if req.GetDisplayName() == "" && req.GetTemplate() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "name a new display name or a template")
+	}
+	var tpl *agentTemplate
+	if name := req.GetTemplate(); name != "" {
+		i := slices.IndexFunc(s.templates, func(t agentTemplate) bool { return t.name == name })
+		if i < 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("no agent template %q", name))
+		}
+		tpl = &s.templates[i]
+	}
+	res := &tenantv1.UpdateTeamAgentResponse{}
+	out, err := s.run(req.GetCommandId(), req, res, func() error {
+		agents, err := s.roster.TeamAgents(ctx, req.GetTenantId())
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(agents, func(a roster.TeamAgent) bool { return a.ID == req.GetAgentId() })
+		if i < 0 {
+			return connect.NewError(connect.CodeNotFound, "no such team agent")
+		}
+		if !agents[i].Active() {
+			return connect.NewError(connect.CodeFailedPrecondition, "the team agent was removed; its ID is never used again")
+		}
+		if req.GetDisplayName() != "" {
+			if err := s.roster.RenameTeamAgent(ctx, req.GetTenantId(), req.GetAgentId(), req.GetDisplayName()); err != nil {
+				return err
+			}
+		}
+		if tpl == nil {
+			return nil
+		}
+		res.DefinitionVersion, err = s.writeDefinition(ctx, req.GetTenantId(), req.GetAgentId(), tpl, "update "+req.GetAgentId()+" to the template "+tpl.name)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out.(*tenantv1.UpdateTeamAgentResponse), nil
 }
 
 func (s *Service) ListAgentTemplates(ctx context.Context, _ *tenantv1.ListAgentTemplatesRequest) (*tenantv1.ListAgentTemplatesResponse, error) {

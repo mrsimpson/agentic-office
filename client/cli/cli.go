@@ -130,6 +130,7 @@ func init() {
 		"team-agent create":         cmdTeamAgentCreate,
 		"team-agent list":           cmdTeamAgentList,
 		"team-agent templates":      cmdTeamAgentTemplates,
+		"team-agent update":         cmdTeamAgentUpdate,
 		"team-agent remove":         cmdTeamAgentRemove,
 		"tenant-theme set":          cmdTenantThemeSet,
 		"tenant-theme show":         cmdTenantThemeShow,

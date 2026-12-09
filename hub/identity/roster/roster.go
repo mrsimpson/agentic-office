@@ -50,6 +50,9 @@ type Roster interface {
 	// CreateTeamAgent creates the team agent id in the tenant: an agent without a key that is no
 	// member. The ID is a participant ID, so it is unique in the whole hub, and never used again.
 	CreateTeamAgent(ctx context.Context, tenantID, id, displayName string) error
+	// RenameTeamAgent changes the display name of the team agent of the tenant. An unknown team
+	// agent is NotFound, an ended one FailedPrecondition, a bad display name InvalidArgument.
+	RenameTeamAgent(ctx context.Context, tenantID, id, displayName string) error
 	// RemoveTeamAgent ends the team agent of the tenant and keeps its record.
 	RemoveTeamAgent(ctx context.Context, tenantID, id string) error
 	// TeamAgents returns the team agents of the tenant, also the ended ones, ordered by ID. An

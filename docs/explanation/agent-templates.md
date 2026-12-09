@@ -41,13 +41,22 @@ template as the definition of that agent in the repository of the tenant.
 From then on the file is yours:
 
 - Members of the tenant change it with Git, like every file of the tenant.
-- A new release of the hub never changes it. The template and your agent are not linked.
+- A new release of the hub never changes it. The template and your agent are not linked. A
+  tenant admin can write a newer template again on purpose (see below).
 - When you start the agent, the runner shows you the definition and asks you to confirm it. It
   asks again after every change. Read it each time: the role and the tools decide what the agent
   does with your files.
 - No agent can change a definition, so an agent cannot rewrite its own role.
 
-If a new release ships a better template, copy the new text by hand. `office team-agent templates
+If a new release ships a better template, a tenant admin renews the agent:
+
+```bash
+office team-agent update curator --template curator --tenant acme
+```
+
+The hub replaces `agents/curator.yaml` with the current text of the template. Changes that
+members made to the file are gone from it, but Git keeps them in the history. Every agent
+launcher confirms the new definition again before the agent starts. `office team-agent templates
 --json` shows the current texts.
 
 ## How the roles are written

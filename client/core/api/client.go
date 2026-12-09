@@ -190,6 +190,10 @@ type Client interface {
 	// not both displayName and template. ListAgentTemplates returns the templates that the hub ships.
 	CreateTeamAgent(ctx context.Context, agentID, displayName, template string) (definitionVersion string, err error)
 	ListAgentTemplates(ctx context.Context) ([]*tenantv1.AgentTemplate, error)
+	// UpdateTeamAgent renews a team agent: a non-empty displayName changes its display name, and a
+	// non-empty template writes the definition of that template again and returns its version
+	// (dec-agent-templates). Only a tenant admin may; at least one of the two is required.
+	UpdateTeamAgent(ctx context.Context, agentID, displayName, template string) (definitionVersion string, err error)
 	RemoveTeamAgent(ctx context.Context, agentID string) error
 	ListTeamAgents(ctx context.Context) ([]*tenantv1.TeamAgent, error)
 	// SetTenantTheme sends the theme archive (a zip) of the tenant of the client; the hub checks it

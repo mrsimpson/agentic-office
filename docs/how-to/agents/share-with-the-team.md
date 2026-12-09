@@ -59,8 +59,20 @@ office team-agent create curator --template curator --tenant acme
 
 The hub writes the definition as `agents/<agent>.yaml` in the tenant, so you can skip step 2.
 Without `--name`, the agent gets the display name of the template. From then on the file is
-yours: members change it with Git, and a new release never changes it. The first start asks for
+yours: members change it with Git, and a new release never changes it by itself. The first start asks for
 your confirmation, as in step 3.
+
+A new release can ship a better template. A tenant admin writes it again for an existing
+agent, and can rename the agent in the same call:
+
+```bash
+office team-agent update curator --template curator --tenant acme
+office team-agent update curator --name "Wiki curator" --tenant acme
+```
+
+The new text replaces the file, so changes that members made to it are gone from the file (Git
+keeps them in the history). Every agent launcher confirms the new definition again, as in step 3.
+At least one of `--template` and `--name` is required.
 
 What the three templates do, and why, is in
 [Agent templates](../../explanation/agent-templates.md) and
