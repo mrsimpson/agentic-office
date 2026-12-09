@@ -1688,6 +1688,10 @@ ingest state is no record and no source: it changes, and its target is its ident
   that a push brings or changes with an old time in a dated session stays hidden, as other files
   that bypass the hub (`risk-push-bypass`).
 - The curator and the office memory skill ingest per session and set the date at the end.
+- A record that a push brings with a session that is not released, or that does not exist, has no
+  date that the hub accepts, so it stays in the queue. A member repairs it by push: a note or a
+  decision drops its session and takes a date of its own, and minutes are removed. Agents report
+  such records and leave them as they are.
 
 **Rejected:**
 

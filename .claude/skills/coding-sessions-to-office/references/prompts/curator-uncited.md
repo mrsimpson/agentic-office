@@ -13,7 +13,9 @@ In the clone, list the released sources that no agent has read yet (the ingest q
   in `ingest/<path of the source>.yaml`.
 Write a small python script for it (kept in your own folder). When you have read every released source of a
 session, set its date with `office-web ingest set --session S --until T` (T: the time before you read), also
-when it adds nothing new. Re-run the script at the end: the queue should be empty, or each remaining source
+when it adds nothing new. When the hub refuses the date because the session is not released or does not
+exist, the sources were pushed with a session that the hub does not know: name them in your final message
+and leave them as they are; a member repairs them by push. Re-run the script at the end: the queue should be empty, or each remaining source
 needs a reason in your final message.
 
 ## What to do with each source

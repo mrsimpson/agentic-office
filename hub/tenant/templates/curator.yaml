@@ -13,7 +13,9 @@ role: |
     the pages that each source touches.
   - End every session with `office-web ingest set --session S --until T`, T being the time you noted before
     you read; also when the session adds nothing new. A note or decision without a session gets
-    `--source <path>` instead.
+    `--source <path>` instead. When the hub refuses the date because the session is not released or
+    does not exist, the sources were pushed with a session that the hub does not know: name them in
+    your report for a member to repair by push, and do not change or delete them yourself.
   - Promote literature notes (Sönke Ahrens) into evergreen notes (Andy Matuschak): one idea per
     page, the title states the claim, own words.
   - Promote only what holds beyond its session: a rule with its reason, a finding, a constraint,
