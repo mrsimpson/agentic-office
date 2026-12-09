@@ -45,6 +45,7 @@ import (
 	userv1 "github.com/mrsimpson/agentic-office/hub/identity/userapi"
 	"github.com/mrsimpson/agentic-office/hub/identity/userapi/userv1connect"
 	decisionv1connect "github.com/mrsimpson/agentic-office/hub/records/decision/api/decisionv1connect"
+	"github.com/mrsimpson/agentic-office/hub/records/ingest/api/ingestv1connect"
 	minutesv1connect "github.com/mrsimpson/agentic-office/hub/records/minutes/api/minutesv1connect"
 	notev1connect "github.com/mrsimpson/agentic-office/hub/records/note/api/notev1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/activityapi/sessionactivityv1connect"
@@ -461,6 +462,7 @@ type Clients struct {
 	Document documentv1connect.DocumentServiceClient
 	Tenant   tenantv1connect.TenantServiceClient
 	Wiki     wikiv1connect.WikiServiceClient
+	Ingest   ingestv1connect.IngestServiceClient
 }
 
 // NewClients returns clients for baseURL that use hc (nil: a new default client) and the
@@ -489,6 +491,7 @@ func NewClients(baseURL string, hc *http.Client, interceptors ...connect.ClientI
 		Document: documentv1connect.NewDocumentServiceClient(c),
 		Tenant:   tenantv1connect.NewTenantServiceClient(c),
 		Wiki:     wikiv1connect.NewWikiServiceClient(c),
+		Ingest:   ingestv1connect.NewIngestServiceClient(c),
 	}
 }
 

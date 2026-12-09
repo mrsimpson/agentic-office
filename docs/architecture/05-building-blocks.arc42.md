@@ -474,6 +474,26 @@ path: hub/records/note/api
 :::
 ```
 
+### Ingest state
+
+Sets and reads the ingested date of a released session, or of a released source without a session
+(`dec-ingest-state`): the time up to which an agent read its sources and found nothing more to add
+to the pages. The date can change, and it can be cleared. The ingest state is no record and no
+source. Every participant of the tenant may set it, and the hub records who did. The hub refuses a
+session that is not released, a date in the future, and a source that belongs to a session. A
+session that is not released gets the same answer as one that does not exist.
+
+```arc42
+:::interface
+id: if-ingest-api
+title: Ingest state
+provider: bb-office-hub
+x-realized-by: bb-records
+protocol: Connect RPC, unary (dec-connect-rpc)
+path: hub/records/ingest/api
+:::
+```
+
 ### Tasks
 
 Creates and changes tasks and lists them by status, assignee and session. A task keeps its author,
@@ -543,8 +563,9 @@ path: hub/documents/api
 The view of the wiki of a tenant (`concept-wiki`), for the portal. It reads only. It lists the
 index of the artifacts with their title, summary and tags, filtered by a tag; one artifact with its
 links, its backlinks, the sources it cites and the documents that cite it; the links and cited
-sources that lead nowhere; the ingest queue, which holds the released sources that no document
-cites yet; and a search by words, best first. The view holds released artifacts only: a stub is not
+sources that lead nowhere; the ingest queue, which holds the released sources that no agent has
+read since they were written (`dec-ingest-state`); and a search by words, best first. For a source,
+it tells whether the source is in the queue and which ingested date covers it. The view holds released artifacts only: a stub is not
 in the index, the search or the queue, but a link to a stub leads somewhere. It follows every write
 and push, and it may show a change a moment after the write returned.
 
@@ -567,8 +588,8 @@ path: hub/wiki/api
 A browser view for every user of the hub (`dec-web-portal`), in the design of the stage
 (`dec-ui-base`). It exists to browse the wiki of a tenant and to check that what the office knows
 is ingested; reading the minutes is its key interaction. The start page of a tenant is the home of
-its wiki: the size of the ingest queue, the number of broken links, the minutes that no document
-cites yet, the tags, the pages and the search. The sessions of the tenant are a page of their own;
+its wiki: the size of the ingest queue, the number of broken links, the minutes in the queue, the
+tags, the pages and the search. The sessions of the tenant are a page of their own;
 an ended session is a read-only archive. The navigation offers the wiki, the sessions, the members
 (tenant admins only), a switch to the other tenants of the user and, for a system admin, the
 administration. It shows what the key of the user may see:
@@ -582,8 +603,8 @@ administration. It shows what the key of the user may see:
 
 The page of a session shows one view at a time: the minutes, the decisions and tasks, the notes,
 the transcript or the release. The minutes come first. Next to them, a side panel says whether the
-minutes are in the wiki (they are not before the release of the session), which documents cite
-them, and what the session produced. A short action bar holds the release and the objection, and a
+minutes are in the wiki (they are not before the release of the session), whether an agent has
+ingested them, which documents cite them, and what the session produced. A short action bar holds the release and the objection, and a
 menu with trim and delete. The release view shows its readers the release
 (`concept-session-release`): the status, the deadline, the staged artifacts and the artifacts that
 the release kept back. There, a human member who took part releases, confirms quotes off the record,
@@ -744,7 +765,9 @@ own interface and its own types, and each record keeps who wrote it and whether 
 or an agent. Decisions, minutes and notes are the sources of the wiki (`concept-wiki`). Tasks have
 their own part of the hub. Every new record is one commit in the archive
 (`dec-yaml-git-storage`). A command returns only after its commit, so a record that a client got
-back is stored.
+back is stored. The part also keeps the ingest state of each released session and of each source
+without a session (`dec-ingest-state`): one file per target that the part changes, and that no
+push may write.
 
 ```arc42
 :::building-block
@@ -760,7 +783,7 @@ implements: concept-wiki, concept-session-release
 
 #### Records check
 
-The check of the record types (decision, minutes, note), and the recognition of their stubs, for the artifact check (`if-artifact-check`).
+The check of the record types (decision, minutes, note) and of the ingest state, the recognition of their stubs, and which of its files no push may write, for the artifact check (`if-artifact-check`).
 
 ```arc42
 :::interface
@@ -774,7 +797,7 @@ path: hub/records/check
 
 #### Records description
 
-The description of a record for the wiki, for the artifact check (`if-artifact-check`): its title, summary, tags and links.
+The description of a record for the wiki, for the artifact check (`if-artifact-check`): its title, summary, tags and links, its session and the time when the hub wrote it. An ingest state is described by its target and its ingested date only.
 
 ```arc42
 :::interface
@@ -1146,8 +1169,9 @@ rules:
   is the participant of the token; only the branch main changes and no history is rewritten; only
   artifact files and the definitions of team agents change; no agent changes a definition, which
   Git access knows from the token check; every file with a schema is valid against the schema
-  that it names; and no push changes, removes or writes a stub (`concept-session-release`). Git
-  access knows no schema and no stub: it asks the artifacts part. A refused push shows its reason.
+  that it names; no push changes, removes or writes a stub (`concept-session-release`); and no
+  push changes, removes or writes a file that only the hub writes, such as an ingest state
+  (`dec-ingest-state`). Git access knows no schema and no stub: it asks the artifacts part. A refused push shows its reason.
 - Hints: it shows the participant the hints of each file that a push adds or changes
   (`concept-wiki`).
 - After an accepted push, it tells the archive that main moved.
@@ -1212,12 +1236,15 @@ content and the name of the schema and answers valid, or invalid with the reason
 For a file, this interface offers the check, the recognition of a stub
 (`concept-session-release`), the hints for the file in a given state (`concept-wiki`), and the
 description for the wiki, which each part derives the same way it checks the file: the schema,
-title, summary, tags, links and sources, whether the file is a source and whether it is a stub.
+title, summary, tags, links and sources, whether the file is a source and whether it is a stub,
+the session and the time of a source, and the target and the ingested date of an ingest state.
 Each request goes to the part that owns the schema of the file; a document without a schema goes
 to the documents part. The artifacts part reads no field of a type itself. The owner of a schema may
 also keep its files from agents, as Tenants does for the definition of a team agent
 (`dec-team-agents`); Git access asks this for the old and the new state of every path that an agent
-pushes.
+pushes. The owner of a schema may keep its files from every push, because only the hub writes them,
+as the records part does for the ingest state (`dec-ingest-state`); Git access asks this for the old
+and the new state of every path that a push changes.
 
 ```arc42
 :::interface
@@ -1249,8 +1276,10 @@ Keeps the view of the wiki of each tenant (`concept-wiki`) and offers it through
 interface. It is read-only: it writes and commits nothing, and it can rebuild the view from the
 archive at any time. It follows only the artifact repository (`if-archive-watch`), never the
 staging repository, and it leaves stubs out (`concept-session-release`). It reads no field of a
-type: the artifact check describes each file for it. The search needs no model
-(`con-no-intelligence`). It checks the token of every call.
+type: the artifact check describes each file for it. It keeps the ingested date of each target
+apart from the index and the search, and the ingested dates decide the ingest queue
+(`dec-ingest-state`). The search needs no model (`con-no-intelligence`). It checks the token of
+every call.
 
 ```arc42
 :::building-block
@@ -1664,7 +1693,7 @@ title: Client core
 technology: Go
 parent: bb-participant-client
 path: client/core
-requires: if-session-commands, if-session-stream, if-session-import, if-session-list, if-session-activity, if-guest-commands, if-auth-api, if-user-api, if-tenant-api, if-decision-api, if-minutes-api, if-note-api, if-task-api, if-slides-api, if-local-log, if-document-api, if-archive-read
+requires: if-session-commands, if-session-stream, if-session-import, if-session-list, if-session-activity, if-guest-commands, if-auth-api, if-user-api, if-tenant-api, if-decision-api, if-minutes-api, if-note-api, if-task-api, if-slides-api, if-local-log, if-document-api, if-archive-read, if-ingest-api
 :::
 ```
 
@@ -1979,8 +2008,8 @@ path: skills/office-assistant
 
 How an agent reads and writes the memory of the team, its wiki (`concept-wiki`): which artifacts
 never change once released, how to find what the team knows, how to claim work in a session, how
-to write a page with its front matter, and how to ingest, answer and lint. Agents read it but never
-change it.
+to write a page with its front matter, and how to ingest, answer and lint. An ingest ends with the
+ingested date of the session (`dec-ingest-state`). Agents read it but never change it.
 
 ```arc42
 :::ignore H011 an agent reads a skill as a file and the runner only copies it; there is no interaction to show

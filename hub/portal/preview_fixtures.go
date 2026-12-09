@@ -176,7 +176,7 @@ func previewPages() []previewPage {
 	citeEntry := func(p, title string) entryView {
 		return entryView{Path: p, Href: web.WikiArtifactPath(tenantID, p), Title: title, Schema: "office.document.v1"}
 	}
-	full.Panel = &panelView{State: "ingested", Path: "minutes/000001.yaml", Href: web.WikiArtifactPath(tenantID, "minutes/000001.yaml"), QueueHref: web.WikiQueuePath(tenantID),
+	full.Panel = &panelView{State: "ingested", Ingested: "2026-11-21 09:00", Path: "minutes/000001.yaml", Href: web.WikiArtifactPath(tenantID, "minutes/000001.yaml"), QueueHref: web.WikiQueuePath(tenantID),
 		Stored: "2026-11-20 10:30", Written: "2026-11-20 10:30", Released: "2026-11-20 11:30", ReleasedBy: &authorView{Name: "Ada Lovelace", ParticipantID: "ada", Kind: "human"},
 		CitedBy: []citeView{{entryView: citeEntry("documents/roadmap.md", "Roadmap"), Changed: "2026-11-21 09:00", Newest: "2026-11-20 10:30"},
 			{entryView: citeEntry("documents/a-document-with-a-very-long-title/the-title-is-long-and-so-is-the-path.md", "A document with a very long title that must wrap in the side panel"),
@@ -197,12 +197,12 @@ func previewPages() []previewPage {
 	rp.active = web.SessionPath(tenantID, "weekly-planning")
 	add(rp)
 
-	// Minutes in the wiki that no document cites yet: the normal state before an agent writes the document.
+	// Minutes in the wiki that no agent has ingested yet: the normal state before the next ingest.
 	queued := base("sprint-review")
 	queued.Release = release("sprint-review", "released")
 	queued.Panel = &panelView{State: "queue", Path: "minutes/000001.yaml", Href: web.WikiArtifactPath(tenantID, "minutes/000001.yaml"), QueueHref: web.WikiQueuePath(tenantID),
 		Stored: "2026-11-20 10:30", Written: "2026-11-20 10:30", Released: "2026-11-20 11:30"}
-	qsp := sessionPage("portal-session-queue.html", "Session page: released minutes that no document cites yet", "sprint-review", queued, "", "")
+	qsp := sessionPage("portal-session-queue.html", "Session page: released minutes that no agent has ingested yet", "sprint-review", queued, "", "")
 	qsp.active = web.SessionPath(tenantID, "sprint-review")
 	add(qsp)
 

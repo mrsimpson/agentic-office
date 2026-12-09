@@ -8,7 +8,7 @@
 <li class="db-card" data-spacing="small" data-tile="minutes"><a class="tile" href="{{.QueueHref}}"><span class="tile-count" data-count="minutes">{{.MinutesCount}}</span><span class="tile-label">New minutes</span></a></li>
 </ul>
 {{if .Review}}<h2 data-needs-review-title>Needs review</h2>
-<p class="muted">Minutes that no document cites yet.</p>
+<p class="muted">Minutes that no agent has read yet.</p>
 <ul class="refs" data-needs-review>{{range .Review}}<li data-needs-review-entry="{{.Path}}"><a class="db-link name" data-wrap="true" href="{{.Href}}">{{.Title}}</a> <small><code>{{.Path}}</code></small></li>{{end}}</ul>{{end}}
 {{if .Tags}}<h2 id="tags-title" class="section-title">Filter by tag</h2>
 <div class="tags" role="group" aria-labelledby="tags-title" data-tags><a class="chip" href="{{.IndexHref}}" data-tag-filter=""{{if not .Tag}} aria-current="true"{{end}}>all</a>{{range .Tags}}<a class="chip" href="{{.Href}}" data-tag-filter="{{.Tag}}"{{if .On}} aria-current="true"{{end}}>{{.Tag}} <small data-count>{{.Count}}</small></a>{{end}}</div>{{end}}
@@ -19,14 +19,15 @@
 {{else if eq .Page "broken"}}{{if .Broken}}<div class="db-table" data-mobile-variant="list"><table class="broken"><thead class="db-table-head"><tr class="db-table-row"><th class="db-table-header-cell">Artifact</th><th class="db-table-header-cell">Leads to</th><th class="db-table-header-cell">Kind</th></tr></thead>
 <tbody class="db-table-body">{{range .Broken}}<tr class="db-table-row" data-broken="{{.FromPath}} -> {{.ToPath}}"><td class="db-table-data-cell" data-header="Artifact"><div class="cell"><a class="db-link name" data-wrap="true" href="{{.FromHref}}"><code>{{.FromPath}}</code></a></div></td><td class="db-table-data-cell" data-header="Leads to"><div class="cell"><code>{{.ToPath}}</code></div></td><td class="db-table-data-cell" data-header="Kind"><div class="cell">{{if .Source}}cited source{{else}}link in the text{{end}}</div></td></tr>
 {{end}}</tbody></table></div>{{else}}<p class="empty" data-empty="broken">Every link of the wiki leads somewhere.</p>{{end}}
-{{else if eq .Page "queue"}}<p class="muted">The decisions, minutes and notes that no document cites yet. Agents bring them into the pages of the wiki.</p>
-{{template "wiki-entries" .Artifacts}}{{if not .Artifacts}}<p class="empty" data-empty="queue">Every source is cited by a document.</p>{{end}}
+{{else if eq .Page "queue"}}<p class="muted">The decisions, minutes and notes that no agent has read since they were written. Agents bring them into the pages of the wiki and then set the ingested date of their session.</p>
+{{template "wiki-entries" .Artifacts}}{{if not .Artifacts}}<p class="empty" data-empty="queue">Agents have read every source.</p>{{end}}
 {{else if eq .Page "artifact"}}{{with .Artifact}}<div class="doc-layout" data-artifact="{{.Entry.Path}}">
 <aside class="panel" aria-label="About this page">{{if .Entry.Summary}}<div class="doc-intro"><h2 class="summary-title">Summary</h2><p class="lead" data-summary>{{.Entry.Summary}}</p></div>{{end}}
 <p class="metastrip">{{with .Trust}}{{if .Status}}<span class="db-badge" data-semantic="{{.StatusSemantic}}" data-emphasis="weak" data-status>{{.Status}}</span>{{end}}{{if .LastChange}} <span data-last-change>{{template "wiki-author" .LastAuthor}} · {{.LastChange}} UTC</span>{{end}}{{end}}{{if .Entry.Tags}} <span class="tags">{{range .Entry.Tags}}<a class="chip" href="{{.Href}}" data-tag="{{.Tag}}">{{.Tag}}</a>{{end}}</span>{{end}}</p>
 <details class="meta"><summary>Details</summary><dl class="facts">
 <dt>Path</dt><dd><code>{{.Entry.Path}}</code>{{if .Staged}} <span class="db-badge" data-semantic="warning" data-emphasis="weak">staged</span> <small>You read the version that waits for the release of your session.</small>{{end}}</dd>
 <dt>Kind</dt><dd data-kind>{{.Kind}}{{if .Entry.Schema}} <small><code>{{.Entry.Schema}}</code></small>{{end}}</dd>
+{{if .Entry.Source}}<dt>Ingest</dt><dd data-ingest>{{if .Queued}}in the <a class="db-link" href="{{.QueueHref}}">ingest queue</a>{{else}}read{{end}}{{if .Ingested}} · ingested until {{.Ingested}} UTC{{end}}</dd>{{end}}
 {{with .Trust}}{{if .Owner}}<dt>Owner</dt><dd data-owner><code>{{.Owner}}</code></dd>{{end}}
 {{if .Reviews}}<dt>Reviews</dt><dd><ul class="refs">{{range .Reviews}}<li data-review="{{.ParticipantID}} {{.Date}}"><code>{{.ParticipantID}}</code> on {{.Date}}</li>{{end}}</ul></dd>{{end}}
 {{if .ReleasedAt}}<dt>Released</dt><dd data-released>by {{if .ReleasedBy}}{{template "wiki-author" .ReleasedBy}}{{else}}the hub at the deadline{{end}} · {{.ReleasedAt}} UTC</dd>{{end}}
@@ -43,6 +44,6 @@
 {{if .Sources}}<h2>Sources</h2>
 {{template "wiki-links" .Sources}}{{end}}
 {{if .Entry.Source}}<h2>Cited by</h2>
-{{template "wiki-entries" .CitedBy}}{{if not .CitedBy}}<p class="empty" data-empty="cited-by">No document cites this source yet. It waits in the ingest queue.</p>{{end}}{{end}}
+{{template "wiki-entries" .CitedBy}}{{if not .CitedBy}}<p class="empty" data-empty="cited-by">No document cites this source.</p>{{end}}{{end}}
 </div></div>
 {{end}}{{end}}

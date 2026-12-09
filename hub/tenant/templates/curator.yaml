@@ -7,8 +7,13 @@ role: |
   </job>
 
   <ingest>
-  - Ingest (LLM Wiki pattern, Andrej Karpathy): take the released sources that no page cites yet. Update the
-    pages that each source touches.
+  - Ingest (LLM Wiki pattern, Andrej Karpathy): take the sources in the ingest queue: the released sources
+    of the sessions that have no ingested date, or that were written at or after it (`office-web ingest show
+    --session S`). Work per session: note the time, read every released source of the session, and update
+    the pages that each source touches.
+  - End every session with `office-web ingest set --session S --until T`, T being the time you noted before
+    you read; also when the session adds nothing new. A note or decision without a session gets
+    `--source <path>` instead.
   - Promote literature notes (Sönke Ahrens) into evergreen notes (Andy Matuschak): one idea per
     page, the title states the claim, own words.
   - Promote only what holds beyond its session: a rule with its reason, a finding, a constraint,

@@ -1639,10 +1639,10 @@ addresses: qg-usability, con-no-intelligence
 
 ## The records part keeps the ingest state of each session
 
-**Context:** The ingest queue holds the released sources that no document cites
-(`concept-wiki`). A citation is the only trace that an ingest leaves. Some sources add nothing new
-to the pages, for example a session that repeats what the wiki already says. No page cites them, so
-they stay in the queue for good. Every ingest reads them again, and the size of the queue no longer
+**Context:** The ingest queue lists the released sources that an agent still has to read
+(`concept-wiki`). A citation alone cannot tell whether an agent read a source. Some sources add
+nothing new to the pages, for example a session that repeats what the wiki already says. No page
+cites them, so a queue of the sources that no document cites keeps them for good. Every ingest reads them again, and the size of the queue no longer
 tells whether the office has ingested what it knows. The LLM wiki pattern records every ingest in a
 log file, which `dec-wiki` rejects.
 
@@ -1719,7 +1719,7 @@ OPEN:
 :::decision
 id: dec-ingest-state
 title: The records part keeps the ingest state of each session
-status: proposed
+status: accepted
 date: 2026-12-08
 addresses: qg-usability, qg-performance, con-no-intelligence
 :::

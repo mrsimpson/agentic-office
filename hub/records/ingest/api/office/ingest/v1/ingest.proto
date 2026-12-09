@@ -1,0 +1,71 @@
+// Ingest state (if-ingest-api, dec-ingest-state): up to which time an agent read the sources of a
+// session, or a source without a session, and found nothing more to add to the pages of the wiki.
+// The records part keeps it. It is no record and no source: it changes, and its target is its
+// identity. The ingest queue of the wiki holds the sources that were written after the ingested
+// date of their session (or their own, for a source without a session).
+//
+// Every call needs an access token of a participant of the tenant (see identity.proto): a member
+// or a team agent. A stage link cannot use it.
+syntax = "proto3";
+
+package office.ingest.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/mrsimpson/agentic-office/hub/records/ingest/api;ingestv1";
+
+service IngestService {
+  // SetIngestedDate sets the ingested date of a session or of a source without a session, or
+  // clears it. The caller becomes the author of the change. Setting the value that the target
+  // has already changes nothing and returns unchanged. When two callers set the same target, the
+  // later call wins.
+  //
+  // It fails with invalid_argument when the request names no target or both, when the date lies
+  // in the future, or when the source belongs to a session (set the date of the session then).
+  // It fails with failed_precondition when the session is not released or does not exist, and
+  // when the path names no released source: the answer is the same for both, so it tells nothing
+  // about a session that the caller may not read.
+  rpc SetIngestedDate(SetIngestedDateRequest) returns (SetIngestedDateResponse);
+  // GetIngestState returns the ingest state of a session or of a source. A target without an
+  // ingested date returns a state without ingested_until.
+  rpc GetIngestState(GetIngestStateRequest) returns (GetIngestStateResponse);
+}
+
+message IngestState {
+  // session_id is the session whose sources the state covers. Either it or source is set.
+  string session_id = 1;
+  // source is the path of a source without a session, from the top of the repository, for
+  // example "notes/000012.md".
+  string source = 2;
+  // ingested_until is the time up to which an agent read the sources of the target. Unset means
+  // that the target has no ingested date.
+  google.protobuf.Timestamp ingested_until = 3;
+}
+
+message SetIngestedDateRequest {
+  // session_id names a released session. Either it or source is required.
+  string session_id = 1;
+  // source names a released source without a session, as a path from the top of the repository.
+  string source = 2;
+  // ingested_until is the time up to which the caller read all released sources of the target.
+  // Unset clears the ingested date. It must not lie in the future.
+  google.protobuf.Timestamp ingested_until = 3;
+  // author_participant_id must be the participant of the access token.
+  string author_participant_id = 4;
+}
+
+message SetIngestedDateResponse {
+  IngestState state = 1;
+  // unchanged is set when the target had this value already; the hub wrote nothing.
+  bool unchanged = 2;
+}
+
+message GetIngestStateRequest {
+  // session_id or source names the target, as in SetIngestedDateRequest.
+  string session_id = 1;
+  string source = 2;
+}
+
+message GetIngestStateResponse {
+  IngestState state = 1;
+}

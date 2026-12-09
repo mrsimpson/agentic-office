@@ -211,7 +211,10 @@ start, and every tenant has at least one tenant admin.
 imported it, by the tenant admins of its tenant, by a stage link of exactly this session. An admitted guest reads it on the stage while it
 runs (`dec-guest-access`). For
 every other member of the tenant the session does not exist. This holds for its events, its tree
-heads and proofs, its activities and the list of sessions. A participant who joins a running
+heads and proofs, its activities and the list of sessions. The ingest state of a session
+(`dec-ingest-state`) names only the session: every participant of the tenant may set it once the
+session is released, and a session that is not released gets the same answer as one that does
+not exist. A participant who joins a running
 session reads its history from its join on. The records and other artifacts of a session are read by
 every member of the tenant once they are released; until then, only the readers of the session
 read them (`concept-session-release`).
@@ -399,7 +402,10 @@ from page to page.
 (`con-no-intelligence`).
 
 - **Ingest.** An agent reads a new source and writes or updates the pages that the source touches.
-  It links them and cites the source. The released sources that no page cites yet are the queue.
+  It links them and cites the source. At the end, it sets the ingested date of the session, also
+  when the session added nothing new (`dec-ingest-state`). The released sources that the hub
+  wrote at or after the ingested date of their session, or that no date covers, are the queue.
+  Citations do not decide the queue.
 - **Query.** An agent answers a question from the pages, with the artifacts it used. A good answer
   may become a new page.
 - **Lint.** An agent looks for contradictions, outdated statements, pages without links to them,
@@ -451,8 +457,11 @@ for a release in a staging area (`dec-staging-repository`).
 | Session log | every utterance and event of a session | the log grows; it is never shared with the tenant |
 | Records | minutes, notes, decisions | never; a correction is a new record |
 | Work artifacts | slides, documents | yes, with the version check of their type |
+| Ingest state | the ingested date of a released session or source | yes; only the hub writes it, never a push |
 
-The records are the sources of the wiki, and documents are its pages (`concept-wiki`). There is no
+The records are the sources of the wiki, and documents are its pages (`concept-wiki`). The ingest
+state is no record and no source: it says how far agents have read the sources
+(`dec-ingest-state`). There is no
 public transcript: a session shares its minutes, if it has any, and the other artifacts it creates.
 Tasks are not held: the real task lives in the task tool of the team, so holding its small artifact
 would protect nothing.

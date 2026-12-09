@@ -15,6 +15,8 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/documents/api/documentv1connect"
 	decisionv1 "github.com/mrsimpson/agentic-office/hub/records/decision/api"
 	"github.com/mrsimpson/agentic-office/hub/records/decision/api/decisionv1connect"
+	ingestv1 "github.com/mrsimpson/agentic-office/hub/records/ingest/api"
+	"github.com/mrsimpson/agentic-office/hub/records/ingest/api/ingestv1connect"
 	minutesv1 "github.com/mrsimpson/agentic-office/hub/records/minutes/api"
 	"github.com/mrsimpson/agentic-office/hub/records/minutes/api/minutesv1connect"
 	notev1 "github.com/mrsimpson/agentic-office/hub/records/note/api"
@@ -495,6 +497,26 @@ func (m noteMux) RemoveNote(ctx context.Context, req *notev1.RemoveNoteRequest) 
 		return nil, err
 	}
 	return rt.records.RemoveNote(ctx, req)
+}
+
+type ingestMux struct{ *runtimes }
+
+var _ ingestv1connect.IngestServiceHandler = ingestMux{}
+
+func (m ingestMux) SetIngestedDate(ctx context.Context, req *ingestv1.SetIngestedDateRequest) (*ingestv1.SetIngestedDateResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.records.SetIngestedDate(ctx, req)
+}
+
+func (m ingestMux) GetIngestState(ctx context.Context, req *ingestv1.GetIngestStateRequest) (*ingestv1.GetIngestStateResponse, error) {
+	rt, err := m.forCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.records.GetIngestState(ctx, req)
 }
 
 type taskMux struct{ *runtimes }

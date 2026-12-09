@@ -40,7 +40,7 @@ type wikiView struct {
 	Artifacts                                    []entryView // the index, the hits or the queue
 	Broken                                       []brokenView
 	Artifact                                     *artifactPage
-	// The knowledge health on the home: the sources that no document cites yet, the links that lead
+	// The knowledge health on the home: the sources that no agent has ingested yet, the links that lead
 	// nowhere, and the minutes among those sources. Review lists these minutes.
 	QueueCount, BrokenCount, MinutesCount int
 	Review                                []entryView
@@ -80,6 +80,10 @@ type artifactPage struct {
 	Links, Sources     []linkView
 	Backlinks, CitedBy []entryView
 	Trust              trustView
+	// Queued is set for a source in the ingest queue; Ingested is the ingested date that covers
+	// a source (dec-ingest-state).
+	Queued              bool
+	Ingested, QueueHref string
 }
 
 // trustView is the trust data of an artifact as the wiki gives it (dec-wiki). The times are
@@ -314,7 +318,8 @@ func kindOf(a *wikiv1.Artifact) string {
 func (h *Handler) artifactPage(ctx context.Context, r *http.Request, tenant string, res *wikiv1.GetArtifactResponse) (*artifactPage, error) {
 	a := &artifactPage{Entry: entryOf(tenant, res.GetArtifact()), Kind: kindOf(res.GetArtifact()), Links: links(tenant, res.GetLinks()),
 		Sources: links(tenant, res.GetSources()), Backlinks: entries(tenant, res.GetBacklinks()), CitedBy: entries(tenant, res.GetCitedBy()),
-		Trust: trustOf(res.GetTrust())}
+		Trust: trustOf(res.GetTrust()), Queued: res.GetQueued(), Ingested: formatTime(res.GetIngestedUntil()),
+		QueueHref: web.WikiQueuePath(tenant)}
 	p := a.Entry.Path
 	ck, _ := r.Cookie(web.CookieName)
 	read := archivev1connect.NewArchiveReadServiceClient(connect.NewClient(h.opts.Hub, auth.StaticToken(ck.Value), auth.Tenant(tenant)))

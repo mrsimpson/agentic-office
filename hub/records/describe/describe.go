@@ -1,7 +1,9 @@
 // Package describe is the interface if-records-describe of the building block Records
 // (docs/architecture/05-building-blocks.arc42.md). It describes one file of a record type
 // (decision, minutes or note) for the wiki (concept-wiki, dec-wiki): its title, summary, tags and
-// outgoing links, and whether it is the stub of a staged record. The records part owns the fields
+// outgoing links, its session and the time when the hub wrote it, and whether it is the stub of a
+// staged record. It also describes an ingest state (dec-ingest-state): its target and its ingested
+// date. The records part owns the fields
 // of its types, so no other part reads them (dec-artifact-sync).
 //
 // The rules:
@@ -17,6 +19,9 @@
 //     the plain text of all blocks of its text as the summary. A decision without a title is
 //     described as before. The fields context and consequences do not go into the description.
 //   - The tags are the tags of a note. Decisions and minutes have no tags.
+//   - The session is the session that a record names, and the time is the time when the hub wrote
+//     the record (its field time), never its original time.
+//   - An ingest state is described by its target and its ingested date only.
 //   - The links are the relative Markdown links of the text, resolved from the directory of the
 //     record to paths from the top of the repository, each once, in the order of the text. Links
 //     with a scheme (https:, mailto:), links from the top of a site ("/..."), links to a place in
@@ -31,6 +36,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -54,6 +60,19 @@ type Description struct {
 	Links []string
 	// Stub is true for the stub of a record. A stub has no other field.
 	Stub bool
+	// Session is the session that a record names, and Time the time when the hub wrote it, in
+	// RFC 3339. A stub has neither.
+	Session string
+	Time    string
+	// Ingest is set for an ingest state (dec-ingest-state), which is no record. It has no other
+	// field.
+	Ingest *IngestState
+}
+
+// IngestState is the description of an ingest state: its target (a session or a source) and its
+// ingested date in RFC 3339.
+type IngestState struct {
+	Session, Source, Until string
 }
 
 // Describe describes the file at filePath, a path relative to the repository of the tenant, with
@@ -63,6 +82,14 @@ func Describe(schema, filePath string, content []byte) (d Description, ok bool) 
 	p := path.Clean(filePath)
 	if len(check.Validate(schema, p, content)) > 0 {
 		return Description{}, false
+	}
+	if schema == check.SchemaIngest {
+		st, reasons := check.ParseIngest(content)
+		if len(reasons) > 0 {
+			return Description{}, false
+		}
+		return Description{Ingest: &IngestState{Session: st.SessionID, Source: st.Source,
+			Until: st.Until.Format(time.RFC3339Nano)}}, true
 	}
 	if check.IsStub(schema, content) {
 		return Description{Stub: true}, true
@@ -89,6 +116,15 @@ func Describe(schema, filePath string, content []byte) (d Description, ok bool) 
 		}
 	}
 	d.Links = links(p, doc)
+	d.Session, _ = fields["session_id"].(string)
+	switch t := fields["time"].(type) {
+	case time.Time:
+		d.Time = t.UTC().Format(time.RFC3339Nano)
+	case string:
+		if tt, err := time.Parse(time.RFC3339Nano, t); err == nil {
+			d.Time = tt.UTC().Format(time.RFC3339Nano)
+		}
+	}
 	return d, true
 }
 

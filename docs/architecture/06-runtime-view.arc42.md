@@ -356,7 +356,9 @@ the token and the tenant before Git reads the upload. Then Git runs the rules of
 new commits. The artifacts part passes the check of a changed file to the part of the hub that owns its
 schema; the diagram shows the records part. For a file that the push changes or removes, Git
 access also asks the artifacts part whether the old file is the stub of a staged artifact, and
-refuses the push if it is. Git access also asks the artifacts part for the hints of each changed
+refuses the push if it is. For the old and the new state of every changed path, it asks whether
+the file is one that only the hub writes, such as the ingest state of a session, which the records
+part owns, and refuses the push if it is (`dec-ingest-state`). Git access also asks the artifacts part for the hints of each changed
 file, such as a link of a document that leads nowhere in the state after the push, and shows them
 to the participant; a hint never refuses the push. When an agent pushes, Git access also asks
 the artifacts part whether the old or the new file is one that no agent may change, such as the
@@ -404,6 +406,9 @@ sequenceDiagram
     bb_artifacts-->>bb_git_access: the answer of the owner
     bb_git_access->>bb_artifacts: is the old file of a changed or removed path a stub?
     bb_artifacts-->>bb_git_access: the owner of its schema recognises its stub, or not
+    bb_git_access->>bb_artifacts: does only the hub write the old or the new file?
+    bb_artifacts->>bb_records: the owner of the schema of an ingest state says so
+    bb_artifacts-->>bb_git_access: refused for every push, or free
     bb_git_access->>bb_artifacts: hints for a changed file, links resolve in the new state
     bb_artifacts-->>bb_git_access: hints of the parts, for example a link of a document that leads nowhere
     bb_git_access->>bb_artifacts: for an agent: may no agent change this file?
@@ -460,7 +465,7 @@ sequenceDiagram
     bb_portal->>bb_identity: exchange the code
     bb_identity-->>bb_portal: access token of the key
     bb_portal->>bb_wiki: pages, ingest queue and broken links of the tenant, with the token
-    bb_wiki-->>bb_portal: artifacts, sources that no document cites, links that lead nowhere
+    bb_wiki-->>bb_portal: artifacts, sources written after their ingested date, links that lead nowhere
     bb_portal->>bb_tenants: theme and display name of the tenant
     bb_tenants-->>bb_portal: theme, or none, and the name
     bb_portal-->>actor_human: start page of the tenant: the wiki home, in the look of the tenant

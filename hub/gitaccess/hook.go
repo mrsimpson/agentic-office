@@ -214,6 +214,7 @@ func (h *hook) checkFiles(oldID, newID string) ([]string, []string) {
 		changes = append(changes, change{p, newBlob})
 	}
 	problems = append(problems, h.checkStubs(olds)...)
+	problems = append(problems, h.checkNoPush(olds, changes)...)
 	if h.agent {
 		problems = append(problems, h.checkNoAgents(olds, changes)...)
 	}
@@ -236,6 +237,28 @@ func (h *hook) checkStubs(olds []change) []string {
 	for i, c := range olds {
 		if blobs[i].content != nil && check.IsStub(c.path, blobs[i].content) {
 			problems = append(problems, fmt.Sprintf("%s is the stub of an artifact that waits for the release of its session; a push cannot change or remove it. Fetch, restore the file as it is on origin/main, and push again", c.path))
+		}
+	}
+	return problems
+}
+
+// checkNoPush refuses a push that changes, creates or removes a file that only the hub writes,
+// such as the ingest state of a session (dec-ingest-state). The old state decides for a change or
+// a removal, the new state for a file that is new or that now names the schema. The artifact check
+// decides what such a file is.
+func (h *hook) checkNoPush(olds, changes []change) []string {
+	var problems []string
+	seen := map[string]bool{}
+	for _, cs := range [][]change{olds, changes} {
+		blobs, err := h.readBlobs(cs)
+		if err != nil {
+			return append(problems, "the files could not be read: "+err.Error())
+		}
+		for i, c := range cs {
+			if !seen[c.path] && blobs[i].content != nil && check.NoPush(c.path, blobs[i].content) {
+				seen[c.path] = true
+				problems = append(problems, fmt.Sprintf("%s: only the hub writes this file; a push cannot change it. Use the command of the hub instead, fetch, restore the file as it is on origin/main, and push again", c.path))
+			}
 		}
 	}
 	return problems

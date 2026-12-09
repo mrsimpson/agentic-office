@@ -241,7 +241,7 @@ func TestPortalWiki(t *testing.T) {
 	if len(broken) != 1 || !slices.Equal(hrefs(broken[0], "documents/pricing.md"), []string{pricingPage}) {
 		t.Errorf("the broken links: %q", text(doc))
 	}
-	wantList(t, "the ingest queue", entryPaths(openPage(t, b, srv, wikiPath(tenant, "/queue"), http.StatusOK)), []string{"notes/000002.md"})
+	wantList(t, "the ingest queue", entryPaths(openPage(t, b, srv, wikiPath(tenant, "/queue"), http.StatusOK)), []string{"notes/000001.md", "notes/000002.md"})
 }
 
 // Each tenant shows its own wiki. A user who is no member of a tenant gets no wiki of it, and a
@@ -294,7 +294,7 @@ func TestPortalWikiTenants(t *testing.T) {
 // The start page of a tenant is the home of its wiki: the health tiles, the minutes that wait for
 // review, the tag filter and the list of pages. The tiles count the same data as the pages of the
 // ingest queue and of the broken links. The minutes among the sources of the queue are listed as
-// "needs review"; a source that is no minutes is not.
+// "needs review", whether a document cites them or not; a source that is no minutes is not.
 func TestPortalWikiHome(t *testing.T) {
 	t.Parallel()
 	srv := contracttest.StartHub(t, nil)
@@ -332,7 +332,7 @@ The new price for ACME.
 	p.commit("add a small wiki")
 	p.mustPush()
 	waitFor(t, "the pushed artifacts in the wiki", func() bool {
-		return slices.Equal(wikiQueue(t, ada), []string{"decisions/000001.yaml", "minutes/000001.yaml"})
+		return slices.Equal(wikiQueue(t, ada), []string{"decisions/000001.yaml", "minutes/000001.yaml", "notes/000001.md"})
 	})
 
 	doc = openPage(t, b, srv, home, http.StatusOK)
@@ -345,7 +345,7 @@ The new price for ACME.
 			t.Errorf("the tile %s: want %d: %q", c, want, text(doc))
 		}
 	}
-	// The minutes that no document cites wait for review; the decision in the queue does not.
+	// The minutes in the queue wait for review; the decision in the queue does not.
 	review := findAll(doc, func(n *html.Node) bool { _, ok := attr(n, "data-needs-review-entry"); return ok })
 	if len(review) != 1 {
 		t.Fatalf("needs review: %d entries\n%s", len(review), text(doc))
@@ -362,13 +362,16 @@ The new price for ACME.
 	if len(findAll(filtered, withAttr("data-count", "queue"))) != 1 {
 		t.Errorf("the filtered home has no tiles")
 	}
-	// A page that cites the minutes takes them out of needs review.
+	// A page that cites the minutes leaves them in needs review: only an ingested date takes
+	// them out of the queue (dec-ingest-state).
 	p.write("documents/pricing.md", strings.Replace(pricingPage, "sources: [notes/000001.md, minutes/000009.yaml]", "sources: [notes/000001.md, minutes/000001.yaml, minutes/000009.yaml]", 1))
 	p.commit("cite the minutes")
 	p.mustPush()
-	waitFor(t, "the minutes cited", func() bool { return slices.Equal(wikiQueue(t, ada), []string{"decisions/000001.yaml"}) })
+	waitFor(t, "the minutes cited", func() bool {
+		return len(artifactPaths(wikiArtifact(t, ada, "minutes/000001.yaml").GetCitedBy())) == 1
+	})
 	doc = openPage(t, b, srv, home, http.StatusOK)
-	if n := findAll(doc, withAttr("data-count", "minutes")); len(n) != 1 || text(n[0]) != "0" || len(findAll(doc, withAttr("data-needs-review", ""))) != 0 {
+	if n := findAll(doc, withAttr("data-count", "minutes")); len(n) != 1 || text(n[0]) != "1" || len(findAll(doc, withAttr("data-needs-review-entry", "minutes/000001.yaml"))) != 1 {
 		t.Errorf("the home after the citation: %q", text(doc))
 	}
 }

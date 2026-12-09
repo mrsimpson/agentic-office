@@ -16,6 +16,9 @@ package check
 //     is true, and no other field is set apart from Schema.
 //   - Source is true for a source of the wiki: a decision, minutes or a note, not a stub. The
 //     records part owns these types, and they are what a document cites (dec-wiki).
+//   - Session and Time are the session that a source names and the time when the hub wrote it.
+//   - An ingest state (dec-ingest-state) is described by its target (IngestSession or
+//     IngestSource) and its ingested date (IngestedUntil) only. It is no source.
 //   - Status, Owner and Reviews are the state of review of a document: its status, the owner and
 //     the reviews, as its front matter names them.
 //   - Links and Sources are paths from the top of the repository. Links are the relative links in
@@ -50,7 +53,18 @@ type Description struct {
 	Reviews []Review
 	// Stub is true for the stub of a staged artifact.
 	Stub bool
+	// Session is the session that a source names, and Time the time when the hub wrote the
+	// source, in RFC 3339 (never its original time). Only sources have them.
+	Session string
+	Time    string
+	// IngestSession or IngestSource is the target of an ingest state (dec-ingest-state): a
+	// session, or the path of a source without a session. IngestedUntil is its ingested date in
+	// RFC 3339. Only an ingest state has them; it is no source, has no title and is not a page.
+	IngestSession, IngestSource, IngestedUntil string
 }
+
+// IsIngestState reports whether the description is that of an ingest state.
+func (d Description) IsIngestState() bool { return d.IngestedUntil != "" }
 
 // Review is one review of a document.
 type Review struct {
@@ -93,6 +107,8 @@ func Describe(filePath string, content []byte) (d Description, ok bool) {
 			Schema: schema, Title: pd.Title, Summary: pd.Summary, Tags: pd.Tags,
 			Links: pd.Links, Sources: pd.Sources, Source: pd.Source,
 			Status: pd.Status, Owner: pd.Owner, Reviews: reviews, Stub: pd.Stub,
+			Session: pd.Session, Time: pd.Time,
+			IngestSession: pd.IngestSession, IngestSource: pd.IngestSource, IngestedUntil: pd.IngestedUntil,
 		}, true
 	}
 	return Description{}, false

@@ -77,6 +77,7 @@ again. If it stops in between, tell it to keep listening.
 | `document_create`, `document_change`, `document_remove`, `document_get`, `document_list` | `document …` |
 | `decision_record`, `decision_list`, `decision_change`, `decision_remove` | `decision …` |
 | `note_add`, `note_list`, `note_change`, `note_remove` | `note …` |
+| `ingest_set`, `ingest_show` | `ingest set`, `ingest show` |
 | `minutes_get`, `minutes_list`, `minutes_change`, `minutes_remove` | `minutes show`, `minutes list`, `minutes change`, `minutes remove` |
 | `task_create`, `task_get`, `task_list`, `task_update` | `task …` |
 | `session_import`, `whoami` | `session import`, `whoami` |

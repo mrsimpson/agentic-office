@@ -446,6 +446,41 @@ func (s *Server) addTools(srv *sdk.Server) {
 			return map[string]any{"notes": out}, nil
 		})
 
+	tool(srv, s, tools.IngestSet,
+		func(ctx context.Context, c coreapi.Client, in tools.IngestIn) (any, error) {
+			if (in.Session == "") == (in.Source == "") {
+				return nil, usagef("name either session or source")
+			}
+			if (in.Until == "") == !in.Clear {
+				return nil, usagef("give either until or clear")
+			}
+			var until time.Time
+			if in.Until != "" {
+				t, err := time.Parse(time.RFC3339Nano, in.Until)
+				if err != nil {
+					return nil, usagef("until %q is not a time in RFC 3339, for example 2026-12-08T09:00:00Z", in.Until)
+				}
+				until = t
+			}
+			res, err := c.SetIngestedDate(ctx, in.Session, in.Source, until)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"state": coreapi.MessageJSON(res.GetState()), "unchanged": res.GetUnchanged()}, nil
+		})
+
+	tool(srv, s, tools.IngestShow,
+		func(ctx context.Context, c coreapi.Client, in tools.IngestIn) (any, error) {
+			if (in.Session == "") == (in.Source == "") {
+				return nil, usagef("name either session or source")
+			}
+			st, err := c.GetIngestState(ctx, in.Session, in.Source)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"state": coreapi.MessageJSON(st)}, nil
+		})
+
 	tool(srv, s, tools.DecisionChange,
 		func(ctx context.Context, c coreapi.Client, in tools.DecisionChangeIn) (any, error) {
 			if in.ID == 0 || blank(in.Text) || blank(in.Session) {

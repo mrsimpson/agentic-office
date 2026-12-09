@@ -73,6 +73,7 @@ import (
 	"github.com/mrsimpson/agentic-office/hub/portal"
 	portalweb "github.com/mrsimpson/agentic-office/hub/portal/web"
 	"github.com/mrsimpson/agentic-office/hub/records/decision/api/decisionv1connect"
+	"github.com/mrsimpson/agentic-office/hub/records/ingest/api/ingestv1connect"
 	"github.com/mrsimpson/agentic-office/hub/records/minutes/api/minutesv1connect"
 	"github.com/mrsimpson/agentic-office/hub/records/note/api/notev1connect"
 	"github.com/mrsimpson/agentic-office/hub/session/activityapi/sessionactivityv1connect"
@@ -415,6 +416,7 @@ func main() {
 	decisionv1connect.RegisterDecisionServiceHandler(cs, decisionMux{rts})
 	minutesv1connect.RegisterMinutesServiceHandler(cs, minutesMux{rts})
 	notev1connect.RegisterNoteServiceHandler(cs, noteMux{rts})
+	ingestv1connect.RegisterIngestServiceHandler(cs, ingestMux{rts})
 	taskv1connect.RegisterTaskServiceHandler(cs, taskMux{rts})
 	slidesv1connect.RegisterSlidesServiceHandler(cs, slidesMux{rts})
 	documentv1connect.RegisterDocumentServiceHandler(cs, documentMux{rts})

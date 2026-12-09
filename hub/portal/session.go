@@ -103,9 +103,12 @@ func (v sessionView) Nav(active string) []viewLink {
 type panelView struct {
 	// State is one of: running (the session runs), unstored (the session stored no minutes),
 	// staged (the session is not released, and the wiki holds released artifacts only), waiting
-	// (released, but the wiki does not have the file yet), queue (in the wiki, cited by no
-	// document), ingested (cited by a document), unknown (the portal cannot tell).
+	// (released, but the wiki does not have the file yet), queue (in the wiki and in the ingest
+	// queue), ingested (an ingested date covers them, dec-ingest-state), unknown (the portal
+	// cannot tell).
 	State string
+	// Ingested is the ingested date that covers the minutes, when they are ingested.
+	Ingested string
 	// Path is the file of the stored minutes in the archive; Href its page in the wiki.
 	Path, Href, QueueHref string
 	Stored                string // when the hub stored the minutes
@@ -353,8 +356,8 @@ func minutesPanel(ctx context.Context, cc *connect.Client, tenant string, runnin
 		p.CitedBy = append(p.CitedBy, c)
 	}
 	p.State = "queue"
-	if len(p.CitedBy) > 0 {
-		p.State = "ingested"
+	if !res.GetQueued() {
+		p.State, p.Ingested = "ingested", formatTime(res.GetIngestedUntil())
 	}
 	return p
 }

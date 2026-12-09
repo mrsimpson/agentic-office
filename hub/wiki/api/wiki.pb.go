@@ -3,8 +3,8 @@
 //
 // All artifacts of a tenant form its wiki. The hub follows the artifact repository of the tenant
 // and keeps a view of it: the index of the artifacts, the links and backlinks of each artifact,
-// the links that lead nowhere, the sources that no document cites yet (the ingest queue), and a
-// search by words. The part that owns a type describes its files (title, summary, tags, links,
+// the links that lead nowhere, the sources that no agent has read since the last ingest (the
+// ingest queue), and a search by words. The part that owns a type describes its files (title, summary, tags, links,
 // sources); this interface only shows what they describe. The view is read only: it writes
 // nothing, and the hub builds it again from the repository at start.
 //
@@ -18,6 +18,8 @@
 //   - A link leads somewhere when its path is a file of the repository or a directory with files.
 //   - A source is a decision, minutes or a note. A document cites it in the field sources of its
 //     front matter.
+//   - The ingest state of a session or of a source without a session (dec-ingest-state) is not
+//     in the index or the search. Its ingested date decides the ingest queue.
 //   - A file that the hub cannot describe, for example one that is not valid, is not in the view.
 //
 // The view follows each change of the repository, from a write through an interface of the hub
@@ -400,7 +402,13 @@ type GetArtifactResponse struct {
 	// cited_by are the documents that cite this artifact as a source, ordered by path.
 	CitedBy []*Artifact `protobuf:"bytes,5,rep,name=cited_by,json=citedBy,proto3" json:"cited_by,omitempty"`
 	// trust tells a reader how far to trust the artifact.
-	Trust         *Trust `protobuf:"bytes,6,opt,name=trust,proto3" json:"trust,omitempty"`
+	Trust *Trust `protobuf:"bytes,6,opt,name=trust,proto3" json:"trust,omitempty"`
+	// queued is set for a source that is in the ingest queue (see ListIngestQueue).
+	Queued bool `protobuf:"varint,7,opt,name=queued,proto3" json:"queued,omitempty"`
+	// ingested_until is the ingested date that covers a source: the one of its session, or its own
+	// for a source without a session. Unset when there is none, and for an artifact that is no
+	// source.
+	IngestedUntil *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=ingested_until,json=ingestedUntil,proto3" json:"ingested_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -473,6 +481,20 @@ func (x *GetArtifactResponse) GetCitedBy() []*Artifact {
 func (x *GetArtifactResponse) GetTrust() *Trust {
 	if x != nil {
 		return x.Trust
+	}
+	return nil
+}
+
+func (x *GetArtifactResponse) GetQueued() bool {
+	if x != nil {
+		return x.Queued
+	}
+	return false
+}
+
+func (x *GetArtifactResponse) GetIngestedUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.IngestedUntil
 	}
 	return nil
 }
@@ -1180,14 +1202,16 @@ const file_office_wiki_v1_wiki_proto_rawDesc = "" +
 	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\rR\x05count\"(\n" +
 	"\x12GetArtifactRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"\xc1\x02\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"\x9c\x03\n" +
 	"\x13GetArtifactResponse\x124\n" +
 	"\bartifact\x18\x01 \x01(\v2\x18.office.wiki.v1.ArtifactR\bartifact\x12*\n" +
 	"\x05links\x18\x02 \x03(\v2\x14.office.wiki.v1.LinkR\x05links\x126\n" +
 	"\tbacklinks\x18\x03 \x03(\v2\x18.office.wiki.v1.ArtifactR\tbacklinks\x12.\n" +
 	"\asources\x18\x04 \x03(\v2\x14.office.wiki.v1.LinkR\asources\x123\n" +
 	"\bcited_by\x18\x05 \x03(\v2\x18.office.wiki.v1.ArtifactR\acitedBy\x12+\n" +
-	"\x05trust\x18\x06 \x01(\v2\x15.office.wiki.v1.TrustR\x05trust\"\x9d\x03\n" +
+	"\x05trust\x18\x06 \x01(\v2\x15.office.wiki.v1.TrustR\x05trust\x12\x16\n" +
+	"\x06queued\x18\a \x01(\bR\x06queued\x12A\n" +
+	"\x0eingested_until\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\ringestedUntil\"\x9d\x03\n" +
 	"\x05Trust\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x120\n" +
@@ -1288,33 +1312,34 @@ var file_office_wiki_v1_wiki_proto_depIdxs = []int32{
 	10, // 5: office.wiki.v1.GetArtifactResponse.sources:type_name -> office.wiki.v1.Link
 	1,  // 6: office.wiki.v1.GetArtifactResponse.cited_by:type_name -> office.wiki.v1.Artifact
 	7,  // 7: office.wiki.v1.GetArtifactResponse.trust:type_name -> office.wiki.v1.Trust
-	8,  // 8: office.wiki.v1.Trust.reviews:type_name -> office.wiki.v1.Review
-	9,  // 9: office.wiki.v1.Trust.last_author:type_name -> office.wiki.v1.Author
-	19, // 10: office.wiki.v1.Trust.last_change:type_name -> google.protobuf.Timestamp
-	19, // 11: office.wiki.v1.Trust.newest_source_time:type_name -> google.protobuf.Timestamp
-	19, // 12: office.wiki.v1.Trust.released_at:type_name -> google.protobuf.Timestamp
-	9,  // 13: office.wiki.v1.Trust.released_by:type_name -> office.wiki.v1.Author
-	0,  // 14: office.wiki.v1.Author.kind:type_name -> office.wiki.v1.AuthorKind
-	1,  // 15: office.wiki.v1.Link.artifact:type_name -> office.wiki.v1.Artifact
-	13, // 16: office.wiki.v1.ListBrokenLinksResponse.links:type_name -> office.wiki.v1.BrokenLink
-	1,  // 17: office.wiki.v1.ListIngestQueueResponse.sources:type_name -> office.wiki.v1.Artifact
-	18, // 18: office.wiki.v1.SearchResponse.hits:type_name -> office.wiki.v1.SearchHit
-	1,  // 19: office.wiki.v1.SearchHit.artifact:type_name -> office.wiki.v1.Artifact
-	2,  // 20: office.wiki.v1.WikiService.ListArtifacts:input_type -> office.wiki.v1.ListArtifactsRequest
-	5,  // 21: office.wiki.v1.WikiService.GetArtifact:input_type -> office.wiki.v1.GetArtifactRequest
-	11, // 22: office.wiki.v1.WikiService.ListBrokenLinks:input_type -> office.wiki.v1.ListBrokenLinksRequest
-	14, // 23: office.wiki.v1.WikiService.ListIngestQueue:input_type -> office.wiki.v1.ListIngestQueueRequest
-	16, // 24: office.wiki.v1.WikiService.Search:input_type -> office.wiki.v1.SearchRequest
-	3,  // 25: office.wiki.v1.WikiService.ListArtifacts:output_type -> office.wiki.v1.ListArtifactsResponse
-	6,  // 26: office.wiki.v1.WikiService.GetArtifact:output_type -> office.wiki.v1.GetArtifactResponse
-	12, // 27: office.wiki.v1.WikiService.ListBrokenLinks:output_type -> office.wiki.v1.ListBrokenLinksResponse
-	15, // 28: office.wiki.v1.WikiService.ListIngestQueue:output_type -> office.wiki.v1.ListIngestQueueResponse
-	17, // 29: office.wiki.v1.WikiService.Search:output_type -> office.wiki.v1.SearchResponse
-	25, // [25:30] is the sub-list for method output_type
-	20, // [20:25] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	19, // 8: office.wiki.v1.GetArtifactResponse.ingested_until:type_name -> google.protobuf.Timestamp
+	8,  // 9: office.wiki.v1.Trust.reviews:type_name -> office.wiki.v1.Review
+	9,  // 10: office.wiki.v1.Trust.last_author:type_name -> office.wiki.v1.Author
+	19, // 11: office.wiki.v1.Trust.last_change:type_name -> google.protobuf.Timestamp
+	19, // 12: office.wiki.v1.Trust.newest_source_time:type_name -> google.protobuf.Timestamp
+	19, // 13: office.wiki.v1.Trust.released_at:type_name -> google.protobuf.Timestamp
+	9,  // 14: office.wiki.v1.Trust.released_by:type_name -> office.wiki.v1.Author
+	0,  // 15: office.wiki.v1.Author.kind:type_name -> office.wiki.v1.AuthorKind
+	1,  // 16: office.wiki.v1.Link.artifact:type_name -> office.wiki.v1.Artifact
+	13, // 17: office.wiki.v1.ListBrokenLinksResponse.links:type_name -> office.wiki.v1.BrokenLink
+	1,  // 18: office.wiki.v1.ListIngestQueueResponse.sources:type_name -> office.wiki.v1.Artifact
+	18, // 19: office.wiki.v1.SearchResponse.hits:type_name -> office.wiki.v1.SearchHit
+	1,  // 20: office.wiki.v1.SearchHit.artifact:type_name -> office.wiki.v1.Artifact
+	2,  // 21: office.wiki.v1.WikiService.ListArtifacts:input_type -> office.wiki.v1.ListArtifactsRequest
+	5,  // 22: office.wiki.v1.WikiService.GetArtifact:input_type -> office.wiki.v1.GetArtifactRequest
+	11, // 23: office.wiki.v1.WikiService.ListBrokenLinks:input_type -> office.wiki.v1.ListBrokenLinksRequest
+	14, // 24: office.wiki.v1.WikiService.ListIngestQueue:input_type -> office.wiki.v1.ListIngestQueueRequest
+	16, // 25: office.wiki.v1.WikiService.Search:input_type -> office.wiki.v1.SearchRequest
+	3,  // 26: office.wiki.v1.WikiService.ListArtifacts:output_type -> office.wiki.v1.ListArtifactsResponse
+	6,  // 27: office.wiki.v1.WikiService.GetArtifact:output_type -> office.wiki.v1.GetArtifactResponse
+	12, // 28: office.wiki.v1.WikiService.ListBrokenLinks:output_type -> office.wiki.v1.ListBrokenLinksResponse
+	15, // 29: office.wiki.v1.WikiService.ListIngestQueue:output_type -> office.wiki.v1.ListIngestQueueResponse
+	17, // 30: office.wiki.v1.WikiService.Search:output_type -> office.wiki.v1.SearchResponse
+	26, // [26:31] is the sub-list for method output_type
+	21, // [21:26] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_office_wiki_v1_wiki_proto_init() }

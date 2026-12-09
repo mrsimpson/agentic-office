@@ -15,6 +15,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	portalweb "github.com/mrsimpson/agentic-office/hub/portal/web"
 	sessioncommandsv1 "github.com/mrsimpson/agentic-office/hub/session/commandsapi"
@@ -709,6 +710,92 @@ func cmdNoteList(e *env, fs *flag.FlagSet) func([]string) error {
 		}
 		return nil
 	}
+}
+
+// cmdIngestSet sets or clears the ingested date of a session or of a source (dec-ingest-state).
+func cmdIngestSet(e *env, fs *flag.FlagSet) func([]string) error {
+	source := fs.String("source", "", "the path of a released source without a session, for example notes/000012.md")
+	untilFlag := fs.String("until", "", "the time up to which you read the sources, in RFC 3339 (for example 2026-12-08T09:00:00Z)")
+	clear := fs.Bool("clear", false, "remove the ingested date")
+	return func(args []string) error {
+		if err := noArgs(args); err != nil {
+			return err
+		}
+		if (e.session == "") == (*source == "") {
+			return usagef("name either --session or --source")
+		}
+		if (*untilFlag == "") == !*clear {
+			return usagef("give either --until or --clear")
+		}
+		var until time.Time
+		if *untilFlag != "" {
+			t, err := time.Parse(time.RFC3339Nano, *untilFlag)
+			if err != nil {
+				return usagef("--until %q is not a time in RFC 3339, for example 2026-12-08T09:00:00Z", *untilFlag)
+			}
+			until = t
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		res, err := c.SetIngestedDate(e.ctx, e.session, *source, until)
+		if err != nil {
+			return err
+		}
+		if e.json {
+			e.printJSON(map[string]any{"state": coreapi.MessageJSON(res.GetState()), "unchanged": res.GetUnchanged()})
+			return nil
+		}
+		fmt.Fprintln(e.stdout, ingestLine(res.GetState()))
+		return nil
+	}
+}
+
+// cmdIngestShow prints the ingested date of a session or of a source.
+func cmdIngestShow(e *env, fs *flag.FlagSet) func([]string) error {
+	source := fs.String("source", "", "the path of a source without a session, for example notes/000012.md")
+	return func(args []string) error {
+		if err := noArgs(args); err != nil {
+			return err
+		}
+		if (e.session == "") == (*source == "") {
+			return usagef("name either --session or --source")
+		}
+		c, err := e.client()
+		if err != nil {
+			return err
+		}
+		st, err := c.GetIngestState(e.ctx, e.session, *source)
+		if err != nil {
+			return err
+		}
+		if e.json {
+			e.printJSON(map[string]any{"state": coreapi.MessageJSON(st)})
+			return nil
+		}
+		fmt.Fprintln(e.stdout, ingestLine(st))
+		return nil
+	}
+}
+
+// ingestState is what ingestLine needs of an ingest state of the client core.
+type ingestState interface {
+	GetSessionId() string
+	GetSource() string
+	GetIngestedUntil() *timestamppb.Timestamp
+}
+
+// ingestLine is the line of an ingest state: its target and its ingested date, or "none".
+func ingestLine(st ingestState) string {
+	target := "session " + st.GetSessionId()
+	if st.GetSource() != "" {
+		target = st.GetSource()
+	}
+	if st.GetIngestedUntil() == nil {
+		return target + ": no ingested date"
+	}
+	return target + ": ingested until " + st.GetIngestedUntil().AsTime().UTC().Format(time.RFC3339)
 }
 
 // cmdMinutesShow prints the stored minutes of an ended session: the session given as argument,

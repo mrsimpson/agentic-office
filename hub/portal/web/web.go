@@ -18,7 +18,7 @@
 //	GET  /portal/t/<tenant>/wiki/a/<path> one artifact of the wiki, with its links and backlinks
 //	GET  /portal/t/<tenant>/wiki/search   searches the wiki; ?q=<words>
 //	GET  /portal/t/<tenant>/wiki/broken   the links of the wiki that lead nowhere
-//	GET  /portal/t/<tenant>/wiki/queue    the sources that no document cites yet
+//	GET  /portal/t/<tenant>/wiki/queue    the ingest queue: the sources that no agent has ingested yet
 //	GET  /portal/admin/keys               the users and their keys (system admins)
 //	GET  /portal/admin/keys/new           the form that registers a key
 //	POST /portal/admin/keys/register      registers a key
@@ -195,7 +195,7 @@ func WikiSearchPath(tenant string) string { return WikiPrefix(tenant) + "/search
 // WikiBrokenPath lists the links of the wiki that lead nowhere.
 func WikiBrokenPath(tenant string) string { return WikiPrefix(tenant) + "/broken" }
 
-// WikiQueuePath lists the sources that no document cites yet (the ingest queue).
+// WikiQueuePath lists the sources that no agent has ingested yet (the ingest queue).
 func WikiQueuePath(tenant string) string { return WikiPrefix(tenant) + "/queue" }
 
 // CSP is the Content-Security-Policy of every page. Style sheets and fonts come from the same

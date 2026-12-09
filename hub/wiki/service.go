@@ -263,7 +263,10 @@ func (s *Service) artifact(p string) (*wikiv1.GetArtifactResponse, []string, err
 	for _, r := range e.desc.Reviews {
 		trust.Reviews = append(trust.Reviews, &wikiv1.Review{ParticipantId: r.ParticipantID, Date: r.Date})
 	}
-	res := &wikiv1.GetArtifactResponse{Artifact: artifactOf(e), Trust: trust}
+	res := &wikiv1.GetArtifactResponse{Artifact: artifactOf(e), Trust: trust, Queued: s.v.queued(e)}
+	if until := s.v.ingestedUntil(e); e.desc.Source && !until.IsZero() {
+		res.IngestedUntil = timestamppb.New(until)
+	}
 	for _, l := range e.desc.Links {
 		res.Links = append(res.Links, link(l))
 	}
@@ -378,10 +381,9 @@ func (s *Service) ListIngestQueue(ctx context.Context, _ *wikiv1.ListIngestQueue
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	cited := s.v.cited()
 	res := &wikiv1.ListIngestQueueResponse{}
 	for _, e := range s.v.sorted() {
-		if e.desc.Source && !cited[e.path] {
+		if s.v.queued(e) {
 			res.Sources = append(res.Sources, artifactOf(e))
 		}
 	}

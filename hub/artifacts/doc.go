@@ -19,6 +19,10 @@
 //   - A part may mark its files as files that no agent may change (Part.NoAgents). Git access
 //     asks this through if-artifact-check (NoAgents) for the old and the new state of every path
 //     that an agent pushes. Tenants does so for the definition of a team agent (dec-team-agents).
+//   - A part may keep the files of a schema from every push (Part.NoPush), because only the hub
+//     writes them. Git access asks this through if-artifact-check (NoPush) for the old and the
+//     new state of every path that a push changes. Records does so for the ingest state
+//     (dec-ingest-state).
 //   - Each part describes the files of its types for the wiki (dec-wiki): title, summary, tags,
 //     outgoing links, sources, the state of review of a document and whether a file is a stub, through its own description
 //     interface (if-records-describe, if-tasks-describe, if-slides-describe,
@@ -80,6 +84,13 @@ type Description struct {
 	Owner   string
 	Reviews []Review
 	Stub    bool
+	// Session and Time are the session that a source names and the time when the hub wrote it,
+	// in RFC 3339; only sources have them.
+	Session string
+	Time    string
+	// IngestSession or IngestSource is the target of an ingest state (dec-ingest-state), and
+	// IngestedUntil its ingested date in RFC 3339; only an ingest state has them.
+	IngestSession, IngestSource, IngestedUntil string
 }
 
 // Review is one review of a document: the participant ID of the reviewer and the day.
@@ -111,6 +122,10 @@ type Part struct {
 	CSS    string
 	// NoAgents is set for a part whose files no agent may change (dec-team-agents).
 	NoAgents bool
+	// NoPush reports whether no push may write, change or remove a file of the schema, because
+	// only the hub writes it (dec-ingest-state). Nil means that pushes may write every schema of
+	// the part.
+	NoPush func(schema string) bool
 }
 
 type entry struct {
@@ -123,13 +138,14 @@ func noStubs(string, []byte) bool { return false }
 
 // parts is the fixed list of the owners of schemas. A new type adds one line.
 var parts = []entry{
-	{Part{"records", recordscheck.Validate, recordscheck.IsStub, nil, describeRecord, recordsrender.Render, recordsrender.CSS, false}, recordscheck.Schemas},
-	{Part{"tasks", taskscheck.Validate, noStubs, nil, describeTask, tasksrender.Render, tasksrender.CSS, false}, taskscheck.Schemas},
-	{Part{"slides", slidescheck.Validate, func(_ string, c []byte) bool { return slidescheck.IsStub(c) }, nil, describeDeck, slidesrender.Render, slidesrender.CSS, false}, slidescheck.Schemas},
-	{Part{"documents", documentscheck.Validate, func(_ string, c []byte) bool { return documentscheck.IsStub(c) }, documentscheck.Hints, describeDocument, documentsrender.Render, documentsrender.CSS, false}, documentscheck.Schemas},
+	// The ingest state of the records part is written by the hub only (dec-ingest-state).
+	{Part{"records", recordscheck.Validate, recordscheck.IsStub, nil, describeRecord, recordsrender.Render, recordsrender.CSS, false, recordscheck.NoPush}, recordscheck.Schemas},
+	{Part{"tasks", taskscheck.Validate, noStubs, nil, describeTask, tasksrender.Render, tasksrender.CSS, false, nil}, taskscheck.Schemas},
+	{Part{"slides", slidescheck.Validate, func(_ string, c []byte) bool { return slidescheck.IsStub(c) }, nil, describeDeck, slidesrender.Render, slidesrender.CSS, false, nil}, slidescheck.Schemas},
+	{Part{"documents", documentscheck.Validate, func(_ string, c []byte) bool { return documentscheck.IsStub(c) }, documentscheck.Hints, describeDocument, documentsrender.Render, documentsrender.CSS, false, nil}, documentscheck.Schemas},
 	// The definition of a team agent is configuration of the tenant: never staged, never described
 	// for the wiki, and never changed by an agent (dec-team-agents).
-	{Part{"tenants", tenantscheck.Validate, noStubs, nil, noDescription, nil, "", true}, tenantscheck.Schemas},
+	{Part{"tenants", tenantscheck.Validate, noStubs, nil, noDescription, nil, "", true, nil}, tenantscheck.Schemas},
 }
 
 // noDescription is the describer of a part whose files the wiki does not show.
@@ -139,8 +155,13 @@ func noDescription(string, string, []byte) (Description, bool) { return Descript
 
 func describeRecord(schema, p string, c []byte) (Description, bool) {
 	d, ok := recordsdescribe.Describe(schema, p, c)
+	if ok && d.Ingest != nil {
+		// An ingest state is no source and has no title (dec-ingest-state).
+		return Description{IngestSession: d.Ingest.Session, IngestSource: d.Ingest.Source, IngestedUntil: d.Ingest.Until}, true
+	}
 	// Every record that is not a stub is a source of the wiki (dec-wiki).
-	return Description{Title: d.Title, Summary: d.Summary, Tags: d.Tags, Links: d.Links, Source: ok && !d.Stub, Stub: d.Stub}, ok
+	return Description{Title: d.Title, Summary: d.Summary, Tags: d.Tags, Links: d.Links, Source: ok && !d.Stub, Stub: d.Stub,
+		Session: d.Session, Time: d.Time}, ok
 }
 
 func describeTask(schema, p string, c []byte) (Description, bool) {

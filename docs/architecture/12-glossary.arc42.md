@@ -537,7 +537,19 @@ How knowledge enters the wiki (`concept-wiki`).
 :::glossary-term
 id: term-ingest
 title: Ingest
-definition: An agent reads a new source and writes or updates the documents that it touches, with links between them and a citation of the source
+definition: An agent reads a new source and writes or updates the documents that it touches, with links between them and a citation of the source; it ends with the ingested date of the session
+:::
+```
+
+## Ingested date
+
+How far agents have read the sources of a session (`dec-ingest-state`).
+
+```arc42
+:::glossary-term
+id: term-ingested-date
+title: Ingested date
+definition: The time up to which an agent read all released sources of a session, or a source without a session, and brought into the pages what they add; the ingest queue holds the sources that the hub wrote at or after it. The records part keeps it as the ingest state of the session, which is no record and no source
 :::
 ```
 
