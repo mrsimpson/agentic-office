@@ -320,7 +320,9 @@ func TestAgentRunnerUnspokenReply(t *testing.T) {
 	if n := count(ps, "meant for the meeting"); n != 1 {
 		t.Errorf("the runner asked %d times about unspoken replies, want 1", n)
 	}
-	if n := strings.Count(mt.runner.Stderr(), "WARNING"); n != 1 {
+	// Only the warnings about the agent count: on Linux the runner also warns at its start that the
+	// sandbox cannot protect some files there.
+	if n := strings.Count(mt.runner.Stderr(), "WARNING: the agent"); n != 1 {
 		t.Errorf("%d warnings, want 1:\n%s", n, mt.runner.Stderr())
 	}
 }

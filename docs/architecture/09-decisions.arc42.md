@@ -1901,6 +1901,75 @@ addresses: qg-usability, risk-shared-agent-definition
 :::
 ```
 
+## The runner starts the harness in a sandbox
+
+**Context:** A harness runs with the rights of the user who starts it. The runner declines the file
+system and terminal of ACP and answers permission requests by a rule (`dec-agent-runner-delivery`),
+but that rule only governs the tools that the harness asks about. Whether a harness asks about its
+shell and edit tools differs by harness and by version, and the runner cannot check it. So the rule
+is a policy and not a boundary: an agent can read or change what the user can, including keys and
+the files of other projects. A role text or a prompt does not change that. **Decision:** The runner starts the harness
+inside an operating system sandbox, and the runner decides what the sandbox allows. The sandbox is
+the tool nono, which the runner starts as an outside program; the office does not ship it and
+does not link it. The runner builds the policy for each run: read and write access to the working
+directory and to the private runtime directory, read access to the token file or key file, the
+skills, and the state of the harness that it knows (the login and settings of the user, readable, and the places where the harness keeps its sessions, writable), and a list of hosts that the harness may reach:
+the hub, the model services that the runner knows from the common harnesses (they may be reached
+for every account, not only for the one of the user), and what the agent launcher names, among it
+the host of a model that the runner does not know. Everything else is denied, among it the
+credentials, shell configuration and history of the user. A file whose name holds ".protected." is
+never granted, even inside the working directory: the definition of a team agent has such a name,
+so a harness cannot read or change its own definition. The folder of the project file is never
+granted either, so a harness cannot change the settings that the next start reads, for example to
+switch the sandbox off; the runner hands the office tools of the harness what they need in their
+environment, so they read no configuration file. Where the system cannot deny a path inside a
+folder that it grants (Linux), the runner starts the harness without these two rules and says in
+its log that they do not hold there. The agent launcher can add paths and
+hosts in its own settings, but a team agent definition never widens the policy (`dec-team-agents`).
+The sandbox is on by default; the user can turn it off in the settings of the agent launcher. If
+the sandbox is on and cannot be used, the runner refuses to start the harness. The office names
+one version of nono. Every command of the agent runner checks for it first. If nono is missing or
+another version is installed, the command ends with an error that names the wanted version, the
+installed one and where to download the right one, in words that an agent who operates the office
+can act on. The sandbox works on macOS and Linux. Native Windows is not supported, and the runner
+refuses to start a sandboxed harness there; Windows works through the Windows Subsystem for Linux.
+There, with the standard kernel, the sandbox limits files but cannot force the network
+rules. The runner starts anyway and warns loudly, at start and in its log, that the network is open.
+**Consequences:** The claim that an agent cannot reach beyond what the runner allows holds for
+files on every supported platform, and for the network on macOS and Linux. A tool that stays
+inside the allowed paths and hosts still has what it needs: the working directory and the token of
+the agent. The runner must know where each harness keeps its state, so a new harness needs an entry
+before it runs in the sandbox, and a harness that fails to start in it needs an error that says
+so. The model credentials of the harness stay readable by the harness, as it needs them to talk to the
+model; keeping them out is a later step (`risk-sandbox-gaps`). The runner limits the network by host;
+it cannot filter what an allowed request carries. The harness shares the kernel of the computer, so
+a flaw in the kernel or in the system sandbox lets an agent out; a virtual machine would hold there,
+and the office accepts this gap (`risk-sandbox-gaps`). The office depends on one
+outside tool whose options change often (`risk-sandbox-tool-drift`). **Rejected:** a rule on
+permission requests alone (it does not bind the tools that skip ACP); a sandbox that the runner
+builds with the system calls of each platform (the office would own a security tool for
+two systems; nono has this and a tested policy); a container or a virtual machine, also a
+light one such as the microVMs of Docker Sandboxes (it isolates more, with its own kernel, but the
+runner talks to the harness over standard input and output and hands it the office tools as a local
+program, a hub on the same computer would become a host of another network, and the harness would
+run from an image with its own login instead of the harness and login that the user brings); the own
+sandbox of a harness (it differs by harness, and the runner cannot set or check it); bundling nono
+(it is about as large as the client); refusing to start on Windows with the Subsystem for Linux and
+the standard kernel (the file protection is worth having, and the user can close the network gap
+with a newer kernel); a proxy in the runner that filters requests (it is only a boundary when the
+sandbox forces all traffic through it, which nono already does; the filtering of cookies and
+content stays open, `risk-sandbox-gaps`).
+
+```arc42
+:::decision
+id: dec-agent-sandbox
+title: The runner starts the harness in a sandbox
+status: proposed
+date: 2026-12-03
+addresses: qg-confidentiality, risk-harness-drift, risk-team-agent-key, risk-sandbox-gaps, risk-sandbox-tool-drift
+:::
+```
+
 ## The hub ships agent templates that a tenant admin assigns
 
 **Context:** Nearly every tenant needs the same two agents: one that takes the notes of a meeting

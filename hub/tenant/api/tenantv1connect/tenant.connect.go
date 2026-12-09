@@ -9,7 +9,7 @@
 //
 // A team agent is an agent of one tenant without a key (dec-team-agents). A tenant admin creates
 // and removes the team agents of their tenant, and every member lists them. The definition of a
-// team agent is a file of the tenant (agents/<agent_id>.yaml), changed like every file. These
+// team agent is a file of the tenant (agents/<agent_id>.protected.yaml), changed like every file. These
 // procedures name the tenant in the request. A caller who is no member of the tenant gets the
 // answer for a tenant that does not exist.
 //

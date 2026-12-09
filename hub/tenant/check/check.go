@@ -2,7 +2,9 @@
 // (docs/architecture/05-building-blocks.arc42.md): it checks the definition of a team agent
 // against its schema (dec-team-agents, dec-artifact-sync).
 //
-// A definition is a YAML file at agents/<agent ID>.yaml in the repository of the tenant. It is
+// A definition is a YAML file at agents/<agent ID>.protected.yaml in the repository of the tenant.
+// The name holds ".protected.": the sandbox of the agent runner denies every file with that name to
+// the harness (dec-agent-sandbox), so an agent cannot read or change its own definition. It is
 // configuration of the tenant, not an artifact: it is never staged, never described for the wiki
 // and never changed by an agent. The same check serves two callers: the artifacts part asks it
 // before the hub accepts a push, and the client reads the definition by the same rules.
@@ -38,6 +40,10 @@ const Schema = "office.agent.v1"
 // Dir is the directory of the definitions in the repository of a tenant.
 const Dir = "agents"
 
+// Suffix ends the file name of a definition: the agent ID comes before it. A name with ".protected."
+// is one that the sandbox of the harness never grants.
+const Suffix = ".protected.yaml"
+
 // MaxRole is the longest role, in characters.
 const MaxRole = 20000
 
@@ -61,7 +67,7 @@ func Schemas() []string { return []string{Schema} }
 func Strategies() []string { return []string{"turn-end", "llm", "decision-model"} }
 
 // FilePath returns the path of the definition of the agent.
-func FilePath(agent string) string { return Dir + "/" + agent + ".yaml" }
+func FilePath(agent string) string { return Dir + "/" + agent + Suffix }
 
 // AgentOf returns the agent ID that a path of a definition names, and false if the path is not
 // the path of a definition.
@@ -70,7 +76,7 @@ func AgentOf(filePath string) (string, bool) {
 	if !ok || strings.Contains(rest, "/") {
 		return "", false
 	}
-	id, ok := strings.CutSuffix(rest, ".yaml")
+	id, ok := strings.CutSuffix(rest, Suffix)
 	return id, ok && agentID.MatchString(id)
 }
 
@@ -81,7 +87,7 @@ func Validate(schema, filePath string, content []byte) []string {
 		return []string{fmt.Sprintf("the schema %q is not a schema of the tenants", schema)}
 	}
 	if _, ok := AgentOf(filePath); !ok {
-		return []string{fmt.Sprintf("a file of the schema %s is at %s/<agent ID>.yaml; the agent ID has 1 to 64 letters, digits, '.', '_' or '-'", schema, Dir)}
+		return []string{fmt.Sprintf("a file of the schema %s is at %s/<agent ID>%s; the agent ID has 1 to 64 letters, digits, '.', '_' or '-'", schema, Dir, Suffix)}
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(content, &doc); err != nil {

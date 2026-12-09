@@ -66,6 +66,18 @@ type Options struct {
 	Startup []string
 	// StartupTimeout ends Startup. Zero: 2 minutes.
 	StartupTimeout time.Duration
+	// Sandbox is SandboxNono or SandboxOff (dec-agent-sandbox). The zero value is an error, so a
+	// caller never starts a harness without a sandbox by mistake.
+	Sandbox string
+	// SandboxAllow and SandboxRead are paths that the user adds to the sandbox, with read and write
+	// access and with read access (agent.sandbox-allow, agent.sandbox-read). They come from the
+	// configuration of the launcher only, never from the definition of a team agent.
+	SandboxAllow, SandboxRead []string
+	// SandboxHosts are hosts that the harness may reach besides the hub (agent.sandbox-hosts), for
+	// example its model. The hosts of the remote MCP servers of MCP come in too.
+	SandboxHosts []string
+	// nono is the path of nono when the sandbox is on; Run sets it.
+	nono string
 	// Stderr receives the log of the runner and the stderr of the harness. Nil: os.Stderr.
 	Stderr io.Writer
 	// Dial dials the office hub (if-client-core).
@@ -79,6 +91,20 @@ type Options struct {
 func Run(ctx context.Context, o Options) error {
 	if len(o.Harness) == 0 {
 		return errors.New("no harness command")
+	}
+	// Before anything else: a run that cannot have its sandbox does not join, authenticate or start.
+	nono, err := requireSandbox(ctx, o.Sandbox)
+	if err != nil {
+		return err
+	}
+	o.nono = nono
+	if nono != "" {
+		// The profile of this run lies in the runtime directory; it goes when the run ends.
+		defer func() {
+			if f, err := profilePath(); err == nil {
+				_ = os.Remove(f)
+			}
+		}()
 	}
 	switch {
 	case o.Task != "" && o.Session != "":
@@ -97,6 +123,7 @@ func Run(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
+	o.Config = cfg
 	if o.Cwd == "" {
 		if o.Cwd, err = os.Getwd(); err != nil {
 			return err
@@ -133,7 +160,7 @@ func Run(ctx context.Context, o Options) error {
 	// The harness of a team agent gets the token of the agent in a file and never the key of the
 	// agent launcher (dec-team-agents).
 	officeEnv := []acp.EnvVariable{absEnv(coreapi.EnvHub, cfg.Hub), absEnv(coreapi.EnvCACert, cfg.CACert),
-		absEnv(coreapi.EnvRuntimeDir, cfg.RuntimeDir), absEnv(coreapi.EnvTenant, cfg.Tenant)}
+		absEnv(coreapi.EnvRuntimeDir, cfg.RuntimeDir), absEnv(coreapi.EnvTenant, cfg.Tenant), absEnv(coreapi.EnvNoConfigFiles, "1")}
 	if cfg.TeamAgent != "" {
 		tokenFile, err := keepTokenFile(ctx, cancel, m.client, cfg, tokenFileName(m.joined.SessionID), o.TokenCheck, logf)
 		if err != nil {
@@ -174,7 +201,11 @@ func Run(ctx context.Context, o Options) error {
 // startHarness starts the harness and opens its ACP session with the office MCP server. The
 // harness becomes the harness of the runner.
 func (r *runner) startHarness(ctx context.Context) error {
-	h, err := acpclient.Start(r.o.Harness, r.o.Stderr, r.logf, acpclient.Rule{Globs: r.o.Allow, Also: r.o.AlsoAllow})
+	command, err := r.o.harnessCommand(r.logf)
+	if err != nil {
+		return err
+	}
+	h, err := acpclient.Start(command, r.o.Stderr, r.logf, acpclient.Rule{Globs: r.o.Allow, Also: r.o.AlsoAllow})
 	if err != nil {
 		return err
 	}
@@ -185,7 +216,7 @@ func (r *runner) startHarness(ctx context.Context) error {
 	if err := h.Open(ctx, r.o.Cwd, append([]acp.McpServer{{Stdio: &r.office}}, r.extra...), r.o.Version); err != nil {
 		h.Stop()
 		r.logf("harness stopped")
-		return err
+		return r.o.withSandboxHint(h, err)
 	}
 	return nil
 }

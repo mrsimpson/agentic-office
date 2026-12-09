@@ -34,7 +34,7 @@ func (u *officeUser) actorOf(t *testing.T) *contracttest.Actor {
 // definitionVersion returns the version of the definition of agent in the archive.
 func definitionVersion(t *testing.T, a *contracttest.Actor, agent string) string {
 	t.Helper()
-	res, err := a.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/" + agent + ".yaml"})
+	res, err := a.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/" + agent + ".protected.yaml"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestTeamAgentRun(t *testing.T) {
 	ada.ok("team-agent", "create", "minutes", "--name", "Minutes keeper")
 	adaActor := ada.actorOf(t)
 	p := newPusher(t, m.srv, adaActor, "Ada", contracttest.DefaultTenant)
-	p.commitFile("agents/minutes.yaml", "schema: office.agent.v1\nrole: |\n  You keep the minutes. please say \"Minutes keeper here.\"\nallow: [fetch]\nwake:\n  strategy: turn-end\n")
+	p.commitFile("agents/minutes.protected.yaml", "schema: office.agent.v1\nrole: |\n  You keep the minutes. please say \"Minutes keeper here.\"\nallow: [fetch]\nwake:\n  strategy: turn-end\n")
 	p.mustPush()
 	version := definitionVersion(t, adaActor, "minutes")
 
@@ -184,7 +184,7 @@ func TestTeamAgentDefinitionChanged(t *testing.T) {
 	ada.ok("team-agent", "create", "minutes")
 	adaActor := ada.actorOf(t)
 	p := newPusher(t, m.srv, adaActor, "Ada", contracttest.DefaultTenant)
-	p.commitFile("agents/minutes.yaml", "schema: office.agent.v1\nrole: You keep the minutes.\n")
+	p.commitFile("agents/minutes.protected.yaml", "schema: office.agent.v1\nrole: You keep the minutes.\n")
 	p.mustPush()
 	v1 := definitionVersion(t, adaActor, "minutes")
 	sid := newSession()
@@ -195,7 +195,7 @@ func TestTeamAgentDefinitionChanged(t *testing.T) {
 	waitUntil(t, patience, "the first run has started", func() bool { return strings.Contains(first.Stderr(), "joined") })
 	first.Kill()
 
-	p.commitFile("agents/minutes.yaml", "schema: office.agent.v1\nrole: You keep the minutes.\nallow: [fetch, shell]\n")
+	p.commitFile("agents/minutes.protected.yaml", "schema: office.agent.v1\nrole: You keep the minutes.\nallow: [fetch, shell]\n")
 	p.mustPush()
 	v2 := definitionVersion(t, adaActor, "minutes")
 	_, errOut, code := ada.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--", contracttest.ACPDouble(t))
@@ -215,7 +215,7 @@ func TestTeamAgentRemovedStopsRunner(t *testing.T) {
 	ada.ok("team-agent", "create", "minutes")
 	adaActor := ada.actorOf(t)
 	p := newPusher(t, m.srv, adaActor, "Ada", contracttest.DefaultTenant)
-	p.commitFile("agents/minutes.yaml", "schema: office.agent.v1\nrole: You keep the minutes. please say \"Minutes keeper here.\"\n")
+	p.commitFile("agents/minutes.protected.yaml", "schema: office.agent.v1\nrole: You keep the minutes. please say \"Minutes keeper here.\"\n")
 	p.token = tokenOf(t, adaActor)
 	p.mustPush()
 	version := definitionVersion(t, adaActor, "minutes")
@@ -254,7 +254,7 @@ func TestTeamAgentRunWithOwnKey(t *testing.T) {
 
 	adaActor := ada.actorOf(t)
 	p := newPusher(t, m.srv, adaActor, "Ada", contracttest.DefaultTenant)
-	p.commitFile("agents/minutes.yaml", "schema: office.agent.v1\nrole: |\n  please say \"Minutes keeper on a server.\"\n")
+	p.commitFile("agents/minutes.protected.yaml", "schema: office.agent.v1\nrole: |\n  please say \"Minutes keeper on a server.\"\n")
 	p.mustPush()
 	version := definitionVersion(t, adaActor, "minutes")
 	sid := newSession()
@@ -316,7 +316,7 @@ func TestTeamAgentUpdateCLI(t *testing.T) {
 		return ""
 	}
 	content := func() string {
-		res, err := adaActor.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/curator.yaml"})
+		res, err := adaActor.Archive.ReadFile(testCtx(t), &archivev1.ReadFileRequest{Path: "agents/curator.protected.yaml"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -334,7 +334,7 @@ func TestTeamAgentUpdateCLI(t *testing.T) {
 	// The tenant changed the definition and an agent launcher confirmed it. The update writes the
 	// template again, so the agent launcher is asked again.
 	p := newPusher(t, m.srv, adaActor, "Ada", contracttest.DefaultTenant)
-	p.commitFile("agents/curator.yaml", "schema: office.agent.v1\nrole: An old curator.\n")
+	p.commitFile("agents/curator.protected.yaml", "schema: office.agent.v1\nrole: An old curator.\n")
 	p.mustPush()
 	v1 := definitionVersion(t, adaActor, "curator")
 	sid := newSession()
@@ -369,7 +369,7 @@ func TestTeamAgentUpdateCLI(t *testing.T) {
 		t.Fatalf("list: %q", out)
 	}
 	p.mustGit("pull", "-q", "--rebase")
-	p.commitFile("agents/curator.yaml", "schema: office.agent.v1\nrole: An old curator.\n")
+	p.commitFile("agents/curator.protected.yaml", "schema: office.agent.v1\nrole: An old curator.\n")
 	p.mustPush()
 	both := ada.ok("team-agent", "update", "curator", "--name", "Curator", "--template", "note-taker")
 	if both["displayName"] != "Curator" || both["definitionVersion"] == "" || content() != template("note-taker") {
