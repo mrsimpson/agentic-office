@@ -9,7 +9,7 @@ package cli
 //     (coreapi.ClientConfigDir);
 //  2. the project file: .office/config.yaml in the start directory;
 //  3. environment variables;
-//  4. command-line flags (and the harness command after "--").
+//  4. command-line flags.
 //
 // The files are YAML. The form of a file is fileConfig: every key has a field there, so an
 // unknown key or a wrong type is an error that names the file, the line and the full key. A new
@@ -75,8 +75,9 @@ type profileFile struct {
 
 // agentFile is the mapping agent: the options of "office agent run".
 type agentFile struct {
-	Session  string   `yaml:"session"`
-	Harness  []string `yaml:"harness"`
+	Session string `yaml:"session"`
+	// Harness is the kind of the harness: kiro, opencode or claude (dec-agent-harness-kinds).
+	Harness  string   `yaml:"harness"`
 	Role     string   `yaml:"role"`
 	RoleFile string   `yaml:"role-file" office:"path"`
 	Allow    []string `yaml:"allow"`
@@ -373,6 +374,10 @@ func walkConfig(n *yaml.Node, t reflect.Type, prefix, root string, out map[strin
 				return err
 			}
 		case reflect.String:
+			if key == keyHarness && v.Kind == yaml.SequenceNode {
+				return fmt.Errorf("%s: the harness is now its kind, not a command. Write \"harness: kiro\", \"harness: opencode\" or \"harness: claude\". "+
+					"A program, a version or variables to remove go in harness/<kind>.yaml in the configuration folder (office help agent run)", where)
+			}
 			if v.Kind != yaml.ScalarNode || v.Tag != "!!str" {
 				if f.Tag.Get("office") == "duration" {
 					return fmt.Errorf("%s: want a duration such as \"10s\"", where)
@@ -498,6 +503,9 @@ func (l layer) check() error {
 				return fmt.Errorf("key %s does not go with %s = %q", k, keyStrategy, v)
 			}
 		}
+	}
+	if v, ok := l.values[keyHarness].(string); ok && !contains(HarnessKinds, v) {
+		return fmt.Errorf("key %s: must be %s", keyHarness, strings.Join(HarnessKinds, ", "))
 	}
 	if v, ok := l.values[keySandbox].(string); ok && v != SandboxNono && v != SandboxOff {
 		return fmt.Errorf("key %s: must be %s or %s", keySandbox, SandboxNono, SandboxOff)

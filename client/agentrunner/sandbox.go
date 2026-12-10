@@ -80,11 +80,14 @@ func requireSandbox(ctx context.Context, sandbox string) (string, error) {
 	return path, nil
 }
 
-// CheckSandbox checks that the sandbox that was asked for is usable (see requireSandbox). The
+// CheckAgent checks that the sandbox that was asked for is usable, and that the harness is one
+// that the runner knows and, with the sandbox on, can confine (dec-agent-harness-kinds). The
 // commands of the agent runner call it first.
-func CheckSandbox(ctx context.Context, sandbox string) error {
-	_, err := requireSandbox(ctx, sandbox)
-	return err
+func CheckAgent(ctx context.Context, sandbox string, h Harness) error {
+	if _, err := requireSandbox(ctx, sandbox); err != nil {
+		return err
+	}
+	return checkHarness(ctx, h, sandbox == SandboxNono)
 }
 
 // sandboxError is the error for a sandbox that cannot be used. problem says what is wrong.
@@ -145,33 +148,26 @@ type harnessAccess struct {
 	NoAWS bool
 }
 
-// harnessAccessOf returns the access of a known harness, by the name of its program. A harness that
-// is not in the table gets the working directory and what the user adds (agent.sandbox-allow,
-// agent.sandbox-read).
+// harnessAccessOf returns what a kind of harness needs from the folders of the user.
 //
-// kiro-cli (macOS, nono 0.82.0, with a real login, one run each): the data folder (the login lives
-// there) works read-only; nono then denies one write to its database and Kiro goes on. ~/.kiro
-// works read-only except for sessions/: without write access there, no session starts, because Kiro
-// writes a lock file for each session. OPEN: Linux, a renewal of the login in a long run, and what
-// else Kiro writes to sessions/.
+// Kiro (macOS, nono 0.82.0, with a real login, one run each): the data folder (the login lives
+// there) works read-only; nono then denies one write to its database and Kiro goes on. The runner
+// renews the login before each start, outside the sandbox (renewKiroLogin). ~/.kiro works read-only
+// except for sessions/: without write access there, no session starts, because Kiro writes a lock
+// file for each session. OPEN: Linux, and what else Kiro writes to sessions/.
 //
-// opencode: not changed. This entry grants the real folders with write access and was tested only for
-// the start (nono 0.71.0 and 0.82.0). opencode 2.x does not run in the sandbox at all (it uses a
-// random loopback port), and opencode 1.x refuses the configuration of 2.x. See #430.
-func harnessAccessOf(name, home string) harnessAccess {
-	switch name {
-	case "opencode":
-		return harnessAccess{Write: []string{filepath.Join(home, ".local", "share", "opencode"), filepath.Join(home, ".config", "opencode"),
-			filepath.Join(home, ".local", "state", "opencode"), filepath.Join(home, ".cache", "opencode")}}
-	case "kiro-cli":
-		data := filepath.Join(home, ".local", "share", "kiro-cli")
-		if runtime.GOOS == "darwin" {
-			data = filepath.Join(home, "Library", "Application Support", "kiro-cli")
-		}
-		return harnessAccess{Read: []string{data, filepath.Join(home, ".kiro")},
-			Write: []string{filepath.Join(home, ".kiro", "sessions")}, NoAWS: true}
+// opencode needs nothing of the real home: in the sandbox it gets a private home in the runtime
+// directory (opencodeSandboxEnv).
+func harnessAccessOf(kind, home string) harnessAccess {
+	if kind != HarnessKiro {
+		return harnessAccess{}
 	}
-	return harnessAccess{}
+	data := filepath.Join(home, ".local", "share", "kiro-cli")
+	if runtime.GOOS == "darwin" {
+		data = filepath.Join(home, "Library", "Application Support", "kiro-cli")
+	}
+	return harnessAccess{Read: []string{data, filepath.Join(home, ".kiro")},
+		Write: []string{filepath.Join(home, ".kiro", "sessions")}, NoAWS: true}
 }
 
 // platform names the operating system. A test sets OFFICE_PLATFORM, since the system of a test
@@ -233,33 +229,6 @@ func emptyAWSFiles(runtimeDir string) (config, credentials string, err error) {
 	return config, credentials, nil
 }
 
-// withEnv returns the harness command with assignments for its environment. In front of a command
-// that starts with env, the assignments go where env expects them: after its options and before the
-// program, since the env of macOS takes options only before the first assignment.
-func withEnv(harness, assignments []string) []string {
-	if len(assignments) == 0 || len(harness) == 0 {
-		return harness
-	}
-	if filepath.Base(harness[0]) != "env" {
-		return append(append([]string{"env"}, assignments...), harness...)
-	}
-	i := 1
-	for i < len(harness) {
-		a := harness[i]
-		switch {
-		case a == "-u" || a == "--unset" || a == "-C" || a == "--chdir":
-			i += 2
-		case strings.HasPrefix(a, "-"), strings.Contains(a, "="):
-			i++
-		default:
-			out := append([]string{}, harness[:i]...)
-			out = append(out, assignments...)
-			return append(out, harness[i:]...)
-		}
-	}
-	return append(append([]string{}, harness...), assignments...)
-}
-
 // pathWithin reports whether path lies inside dir, with the links of both resolved (on macOS, /var
 // is a link to /private/var).
 func pathWithin(path, dir string) bool {
@@ -276,62 +245,21 @@ func pathWithin(path, dir string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// harnessProgram returns the name of the program that a harness command starts. It sees through
-// env, as in "env -u NAME kiro-cli acp", which starts kiro-cli: the options and the assignments of
-// env do not name the harness.
-func harnessProgram(cmd []string) string {
-	if len(cmd) == 0 {
-		return ""
-	}
-	if filepath.Base(cmd[0]) != "env" {
-		return filepath.Base(cmd[0])
-	}
-	for i := 1; i < len(cmd); i++ {
-		switch a := cmd[i]; {
-		case a == "-u" || a == "--unset" || a == "-C" || a == "--chdir":
-			i++ // the option takes a value
-		case strings.HasPrefix(a, "-"), strings.Contains(a, "="):
-		default:
-			return filepath.Base(a)
-		}
-	}
-	return ""
-}
-
-// harnessBinaries returns the programs that a harness command starts, by their full path, and the
-// files that their links point to: the program itself, and the one behind env ("env -u NAME kiro-cli
-// acp"). The harness must be able to read them. Where the program lies in a folder that nono does
-// not grant (the folder ~/.local/bin on Linux, a temporary folder), nono cannot run it and says so
-// only as "exit code 127".
-func harnessBinaries(cmd []string) []string {
-	if len(cmd) == 0 {
+// harnessBinaries returns the program of the harness by its full path, and the file that its link
+// points to. The harness must be able to read them. Where the program lies in a folder that nono
+// does not grant (the folder ~/.local/bin on Linux, a temporary folder), nono cannot run it and
+// says so only as "exit code 127".
+func harnessBinaries(prog string) []string {
+	path, err := exec.LookPath(prog)
+	if err != nil {
 		return nil
 	}
-	names := []string{cmd[0]}
-	if filepath.Base(cmd[0]) == "env" {
-		if p := harnessProgram(cmd); p != "" {
-			// harnessProgram returns the base name; find the word itself in the command.
-			for _, w := range cmd[1:] {
-				if filepath.Base(w) == p {
-					names = append(names, w)
-					break
-				}
-			}
-		}
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
 	}
-	var out []string
-	for _, n := range names {
-		path, err := exec.LookPath(n)
-		if err != nil {
-			continue
-		}
-		if abs, err := filepath.Abs(path); err == nil {
-			path = abs
-		}
-		out = append(out, path)
-		if real, err := filepath.EvalSymlinks(path); err == nil && real != path {
-			out = append(out, real)
-		}
+	out := []string{path}
+	if real, err := filepath.EvalSymlinks(path); err == nil && real != path {
+		out = append(out, real)
 	}
 	return out
 }
@@ -345,8 +273,10 @@ type sandboxInput struct {
 	// Files are the files that the harness reads: the key or the token file of the agent, the
 	// certificate of the hub, the program of the office that the harness starts as MCP server.
 	Files []string
-	// Harness is the command of the harness; its first word names the program.
-	Harness []string
+	// Kind is the kind of the harness (HarnessKiro, ...).
+	Kind string
+	// Ports are more ports on this computer that the harness may reach (the server of opencode).
+	Ports []int
 	// Allow and Read are the paths that the user adds in the settings of the agent launcher
 	// (agent.sandbox-allow with write access, agent.sandbox-read without).
 	Allow, Read []string
@@ -366,7 +296,7 @@ type sandboxInput struct {
 func buildPolicy(in sandboxInput) (policy, error) {
 	var p policy
 	p.Write = append(p.Write, in.Cwd, in.RuntimeDir)
-	acc := harnessAccessOf(harnessProgram(in.Harness), in.Home)
+	acc := harnessAccessOf(in.Kind, in.Home)
 	for _, d := range acc.Write {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			in.Logf("warning: cannot make %s, the state directory of the harness: %v", d, err)
@@ -427,7 +357,7 @@ func buildPolicy(in sandboxInput) (policy, error) {
 	if err != nil {
 		return p, err
 	}
-	p.Domains, p.LoopbackPorts = domains, ports
+	p.Domains, p.LoopbackPorts = domains, unique(append(ports, in.Ports...))
 	p.Write, p.Read, p.ReadFiles, p.Protect = unique(p.Write), unique(p.Read), unique(p.ReadFiles), unique(p.Protect)
 	p.DenyFolders = unique(p.DenyFolders)
 	return p, nil
@@ -560,13 +490,47 @@ func startDir() string {
 }
 
 // harnessCommand returns the command that starts the harness: the harness itself with the sandbox
-// off, else nono around it with the profile of this run. The runner writes the profile again at
-// each start. The harness reads the key or the token of the agent, the certificate of the hub and
-// the office program that it starts as MCP server, and writes the working directory and the
-// runtime directory of the office.
-func (o Options) harnessCommand(logf func(string, ...any)) ([]string, error) {
+// off, else nono around it with the profile of this run. The variables that the harness must not
+// see (Harness.Unset) and the ones that the runner sets go through env, inside the sandbox. The runner writes the profile again at each start. The harness reads the key or the token of
+// the agent, the certificate of the hub and the office program that it starts as MCP server, and
+// writes the working directory and the runtime directory of the office.
+func (o Options) harnessCommand(ctx context.Context, logf func(string, ...any)) ([]string, error) {
+	h := o.Harness
+	prog := h.program()
+	if _, err := exec.LookPath(prog); err != nil {
+		return nil, fmt.Errorf("start the harness %s %q: %w", h.Kind, prog, err)
+	}
+	var args, env []string
+	if h.Config != "" {
+		env = append(env, "OPENCODE_CONFIG_CONTENT="+h.Config)
+	}
+	var ports []int
+	switch h.Kind {
+	case HarnessKiro:
+		args = []string{"acp"}
+	case HarnessOpencode:
+		args = []string{"acp"}
+		if o.nono != "" {
+			port, err := freePort()
+			if err != nil {
+				return nil, err
+			}
+			args = append(args, "--port", strconv.Itoa(port))
+			ports = append(ports, port)
+			priv, err := opencodeSandboxEnv(o.Config.RuntimeDir)
+			if err != nil {
+				return nil, err
+			}
+			env = append(env, priv...)
+		}
+	}
 	if o.nono == "" {
-		return o.Harness, nil
+		return withEnv(h.Unset, env, append([]string{prog}, args...)), nil
+	}
+	if h.Kind == HarnessKiro {
+		if err := renewKiroLogin(ctx, h, logf); err != nil {
+			return nil, err
+		}
 	}
 	home, _ := os.UserHomeDir()
 	var hosts []string
@@ -580,8 +544,8 @@ func (o Options) harnessCommand(logf func(string, ...any)) ([]string, error) {
 		}
 	}
 	p, err := buildPolicy(sandboxInput{Cwd: o.Cwd, RuntimeDir: o.Config.RuntimeDir,
-		Files: append([]string{o.Config.KeyFile, o.Config.TokenFile, o.Config.CACert, o.Office}, harnessBinaries(o.Harness)...),
-		Start: startDir(), Harness: o.Harness, Allow: o.SandboxAllow, Read: o.SandboxRead, Hub: o.Config.Hub, Hosts: hosts, Home: home, Logf: logf})
+		Files: append([]string{o.Config.KeyFile, o.Config.TokenFile, o.Config.CACert, o.Office}, harnessBinaries(prog)...),
+		Start: startDir(), Kind: h.Kind, Ports: ports, Allow: o.SandboxAllow, Read: o.SandboxRead, Hub: o.Config.Hub, Hosts: hosts, Home: home, Logf: logf})
 	if err != nil {
 		return nil, err
 	}
@@ -611,21 +575,35 @@ func (o Options) harnessCommand(logf func(string, ...any)) ([]string, error) {
 	if err := os.WriteFile(file, data, 0o600); err != nil {
 		return nil, fmt.Errorf("write the profile of the sandbox: %w", err)
 	}
-	cmd, err := sandboxCommand(o.nono, file, withEnv(o.Harness, p.HarnessEnv))
+	cmd, err := sandboxCommand(o.nono, file, withEnv(h.Unset, append(env, p.HarnessEnv...), append([]string{prog}, args...)))
 	if err != nil {
 		return nil, err
 	}
-	logf("the harness runs in a sandbox (nono %s): write %s; read %s; files %s", NonoVersion,
+	logf("the harness %s runs in a sandbox (nono %s): write %s; read %s; files %s", h.Kind, NonoVersion,
 		strings.Join(p.Write, ", "), strings.Join(p.Read, ", "), strings.Join(p.ReadFiles, ", "))
 	logf("the sandbox network: %s", networkText(p))
 	return cmd, nil
+}
+
+// withEnv puts env in front of the command when the harness must not see some variables of the
+// runner, or gets some of its own: env -u NAME ... NAME=value ... program arguments.
+func withEnv(unset, assignments, cmd []string) []string {
+	if len(unset) == 0 && len(assignments) == 0 {
+		return cmd
+	}
+	out := []string{"env"}
+	for _, n := range unset {
+		out = append(out, "-u", n)
+	}
+	out = append(out, assignments...)
+	return append(out, cmd...)
 }
 
 // networkText says in one line what the harness may reach.
 func networkText(p policy) string {
 	var parts []string
 	for _, port := range p.LoopbackPorts {
-		parts = append(parts, "port "+strconv.Itoa(port)+" on this computer (the hub)")
+		parts = append(parts, "port "+strconv.Itoa(port)+" on this computer")
 	}
 	parts = append(parts, p.Domains...)
 	return strings.Join(parts, ", ") + "; nothing else (a host that the harness needs and that is not here: agent.sandbox-hosts)"

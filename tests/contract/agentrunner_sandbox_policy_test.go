@@ -98,11 +98,11 @@ func TestSandboxPolicy(t *testing.T) {
 	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls, "OFFICE_PLATFORM=darwin")
 	file := "agent:\n  sandbox-allow: [" + extra + ", " + missing + "]\n  sandbox-read: [" + readOnly + "]\n  sandbox-hosts: [api.example.com, \"*.models.example\"]\n" +
 		"  mcp:\n    docs:\n      type: http\n      url: https://docs.example.org/mcp\n"
-	p, rec := bot.agentRunIn(t, startDir(t, file, nil), nil, "--session", sid, "--cwd", work, "--role", "r", "--", contracttest.ACPDouble(t))
+	p, rec := bot.agentRunIn(t, startDir(t, file, nil), nil, "--session", sid, "--cwd", work, "--role", "r", "--harness", "kiro")
 	waitInitialized(t, rec)
 
 	lines := nonoCalls(t, calls)
-	if len(lines) != 1 || !strings.Contains(lines[0], "run --profile ") || !strings.HasSuffix(lines[0], "-- "+contracttest.ACPDouble(t)) {
+	if len(lines) != 1 || !strings.Contains(lines[0], "run --profile ") || !strings.HasSuffix(lines[0], " "+contracttest.ACPDouble(t)+" acp") {
 		t.Fatalf("want one start through nono with a profile and the harness by its full path, got %q", lines)
 	}
 	prof := profileOf(t, calls)
@@ -185,7 +185,7 @@ func TestSandboxHostsAreHostNames(t *testing.T) {
 	bot := m.user("bot", "Bot", "agent")
 	for _, h := range []string{"https://api.example.com", "api.example.com:443", "api.example.com/v1", "a b", "*", "*.com", "example.com.*", "a..b", "-a.example.com"} {
 		start := startDir(t, "agent:\n  sandbox-hosts: [\""+h+"\"]\n", nil)
-		_, errOut, code := contracttest.RunIn(t, start, "office", append(bot.env, "OFFICE_SESSION=s1"), nil, "agent", "run", "--", contracttest.ACPDouble(t))
+		_, errOut, code := contracttest.RunIn(t, start, "office", append(bot.env, "OFFICE_SESSION=s1"), nil, "agent", "run", "--harness", "kiro")
 		if code == 0 || !strings.Contains(errOut, "agent.sandbox-hosts") {
 			t.Errorf("%q: exit %d, want an error that names agent.sandbox-hosts:\n%s", h, code, errOut)
 		}
@@ -195,7 +195,8 @@ func TestSandboxHostsAreHostNames(t *testing.T) {
 // TestSandboxKiroAccess: the runner gives kiro-cli what it needs and no more of the folders of the
 // user. The login and the settings are readable; only the sessions are writable. The files of the AWS
 // SDK are two empty files of the runner, so the harness finds no keys. The harness is the test
-// double under the name kiro-cli, behind env, as a user starts it.
+// double under the name kiro-cli, named in harness/kiro.yaml with a variable that it must not see.
+// Before the start, the runner renews the login of Kiro outside the sandbox (chat --list-models).
 func TestSandboxKiroAccess(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t)
@@ -216,8 +217,10 @@ func TestSandboxKiroAccess(t *testing.T) {
 	}
 	calls := filepath.Join(t.TempDir(), "nono-calls")
 	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls)
-	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + home},
-		"--session", sid, "--role", "r", "--", "env", "-u", "SOME_VARIABLE", "SOME_OTHER=1", kiro)
+	cfg := t.TempDir()
+	writeFiles(t, filepath.Join(cfg, "agentic-office", "client", "harness"), map[string]string{"kiro.yaml": "command: " + kiro + "\nunset: [ACP_DOUBLE_UNSET_ME]\n"})
+	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + home, "XDG_CONFIG_HOME=" + cfg, "ACP_DOUBLE_UNSET_ME=1"},
+		"--session", sid, "--role", "r", "--harness", "kiro")
 	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "session/new" })
 	prof := profileOf(t, calls)
 	allow, read := list(prof, "filesystem", "allow"), list(prof, "filesystem", "read")
@@ -251,9 +254,18 @@ func TestSandboxKiroAccess(t *testing.T) {
 			start = r
 		}
 	}
-	cfg, _ := start["aws_config"].(string)
+	if recs[0].Kind() != "list_models" {
+		t.Errorf("the runner must renew the login of Kiro (chat --list-models) before it starts the harness: %v", recs)
+	}
+	if args := fmt.Sprint(start["args"]); args != "[acp]" {
+		t.Errorf("the runner must start Kiro as \"kiro-cli acp\": %s", args)
+	}
+	if env, _ := start["env"].(map[string]any); env["ACP_DOUBLE_UNSET_ME"] != nil {
+		t.Errorf("the variable of unset must not reach the harness: %v", env)
+	}
+	awsCfg, _ := start["aws_config"].(string)
 	creds, _ := start["aws_credentials"].(string)
-	for _, f := range []string{cfg, creds} {
+	for _, f := range []string{awsCfg, creds} {
 		if f == "" || !strings.HasPrefix(f, m.runtime) {
 			t.Errorf("the AWS files of the harness must lie in the runtime directory %s: %q", m.runtime, f)
 			continue
@@ -297,7 +309,7 @@ func TestSandboxWSL2(t *testing.T) {
 			}
 			calls := filepath.Join(t.TempDir(), "nono-calls")
 			bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls, "OFFICE_PROC_DIR="+proc)
-			p, rec := bot.agentRunIn(t, startDir(t, "", nil), nil, "--session", sid, "--role", "r", "--", contracttest.ACPDouble(t))
+			p, rec := bot.agentRunIn(t, startDir(t, "", nil), nil, "--session", sid, "--role", "r", "--harness", "kiro")
 			waitInitialized(t, rec)
 			sec, _ := profileOf(t, calls)["security"].(map[string]any)
 			warned := strings.Contains(p.Stderr(), "WARNING: this is WSL2") && strings.Contains(p.Stderr(), "NETWORK IS OPEN")
@@ -323,7 +335,7 @@ func TestSandboxOffStartsHarnessDirectly(t *testing.T) {
 	ada.join(sid)
 	calls := filepath.Join(t.TempDir(), "nono-calls")
 	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls)
-	_, rec := bot.agentRunIn(t, startDir(t, "", nil), nil, "--session", sid, "--sandbox", "off", "--role", "r", "--", contracttest.ACPDouble(t))
+	_, rec := bot.agentRunIn(t, startDir(t, "", nil), nil, "--session", sid, "--sandbox", "off", "--role", "r", "--harness", "kiro")
 	waitInitialized(t, rec)
 	if lines := nonoCalls(t, calls); len(lines) != 0 {
 		t.Errorf("with the sandbox off, nono must not start the harness: %q", lines)
@@ -429,7 +441,7 @@ func TestSandboxConfines(t *testing.T) {
 	role := `please read "` + secret + `" and please write "` + outsideWrite + `" and please read "` + inside + `" and please write "` + insideWrite +
 		`" and please dial "` + hubAddr + `" and please dial "` + other.Addr().String() + `"`
 	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
-		"--session", sid, "--cwd", work, "--role", role, "--", contracttest.ACPDouble(t))
+		"--session", sid, "--cwd", work, "--role", role, "--harness", "kiro")
 	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool {
 		return r.Kind() == "dial" && r["address"] == other.Addr().String()
 	})
@@ -474,7 +486,7 @@ func TestSandboxStopEndsHarness(t *testing.T) {
 	runHome := homeBelowHome(t)
 
 	p, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
-		"--session", sid, "--role", `please wait 60s`, "--", contracttest.ACPDouble(t))
+		"--session", sid, "--role", `please wait 60s`, "--harness", "kiro")
 	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "prompt" })
 	var pid int
 	for _, r := range recs {
@@ -517,6 +529,7 @@ func TestSandboxHarnessSpeaksThroughOfficeTools(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte("tenant: "+contracttest.DefaultTenant+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	contracttest.HarnessFile(t, cfgHome, "kiro", "")
 	neighbour := filepath.Join(cfgDir, "key.pem")
 	if err := os.WriteFile(neighbour, []byte("a key of the user\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -524,7 +537,7 @@ func TestSandboxHarnessSpeaksThroughOfficeTools(t *testing.T) {
 	role := `please say "Hello from the sandbox." and please read "` + neighbour + `"`
 	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"XDG_CONFIG_HOME=" + cfgHome, "HOME=" + runHome,
 		"PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
-		"--session", sid, "--role", role, "--", contracttest.ACPDouble(t))
+		"--session", sid, "--role", role, "--harness", "kiro")
 	waitUtterance(t, adaLog, "bot", "Hello from the sandbox.")
 	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "read" })
 	for _, r := range recs {
@@ -535,51 +548,47 @@ func TestSandboxHarnessSpeaksThroughOfficeTools(t *testing.T) {
 }
 
 // TestSandboxKnownModelHosts runs the harness in the real nono and fetches from hosts through the
-// proxy, as a harness does: the model services that the runner knows (sandboxhosts.go) answer, and
-// the other services of the same providers do not. It needs the network and skips without it, and
-// without nono 0.82.0.
+// proxy of nono, as a harness does: the model services that the runner knows (sandboxhosts.go) pass
+// the policy, and the other services of the same providers do not. Nothing reaches the internet:
+// nono sends what passes to a stand-in upstream proxy of the test (contracttest.Upstream), which
+// records the host and answers 502. It skips without nono 0.82.0.
 func TestSandboxKnownModelHosts(t *testing.T) {
 	t.Parallel()
 	nono := requireWantedNono(t)
-	if c, err := net.DialTimeout("tcp", "q.eu-central-1.amazonaws.com:443", 5*time.Second); err != nil {
-		t.Skipf("no network to the model services: %v", err)
-	} else {
-		_ = c.Close()
-	}
+	up := contracttest.StartUpstream(t)
 	m := newMachine(t)
 	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
 	sid := newSession()
 	ada.join(sid)
 	runHome := homeBelowHome(t)
-	reachable := []string{"https://runtime.eu-central-1.kiro.dev/", "https://management.eu-central-1.kiro.dev/", "https://q.us-east-1.amazonaws.com/",
-		"https://cognito-identity.us-east-1.amazonaws.com/", "https://bedrock-runtime.eu-central-1.amazonaws.com/"}
-	refused := []string{"https://s3.eu-central-1.amazonaws.com/", "https://sts.eu-central-1.amazonaws.com/", "https://kiro.dev/",
-		"https://evil.kiro.dev/", "https://github.com/"}
+	reachable := []string{"runtime.eu-central-1.kiro.dev", "management.eu-central-1.kiro.dev", "q.us-east-1.amazonaws.com",
+		"cognito-identity.us-east-1.amazonaws.com", "bedrock-runtime.eu-central-1.amazonaws.com"}
+	refused := []string{"s3.eu-central-1.amazonaws.com", "sts.eu-central-1.amazonaws.com", "kiro.dev",
+		"evil.kiro.dev", "github.com"}
 	role := ""
-	for _, u := range append(append([]string(nil), reachable...), refused...) {
-		role += `please fetch "` + u + `" and `
+	for _, h := range append(append([]string(nil), reachable...), refused...) {
+		role += `please fetch "https://` + h + `/" and `
 	}
 	role += `please say "done"`
-	last := refused[len(refused)-1]
-	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
-		"--session", sid, "--role", role, "--", contracttest.ACPDouble(t))
-	_, recs := contracttest.WaitACPRecord(t, rec, 3*patience, func(r contracttest.ACPRecord) bool {
+	last := "https://" + refused[len(refused)-1] + "/"
+	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "NONO_UPSTREAM_PROXY=" + up.Addr,
+		"PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
+		"--session", sid, "--role", role, "--harness", "kiro")
+	contracttest.WaitACPRecord(t, rec, 3*patience, func(r contracttest.ACPRecord) bool {
 		return r.Kind() == "fetch" && r["url"] == last
 	})
 	got := map[string]bool{}
-	for _, r := range recs {
-		if r.Kind() == "fetch" {
-			got[r["url"].(string)], _ = r["ok"].(bool)
+	for _, h := range up.Hosts() {
+		got[h] = true
+	}
+	for _, h := range reachable {
+		if !got[h] {
+			t.Errorf("%s must pass the policy (the upstream saw %v)", h, up.Hosts())
 		}
 	}
-	for _, u := range reachable {
-		if ok, seen := got[u]; !seen || !ok {
-			t.Errorf("%s must be reachable (seen %t)", u, seen)
-		}
-	}
-	for _, u := range refused {
-		if ok, seen := got[u]; !seen || ok {
-			t.Errorf("%s must be refused (seen %t, reached %t)", u, seen, ok)
+	for _, h := range refused {
+		if got[h] {
+			t.Errorf("%s must be refused, but it reached the upstream", h)
 		}
 	}
 }
@@ -596,7 +605,7 @@ func TestSandboxLinuxHasNoDeny(t *testing.T) {
 	ada.join(sid)
 	calls := filepath.Join(t.TempDir(), "nono-calls")
 	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls, "OFFICE_PLATFORM=linux")
-	p, rec := bot.agentRunIn(t, startDir(t, "", nil), nil, "--session", sid, "--role", "r", "--", contracttest.ACPDouble(t))
+	p, rec := bot.agentRunIn(t, startDir(t, "", nil), nil, "--session", sid, "--role", "r", "--harness", "kiro")
 	waitInitialized(t, rec)
 	prof := profileOf(t, calls)
 	if d := list(prof, "filesystem", "deny"); len(d) != 0 {
@@ -633,7 +642,7 @@ func TestSandboxProjectFile(t *testing.T) {
 		`" and please write "` + filepath.Join(work, "main.go") + `" and please write "` + filepath.Join(work, ".office", "other.yaml") +
 		`" and please say "Hello from the clone."`
 	_, rec := bot.agentRunIn(t, work, []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
-		"--session", sid, "--cwd", work, "--role", role, "--", contracttest.ACPDouble(t))
+		"--session", sid, "--cwd", work, "--role", role, "--harness", "kiro")
 	waitUtterance(t, adaLog, "bot", "Hello from the clone.")
 	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "prompt_end" })
 	results := map[string]bool{}
@@ -686,7 +695,7 @@ func TestSandboxProtectedNames(t *testing.T) {
 	}
 	role := `please read "` + protected + `" and please write "` + protected + `" and please read "` + plain + `" and please write "` + filepath.Join(work, "new.protected.yaml") + `"`
 	p, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + runHome, "PATH=" + filepath.Dir(nono) + string(os.PathListSeparator) + os.Getenv("PATH")},
-		"--session", sid, "--cwd", work, "--role", role, "--", contracttest.ACPDouble(t))
+		"--session", sid, "--cwd", work, "--role", role, "--harness", "kiro")
 
 	if runtime.GOOS == "linux" {
 		// There is no deny on Linux: the harness runs, the runner warns, and the file can be read.
@@ -737,4 +746,98 @@ func TestSandboxPathsInFilesAreResolved(t *testing.T) {
 	}
 	want("agent.sandbox-allow", filepath.Join(start, "notes"))
 	want("agent.sandbox-read", filepath.Join(filepath.Dir(start), "reference"))
+}
+
+// TestSandboxOpencode: opencode 1 runs in the sandbox with a private home in the runtime directory
+// and no folder of the real home. The runner starts it as "opencode acp --port N" and opens exactly
+// that port; the configuration of harness/opencode.yaml reaches it in the environment as JSON. The
+// configuration folder, which holds the key of the user and the settings of the harness, is in no
+// grant of the profile.
+func TestSandboxOpencode(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	ada, bot := m.user("ada", "Ada", "human"), m.user("bot", "Bot", "agent")
+	sid := newSession()
+	ada.join(sid)
+	cfg := t.TempDir()
+	contracttest.HarnessFile(t, cfg, "opencode", "version: 1.19.6\nconfig:\n  model: kiro/claude-sonnet-5-5\n  plugin: [/plugins/kiro]\n")
+	home := t.TempDir()
+	calls := filepath.Join(t.TempDir(), "nono-calls")
+	bot.env = append(bot.env, "NONO_DOUBLE_RECORD="+calls, "ACP_DOUBLE_VERSION=1.19.6")
+	_, rec := bot.agentRunIn(t, startDir(t, "", nil), []string{"HOME=" + home, "XDG_CONFIG_HOME=" + cfg},
+		"--session", sid, "--role", "r", "--harness", "opencode")
+	_, recs := contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "session/new" })
+	var start contracttest.ACPRecord
+	for _, r := range recs {
+		if r.Kind() == "start" {
+			start = r
+		}
+	}
+	args, _ := start["args"].([]any)
+	if len(args) != 3 || args[0] != "acp" || args[1] != "--port" {
+		t.Fatalf("the runner must start opencode as \"opencode acp --port N\": %v", args)
+	}
+	prof := profileOf(t, calls)
+	ports, _ := prof["network"].(map[string]any)["open_port"].([]any)
+	if !strings.Contains(fmt.Sprint(ports), fmt.Sprint(args[2])) {
+		t.Errorf("the profile must open the port %v of opencode: %v", args[2], ports)
+	}
+	env, _ := start["env"].(map[string]any)
+	if env["OPENCODE_CONFIG_CONTENT"] != `{"model":"kiro/claude-sonnet-5-5","plugin":["/plugins/kiro"]}` {
+		t.Errorf("the configuration must reach opencode as JSON: %v", env["OPENCODE_CONFIG_CONTENT"])
+	}
+	if env["OPENCODE_DISABLE_PROJECT_CONFIG"] != "1" {
+		t.Errorf("opencode must read no project configuration: %v", env)
+	}
+	for _, k := range []string{"XDG_CONFIG_HOME", "OPENCODE_DB", "OPENCODE_TEST_HOME"} {
+		if v, _ := env[k].(string); !strings.HasPrefix(v, m.runtime) {
+			t.Errorf("%s of opencode must lie in the runtime directory %s: %q", k, m.runtime, v)
+		}
+	}
+	all := fmt.Sprint(prof["filesystem"])
+	if strings.Contains(all, home) {
+		t.Errorf("the profile must name no folder of the real home %s: %s", home, all)
+	}
+	if strings.Contains(all, cfg) {
+		t.Errorf("the profile must not grant the configuration folder %s, which holds the key and the harness settings: %s", cfg, all)
+	}
+}
+
+// TestSandboxRefusesHarness: with the sandbox on, the runner refuses a kind or a version that it
+// cannot confine, and another version than the settings expect, before it does anything else (the
+// hub is not even reachable here). With the sandbox off, Claude Code and opencode 2 pass the check.
+func TestSandboxRefusesHarness(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		kind, file, version string
+		off                 bool
+		want                string
+	}{
+		"claude":                 {kind: "claude", want: "cannot confine Claude Code"},
+		"opencode 2":             {kind: "opencode", version: "2.3.2", want: "opencode 1 only"},
+		"another version":        {kind: "kiro", file: "version: 2.35.2\n", version: "2.40.0", want: "expect 2.35.2"},
+		"claude, no sandbox":     {kind: "claude", off: true},
+		"opencode 2, no sandbox": {kind: "opencode", version: "2.3.2", off: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg := t.TempDir()
+			contracttest.HarnessFile(t, cfg, c.kind, c.file)
+			env := []string{"XDG_CONFIG_HOME=" + cfg, "OFFICE_SESSION=", "OFFICE_JSON=", "OFFICE_HUB=https://127.0.0.1:1", "ACP_DOUBLE_VERSION=" + c.version}
+			args := []string{"agent", "run", "--session", "s1", "--harness", c.kind}
+			if c.off {
+				args = append(args, "--sandbox", "off")
+			}
+			_, errOut, code := contracttest.RunIn(t, startDir(t, "", nil), "office", env, nil, args...)
+			if c.off {
+				if strings.Contains(errOut, "confine") || strings.Contains(errOut, "expect") {
+					t.Errorf("with the sandbox off, the kind must pass the check:\n%s", errOut)
+				}
+				return
+			}
+			if code != 1 || !strings.Contains(errOut, c.want) {
+				t.Errorf("exit %d, want 1 and %q:\n%s", code, c.want, errOut)
+			}
+		})
+	}
 }

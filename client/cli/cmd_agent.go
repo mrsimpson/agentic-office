@@ -20,8 +20,8 @@ type AgentOptions struct {
 	// exclude each other; with a Task, the wake strategy and its model are unused.
 	Task    string
 	Role    string
-	Harness []string // the harness command and its arguments
-	Allow   []string // patterns of tool calls to allow; empty: the office tools only
+	Harness AgentHarness // the kind of the harness and the settings of the launcher for it
+	Allow   []string     // patterns of tool calls to allow; empty: the office tools only
 	// AlsoAllow are patterns of tool calls to allow in addition, for the tools that the
 	// definition of a team agent names.
 	AlsoAllow []string
@@ -63,10 +63,10 @@ const (
 	SandboxOff  = "off"
 )
 
-// CheckSandbox is the hook that checks that the sandbox is usable, before the command does anything
-// else. The wiring of the participant client sets it, so that the CLI does not depend on the
-// runner. It returns an error that says what to install.
-var CheckSandbox func(ctx context.Context, sandbox string) error
+// CheckAgent is the hook that checks that the sandbox is usable and that the runner can run the
+// harness in it, before the command does anything else. The wiring of the participant client sets
+// it, so that the CLI does not depend on the runner. It returns an error that says what to do.
+var CheckAgent func(ctx context.Context, sandbox string, h AgentHarness) error
 
 // The wake strategies of --wake.
 const (
@@ -95,7 +95,7 @@ func (s *stringList) Set(v string) error { *s = append(*s, v); return nil }
 
 // agentFlags maps the flags of "office agent run" to the keys of the configuration files.
 var agentFlags = []struct{ flag, key string }{
-	{"session", keySession}, {"role", keyRole}, {"role-file", keyRoleFile}, {"allow", keyAllow},
+	{"session", keySession}, {"harness", keyHarness}, {"role", keyRole}, {"role-file", keyRoleFile}, {"allow", keyAllow},
 	{"cwd", keyCwd}, {"sandbox", keySandbox}, {"wake", keyStrategy}, {"decide-cmd", keyCommand},
 	{"decide-url", keyURL}, {"decide-model", keyModel}, {"decide-threshold", keyThreshold},
 	{"decide-timeout", keyTimeout}, {"token-check", keyTokenCheck},
@@ -130,10 +130,11 @@ var wakeFlags = []string{"wake", "decide-cmd", "decide-url", "decide-model", "de
 // cmdAgentRun runs the agent runner: office agent run --session S [--role T | --role-file F]
 // [--allow PATTERN]... [--cwd DIR] [--wake turn-end|llm|decision-model]
 // [--decide-cmd CMD | --decide-url URL --decide-model M] [--decide-threshold P]
-// [--decide-timeout D] [--token-check D] -- <harness command>. Every option can also come from a
+// [--decide-timeout D] [--token-check D] [--harness KIND]. Every option can also come from a
 // configuration file (concept-client-configuration). With --task or --task-file instead of
 // --session, it runs one task without a session (dec-agent-task-mode).
 func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
+	harnessKind := fs.String("harness", "", "the kind of the harness: "+strings.Join(HarnessKinds, ", ")+"; the program and its settings come from harness/<kind>.yaml in the configuration folder (agent.harness)")
 	role := fs.String("role", "", "the role of the agent, in plain words (agent.role)")
 	roleFile := fs.String("role-file", "", "read the role from this file (agent.role-file)")
 	var allow stringList
@@ -179,6 +180,12 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		case set["team-agent"] && (set["role"] || set["role-file"]):
 			return usagef("a team agent has its role in its definition: give no --role and no --role-file")
 		}
+		if len(args) > 0 {
+			return usagef("office agent run takes no command after --: name the kind of harness with --harness (%s); the program comes from harness/<kind>.yaml in the configuration folder", strings.Join(HarnessKinds, ", "))
+		}
+		if set["harness"] && !contains(HarnessKinds, *harnessKind) {
+			return usagef("--harness must be %s", strings.Join(HarnessKinds, ", "))
+		}
 		if set["sandbox"] && *sandbox != SandboxNono && *sandbox != SandboxOff {
 			return usagef("--sandbox must be %s or %s", SandboxNono, SandboxOff)
 		}
@@ -196,16 +203,28 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		if v := os.Getenv(EnvSession); v != "" {
 			s.apply(layer{src: source{Kind: sourceEnv, From: EnvSession}, values: map[string]any{keySession: v}})
 		}
-		// The sandbox comes first: a run that cannot have it does nothing, not even ask for the
-		// confirmation of a team agent. Only the flag and the files set it (never a definition).
+		// The sandbox and the harness come first: a run that cannot have them does nothing, not even
+		// ask for the confirmation of a team agent. Only the flags and the files set them (never a
+		// definition).
 		sandboxMode := s.str(keySandbox)
 		if set["sandbox"] {
 			sandboxMode = *sandbox
 		}
-		if CheckSandbox == nil {
+		kind := s.str(keyHarness)
+		if set["harness"] {
+			kind = *harnessKind
+		}
+		if kind == "" {
+			return usagef("no harness: name its kind with --harness or agent.harness in a configuration file (%s)", strings.Join(HarnessKinds, ", "))
+		}
+		harness, err := readHarnessFile(kind)
+		if err != nil {
+			return err
+		}
+		if CheckAgent == nil {
 			return errors.New("this office binary has no agent runner")
 		}
-		if err := CheckSandbox(e.ctx, sandboxMode); err != nil {
+		if err := CheckAgent(e.ctx, sandboxMode, harness); err != nil {
 			return err
 		}
 		agentCfg := e.cfg
@@ -243,7 +262,7 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 			}
 			s.apply(layer{src: source{Kind: sourceDefinition, From: "the definition of the team agent " + def.Agent}, values: values})
 		}
-		flagValues := map[string]any{"session": e.session, "role": *role, "role-file": *roleFile,
+		flagValues := map[string]any{"session": e.session, "harness": *harnessKind, "role": *role, "role-file": *roleFile,
 			"allow": []string(allow), "cwd": *cwd, "sandbox": *sandbox, "wake": *wake,
 			"decide-cmd": *decideCmd, "decide-url": *decideURL, "decide-model": *decideModel,
 			"decide-threshold": *decideThreshold, "decide-timeout": *decideTimeout,
@@ -252,9 +271,6 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 			if set[f.flag] {
 				s.apply(layer{src: source{Kind: sourceFlag, From: "--" + f.flag}, values: map[string]any{f.key: flagValues[f.flag]}})
 			}
-		}
-		if len(args) > 0 {
-			s.apply(layer{src: source{Kind: sourceFlag, From: "the command after --"}, values: map[string]any{keyHarness: args}})
 		}
 		// Without a session, the wake strategy and the session of a configuration file or of the
 		// definition of a team agent mean nothing and are left out.
@@ -266,10 +282,6 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 			}
 		} else if err := checkWake(s); err != nil {
 			return err
-		}
-		harness := s.list(keyHarness)
-		if len(harness) == 0 {
-			return usagef("no harness command: office agent run --session S -- <harness command> (or --task T), or set agent.harness in a configuration file")
 		}
 		if session == "" && !taskMode {
 			return usagef("no session: pass --session, set %s or set agent.session in a configuration file; or run one task with --task or --task-file", EnvSession)

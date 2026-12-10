@@ -569,6 +569,8 @@ func Environ() []string {
 	hasData := false
 	for _, kv := range os.Environ() {
 		switch {
+		case strings.HasPrefix(strings.ToUpper(kv), "HTTPS_PROXY="), strings.HasPrefix(strings.ToUpper(kv), "HTTP_PROXY="),
+			strings.HasPrefix(strings.ToUpper(kv), "NO_PROXY="), strings.HasPrefix(strings.ToUpper(kv), "ALL_PROXY="):
 		case strings.HasPrefix(kv, "OFFICE_"), strings.HasPrefix(kv, "HOME="), strings.HasPrefix(kv, "LC_"),
 			strings.HasPrefix(kv, "LANG="), strings.HasPrefix(kv, "LANGUAGE="):
 		case strings.HasPrefix(kv, "PATH="):
@@ -581,11 +583,19 @@ func Environ() []string {
 		}
 	}
 	out = append(out, "HOME="+emptyHome, "LC_ALL=C")
+	// No test reaches the internet: a program that honours the proxy variables gets a proxy that
+	// refuses every connection. The hub and the doubles of a test listen on this computer, which
+	// the clients reach without a proxy.
+	out = append(out, "HTTPS_PROXY="+deadProxy, "https_proxy="+deadProxy, "HTTP_PROXY="+deadProxy, "http_proxy="+deadProxy,
+		"NO_PROXY=127.0.0.1,localhost,::1", "no_proxy=127.0.0.1,localhost,::1")
 	if !hasData && realHome != "" {
 		out = append(out, "XDG_DATA_HOME="+filepath.Join(realHome, ".local", "share"))
 	}
 	return out
 }
+
+// deadProxy is the proxy of every process of a test: nothing listens there.
+const deadProxy = "http://127.0.0.1:1"
 
 var (
 	homeOnce            sync.Once
@@ -640,9 +650,18 @@ fi
 echo "the fake nono answers --version and run only" >&2
 exit 1
 `
-		if os.WriteFile(filepath.Join(dir, "nono"), []byte(script), 0o755) == nil {
-			fakeNonoPath = dir
+		if os.WriteFile(filepath.Join(dir, "nono"), []byte(script), 0o755) != nil {
+			return
 		}
+		// A test never starts a real harness: these names come before the real programs in the
+		// PATH and fail at once. A test names the ACP test double in harness/<kind>.yaml instead.
+		for _, h := range []string{"kiro-cli", "opencode", "claude-agent-acp"} {
+			stub := "#!/bin/sh\necho \"" + h + " is not started in a test: name the ACP test double in harness/<kind>.yaml (contracttest.HarnessFile)\" >&2\nexit 97\n"
+			if os.WriteFile(filepath.Join(dir, h), []byte(stub), 0o755) != nil {
+				return
+			}
+		}
+		fakeNonoPath = dir
 	})
 	return fakeNonoPath
 }

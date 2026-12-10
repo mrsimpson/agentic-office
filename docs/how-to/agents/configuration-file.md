@@ -21,7 +21,7 @@ files in with the project. For example, `agents/minutes/.office/config.yaml`:
 ```yaml
 agent:
   session: weekly
-  harness: [npx, -y, "@agentclientprotocol/claude-agent-acp"]
+  harness: kiro                    # kiro, opencode or claude
   role-file: minutes.md            # next to the folder .office, that is agents/minutes/minutes.md
   wake:
     strategy: decision-model

@@ -27,6 +27,7 @@ func userConfig(t *testing.T, content string, files map[string]string) string {
 	dir := filepath.Join(home, "agentic-office", "client")
 	writeFiles(t, dir, map[string]string{"config.yaml": content})
 	writeFiles(t, dir, files)
+	contracttest.HarnessFile(t, home, "kiro", "")
 	return home
 }
 
@@ -65,12 +66,6 @@ func (u *officeUser) agentRunIn(t *testing.T, dir string, env []string, args ...
 	return contracttest.StartIn(t, dir, "office", env, append([]string{"agent", "run"}, args...)...), rec
 }
 
-// yamlList is a YAML flow list of texts.
-func yamlList(items ...string) string {
-	b, _ := json.Marshal(items)
-	return string(b)
-}
-
 // TestConfigUserFile: with only the user file, "office agent run" takes the session, the harness
 // and the role file from it, with no flag and no command after "--". A relative path in the user
 // file is relative to the configuration folder.
@@ -81,7 +76,7 @@ func TestConfigUserFile(t *testing.T) {
 	sid := newSession()
 	adaLog := ada.join(sid).LogPath
 
-	home := userConfig(t, "# the agent of the user\nagent:\n  session: "+sid+"\n  harness: "+yamlList(contracttest.ACPDouble(t))+
+	home := userConfig(t, "# the agent of the user\nagent:\n  session: "+sid+"\n  harness: kiro"+
 		"\n  role-file: roles/bot.md\n", map[string]string{"roles/bot.md": `You are Bot. please say "Bot from the user file."`})
 	bot.agentRunIn(t, startDir(t, "", nil), []string{"XDG_CONFIG_HOME=" + home})
 	waitUtterance(t, adaLog, "bot", "Bot from the user file.")
@@ -98,8 +93,7 @@ func TestConfigProjectFile(t *testing.T) {
 	sid := newSession()
 	adaLog := ada.join(sid).LogPath
 
-	home := userConfig(t, "agent:\n  session: not-this-session\n  role: please say \"user role\"\n  harness: "+
-		yamlList(contracttest.ACPDouble(t))+"\n", nil)
+	home := userConfig(t, "agent:\n  session: not-this-session\n  role: please say \"user role\"\n  harness: kiro\n", nil)
 	// token-check is for team agents only; a personal agent ignores it without an error.
 	start := startDir(t, "agent:\n  session: "+sid+"\n  role-file: roles/minutes.md\n  token-check: 5s\n",
 		map[string]string{"roles/minutes.md": `You are Bot. please say "Bot from the project file."`})
@@ -108,7 +102,7 @@ func TestConfigProjectFile(t *testing.T) {
 }
 
 // TestConfigEnvAndFlags: an environment variable overrides the files, and a flag overrides
-// both. The command after "--" overrides the harness of a file, and --wake turn-end overrides the
+// both. --harness overrides the harness of a file (claude, which the sandbox refuses), and --wake turn-end overrides the
 // wake strategy of a file without an error about the model of that file.
 func TestConfigEnvAndFlags(t *testing.T) {
 	t.Parallel()
@@ -120,14 +114,14 @@ func TestConfigEnvAndFlags(t *testing.T) {
 	home := userConfig(t, `agent:
   session: file-session
   role: please say "file role"
-  harness: ["/nonexistent/harness"]
+  harness: claude
   wake:
     strategy: decision-model
     url: http://127.0.0.1:1/v1/systemone
     model: jev-1.14.0
 `, nil)
 	p, _ := bot.agentRunIn(t, startDir(t, "", nil), []string{"XDG_CONFIG_HOME=" + home, "OFFICE_SESSION=" + sid},
-		"--role", `You are Bot. please say "flag role"`, "--wake", "turn-end", "--", contracttest.ACPDouble(t))
+		"--role", `You are Bot. please say "flag role"`, "--wake", "turn-end", "--harness", "kiro")
 	waitUtterance(t, adaLog, "bot", "flag role")
 	if !strings.Contains(p.Stderr(), "a new topic within a monologue is not detected") {
 		t.Errorf("--wake turn-end must override the strategy of the file:\n%s", p.Stderr())
@@ -154,7 +148,7 @@ func TestConfigDecisionModelKeyEnv(t *testing.T) {
 	}
 
 	_, errOut, code := contracttest.RunIn(t, startDir(t, "", nil), "office", append(mt.bot.env, "XDG_CONFIG_HOME="+home, "MY_DECIDE_KEY="),
-		nil, "agent", "run", "--session", "s1", "--", "true")
+		nil, "agent", "run", "--session", "s1", "--harness", "kiro")
 	if code != 2 || !strings.Contains(errOut, "MY_DECIDE_KEY") || !strings.Contains(errOut, "not set") {
 		t.Errorf("key-env without the variable: exit %d, %q", code, errOut)
 	}
@@ -169,7 +163,8 @@ func TestConfigErrors(t *testing.T) {
 		{"agent:\n  key: sk-123\n", "line 2: unknown key agent.key"},
 		{"agent:\n  wake:\n    api-key: sk-123\n", "line 3: unknown key agent.wake.api-key"},
 		{"agent:\n  wake:\n    threshold: high\n", "line 3, key agent.wake.threshold: want a number"},
-		{"agent:\n  harness: opencode acp\n", "line 2, key agent.harness: want a list of texts"},
+		{"agent:\n  harness: [opencode, acp]\n", `line 2, key agent.harness: the harness is now its kind, not a command. Write "harness: kiro", "harness: opencode" or "harness: claude"`},
+		{"agent:\n  harness: codex\n", "key agent.harness: must be kiro, opencode, claude"},
 		{"agent:\n  wake:\n    timeout: 5\n", "line 3, key agent.wake.timeout: want a duration"},
 		{"agent:\n  token-check: 0s\n", `key agent.token-check: want a positive duration such as "20s", got "0s"`},
 		{"agent:\n  token-check: five\n", `key agent.token-check: want a positive duration such as "20s", got "five"`},
@@ -183,7 +178,7 @@ func TestConfigErrors(t *testing.T) {
 		start := startDir(t, c.file, nil)
 		path := filepath.Join(start, ".office", "config.yaml")
 		env := []string{"XDG_CONFIG_HOME=" + t.TempDir(), "OFFICE_SESSION=", "OFFICE_JSON="}
-		for _, args := range [][]string{{"config", "show"}, {"agent", "run", "--session", "s1", "--", "true"}} {
+		for _, args := range [][]string{{"config", "show"}, {"agent", "run", "--session", "s1", "--harness", "kiro"}} {
 			_, errOut, code := contracttest.RunIn(t, start, "office", env, nil, args...)
 			if code != 2 || !strings.Contains(errOut, path) || !strings.Contains(errOut, c.want) {
 				t.Errorf("office %v with %q: exit %d, want %q in %q", args, c.file, code, c.want, errOut)
@@ -209,7 +204,7 @@ func TestConfigShow(t *testing.T) {
 	t.Parallel()
 	home := userConfig(t, `agent:
   session: from-user
-  harness: [opencode, acp]
+  harness: opencode
   role-file: roles/minutes.md
   allow: ["office_*"]
   wake:
@@ -259,7 +254,7 @@ func TestConfigShow(t *testing.T) {
 	}
 	for key, w := range map[string]want{
 		"agent.session":        {value: "from-env", source: "env", from: "OFFICE_SESSION"},
-		"agent.harness":        {value: []any{"opencode", "acp"}, source: "user", from: userFile},
+		"agent.harness":        {value: "opencode", source: "user", from: userFile},
 		"agent.allow":          {value: []any{"office_*"}, source: "user", from: userFile},
 		"agent.role":           {value: "You keep the minutes.", source: "project", from: projectFile},
 		"agent.role-file":      {absent: true}, // replaced by agent.role of the project file

@@ -20,7 +20,7 @@ import (
 func (u *officeUser) agentTask(t *testing.T, flags ...string) (string, int, string) {
 	t.Helper()
 	rec := filepath.Join(t.TempDir(), "acp-record.jsonl")
-	args := append(append([]string{"agent", "run"}, flags...), "--", contracttest.ACPDouble(t))
+	args := append(append([]string{"agent", "run"}, flags...), "--harness", "kiro")
 	_, errOut, code := contracttest.RunIn(t, t.TempDir(), "office", append(u.env, "ACP_DOUBLE_RECORD="+rec), nil, args...)
 	return errOut, code, rec
 }
@@ -206,7 +206,7 @@ func TestAgentTaskTeamAgent(t *testing.T) {
 	version := definitionVersion(t, adaActor, "curator")
 
 	// The definition must be confirmed, as for a meeting.
-	_, errOut, code := bob.run("agent", "run", "--task", "x", "--team-agent", "curator", "--", contracttest.ACPDouble(t))
+	_, errOut, code := bob.run("agent", "run", "--task", "x", "--team-agent", "curator", "--harness", "kiro")
 	if code == 0 || !strings.Contains(errOut, version) {
 		t.Fatalf("a definition that is not confirmed: exit %d\n%s", code, errOut)
 	}

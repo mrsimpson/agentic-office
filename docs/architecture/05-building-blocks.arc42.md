@@ -1792,6 +1792,9 @@ session and one agent, it:
 - hands the harness the office memory skill (`if-office-memory-skill`, `dec-skills`);
 - runs the startup command of the agent launcher, if there is one, before it starts the harness
   (`dec-agent-mcp-servers`);
+- starts the harness by its kind (`dec-agent-harness-kinds`): the agent launcher names Kiro, opencode or
+  Claude Code, and the runner has one entry for each kind with what that kind needs; it checks the
+  version of the program first and refuses a version or a kind that it cannot confine;
 - starts the agent harness in a sandbox (`dec-agent-sandbox`): the runner builds the policy of the
   sandbox from the working directory, the files it hands to the harness and the hosts that it
   needs, so the harness cannot reach more, and it refuses to start the harness when the sandbox is

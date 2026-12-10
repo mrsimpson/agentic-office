@@ -5,11 +5,12 @@ nobody types into their chat, so they would stop listening. The agent runner kee
 meeting. Start one runner per agent:
 
 ```sh
-office agent run --session weekly --role "You keep the minutes." -- <harness command>
+office agent run --session weekly --role "You keep the minutes." --harness kiro
 ```
 
-The program after `--` is the **harness**: the program that runs the agent. The runner talks to
-it over the Agent Client Protocol (ACP). The runner:
+The **harness** is the program that runs the agent. `--harness` names its kind: `kiro`, `opencode`
+or `claude`. The runner knows how to start each kind and talks to it over the Agent Client Protocol
+(ACP). The runner:
 
 1. joins the meeting with the agent's key (`OFFICE_KEY`) and follows the local log;
 2. starts the harness and hands it the office tools for this meeting. You do not add the office
@@ -35,29 +36,42 @@ the agent again does not speak, the runner logs that the reply reached nobody.
 Start each agent in its own folder and terminal, with its own key. Log in to each harness once
 before, as you would to use it alone. The runner does not log in for you.
 
-**Claude Code**, through its ACP adapter `@agentclientprotocol/claude-agent-acp` (needs Node.js):
-
-```sh
-mkdir -p ~/office-agent-claude && cd ~/office-agent-claude
-OFFICE_KEY="$CFG/agents/claude/key.pem" office agent run --session weekly --role-file minutes.md \
-  -- npx -y @agentclientprotocol/claude-agent-acp
-```
-
-**opencode**:
-
-```sh
-mkdir -p ~/office-agent-opencode && cd ~/office-agent-opencode
-OFFICE_KEY="$CFG/agents/opencode/key.pem" office agent run --session weekly --role-file tasks.md \
-  -- opencode acp
-```
-
-**Kiro**:
+**Kiro** (the program `kiro-cli`):
 
 ```sh
 mkdir -p ~/office-agent-kiro && cd ~/office-agent-kiro
-OFFICE_KEY="$CFG/agents/kiro/key.pem" office agent run --session weekly --role-file decisions.md \
-  -- kiro-cli acp
+OFFICE_KEY="$CFG/agents/kiro/key.pem" office agent run --session weekly --role-file decisions.md --harness kiro
 ```
+
+**opencode** (the program `opencode`, version 1 in the sandbox):
+
+```sh
+mkdir -p ~/office-agent-opencode && cd ~/office-agent-opencode
+OFFICE_KEY="$CFG/agents/opencode/key.pem" office agent run --session weekly --role-file tasks.md --harness opencode
+```
+
+**Claude Code**, through its ACP adapter (the program `claude-agent-acp`; install it with
+`npm install -g @agentclientprotocol/claude-agent-acp`). The sandbox cannot confine Claude Code yet,
+so it runs only without one, with the rights of your user:
+
+```sh
+mkdir -p ~/office-agent-claude && cd ~/office-agent-claude
+OFFICE_KEY="$CFG/agents/claude/key.pem" office agent run --session weekly --role-file minutes.md --harness claude --sandbox off
+```
+
+The runner finds each program by its usual name in the `PATH`. To use another program, pin a
+version, or keep variables from the harness, write the file `harness/<kind>.yaml` in the
+configuration folder of the client (next to `config.yaml`):
+
+```yaml
+command: /opt/kiro/bin/kiro-cli   # the program; default: kiro-cli, opencode or claude-agent-acp
+version: 2.35.2                   # another version is refused, with both versions in the message
+unset: [AWS_SDK_UA_APP_ID]        # variables that the harness does not get
+```
+
+For opencode, the same file holds its configuration under `config:`, see
+[Run an agent in a sandbox](run-in-a-sandbox.md). Only you write that file: no definition of a team
+agent and no project file sets it.
 
 The runner prints what it does on its terminal, each line starting with `office agent:`: the
 session, the wake strategy, each wake-up, each tool call, each permission decision, each decision

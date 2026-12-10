@@ -46,7 +46,7 @@ func envOf(s map[string]any, key string) map[string]string {
 // prompt has ended and stops it. It returns the record file and the log of the runner.
 func runConfigured(t *testing.T, bot *officeUser, start string, env []string) (string, string) {
 	t.Helper()
-	p, rec := bot.agentRunIn(t, start, env, "--session", newSession(), "--role", "You keep the minutes.", "--", contracttest.ACPDouble(t))
+	p, rec := bot.agentRunIn(t, start, env, "--session", newSession(), "--role", "You keep the minutes.", "--harness", "kiro")
 	waitPromptEnd(t, rec, 1)
 	if code, err := p.Stop(15 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: exit %d, %v\n%s", code, err, p.Stderr())
@@ -138,7 +138,7 @@ func TestAgentMCPConfigErrors(t *testing.T) {
 	} {
 		start := startDir(t, c.file, nil)
 		env := []string{"XDG_CONFIG_HOME=" + t.TempDir(), "OFFICE_SESSION=", "OFFICE_JSON=", "NOT_SET_ANYWHERE="}
-		_, errOut, code := contracttest.RunIn(t, start, "office", env, nil, "agent", "run", "--session", "s1", "--", "true")
+		_, errOut, code := contracttest.RunIn(t, start, "office", env, nil, "agent", "run", "--session", "s1", "--harness", "kiro")
 		if code != 2 || !strings.Contains(errOut, c.want) {
 			t.Errorf("%q: exit %d, want %q in %q", c.file, code, c.want, errOut)
 		}
@@ -177,7 +177,7 @@ func TestAgentStartup(t *testing.T) {
       if [ -e "$ACP_DOUBLE_RECORD" ]; then echo late > startup-order; else echo before > startup-order; fi
       echo "hello from startup"
 `, nil)
-	p, rec := bot.agentRunIn(t, start, nil, "--session", newSession(), "--cwd", work, "--role", "r", "--", contracttest.ACPDouble(t))
+	p, rec := bot.agentRunIn(t, start, nil, "--session", newSession(), "--cwd", work, "--role", "r", "--harness", "kiro")
 	waitPromptEnd(t, rec, 1)
 	if code, err := p.Stop(15 * time.Second); err != nil || code != 0 {
 		t.Fatalf("stop: exit %d, %v\n%s", code, err, p.Stderr())

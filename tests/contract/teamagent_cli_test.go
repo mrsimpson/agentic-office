@@ -109,15 +109,15 @@ func TestTeamAgentRun(t *testing.T) {
 	adaLog := ada.join(sid).LogPath
 
 	// The definition is not confirmed yet, and nobody answers the question.
-	_, errOut, code := bob.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--", contracttest.ACPDouble(t))
+	_, errOut, code := bob.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--harness", "kiro")
 	if code == 0 || !strings.Contains(errOut, version) || !strings.Contains(errOut, "You keep the minutes.") || !strings.Contains(errOut, "fetch") {
 		t.Fatalf("a definition that is not confirmed: exit %d\n%s", code, errOut)
 	}
-	_, errOut, code = bob.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--confirm", "not-this-version", "--", contracttest.ACPDouble(t))
+	_, errOut, code = bob.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--confirm", "not-this-version", "--harness", "kiro")
 	if code == 0 || !strings.Contains(errOut, "not-this-version") {
 		t.Fatalf("a wrong version: exit %d\n%s", code, errOut)
 	}
-	_, errOut, code = bob.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--role", "x", "--", contracttest.ACPDouble(t))
+	_, errOut, code = bob.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--role", "x", "--harness", "kiro")
 	if code == 0 || !strings.Contains(errOut, "role") {
 		t.Fatalf("a role with a team agent: exit %d\n%s", code, errOut)
 	}
@@ -159,7 +159,7 @@ func TestTeamAgentRun(t *testing.T) {
 	// Ada starts the same agent in the same session: refused.
 	// Ada works on another computer: her own runtime directory, so that she shares no join state.
 	second, _ := ada.agentRunIn(t, t.TempDir(), []string{"OFFICE_RUNTIME_DIR=" + t.TempDir()},
-		"--session", sid, "--team-agent", "minutes", "--confirm", version, "--", contracttest.ACPDouble(t))
+		"--session", sid, "--team-agent", "minutes", "--confirm", version, "--harness", "kiro")
 	select {
 	case <-second.Done():
 	case <-time.After(patience):
@@ -198,7 +198,7 @@ func TestTeamAgentDefinitionChanged(t *testing.T) {
 	p.commitFile("agents/minutes.protected.yaml", "schema: office.agent.v1\nrole: You keep the minutes.\nallow: [fetch, shell]\n")
 	p.mustPush()
 	v2 := definitionVersion(t, adaActor, "minutes")
-	_, errOut, code := ada.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--", contracttest.ACPDouble(t))
+	_, errOut, code := ada.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--harness", "kiro")
 	if code == 0 || !strings.Contains(errOut, v2) || !strings.Contains(errOut, "adds tools") || !strings.Contains(errOut, "fetch, shell") {
 		t.Fatalf("a changed definition: exit %d\n%s", code, errOut)
 	}
@@ -224,7 +224,7 @@ func TestTeamAgentRemovedStopsRunner(t *testing.T) {
 
 	// The project file asks for a slow check; the flag wins over it.
 	run, _ := bob.agentRunIn(t, startDir(t, "agent:\n  token-check: 1h\n", nil), nil, "--session", sid,
-		"--team-agent", "minutes", "--confirm", version, "--token-check", "1s", "--", contracttest.ACPDouble(t))
+		"--team-agent", "minutes", "--confirm", version, "--token-check", "1s", "--harness", "kiro")
 	waitUtterance(t, adaLog, "minutes", "Minutes keeper here.")
 	ada.ok("team-agent", "remove", "minutes")
 	// Someone speaks, so that the runner has a reason to call the hub.
@@ -261,7 +261,7 @@ func TestTeamAgentRunWithOwnKey(t *testing.T) {
 	adaLog := ada.join(sid).LogPath
 
 	// The definition has to be confirmed, also on a server.
-	_, errOut, code := agent.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--", contracttest.ACPDouble(t))
+	_, errOut, code := agent.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--harness", "kiro")
 	if code == 0 || !strings.Contains(errOut, version) {
 		t.Fatalf("a definition that is not confirmed: exit %d\n%s", code, errOut)
 	}
@@ -269,7 +269,7 @@ func TestTeamAgentRunWithOwnKey(t *testing.T) {
 	_, rec := agent.agentRun(t, sid, "--team-agent", "minutes", "--confirm", version)
 	lines := waitUtterance(t, adaLog, "minutes", "Minutes keeper on a server.")
 	// A server starts only with the version that its operator names, also after it started once.
-	_, errOut, code = agent.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--confirm", "an-older-version", "--", contracttest.ACPDouble(t))
+	_, errOut, code = agent.run("agent", "run", "--session", sid, "--team-agent", "minutes", "--confirm", "an-older-version", "--harness", "kiro")
 	if code == 0 || !strings.Contains(errOut, "an-older-version") {
 		t.Fatalf("a version that is not the current one: exit %d\n%s", code, errOut)
 	}
@@ -348,7 +348,7 @@ func TestTeamAgentUpdateCLI(t *testing.T) {
 	if updated["template"] != "curator" || v2 == "" || v2 == v1 || v2 != definitionVersion(t, adaActor, "curator") || content() != template("curator") {
 		t.Fatalf("update with a template: %v, file at %s", updated, definitionVersion(t, adaActor, "curator"))
 	}
-	_, errOut, code := ada.run("agent", "run", "--session", sid, "--team-agent", "curator", "--", contracttest.ACPDouble(t))
+	_, errOut, code := ada.run("agent", "run", "--session", sid, "--team-agent", "curator", "--harness", "kiro")
 	if code == 0 || !strings.Contains(errOut, v2) || !strings.Contains(errOut, "changed since the version that you confirmed") {
 		t.Fatalf("the agent launcher is not asked again: exit %d\n%s", code, errOut)
 	}

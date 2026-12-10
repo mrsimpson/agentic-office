@@ -57,7 +57,7 @@ Configuration files (YAML, strict)
     2. the user file <config>/agentic-office/client/config.yaml, next to the key
     3. the project file .office/config.yaml in the current directory
     4. environment variables
-    5. command-line flags, and the harness command after "--"
+    5. command-line flags
   The connection keys (hub, tenant, ca-cert, key, hub-profile and the mapping hubs) are at the
   top level; the options of the agent runner are in the section agent. A few keys exclude each
   other: role and role-file, and wake.command and wake.url. When a higher source sets one of
@@ -65,7 +65,7 @@ Configuration files (YAML, strict)
 
   Key                     Flag                         Default
   agent.session           --session                    none
-  agent.harness           the command after "--"       none
+  agent.harness           --harness                    none; kiro, opencode or claude
   agent.role              --role                       none
   agent.role-file         --role-file                  none
   agent.allow             --allow                      the office tools only
@@ -106,7 +106,7 @@ Configuration files (YAML, strict)
     hub-profile: acme                   # a profile of the user file
     agent:
       session: standup
-      harness: [opencode, acp]          # used when there is no command after --
+      harness: kiro                     # kiro, opencode or claude; see harness/<kind>.yaml
       role-file: roles/minutes.md       # relative to the current directory
       allow: ["office_*"]
       mcp:

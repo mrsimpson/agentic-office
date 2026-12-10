@@ -103,7 +103,7 @@ if (guideNames.length > 0) {
   for (const raw of codeOf(guide)) {
     const line = raw.replace(/\s+#.*$/, "").replace(/^\s*\$\s+/, "");
     for (const m of line.matchAll(/(?<![\w./-])office(-hub)?(?:\)")?(?=\s)\s+(.*)$/g)) {
-      const rest = m[2].split(/\s+--\s+/)[0]; // the harness command after "--" is not ours
+      const rest = m[2].split(/\s+--\s+/)[0]; // a command after "--" (for example of nono) is not ours
       const tokens = rest.split(/\s+/).filter(Boolean);
       if (m[1]) {
         // office-hub: a subcommand or flags.

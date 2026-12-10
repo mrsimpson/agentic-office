@@ -21,7 +21,7 @@ import (
 // has ended, and stops it. It returns the text of the first prompt and the log of the runner.
 func runAgentIn(t *testing.T, u *officeUser, dir, sid string) (string, string) {
 	t.Helper()
-	p, rec := u.agentRunIn(t, dir, nil, "--session", sid, "--role", "You keep the minutes.", "--", contracttest.ACPDouble(t))
+	p, rec := u.agentRunIn(t, dir, nil, "--session", sid, "--role", "You keep the minutes.", "--harness", "kiro")
 	r, _ := contracttest.WaitACPRecord(t, rec, 20*time.Second, func(r contracttest.ACPRecord) bool { return r.Kind() == "prompt" })
 	waitPromptEnd(t, rec, 1)
 	if code, err := p.Stop(15 * time.Second); err != nil || code != 0 {

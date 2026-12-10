@@ -13,7 +13,7 @@ With [Ollama](https://ollama.com) on your computer:
 ```sh
 ollama pull qwen3:4b
 OFFICE_KEY="$CFG/agents/kiro/key.pem" office agent run --session weekly --role-file decisions.md \
-  --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp
+  --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b --harness kiro
 ```
 
 With the llama.cpp server, which downloads the model from Hugging Face and serves it under the
@@ -25,7 +25,7 @@ llama-server -hf ggml-org/Qwen3-4B-GGUF --alias decide --port 8080
 
 ```sh
 OFFICE_KEY="$CFG/agents/kiro/key.pem" office agent run --session weekly --role-file decisions.md \
-  --wake llm --decide-url http://127.0.0.1:8080/v1 --decide-model decide -- kiro-cli acp
+  --wake llm --decide-url http://127.0.0.1:8080/v1 --decide-model decide --harness kiro
 ```
 
 The models are examples. Any model works that the server can run with structured output; try a

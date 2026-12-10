@@ -1048,15 +1048,15 @@ the output is {"hasTheme": false}.`,
 tenant without a theme is not an error.`,
 		Examples: []string{"office tenant-theme remove --tenant acme"}},
 	{Name: "agent run", Group: groupAgents, Summary: "keep an agent in a meeting and wake it when it is needed, or run it once with a task",
-		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--sandbox nono|off] [--token-check D] -- <harness command>",
+		Usage: "agent run (--session S [wake flags] | --task TEXT | --task-file FILE) [--role T | --role-file F | --team-agent AGENT [--confirm VERSION]] [--allow PATTERN]... [--cwd DIR] [--harness kiro|opencode|claude] [--sandbox nono|off] [--token-check D]",
 		Details: `Claude Code, opencode and Kiro work in turns: they finish a turn and wait. The runner starts the
-harness (the program after "--") as an Agent Client Protocol (ACP) agent, hands it the office
+harness as an Agent Client Protocol (ACP) agent, hands it the office
 tools of this meeting, tells it its role and wakes it. It joins the session with this key
 (use the key of the agent: OFFICE_KEY or --key), stops after session.ended once the agent
 finished its last work, after the agent's own leave, on SIGINT or SIGTERM, or when the harness
 stops (an error). It logs to stderr, each line starting with "office agent:".
 
-Every flag and the harness command can also come from the configuration file (keys agent.* and
+Every flag can also come from the configuration file (keys agent.* and
 agent.wake.*); with a project file, "office agent run" alone is enough. "office help config"
 lists the keys.
 
@@ -1072,6 +1072,26 @@ as a bearer token and is never logged. The runner refuses model flags with turn-
 model fails (error, time-out after --decide-timeout, an answer outside the contract), the
 runner falls back to turn-end.
 
+Harness: --harness (key agent.harness) names the kind: kiro, opencode or claude. The runner knows
+how to start each kind (kiro-cli acp; opencode acp; claude-agent-acp, the ACP adapter of Claude Code: npm install -g @agentclientprotocol/claude-agent-acp)
+and what it needs in the sandbox. The file harness/<kind>.yaml in the configuration folder of the
+client may set, per kind:
+
+  command: /opt/kiro/bin/kiro-cli   # the program; default: the usual name in the PATH
+  version: 2.35.2                   # the version to expect; another one is refused
+  unset: [AWS_SDK_UA_APP_ID]        # variables that the harness does not get
+  config:                           # opencode only: its configuration, handed over as JSON
+    model: kiro/claude-sonnet-5-5
+
+Only you write that file; the harness never gets the configuration folder, which also holds your
+key. With the sandbox on, the runner refuses claude (it cannot confine Claude Code yet) and
+opencode 2 (it opens a random port on this computer); use opencode 1, or --sandbox off. Before it
+starts Kiro, the runner renews its login once, outside the sandbox (kiro-cli chat
+--no-interactive --list-models); an ended login is an error, and the runner opens no new one: run
+kiro-cli login. opencode runs in the sandbox with a private home in the runtime directory: it
+reads neither your opencode settings nor those of the project, only the config of its file, and a
+plugin that it loads must be readable (agent.sandbox-read).
+
 Sandbox: by default the runner starts the harness inside a sandbox of the program nono, so the
 harness cannot reach more than the runner allows. It needs exactly nono 0.82.0. Before it does
 anything else, the command checks for it. If nono is missing or another version is installed, the
@@ -1081,8 +1101,8 @@ with the rights of your user. Only you can turn it off, with the flag or in your
 definition cannot.
 
 What the harness may reach in the sandbox: its working directory (--cwd), the private directory
-of the runner, the folders of its own login and settings in your real home (opencode and kiro-cli
-are known: Kiro may write only ~/.kiro/sessions), and the hub. Files with
+of the runner, the folders of the login and settings of Kiro in your real home (Kiro may write only
+~/.kiro/sessions; opencode gets none), and the hub. Files with
 ".protected." in the name are never granted, also inside the working directory: the definition of a
 team agent is one. So is the folder .office of the project file, which the next start reads. On Linux,
 nono cannot deny inside a granted folder: there these two are not protected, and the log of the runner
@@ -1156,14 +1176,12 @@ session. A configuration file may keep them; a task run leaves them out. --allow
 needs a session takes it as an argument ("session"); the tools for documents, tasks, notes and
 records need none. The agent cannot ask anyone during the task.
 
-Harness commands: opencode acp; kiro-cli acp; npx -y @agentclientprotocol/claude-agent-acp (the
-ACP adapter of Claude Code; needs Node.js). Log in with the harness itself first: the runner does
-not authenticate a harness.`,
-		Examples: []string{`office agent run --session weekly --role "You keep the minutes." -- opencode acp`,
-			`office agent run --session weekly --team-agent minutes --tenant acme -- opencode acp`,
-			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b -- kiro-cli acp",
-			`office agent run --team-agent curator --confirm 3f9a1c0b2d4e --task "Ingest the queue" -- opencode acp`,
-			"office agent run --role-file curator.md --task-file task.md -- opencode acp"}},
+Log in with the harness itself first: the runner does not authenticate a harness.`,
+		Examples: []string{`office agent run --session weekly --role "You keep the minutes." --harness opencode`,
+			`office agent run --session weekly --team-agent minutes --tenant acme --harness kiro`,
+			"office agent run --session weekly --role-file minutes.md --wake llm --decide-url http://127.0.0.1:11434/v1 --decide-model qwen3:4b --harness kiro",
+			`office agent run --team-agent curator --confirm 3f9a1c0b2d4e --task "Ingest the queue" --harness kiro`,
+			"office agent run --role-file curator.md --task-file task.md --harness kiro"}},
 
 	// Other.
 	{Name: "replicator run", Group: groupInternal, Summary: "run the log replicator (started by meeting join)",

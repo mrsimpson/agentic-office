@@ -30,6 +30,22 @@ func ACPDouble(t testing.TB) string {
 	return acpDoublePath
 }
 
+// HarnessFile writes the settings file of the harness kind into the configuration folder
+// configHome (the value of XDG_CONFIG_HOME), with the ACP test double as its program and the extra
+// lines of more, and returns the path of the file.
+func HarnessFile(t testing.TB, configHome, kind, more string) string {
+	t.Helper()
+	dir := filepath.Join(configHome, "agentic-office", "client", "harness")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, kind+".yaml")
+	if err := os.WriteFile(p, []byte("command: "+ACPDouble(t)+"\n"+more), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
 var (
 	forwardingJudgeDoubleOnce sync.Once
 	forwardingJudgeDoublePath string
