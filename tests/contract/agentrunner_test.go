@@ -24,7 +24,7 @@ func (u *officeUser) agentRun(t *testing.T, sid string, flags ...string) (*contr
 	t.Helper()
 	rec := filepath.Join(t.TempDir(), "acp-record.jsonl")
 	args := append([]string{"agent", "run", "--session", sid}, flags...)
-	args = append(args, "--", contracttest.ACPDouble(t))
+	args = append(args, "--harness", "kiro")
 	p := contracttest.StartIn(t, t.TempDir(), "office", append(u.env, "ACP_DOUBLE_RECORD="+rec, "ACP_DOUBLE_RELEASE="+rec+".release", "ACP_DOUBLE_CRASH_MARKER="+rec+".crashed"), args...)
 	return p, rec
 }
@@ -142,7 +142,8 @@ func TestAgentRunnerHarness(t *testing.T) {
 			}
 		}
 	}
-	if strings.Join(kinds[:3], " ") != "start initialize session/new" {
+	// The harness is of the kind kiro: the runner renews its login first, outside the sandbox.
+	if strings.Join(kinds[:4], " ") != "list_models start initialize session/new" {
 		t.Errorf("order of the ACP steps: %v", kinds)
 	}
 
@@ -202,21 +203,21 @@ func TestAgentRunnerErrors(t *testing.T) {
 	m := newMachine(t)
 	bot := m.user("bot", "Bot", "agent")
 	for _, args := range [][]string{
-		{"agent", "run", "--session", "s1"}, // no harness
-		{"agent", "run", "--", "true"},      // no session
-		{"agent", "run", "--session", "s1", "--role", "a", "--role-file", "b", "--", "true"},                                                                          // both roles
-		{"agent", "run", "--session", "s1", "--wake", "always", "--", "true"},                                                                                         // unknown strategy
-		{"agent", "run", "--session", "s1", "--decide-cmd", "x", "--", "true"},                                                                                        // a model with turn-end
-		{"agent", "run", "--session", "s1", "--decide-timeout", "5s", "--", "true"},                                                                                   // a model flag with turn-end
-		{"agent", "run", "--session", "s1", "--token-check", "0s", "--", "true"},                                                                                      // no interval
-		{"agent", "run", "--session", "s1", "--wake", "llm", "--", "true"},                                                                                            // llm without a judge
-		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-cmd", "x", "--decide-url", "http://x", "--decide-model", "m", "--", "true"},                    // both kinds
-		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-url", "http://x", "--", "true"},                                                                // no model name
-		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-cmd", "x", "--decide-threshold", "0.7", "--", "true"},                                          // threshold with llm
-		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-cmd", "x", "--decide-timeout", "0s", "--", "true"},                                             // no time-out
-		{"agent", "run", "--session", "s1", "--wake", "decision-model", "--decide-cmd", "x", "--", "true"},                                                            // a command
-		{"agent", "run", "--session", "s1", "--wake", "decision-model", "--decide-url", "http://x", "--", "true"},                                                     // no model name
-		{"agent", "run", "--session", "s1", "--wake", "decision-model", "--decide-url", "http://x", "--decide-model", "m", "--decide-threshold", "1.5", "--", "true"}, // threshold above 1
+		{"agent", "run", "--session", "s1", "--", "kiro-cli"},                                                                                                                // a command after --
+		{"agent", "run", "--harness", "kiro"},                                                                                                                                // no session
+		{"agent", "run", "--session", "s1", "--role", "a", "--role-file", "b", "--harness", "kiro"},                                                                          // both roles
+		{"agent", "run", "--session", "s1", "--wake", "always", "--harness", "kiro"},                                                                                         // unknown strategy
+		{"agent", "run", "--session", "s1", "--decide-cmd", "x", "--harness", "kiro"},                                                                                        // a model with turn-end
+		{"agent", "run", "--session", "s1", "--decide-timeout", "5s", "--harness", "kiro"},                                                                                   // a model flag with turn-end
+		{"agent", "run", "--session", "s1", "--token-check", "0s", "--harness", "kiro"},                                                                                      // no interval
+		{"agent", "run", "--session", "s1", "--wake", "llm", "--harness", "kiro"},                                                                                            // llm without a judge
+		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-cmd", "x", "--decide-url", "http://x", "--decide-model", "m", "--harness", "kiro"},                    // both kinds
+		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-url", "http://x", "--harness", "kiro"},                                                                // no model name
+		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-cmd", "x", "--decide-threshold", "0.7", "--harness", "kiro"},                                          // threshold with llm
+		{"agent", "run", "--session", "s1", "--wake", "llm", "--decide-cmd", "x", "--decide-timeout", "0s", "--harness", "kiro"},                                             // no time-out
+		{"agent", "run", "--session", "s1", "--wake", "decision-model", "--decide-cmd", "x", "--harness", "kiro"},                                                            // a command
+		{"agent", "run", "--session", "s1", "--wake", "decision-model", "--decide-url", "http://x", "--harness", "kiro"},                                                     // no model name
+		{"agent", "run", "--session", "s1", "--wake", "decision-model", "--decide-url", "http://x", "--decide-model", "m", "--decide-threshold", "1.5", "--harness", "kiro"}, // threshold above 1
 	} {
 		if _, errOut, code := bot.run(args...); code != 2 {
 			t.Errorf("office %v: want exit 2, got %d: %s", args, code, errOut)
@@ -224,11 +225,16 @@ func TestAgentRunnerErrors(t *testing.T) {
 	}
 
 	// A harness that is not an ACP agent ends at once: the runner fails and says so.
-	_, errOut, code := contracttest.RunIn(t, t.TempDir(), "office", bot.env, nil, "agent", "run", "--session", newSession(), "--", "true")
+	withProgram := func(prog string) []string {
+		cfg := t.TempDir()
+		writeFiles(t, filepath.Join(cfg, "agentic-office", "client", "harness"), map[string]string{"kiro.yaml": "command: " + prog + "\n"})
+		return append(append([]string{}, bot.env...), "XDG_CONFIG_HOME="+cfg)
+	}
+	_, errOut, code := contracttest.RunIn(t, t.TempDir(), "office", withProgram("true"), nil, "agent", "run", "--session", newSession(), "--harness", "kiro")
 	if code != 1 || !strings.Contains(errOut, "harness") {
 		t.Fatalf("harness that stops: exit %d, %q", code, errOut)
 	}
-	_, errOut, code = contracttest.RunIn(t, t.TempDir(), "office", bot.env, nil, "agent", "run", "--session", newSession(), "--", filepath.Join(t.TempDir(), "missing"))
+	_, errOut, code = contracttest.RunIn(t, t.TempDir(), "office", withProgram(filepath.Join(t.TempDir(), "missing")), nil, "agent", "run", "--session", newSession(), "--harness", "kiro")
 	if code != 1 || !strings.Contains(errOut, "start the harness") {
 		t.Fatalf("missing harness: exit %d, %q", code, errOut)
 	}

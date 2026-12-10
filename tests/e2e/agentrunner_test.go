@@ -27,6 +27,7 @@ func TestAgentThroughRunner(t *testing.T) {
 	srv := contracttest.StartHub(t, nil)
 	runtime := filepath.Join(t.TempDir(), "run")
 	configHome := t.TempDir() // no user configuration file of the host
+	contracttest.HarnessFile(t, configHome, "kiro", "")
 	envFor := func(key string) []string {
 		return []string{"OFFICE_HUB=" + srv.URL, "OFFICE_CA_CERT=" + srv.CertFile, "OFFICE_TENANT=" + contracttest.DefaultTenant, "OFFICE_KEY=" + key,
 			"OFFICE_RUNTIME_DIR=" + runtime, "OFFICE_SESSION=", "OFFICE_JSON=", "XDG_CONFIG_HOME=" + configHome}
@@ -63,7 +64,7 @@ func TestAgentThroughRunner(t *testing.T) {
 	rec := filepath.Join(t.TempDir(), "acp.jsonl")
 	runner := contracttest.Start(t, "office", append(bot, "ACP_DOUBLE_RECORD="+rec), "agent", "run", "--session", sid, "--cwd", t.TempDir(),
 		"--role", "You keep the minutes and answer questions.", "--wake", "llm", "--decide-cmd", contracttest.ForwardingJudgeDouble(t),
-		"--", contracttest.ACPDouble(t))
+		"--harness", "kiro")
 	contracttest.WaitACPRecord(t, rec, patience, func(r contracttest.ACPRecord) bool { return r.Kind() == "prompt_end" })
 
 	office(ada, "say", "We start with the release.", "--session", sid)

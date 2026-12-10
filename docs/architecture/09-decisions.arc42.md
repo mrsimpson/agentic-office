@@ -1970,6 +1970,54 @@ addresses: qg-confidentiality, risk-harness-drift, risk-team-agent-key, risk-san
 :::
 ```
 
+## The agent launcher names the kind of harness, and the runner knows what each kind needs
+
+**Context:** The sandbox of the runner (`dec-agent-sandbox`) has to give a harness exactly what it
+needs: the folders of its login, the places where it writes, the hosts of its model, the variables
+that it must not see. That differs by harness and by version. The runner used to take any command and
+guess the harness from the name of its program, which fails for a script, a link or `npx`, and
+then the harness gets no entry and the sandbox gives it only the working directory. A version that
+the runner cannot run in the sandbox, such as opencode 2, only failed late and without a reason.
+**Decision:** The agent launcher names the kind of harness: Kiro, opencode or Claude Code. The
+runner has one entry for each kind, and starts the harness the way the entry says. Per kind, the
+agent launcher can keep a settings file in the configuration folder of the client: the program (else
+the usual name from the path), the version that it expects, the variables to remove from its
+environment, and for opencode the configuration that the runner hands to it. Only the runner reads
+this file; the harness never gets that folder, which also holds the key of the user. Before it
+starts a harness, the runner asks the program for its version where it must know it (an expected
+version in the file, and always for opencode) and compares it; another version ends the start with
+both versions in the message. Before it starts Kiro in the sandbox, the runner lets Kiro renew its
+login once outside the sandbox, without asking the user, since Kiro may read its login in the sandbox
+but not write it; an ended login ends the start. A kind that the runner cannot
+confine yet, as it stands Claude Code and opencode 2, is refused while the sandbox is on, and runs
+when the user turns the sandbox off. For opencode 1 the runner builds a private home for the
+harness, so it needs no folder of the real home, passes the configuration in the environment, and
+opens one fixed port on this computer for the server that opencode starts itself. **Consequences:**
+A harness that the runner has no entry for cannot be started by the runner. This narrows
+`dec-agent-runner-acp`, which says that every harness that speaks ACP can take part without code for
+that harness: now it can take part with an entry, and the entry is where its access is decided. A
+new harness, or a new major version of one, needs an entry before it runs in the sandbox, and the
+refusal says why. The settings that choose the program and the configuration come from the files of
+the agent launcher only, never from a definition of a team agent (`dec-team-agents`). The
+configuration of opencode lives on the computer of the launcher and has to be made for the version
+of opencode that runs: opencode 1 refuses the configuration of opencode 2. A plugin of the harness
+still has to be made readable by the user, and has to use the proxy of the sandbox for its network
+calls. **Rejected:** any command with a guess of the kind (it fails silently for a script or a link,
+and gives the harness the working directory only); a command in the settings and the kind next to
+it (two values that can differ); a private home for every kind and every agent as the rule (the
+maintainer chose the real home with the least write access, bring your own agent); the file in the
+working directory (the harness could change it for the next start).
+
+```arc42
+:::decision
+id: dec-agent-harness-kinds
+title: The agent launcher names the kind of harness, and the runner knows what each kind needs
+status: proposed
+date: 2026-12-09
+addresses: risk-harness-drift, risk-sandbox-gaps, risk-sandbox-tool-drift
+:::
+```
+
 ## The hub ships agent templates that a tenant admin assigns
 
 **Context:** Nearly every tenant needs the same two agents: one that takes the notes of a meeting

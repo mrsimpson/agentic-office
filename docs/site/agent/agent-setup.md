@@ -148,7 +148,7 @@ Each agent has its own key (step 3), its own folder and its own role.
   key: <absolute path of the agent's key.pem>
   agent:
     session: <meeting>
-    harness: [opencode, acp]       # Claude Code: [npx, -y, "@agentclientprotocol/claude-agent-acp"]; Kiro: [kiro-cli, acp]
+    harness: kiro                  # kiro, opencode or claude (claude needs sandbox: off)
     role-file: role.md
   ```
 

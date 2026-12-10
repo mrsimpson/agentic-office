@@ -37,7 +37,7 @@ Three steps bring a team agent to your team:
 3. Any member starts the agent. You become its **agent launcher**:
 
    ```bash
-   office agent run --session weekly --team-agent minutes --tenant acme -- opencode acp
+   office agent run --session weekly --team-agent minutes --tenant acme --harness kiro
    ```
 
    The first time, and whenever the definition has changed since you confirmed it, the runner
@@ -115,7 +115,7 @@ The server starts the agent with that key and names the version of the definitio
 
 ```bash
 OFFICE_KEY=/srv/office/minutes.pem OFFICE_TENANT=acme \
-  office agent run --session weekly --team-agent minutes --confirm 3f9a1c0b2d4e -- opencode acp
+  office agent run --session weekly --team-agent minutes --confirm 3f9a1c0b2d4e --harness kiro
 ```
 
 The agent joins with its own key and takes its role from the same definition. It has no agent

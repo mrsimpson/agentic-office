@@ -29,6 +29,11 @@
 //   - session/cancel: ends a waiting prompt with the stop reason cancelled.
 //   - End of stdin: records "exit" and exits.
 //
+// It stands in for a kind of harness (dec-agent-harness-kinds) too: `--version` prints
+// "acpdouble <ACP_DOUBLE_VERSION>" (default 1.0.0) and exits; `chat --no-interactive --list-models`, with which the
+// runner renews the login of Kiro, records "list_models" and exits; any other arguments (such as
+// `acp --port N`) are recorded in the record "start".
+//
 // Every step is one JSON line in the file ACP_DOUBLE_RECORD: {"kind": …, …}.
 package main
 
@@ -77,6 +82,14 @@ type double struct {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		v := os.Getenv("ACP_DOUBLE_VERSION")
+		if v == "" {
+			v = "1.0.0"
+		}
+		fmt.Println("acpdouble " + v)
+		return
+	}
 	d := &double{out: os.Stdout, pending: map[string]chan message{}}
 	if p := os.Getenv("ACP_DOUBLE_RECORD"); p != "" {
 		f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
@@ -86,7 +99,18 @@ func main() {
 		}
 		d.rec = f
 	}
-	d.record(map[string]any{"kind": "start", "pid": os.Getpid(), "aws_config": os.Getenv("AWS_CONFIG_FILE"), "aws_credentials": os.Getenv("AWS_SHARED_CREDENTIALS_FILE")})
+	if len(os.Args) > 3 && os.Args[1] == "chat" && os.Args[2] == "--no-interactive" && os.Args[3] == "--list-models" {
+		d.record(map[string]any{"kind": "list_models"})
+		fmt.Println("* auto")
+		return
+	}
+	env := map[string]string{}
+	for _, n := range []string{"OPENCODE_CONFIG_CONTENT", "XDG_CONFIG_HOME", "OPENCODE_DB", "OPENCODE_TEST_HOME", "OPENCODE_DISABLE_PROJECT_CONFIG", "ACP_DOUBLE_UNSET_ME"} {
+		if v, ok := os.LookupEnv(n); ok {
+			env[n] = v
+		}
+	}
+	d.record(map[string]any{"kind": "start", "args": os.Args[1:], "env": env, "pid": os.Getpid(), "aws_config": os.Getenv("AWS_CONFIG_FILE"), "aws_credentials": os.Getenv("AWS_SHARED_CREDENTIALS_FILE")})
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 1<<20), 16<<20)
 	for sc.Scan() {

@@ -6,8 +6,8 @@ Give it a task instead of a session:
 
 ```bash
 office agent run --team-agent curator --confirm 3f9a1c0b2d4e \
-  --task "Ingest the queue" -- opencode acp
-office agent run --role-file curator.md --task-file task.md -- opencode acp
+  --task "Ingest the queue" --harness kiro
+office agent run --role-file curator.md --task-file task.md --harness kiro
 ```
 
 The runner starts the harness, hands it the office tools and the skills, and sends one prompt with

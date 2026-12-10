@@ -60,10 +60,13 @@ type officeUser struct {
 
 // userWithKey returns a user with this key. Its configuration folder is empty, so no user
 // configuration file of the host takes part.
+// The ACP test double is its harness of the kind kiro (harness/kiro.yaml).
 func (m *machine) userWithKey(keyFile string) *officeUser {
+	cfg := m.t.TempDir()
+	contracttest.HarnessFile(m.t, cfg, "kiro", "")
 	return &officeUser{m: m, key: keyFile, env: []string{"OFFICE_HUB=" + m.srv.URL, "OFFICE_CA_CERT=" + m.srv.CertFile,
 		"OFFICE_TENANT=" + contracttest.DefaultTenant, "OFFICE_KEY=" + keyFile, "OFFICE_RUNTIME_DIR=" + m.runtime, "OFFICE_SESSION=", "OFFICE_JSON=",
-		"XDG_CONFIG_HOME=" + m.t.TempDir()}}
+		"XDG_CONFIG_HOME=" + cfg}}
 }
 
 // user creates a key with the CLI and registers it with the admin CLI.

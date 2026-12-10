@@ -12,7 +12,7 @@ API, the System One API, with `--wake decision-model`. Give the full URL of the 
 export OFFICE_DECIDE_KEY=...   # your TypeSafe key
 OFFICE_KEY="$CFG/agents/kiro/key.pem" office agent run --session weekly --role-file decisions.md \
   --wake decision-model --decide-url https://api.typesafe.ai/v1/systemone --decide-model jev-1.14.0 \
-  -- kiro-cli acp
+  --harness kiro
 ```
 
 **Cloudflare Clef (Workers AI).** Cloudflare states that Clef is compatible with the Jev API. The
@@ -24,7 +24,7 @@ export OFFICE_DECIDE_KEY=...   # a Cloudflare API token for Workers AI
 OFFICE_KEY="$CFG/agents/kiro/key.pem" office agent run --session weekly --role-file decisions.md \
   --wake decision-model \
   --decide-url https://api.cloudflare.com/client/v4/accounts/<your account ID>/ai/run/@cf/cloudflare/clef \
-  --decide-model clef -- kiro-cli acp
+  --decide-model clef --harness kiro
 ```
 
 **OpenRouter** lists Jev too, but its chat endpoint does not take the parameters that

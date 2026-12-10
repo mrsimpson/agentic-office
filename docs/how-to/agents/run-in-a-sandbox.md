@@ -31,7 +31,7 @@ There is no client for Windows itself. See [WSL2](#on-wsl2).
 Start it as always. The sandbox is on:
 
 ```sh
-office agent run --session weekly --role-file minutes.md -- kiro-cli acp
+office agent run --session weekly --role-file minutes.md --harness kiro
 ```
 
 At the start, the runner writes three lines to its log: that the harness runs in a sandbox, which
@@ -55,12 +55,49 @@ agent:
 Give a plain host name: no scheme, no port, no path. Every port of that host is open. The runner
 refuses anything else before it starts anything.
 
+## Which harness runs in the sandbox
+
+| `--harness` | In the sandbox | What it may use of your home |
+| --- | --- | --- |
+| `kiro` | yes | reads its login and `~/.kiro`, writes only `~/.kiro/sessions` |
+| `opencode` | version 1 only | nothing: a private home in the runtime folder |
+| `claude` | no, only with `--sandbox off` | everything, with your rights |
+
+**Kiro.** Before each start, the runner renews the login of Kiro once, outside the sandbox
+(`kiro-cli chat --no-interactive --list-models`). Inside the sandbox, Kiro may read its login but not
+write it. If the login has ended, the start fails with a message; the runner opens no login. Run
+`kiro-cli login` and start again.
+
+**opencode 1.** opencode 2 opens a random port on this computer, which the sandbox cannot allow, so
+the runner refuses it. With opencode 1, the runner starts `opencode acp --port N` and opens only that
+port. opencode gets a private home in the runtime folder: it reads neither your opencode settings
+nor those of the project. Give it its configuration in `harness/opencode.yaml` in the configuration
+folder of the client. The configuration of opencode 2 does not work with opencode 1. For example,
+opencode with the models of Kiro through the
+[openkiro plugin](https://github.com/mrsimpson/openkiro-plugin):
+
+```yaml
+version: 1.19.6
+config:
+  plugin: [/Users/ada/tools/openkiro-plugin]
+  model: kiro/claude-sonnet-5-5
+```
+
+Then make the plugin readable and let opencode reach its hosts, in your user file:
+
+```yaml
+agent:
+  sandbox-read: [/Users/ada/tools/openkiro-plugin]
+  sandbox-hosts: [opencode.ai, models.opencode.ai, "oidc.*.amazonaws.com"]
+```
+
+The plugin is not part of the office. It must send its model calls through the proxy of the sandbox
+(`HTTPS_PROXY`); the openkiro plugin does. A plugin that ignores the proxy cannot reach its model.
+
 ## When the harness needs a folder
 
-The harness may use its working directory (`--cwd`) and the private folder of the runner. The runner
-also knows the folders of Kiro and opencode, **in your real home**: the harness reads your own login
-and settings there, so it can use your model without a new login. It can **write** only where it must:
-for Kiro, `~/.kiro/sessions`; for opencode, its four state folders. See
+The harness may use its working directory (`--cwd`) and the private folder of the runner, and the
+folders of its kind in the table above. See
 [What the sandbox protects](../../explanation/what-the-sandbox-protects.md) for what that means. To
 give it more, name the folders:
 
@@ -87,7 +124,7 @@ nono why --path ~/some/folder --op read
 ## Turn the sandbox off
 
 ```sh
-office agent run --sandbox off --session weekly -- kiro-cli acp
+office agent run --sandbox off --session weekly --harness kiro
 ```
 
 Or `agent.sandbox: off` in your configuration file. Then the harness has your rights. Only you can

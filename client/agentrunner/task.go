@@ -86,7 +86,7 @@ func runTask(ctx context.Context, o Options) error {
 	}
 	office := acp.McpServerStdio{Name: "office", Command: o.Office, Args: []string{"mcp"}, Env: officeEnv}
 
-	command, err := o.harnessCommand(logf)
+	command, err := o.harnessCommand(ctx, logf)
 	if err != nil {
 		return err
 	}

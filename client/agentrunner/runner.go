@@ -36,9 +36,9 @@ type Options struct {
 	Task string
 	// Role is the role of the agent in the meeting, in plain words. It may be empty.
 	Role string
-	// Harness is the command of the agent harness and its arguments, for example
-	// ["opencode", "acp"].
-	Harness []string
+	// Harness is the kind of the agent harness and the settings of the launcher for it
+	// (dec-agent-harness-kinds).
+	Harness Harness
 	// Allow are patterns for tool calls that the runner allows when the harness asks; "*" stands
 	// for any text. Empty: the office tools only (dec-agent-runner-delivery).
 	Allow []string
@@ -89,20 +89,24 @@ type Options struct {
 // Run keeps the agent in the session, or with a Task runs the task once, until the session ends, the agent leaves, the harness
 // stops or ctx ends. It stops the harness before it returns. The end of ctx is no error.
 func Run(ctx context.Context, o Options) error {
-	if len(o.Harness) == 0 {
-		return errors.New("no harness command")
-	}
-	// Before anything else: a run that cannot have its sandbox does not join, authenticate or start.
+	// Before anything else: a run that cannot have its sandbox, or a harness that the sandbox cannot
+	// confine, does not join, authenticate or start.
 	nono, err := requireSandbox(ctx, o.Sandbox)
 	if err != nil {
 		return err
 	}
+	if err := checkHarness(ctx, o.Harness, nono != ""); err != nil {
+		return err
+	}
 	o.nono = nono
 	if nono != "" {
-		// The profile of this run lies in the runtime directory; it goes when the run ends.
+		// The profile of this run and the private home of opencode go when the run ends.
 		defer func() {
 			if f, err := profilePath(); err == nil {
 				_ = os.Remove(f)
+			}
+			if o.Config.RuntimeDir != "" {
+				_ = os.RemoveAll(opencodeHome(o.Config.RuntimeDir))
 			}
 		}()
 	}
@@ -201,7 +205,7 @@ func Run(ctx context.Context, o Options) error {
 // startHarness starts the harness and opens its ACP session with the office MCP server. The
 // harness becomes the harness of the runner.
 func (r *runner) startHarness(ctx context.Context) error {
-	command, err := r.o.harnessCommand(r.logf)
+	command, err := r.o.harnessCommand(ctx, r.logf)
 	if err != nil {
 		return err
 	}

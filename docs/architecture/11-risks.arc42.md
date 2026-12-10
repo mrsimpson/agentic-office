@@ -387,7 +387,7 @@ mitigation: The link works once and lives until the session ends, at most 24 hou
 ## The sandbox of the harness does not cover everything
 
 The sandbox limits what a harness can read, write and reach (`dec-agent-sandbox`), but some gaps
-remain. The harness reads the login of the user in the real home of the user, because that is how it reaches its model, so an agent can read it and send it through an allowed host. The runner limits what the harness may write there (Kiro: only its sessions), not what it may read. On Windows with
+remain. The harness reads the login of the user in the real home of the user, because that is how it reaches its model, so an agent can read it and send it through an allowed host. The runner limits what the harness may write there (Kiro: only its sessions), not what it may read: Kiro also reads the chats of the user in other projects, and a plugin of opencode reads what the user makes readable for it. On Windows with
 the Subsystem for Linux and the standard kernel, the network rules are not enforced, so there the
 network is open and only files are protected. The network rules limit hosts, but they neither
 remove cookies nor filter secrets in what an allowed request carries. The harness shares the kernel
@@ -406,7 +406,7 @@ can change its own definition and the settings of its next start there.
 id: risk-sandbox-gaps
 title: The sandbox of the harness leaves gaps
 severity: medium
-mitigation: The runner warns loudly at start and in its log when the network rules are not enforced; the user guide says what the sandbox protects and what it does not; the runner warns at the start and in its log that protected names and the project file do not hold on Linux, and a user keeps them outside the working directory there; the runner puts no secret in the temporary directory, and the list of model services is short, readable in one file and tested against the real services; keeping the model credentials from the harness is a later step (OPEN: test the credential injection of nono); OPEN: whether a filter for cookies and content is worth a proxy in the runner
+mitigation: The runner warns loudly at start and in its log when the network rules are not enforced; the user guide says what the sandbox protects and what it does not; the runner warns at the start and in its log that protected names and the project file do not hold on Linux, and a user keeps them outside the working directory there; the runner puts no secret in the temporary directory, and the list of model services is short, readable in one file and tested with the real sandbox tool against a stand-in for the services, so no test reaches the internet; keeping the model credentials from the harness is a later step (OPEN: test the credential injection of nono); OPEN: whether a filter for cookies and content is worth a proxy in the runner
 :::
 ```
 

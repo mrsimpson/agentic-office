@@ -51,7 +51,7 @@ func TestSandboxNeedsNono(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			code, errOut := sandboxRun(t, "", c.env(t), "--", "true")
+			code, errOut := sandboxRun(t, "", c.env(t), "--harness", "kiro")
 			if code != 1 {
 				t.Errorf("exit %d, want 1:\n%s", code, errOut)
 			}
@@ -71,8 +71,8 @@ func TestSandboxCheckComesFirst(t *testing.T) {
 	t.Parallel()
 	old := []string{"NONO_DOUBLE_VERSION=0.71.0"}
 	for name, args := range map[string][]string{
-		"task":       {"--task", "x", "--", "true"},
-		"team agent": {"--team-agent", "minutes", "--", "true"},
+		"task":       {"--task", "x", "--harness", "kiro"},
+		"team agent": {"--team-agent", "minutes", "--harness", "kiro"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -101,7 +101,7 @@ func TestSandboxOff(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			code, errOut := sandboxRun(t, c.file, []string{emptyPath(t)}, append(c.args, "--", "true")...)
+			code, errOut := sandboxRun(t, c.file, []string{emptyPath(t)}, append(c.args, "--harness", "kiro")...)
 			if code == 0 || strings.Contains(errOut, "nono") {
 				t.Errorf("exit %d, want a failure that does not name nono:\n%s", code, errOut)
 			}
@@ -113,7 +113,7 @@ func TestSandboxOff(t *testing.T) {
 // file switched off back on.
 func TestSandboxFlagOverFile(t *testing.T) {
 	t.Parallel()
-	code, errOut := sandboxRun(t, "agent:\n  sandbox: off\n", []string{emptyPath(t)}, "--sandbox", "nono", "--", "true")
+	code, errOut := sandboxRun(t, "agent:\n  sandbox: off\n", []string{emptyPath(t)}, "--sandbox", "nono", "--harness", "kiro")
 	if code != 1 || !strings.Contains(errOut, "nono is not installed") {
 		t.Errorf("exit %d, want 1 and nono is not installed:\n%s", code, errOut)
 	}
@@ -122,11 +122,11 @@ func TestSandboxFlagOverFile(t *testing.T) {
 // TestSandboxValues: a value other than nono and off is a usage error, in the flag and in a file.
 func TestSandboxValues(t *testing.T) {
 	t.Parallel()
-	code, errOut := sandboxRun(t, "", nil, "--sandbox", "docker", "--", "true")
+	code, errOut := sandboxRun(t, "", nil, "--sandbox", "docker", "--harness", "kiro")
 	if code != 2 || !strings.Contains(errOut, "--sandbox must be nono or off") {
 		t.Errorf("flag: exit %d:\n%s", code, errOut)
 	}
-	code, errOut = sandboxRun(t, "agent:\n  sandbox: docker\n", nil, "--", "true")
+	code, errOut = sandboxRun(t, "agent:\n  sandbox: docker\n", nil, "--harness", "kiro")
 	if code != 2 || !strings.Contains(errOut, "key agent.sandbox: must be nono or off") {
 		t.Errorf("file: exit %d:\n%s", code, errOut)
 	}
@@ -163,7 +163,7 @@ func TestSandboxRealNono(t *testing.T) {
 		t.Skipf("nono --version: %v", err)
 	}
 	have := regexp.MustCompile(`\d+\.\d+\.\d+`).FindString(string(out))
-	code, errOut := sandboxRun(t, "", []string{"PATH=" + dir}, "--", "true")
+	code, errOut := sandboxRun(t, "", []string{"PATH=" + dir}, "--harness", "kiro")
 	if have == wantedNono {
 		if strings.Contains(errOut, "the sandbox needs nono") {
 			t.Errorf("nono %s is the wanted version, but the check failed:\n%s", have, errOut)
