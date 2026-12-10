@@ -76,9 +76,11 @@ need both: the sandbox does not tell a harmless call from a harmful one inside t
 directory, and the rule cannot stop a program that never asks.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="what-the-harness-may-reach">What the harness may reach</h2><a class="sl-anchor-link" href="#what-the-harness-may-reach"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “What the harness may reach”</span></a></div>
 <ul>
-<li><strong>Files:</strong> its working directory, the private folder of the runner, the folders of its own login and settings in your real home (the
-runner knows those of opencode and Kiro), the programs that it starts, and the few files that it
-needs to talk to the hub. Folders that you add are yours to choose.</li>
+<li><strong>Files:</strong> its working directory, the private folder of the runner, the programs that it starts,
+and the few files that it needs to talk to the hub. Kiro also reads its login and settings in your
+real home; opencode gets a private home instead. Folders that you add are yours to choose.</li>
+<li><strong>Not its settings file.</strong> The runner reads the file of the harness (<code dir="auto">harness/&lt;kind&gt;.yaml</code>) in the
+configuration folder of the client. The harness never gets that folder, which also holds your key.</li>
 <li><strong>Network:</strong> the hub, the model services that the runner knows, and the hosts that you name.</li>
 <li><strong>Not your keys.</strong> The credentials, shell files and history of your user stay denied.</li>
 </ul>
@@ -97,13 +99,16 @@ the runner and read no configuration file.</p>
 <p>The sandbox is a boundary with known gaps. A user who turns it off, or who adds broad folders,
 removes the protection.</p>
 <ul>
-<li><strong>The model credentials.</strong> The harness reads your own login in your real home, because that is how
-it reaches its model. So an agent can read it too, and send it through a host that the sandbox
-allows. The runner does not copy a login and does not give the harness a private home: that would
-mean a new login for every agent. The limit is on writing: the harness cannot change your
-settings, hooks or servers there (for Kiro, only <code dir="auto">~/.kiro/sessions</code> is writable), so it cannot leave
-something that runs the next time you start the harness yourself. opencode is the exception for now:
-the runner still grants its four folders with write access (#430).</li>
+<li><strong>The model credentials.</strong> Kiro reads your own login in your real home, because that is how it
+reaches its model. So an agent can read it too, and send it through a host that the sandbox
+allows. The limit is on writing: the harness cannot change your settings, hooks or servers there
+(only <code dir="auto">~/.kiro/sessions</code> is writable), so it cannot leave something that runs the next time you
+start Kiro yourself. The runner renews the login before the start, outside the sandbox.</li>
+<li><strong>Your other chats with Kiro.</strong> Kiro reads <code dir="auto">~/.kiro</code>, and with it the chats that you had with Kiro
+in other projects. An agent can read them and carry them into a meeting.</li>
+<li><strong>A plugin of opencode.</strong> opencode reads its plugins where you keep them (<code dir="auto">agent.sandbox-read</code>),
+and a plugin reads what it reads, for example the login of Kiro.</li>
+<li><strong>Claude Code</strong> has no sandbox yet. It runs only with the sandbox off, with your rights.</li>
 <li><strong>The key of a personal agent.</strong> The runner hands the harness the agent’s key. A team agent gets
 a token that ends after a few minutes. A key does not end.</li>
 <li><strong>The open model services.</strong> The hosts of Kiro, Amazon Q and Bedrock are open for every account
