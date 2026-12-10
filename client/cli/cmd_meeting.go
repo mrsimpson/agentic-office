@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -125,9 +126,12 @@ type VoiceOptions struct {
 	Log         string
 	Self        string
 	JoinEventID uint32
-	// Voice is the name of the voice of the speech program. Empty means OFFICE_SPEAK_VOICE, then
-	// the default voice of the system.
+	// Voice is the name of the voice of the speech program. Empty means the default voice of the
+	// system.
 	Voice string
+	// Command replaces the speech program of the system (speak.command). Empty means the program
+	// of the system.
+	Command []string
 	// Speaking is set to true while the speech runs. The ears do not capture then, so that the
 	// microphone does not hear the loudspeaker. It is a local signal and no pause event.
 	Speaking *atomic.Bool
@@ -137,7 +141,7 @@ type VoiceOptions struct {
 
 // CheckVoice is called before join --speak. It looks for a speech program, so that a join fails
 // at once with a clear error when there is none. Nil means the voice is not built in.
-var CheckVoice func(voice string) error
+var CheckVoice func(voice string, command []string) error
 
 // StartVoice is the hook for the voice (client/voice). It speaks the text of agent utterances
 // of the local log until ctx ends, the session ends or the owner leaves.
@@ -145,8 +149,9 @@ var StartVoice func(ctx context.Context, o VoiceOptions) error
 
 // speakOptions are the options --speak and --voice of join.
 type speakOptions struct {
-	on    bool
-	voice string
+	on      bool
+	voice   string
+	command []string
 }
 
 // voiceLine is how a problem of the speech is printed.
@@ -163,7 +168,7 @@ func startVoice(ctx context.Context, j *coreapi.Joined, sp speakOptions, report 
 	speaking := new(atomic.Bool)
 	go func() {
 		err := StartVoice(ctx, VoiceOptions{Log: j.Paths.Log, Self: j.ParticipantID, JoinEventID: j.Result.GetEvent().GetId(),
-			Voice: sp.voice, Speaking: speaking, Report: report})
+			Voice: sp.voice, Command: sp.command, Speaking: speaking, Report: report})
 		if err != nil && ctx.Err() == nil {
 			report(err.Error())
 		}
@@ -193,9 +198,9 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&eo.VoicePrint, "voice-print", "", "voice print file (env OFFICE_VOICE_PRINT, default <data dir>/voiceprint.json, if it is there)")
 	fs.BoolVar(&eo.Debug, "debug", false, "report the measurements of the voice print for every sentence (env OFFICE_EARS_DEBUG)")
 	fs.BoolVar(&eo.NoVoicePrint, "no-voice-print", false, "ignore the voice print: the ears then need a headset")
-	speak := fs.Bool("speak", false, "speak the text of agent utterances aloud on this computer (env OFFICE_SPEAK_COMMAND, OFFICE_SPEAK_VOICE); "+
+	speak := fs.Bool("speak", false, "speak the text of agent utterances aloud on this computer (settings: speak.voice, speak.command); "+
 		"the ears do not capture while it speaks")
-	voice := fs.String("voice", "", "voice of the speech program for --speak (env OFFICE_SPEAK_VOICE, default the voice of the system)")
+	voice := fs.String("voice", "", "voice of the speech program for --speak (key speak.voice, default the voice of the system)")
 	noView := fs.Bool("no-view", false, "at a terminal: do not show the session view; join returns at once, as it does for a script")
 	noBrowser := fs.Bool("no-browser", false, "as a guest: do not open the stage in the browser (it opens only when a person is at the terminal)")
 	return func(args []string) error {
@@ -231,7 +236,19 @@ func cmdJoin(e *env, fs *flag.FlagSet) func([]string) error {
 			if isGuest {
 				return usagef("--speak is not available for a guest: a guest has no local log to follow")
 			}
-			if err := CheckVoice(sp.voice); err != nil {
+			start, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			cfg, _, err := loadConfig(start)
+			if err != nil {
+				return err
+			}
+			if sp.voice == "" {
+				sp.voice = cfg.str(keySpeakVoice)
+			}
+			sp.command = cfg.list(keySpeakCmd)
+			if err := CheckVoice(sp.voice, sp.command); err != nil {
 				return err
 			}
 		}

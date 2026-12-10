@@ -16,21 +16,36 @@ office meeting join weekly --mic --speak --voice Anna
   Nobody sees this as a pause. Your own voice cannot stop the speech; press `m` to pause or type.
 - The speech program runs on your computer and only text goes to it. The client tries `say` (macOS),
   `spd-say` and `espeak-ng`. If none is installed, the join fails and you do not join.
-- `--voice NAME` (or `OFFICE_SPEAK_VOICE`) chooses the voice. On macOS, list the names with
-  `say -v ?`.
+- `--voice NAME` chooses the voice, and so does the key `speak.voice` in your configuration file.
+  The flag wins. On macOS, list the names with `say -v ?`.
 
 ## Use another speech program
 
-Set `OFFICE_SPEAK_COMMAND` to a command that reads the text from standard input, speaks it and
-ends when it has finished. The client runs it with `sh -c`. It gets the voice in
-`OFFICE_SPEAK_VOICE`. A local neural voice such as Piper fits:
+Name a program in the key `speak.command` of your user file
+(see [Start an agent with a configuration file](../agents/configuration-file.md) for where it is).
+It is a program and its arguments as a list. The client does not run it through a shell, and the
+project file may not set it, so a project you clone cannot start a program when you join. The
+program reads the text from standard input, speaks it, ends when it has finished, and must be able
+to stop at any time, because the client stops it when a person speaks. It gets the voice in
+`OFFICE_SPEAK_VOICE`.
+
+Engines such as Piper write sound and do not play it. Put the pipeline into a small script:
 
 ```sh
-export OFFICE_SPEAK_COMMAND='piper --model de_DE-thorsten-medium.onnx --output-raw | aplay -q -r 22050 -f S16_LE -t raw'
-office meeting join weekly --speak
+#!/bin/sh
+# ~/bin/speak-piper
+exec piper --model "${OFFICE_SPEAK_VOICE:-de_DE-thorsten-medium}.onnx" --output-raw |
+  aplay -q -r 22050 -f S16_LE -t raw
+```
+
+```yaml
+# <configuration folder>/config.yaml
+speak:
+  voice: de_DE-thorsten-medium
+  command: [/home/ada/bin/speak-piper]
 ```
 
 A command that sends the text to a cloud service sends the text of the meeting to that service.
 Use only a service that you may give this text to.
 
-`office help speech` lists every flag and variable. A guest cannot use `--speak`.
+`office help speech` lists every flag and key. A guest cannot use `--speak`.

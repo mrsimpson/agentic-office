@@ -83,12 +83,12 @@ func main() {
 		}
 		return e.Run(ctx)
 	}
-	cli.CheckVoice = func(name string) error {
-		_, err := voiceaudio.FindEngine(name)
+	cli.CheckVoice = func(name string, command []string) error {
+		_, err := voiceaudio.FindEngine(name, command)
 		return err
 	}
 	cli.StartVoice = func(ctx context.Context, o cli.VoiceOptions) error {
-		eng, err := voiceaudio.FindEngine(o.Voice)
+		eng, err := voiceaudio.FindEngine(o.Voice, o.Command)
 		if err != nil {
 			return err
 		}

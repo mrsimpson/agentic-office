@@ -450,6 +450,6 @@ service sends text of the session to a third party.
 id: risk-speech-text-leaves
 title: A cloud speech command sends session text out of the device
 severity: medium
-mitigation: The default is the speech program of the system, which runs locally; a command in OFFICE_SPEAK_COMMAND is the choice of the user and the how-to says that a cloud service gets the text; text off the record is never handed to a speech program (dec-voice-out)
+mitigation: The default is the speech program of the system, which runs locally; a command in speak.command is the choice of the user and the how-to says that a cloud service gets the text; text off the record is never handed to a speech program (dec-voice-out)
 :::
 ```

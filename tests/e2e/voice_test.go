@@ -7,6 +7,7 @@ package e2e
 // mocks. The test needs the VAD model and is skipped without it.
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -32,7 +33,15 @@ func TestVoiceMutesTheEars(t *testing.T) {
 	speech := `IFS= read -r line; i=0; while kill -0 "$(cat '` + pidFile + `')" 2>/dev/null && [ $i -lt 100 ]; do i=$((i+1)); sleep 0.1; done; ` +
 		`if kill -0 "$(cat '` + pidFile + `')" 2>/dev/null; then echo "mic-alive $line"; else echo "mic-off $line"; fi >> '` + spoken + `'`
 	ada := append(m.user("ada", "human", m.srv.URL), models...)
-	ada = append(ada, "OFFICE_MIC_COMMAND="+mic, "OFFICE_SPEAK_COMMAND="+speech)
+	cfg := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cfg, "agentic-office", "client"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	conf, _ := json.Marshal(map[string]any{"speak": map[string]any{"command": []string{"sh", "-c", speech}}})
+	if err := os.WriteFile(filepath.Join(cfg, "agentic-office", "client", "config.yaml"), conf, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ada = append(ada, "OFFICE_MIC_COMMAND="+mic, "XDG_CONFIG_HOME="+cfg)
 	bot := m.joinBot()
 
 	e := m.startEars(ada, "--mic", "--speak")

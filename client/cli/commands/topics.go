@@ -59,11 +59,13 @@ Configuration files (YAML, strict)
     4. environment variables
     5. command-line flags
   The connection keys (hub, tenant, ca-cert, key, hub-profile and the mapping hubs) are at the
-  top level; the options of the agent runner are in the section agent. A few keys exclude each
+  top level; the options of the agent runner are in the section agent, and those of "join --speak" in the section speak. A few keys exclude each
   other: role and role-file, and wake.command and wake.url. When a higher source sets one of
   them, the other one from a lower source no longer counts.
 
   Key                     Flag                         Default
+  speak.voice             --voice                      the voice of the system (join --speak)
+  speak.command           (none)                       the speech program of the system; user file only
   agent.session           --session                    none
   agent.harness           --harness                    none; kiro, opencode or claude
   agent.role              --role                       none
@@ -308,13 +310,17 @@ it.
 - --speak is not available for a guest, who has no local log.
 
 The speech program runs as your user. The client tries, in this order, say (macOS), spd-say and
-espeak-ng. If none is installed, join fails and you do not join. --voice NAME or OFFICE_SPEAK_VOICE
-chooses the voice: for say a name from "say -v ?", for spd-say a synthesis voice, for espeak-ng a
-voice or language such as de.
-Choose another program with OFFICE_SPEAK_COMMAND, which is run with "sh -c" and wins over the
-programs above. It reads the text from stdin, speaks it, and ends when it has finished. It gets
-the voice in OFFICE_SPEAK_VOICE. For example, with Piper:
-  OFFICE_SPEAK_COMMAND='piper --model de_DE-thorsten-medium.onnx --output-raw | aplay -q -r 22050 -f S16_LE -t raw'
+espeak-ng. If none is installed, join fails and you do not join. --voice NAME or the key
+speak.voice chooses the voice: for say a name from "say -v ?", for spd-say a synthesis voice, for
+espeak-ng a voice or language such as de. --voice wins over the file.
+Choose another program with the key speak.command in your user file. It is a program and its
+arguments as a list, never a shell string, and the project file may not set it. The program reads
+the text from stdin, speaks it, ends when it has finished, and must be able to stop at any time.
+It gets the voice in OFFICE_SPEAK_VOICE. Piper and similar engines only write sound, so put the
+pipeline into a small script and name the script:
+  speak:
+    voice: de_DE-thorsten-medium
+    command: [/home/ada/bin/speak-piper]
 A command that sends the text to a cloud service sends the text of the meeting to that service.
 `, "\n"),
 

@@ -2,14 +2,14 @@
 // speech program of the participant's own device, so that text is spoken aloud.
 //
 // The text goes to a speech program that runs as the user, like the recorder programs of the
-// ears: "say" on macOS, "spd-say" or "espeak-ng" on Linux, or the command in OFFICE_SPEAK_COMMAND
-// (FindEngine). The text reaches a program on its standard input or as one argument. It never
-// becomes part of a shell string, so text of another participant cannot run a command.
-// OFFICE_SPEAK_VOICE names the voice that the program uses.
+// ears: "say" on macOS, "spd-say" or "espeak-ng" on Linux, or the command speak.command of the
+// configuration file (FindEngine). The text reaches a program on its standard input or as one
+// argument. It never becomes part of a shell string, so text of another participant cannot run
+// a command. The voice that the user chose goes to the program as its voice option, or to a
+// command in its environment variable OFFICE_SPEAK_VOICE.
 //
 // A program that speaks must block until it has finished and stop when it is stopped. Piper and
-// Kokoro fit this contract behind OFFICE_SPEAK_COMMAND: a command that reads text from standard
-// input and plays it.
+// Kokoro need a small script around them that reads text from standard input and plays it.
 package audio
 
 import (
@@ -45,7 +45,7 @@ type engineSpec struct {
 	build   func(voice string) []string
 }
 
-// engines are tried in this order when OFFICE_SPEAK_COMMAND is not set.
+// engines are tried in this order when no speech command is configured.
 var engines = []engineSpec{
 	{"spd-say", false, func(v string) []string { // Speech Dispatcher; -w waits until the text is spoken
 		a := []string{"spd-say", "-w"}
@@ -76,18 +76,17 @@ func init() {
 	}
 }
 
-// FindEngine returns the speech program: OFFICE_SPEAK_COMMAND (run with sh -c, text on standard
-// input) or the first program that is installed. voice is the name of the voice; empty means
-// OFFICE_SPEAK_VOICE, and if that is empty too, the default voice of the system. OFFICE_SPEAK_COMMAND
-// gets the voice in the environment variable OFFICE_SPEAK_VOICE.
-func FindEngine(voice string) (Engine, error) {
+// FindEngine returns the speech program: command if it is not empty (a program and its arguments,
+// text on standard input), else the first program of the system that is installed. voice is the
+// name of the voice; empty means the default voice of the system. command gets the voice in the
+// environment variable OFFICE_SPEAK_VOICE. The command is never run through a shell.
+func FindEngine(voice string, command []string) (Engine, error) {
 	voice = strings.TrimSpace(voice)
-	if voice == "" {
-		voice = strings.TrimSpace(os.Getenv("OFFICE_SPEAK_VOICE"))
-	}
-	if c := strings.TrimSpace(os.Getenv("OFFICE_SPEAK_COMMAND")); c != "" {
-		return Engine{Command: []string{"sh", "-c", c}, Stdin: true, Env: []string{"OFFICE_SPEAK_VOICE=" + voice},
-			Label: "OFFICE_SPEAK_COMMAND"}, nil
+	if len(command) > 0 {
+		if _, err := exec.LookPath(command[0]); err != nil {
+			return Engine{}, fmt.Errorf("the speech command %q was not found: %w", command[0], err)
+		}
+		return Engine{Command: command, Stdin: true, Env: []string{"OFFICE_SPEAK_VOICE=" + voice}, Label: command[0]}, nil
 	}
 	var names []string
 	for _, e := range engines {
@@ -97,8 +96,8 @@ func FindEngine(voice string) (Engine, error) {
 		}
 		return Engine{Command: e.build(voice), Stdin: e.stdin, Label: e.program}, nil
 	}
-	return Engine{}, fmt.Errorf("no speech program found (tried %s); install one, or set OFFICE_SPEAK_COMMAND "+
-		"to a command that reads text from stdin and speaks it", strings.Join(names, ", "))
+	return Engine{}, fmt.Errorf("no speech program found (tried %s); install one, or set speak.command "+
+		"in your configuration file to a program that reads text from stdin and speaks it", strings.Join(names, ", "))
 }
 
 // Speak runs the program with the text and returns when the text is spoken, or when ctx ends: the
