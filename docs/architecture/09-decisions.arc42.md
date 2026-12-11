@@ -115,7 +115,7 @@ the agent at each change of speaker, or a model that the user brings decides aft
 prompt, one prompt at a time, in the order of the log (`bb-agent-runner`). The first prompt
 holds all instructions of the runner; a prompt that wakes the agent carries data only: what was
 said, when and by whom, and what the runner knows about it. It answers permission
-requests of the harness by a rule of the user; by default it allows the office tools only. If a
+requests of the harness by a rule of the user; by default it allows the office tools only. It always allows the harness to read the skills that it hands to it (`dec-skills`), and nothing else of the file system. If a
 turn ends with text in the agent's chat and the agent neither spoke nor raised its hand, the runner
 asks it once whether the text was meant for the meeting. A failing model never wakes the agent by
 itself: the utterances wait for the next change of speaker, and after repeated failures the runner

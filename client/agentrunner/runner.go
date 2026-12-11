@@ -209,7 +209,7 @@ func (r *runner) startHarness(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	h, err := acpclient.Start(command, r.o.Stderr, r.logf, acpclient.Rule{Globs: r.o.Allow, Also: r.o.AlsoAllow})
+	h, err := acpclient.Start(command, r.o.Stderr, r.logf, acpclient.Rule{Globs: r.o.Allow, Also: r.o.AlsoAllow, Read: []string{filepath.Join(r.o.Cwd, skillsDir)}, Cwd: r.o.Cwd})
 	if err != nil {
 		return err
 	}

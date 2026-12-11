@@ -8,8 +8,9 @@
 // and waits for the end of each turn. It reports the reply text and the tool calls of each turn.
 // It answers the permission requests of the harness by a Rule: by default the office tools only,
 // and never a tool of kind execute, edit, delete or move; with patterns of the user, exactly the
-// tools whose title matches. The title and kind come from the
-// request, else from the session/update of the same tool call. Stop closes the harness's stdin,
+// tools whose title matches. A call of kind read whose paths all lie in a folder of Rule.Read is
+// allowed too. The title, kind and paths come from the request, else from the session/update of
+// the same tool call. Stop closes the harness's stdin,
 // then sends SIGTERM and at last SIGKILL to its process group.
 package acpclient
 
@@ -19,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -238,6 +240,7 @@ func (h *Harness) Stop() {
 type toolInfo struct {
 	title string
 	kind  acp.ToolKind
+	paths []string // the files and folders that the call names
 }
 
 // acpClient is the client side of ACP: it answers the requests of the harness.
@@ -282,7 +285,8 @@ func (c *acpClient) SessionUpdate(_ context.Context, n acp.SessionNotification) 
 			c.text.WriteString(t.Text)
 		}
 	case u.ToolCall != nil:
-		c.tools[u.ToolCall.ToolCallId] = toolInfo{title: u.ToolCall.Title, kind: u.ToolCall.Kind}
+		c.tools[u.ToolCall.ToolCallId] = toolInfo{title: u.ToolCall.Title, kind: u.ToolCall.Kind,
+			paths: toolPaths(u.ToolCall.Locations, u.ToolCall.RawInput)}
 		c.calls = append(c.calls, u.ToolCall.Title)
 		if c.onTool != nil {
 			c.onTool(u.ToolCall.Title, u.ToolCall.Kind)
@@ -295,6 +299,9 @@ func (c *acpClient) SessionUpdate(_ context.Context, n acp.SessionNotification) 
 		}
 		if u.ToolCallUpdate.Kind != nil {
 			ti.kind = *u.ToolCallUpdate.Kind
+		}
+		if p := toolPaths(u.ToolCallUpdate.Locations, u.ToolCallUpdate.RawInput); len(p) > 0 {
+			ti.paths = p
 		}
 		c.tools[u.ToolCallUpdate.ToolCallId] = ti
 		if s := u.ToolCallUpdate.Status; s != nil && (*s == acp.ToolCallStatusCompleted || *s == acp.ToolCallStatusFailed) {
@@ -316,7 +323,10 @@ func (c *acpClient) RequestPermission(_ context.Context, p acp.RequestPermission
 	if p.ToolCall.Kind != nil {
 		ti.kind = *p.ToolCall.Kind
 	}
-	allowed := c.allow.allows(ti.title, ti.kind)
+	if paths := toolPaths(p.ToolCall.Locations, p.ToolCall.RawInput); len(paths) > 0 {
+		ti.paths = paths
+	}
+	allowed := c.allow.allows(ti.title, ti.kind) || c.allow.allowsRead(ti.kind, ti.paths)
 	want := []acp.PermissionOptionKind{acp.PermissionOptionKindRejectOnce, acp.PermissionOptionKindRejectAlways}
 	verb := "rejected"
 	if allowed {
@@ -375,12 +385,18 @@ type Rule struct {
 	// tools that the definition of a team agent names. The office tools stay allowed by the default
 	// rule.
 	Also []string
+	// Read are folders, for example the skills that the runner hands to the harness. A call of
+	// kind read is allowed if every path it names lies in one of them, after all symbolic links.
+	// This holds with and without Globs.
+	Read []string
+	// Cwd is the working directory of the harness: relative paths of a call start there.
+	Cwd string
 }
 
 // officeTool matches the title of a call of an office tool, as harnesses name MCP tools: the
 // server name "office", a separator and the tool name, for example "mcp__office__utterance_say"
 // or "office_utterance_say".
-var officeTool = regexp.MustCompile(`(?i)(^|[^a-z0-9])office[_\W]+(meeting|utterance|signal|hand|minutes|stage|slides|document|decision|note|task|session)_[a-z_]+|(^|[^a-z0-9])office[_\W]+whoami`)
+var officeTool = regexp.MustCompile(`(?i)(^|[^a-z0-9])office[_\W]+(meeting|utterance|signal|hand|minutes|stage|slides|document|decision|note|task|session|ingest)_[a-z_]+|(^|[^a-z0-9])office[_\W]+whoami`)
 
 // allows reports whether a tool call with this title and kind is allowed. The default rule
 // allows the office tools only, and never a tool that executes, edits, deletes or moves.
@@ -418,4 +434,76 @@ func globMatch(pattern, s string) bool {
 		s = s[i+len(p):]
 	}
 	return strings.HasSuffix(s, parts[len(parts)-1])
+}
+
+// pathKeys are the keys of the raw input of a tool call that name a file or folder, as harnesses
+// write them: Kiro ("path" in each of its "operations"), Claude Code ("file_path") and others.
+var pathKeys = map[string]bool{"path": true, "paths": true, "file_path": true, "filePath": true, "dir": true, "directory": true}
+
+// toolPaths returns the paths that a tool call names: its locations and the values of pathKeys
+// anywhere in its raw input.
+func toolPaths(locs []acp.ToolCallLocation, raw any) []string {
+	var out []string
+	for _, l := range locs {
+		out = append(out, l.Path)
+	}
+	var walk func(v any, key string)
+	walk = func(v any, key string) {
+		switch v := v.(type) {
+		case map[string]any:
+			for k, x := range v {
+				walk(x, k)
+			}
+		case []any:
+			for _, x := range v {
+				walk(x, key)
+			}
+		case string:
+			if pathKeys[key] {
+				out = append(out, v)
+			}
+		}
+	}
+	walk(raw, "")
+	return out
+}
+
+// allowsRead reports whether a call of kind read names only paths inside the folders of r.Read.
+// A path that does not exist, or that leads out of the folder through a link, is not inside.
+func (r Rule) allowsRead(kind acp.ToolKind, paths []string) bool {
+	if kind != acp.ToolKindRead || len(paths) == 0 || len(r.Read) == 0 {
+		return false
+	}
+	for _, p := range paths {
+		if !r.inRead(p) {
+			return false
+		}
+	}
+	return true
+}
+
+func (r Rule) inRead(p string) bool {
+	if p == "" {
+		return false
+	}
+	if !filepath.IsAbs(p) {
+		if r.Cwd == "" {
+			return false
+		}
+		p = filepath.Join(r.Cwd, p)
+	}
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return false
+	}
+	for _, dir := range r.Read {
+		d, err := filepath.EvalSymlinks(dir)
+		if err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(d, real); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
 }

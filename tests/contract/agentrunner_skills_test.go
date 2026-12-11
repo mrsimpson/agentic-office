@@ -156,3 +156,46 @@ func TestAgentRunnerForeignSkill(t *testing.T) {
 		t.Error("the runner linked a skill that the office did not write")
 	}
 }
+
+// The harness may read the skills that the runner hands to it, with its own read tool, also
+// with --allow patterns. A read outside the skills folder stays rejected: another file, a path
+// that leaves the folder with "..", and a link in the folder that leads out of it.
+func TestAgentRunnerReadsItsSkills(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	curator := m.user("curator", "Curator", "agent")
+	outside := filepath.Join(t.TempDir(), "secret.txt")
+	if err := os.WriteFile(outside, []byte("secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	task := `please look ".agent/skills/office-memory/SKILL.md" please look "` + outside +
+		`" please look ".agent/skills/../secret.txt" please look ".agent/skills/escape"`
+	for name, flags := range map[string][]string{"default rule": nil, "allow": {"--allow", "*office*"}} {
+		t.Run(name, func(t *testing.T) {
+			cwd := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(cwd, ".agent", "skills"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(cwd, ".agent", "secret.txt"), []byte("secret\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(outside, filepath.Join(cwd, ".agent", "skills", "escape")); err != nil {
+				t.Fatal(err)
+			}
+			rec := filepath.Join(t.TempDir(), "acp-record.jsonl")
+			args := append(append([]string{"agent", "run", "--task", task}, flags...), "--harness", "kiro")
+			_, errOut, code := contracttest.RunIn(t, cwd, "office", append(curator.env, "ACP_DOUBLE_RECORD="+rec), nil, args...)
+			if code != 0 {
+				t.Fatalf("exit %d\n%s", code, errOut)
+			}
+			var got []string
+			for _, p := range kinds(contracttest.ReadACPRecords(t, rec), "permission") {
+				got = append(got, p["outcome"].(string))
+			}
+			want := []string{"selected:allow", "selected:reject", "selected:reject", "selected:reject"}
+			if strings.Join(got, " ") != strings.Join(want, " ") {
+				t.Errorf("read permissions: got %v, want %v\n%s", got, want, errOut)
+			}
+		})
+	}
+}

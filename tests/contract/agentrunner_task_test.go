@@ -5,6 +5,7 @@ package contract
 // that the double starts are real. The tests check what the runner does, never how long it takes.
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -253,5 +254,55 @@ func TestAgentTaskDefaultRuleAllowsDocumentTools(t *testing.T) {
 	files := contracttest.Git(t, m.srv.ArchiveDir(), "ls-tree", "-r", "--name-only", "main")
 	if !strings.Contains(files, "documents/default-rule.md") {
 		t.Errorf("the page was not written with the default rule:\n%s\n%s", files, errOut)
+	}
+}
+
+// A run with a task has no wake strategy, so a user file with a decision model and a key-env whose
+// variable is not set does not stop it.
+func TestAgentTaskNeedsNoWakeKey(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	curator := m.user("curator", "Curator", "agent")
+	home := userConfig(t, "agent:\n  wake:\n    strategy: decision-model\n    url: http://127.0.0.1:1/v1/systemone\n    model: jev-1.14.0\n    key-env: MY_DECIDE_KEY\n", nil)
+	rec := filepath.Join(t.TempDir(), "acp-record.jsonl")
+	env := append(append([]string(nil), curator.env...), "XDG_CONFIG_HOME="+home, "MY_DECIDE_KEY=", "ACP_DOUBLE_RECORD="+rec)
+	_, errOut, code := contracttest.RunIn(t, t.TempDir(), "office", env, nil, "agent", "run", "--task", "Lint the wiki.", "--harness", "kiro")
+	if code != 0 {
+		t.Fatalf("exit %d, want 0:\n%s", code, errOut)
+	}
+	if len(kinds(contracttest.ReadACPRecords(t, rec), "prompt")) != 1 {
+		t.Error("the task did not reach the harness")
+	}
+}
+
+// The default permission rule allows every tool that the office MCP server offers: a new tool must
+// not be rejected because the rule does not know its name.
+func TestAgentTaskDefaultRuleAllowsEveryOfficeTool(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	curator := m.user("curator", "Curator", "agent")
+	srv := startMCP(t, curator)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
+	defer cancel()
+	list, err := srv.cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var task strings.Builder
+	for _, tool := range list.Tools {
+		task.WriteString("please call " + tool.Name + " {}\n")
+	}
+	errOut, code, rec := curator.agentTask(t, "--task", task.String())
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, errOut)
+	}
+	perms := kinds(contracttest.ReadACPRecords(t, rec), "permission")
+	if len(perms) != len(list.Tools) {
+		t.Fatalf("%d permission requests for %d tools", len(perms), len(list.Tools))
+	}
+	for _, p := range perms {
+		if p["outcome"] != "selected:allow" {
+			t.Errorf("%s: %v", p["title"], p["outcome"])
+		}
 	}
 }
