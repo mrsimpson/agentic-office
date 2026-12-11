@@ -316,11 +316,14 @@ espeak-ng a voice or language such as de. --voice wins over the file.
 Choose another program with the key speak.command in your user file. It is a program and its
 arguments as a list, never a shell string, and the project file may not set it. The program reads
 the text from stdin, speaks it, ends when it has finished, and must be able to stop at any time.
-It gets the voice in OFFICE_SPEAK_VOICE. Piper and similar engines only write sound, so put the
-pipeline into a small script and name the script:
+It gets the voice in OFFICE_SPEAK_VOICE. If it fails, for example with a voice that it does not
+know, the client says so and speaks with the speech program of the system from then on. Piper and
+similar engines only write sound, so put the pipeline into a small script and name the script:
   speak:
     voice: de_DE-thorsten-medium
-    command: [/home/ada/bin/speak-piper]
+    command: [/home/ada/bin/speak-piper.sh]
+Samples for Piper and Kokoro are in the folder scripts/voice-out of the repository. The how-to
+"Hear the agents" explains them and how to listen to all voices of a language.
 A command that sends the text to a cloud service sends the text of the meeting to that service.
 `, "\n"),
 

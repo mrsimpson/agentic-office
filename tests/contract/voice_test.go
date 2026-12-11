@@ -241,3 +241,39 @@ func TestVoiceConfigIsChecked(t *testing.T) {
 	}
 	// Without --speak, the section is not read: a plain join is not affected by a bad file.
 }
+
+// A speech command that fails, for example with a voice that it does not know, does not leave the
+// user in silence: the voice says so, and the speech program of the system speaks that text and
+// the later ones. The command is not tried again for each sentence.
+func TestVoiceFallsBackToTheSystem(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	bot := m.user("bot", "Bot", "agent")
+	ada := m.user("ada", "Ada", "human")
+	sid := newSession()
+	bot.join(sid)
+
+	// The speech programs of the system are fakes that record what they get.
+	bin, rec := t.TempDir(), filepath.Join(t.TempDir(), "fallback.txt")
+	fake := "#!/bin/sh\nprintf '%s %s\\n' \"$*\" \"$(cat)\" >> '" + rec + "'\n"
+	for _, name := range []string{"say", "spd-say", "espeak-ng"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(fake), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tries := filepath.Join(t.TempDir(), "tries.txt")
+	failing := `cat >/dev/null; echo try >> '` + tries + `'; echo "unknown voice" >&2; exit 1`
+	env := append(speakConfig(t, "NoSuchVoice", "sh", "-c", failing),
+		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	joinSpeaking(t, ada, sid, env)
+
+	bot.ok("say", "first sentence")
+	bot.ok("say", "second sentence")
+	waitUntil(t, patience, "both sentences from the system", func() bool {
+		return strings.Contains(strings.Join(readLines(rec), "\n"), "first sentence") &&
+			strings.Contains(strings.Join(readLines(rec), "\n"), "second sentence")
+	})
+	if got := readLines(tries); len(got) != 1 {
+		t.Fatalf("the failing command is tried once, then the system speaks: %d tries", len(got))
+	}
+}

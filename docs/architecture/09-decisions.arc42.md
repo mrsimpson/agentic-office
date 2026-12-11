@@ -2321,10 +2321,10 @@ The ears have no echo cancellation (`con-own-voice-only`), so speech from a loud
 microphone of the same participant. **Decision:** A participant who asks for it (`--speak`) hears the
 text of utterances of agents. A new building block, the voice, follows the local log, and a speech program
 of the device makes the sound: the system program first (`say` on macOS, `spd-say` or `espeak-ng` on Linux),
-or a program of the user for a local neural engine such as Piper or Kokoro. The user chooses the voice and the
+or a program of the user for a local neural engine such as Piper or Kokoro. The repository offers sample scripts for both, as examples and not as a building block. The user chooses the voice and the
 program in the client configuration (`concept-client-configuration`), and only there: the default needs no setup,
 and a project must not name a program that starts when a user joins. The text goes to the program on
-its standard input or as one argument, never as part of a shell string, and the program is no shell string either. The voice is separate from the ears, so
+its standard input or as one argument, never as part of a shell string, and the program is no shell string either. If the program of the user fails, for example with a voice that it does not know, the voice says so and speaks with the system program instead. The voice is separate from the ears, so
 a human without a microphone can listen. It speaks only what comes after the join, one utterance at a time,
 never text off the record, and a correction replaces the text of an utterance that waits. A human who speaks,
 or the pause of the owner, cuts the speech and drops what waits, and only a limited number of utterances wait.
@@ -2337,9 +2337,8 @@ speaks, the owner cannot interrupt it by voice, because the ears are muted: the 
 and send audio over the network); a cloud speech service by default (the text would leave the device);
 echo cancellation (the ears do not have it, and it is a hard problem); the voice print as the only protection
 against echo (it can fail and costs false drops of the owner); voicing humans too (people hear each other).
-OPEN: Should the office ship a helper for Piper and Kokoro, which need a script that plays the sound?
 OPEN: Should an agent have its own voice, shared through the definition of a team agent? That changes the
-schema of `dec-team-agents`, so it needs the maintainer.
+schema of `dec-team-agents`, so it needs the maintainer (issue 459).
 
 ```arc42
 :::decision

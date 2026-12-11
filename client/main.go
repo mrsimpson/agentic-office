@@ -92,8 +92,14 @@ func main() {
 		if err != nil {
 			return err
 		}
+		// A command of the user may fail, for example with a voice that it does not know. The
+		// speech program of the system, with its default voice, is the fallback.
+		var fallback voiceaudio.Engine
+		if len(o.Command) > 0 {
+			fallback, _ = voiceaudio.FindEngine("", nil)
+		}
 		v := &voice.Voice{Config: voice.Config{Log: o.Log, Self: o.Self, JoinEventID: o.JoinEventID, Engine: eng,
-			Speaking: o.Speaking, Report: o.Report}}
+			Fallback: fallback, Speaking: o.Speaking, Report: o.Report}}
 		return v.Run(ctx)
 	}
 	cli.ExtractVocabulary = func(ctx context.Context, o cli.VocabularyOptions, progress func(string)) (cli.VocabularyResult, error) {

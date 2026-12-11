@@ -27,6 +27,9 @@ type Config struct {
 	JoinEventID uint32
 	// Engine is the speech program.
 	Engine audio.Engine
+	// Fallback is the speech program of the system. When Engine fails, the voice reports it and
+	// speaks the rest of the join with Fallback. Its Command may be empty: there is no fallback.
+	Fallback audio.Engine
 	// QueueLimit is the most utterances that wait; 0 means DefaultQueueLimit.
 	QueueLimit int
 	// Speaking is set to true while the speech program runs, else false. The owner of the pointer
@@ -49,8 +52,10 @@ type Voice struct {
 	queue   []item
 	current uint32 // event ID of the utterance that is spoken, or 0
 	cut     context.CancelFunc
-	wake    chan struct{}
-	kinds   map[string]sessionstreamv1.ParticipantKind
+	// fellBack is true once Engine failed. Only speakLoop reads and writes it.
+	fellBack bool
+	wake     chan struct{}
+	kinds    map[string]sessionstreamv1.ParticipantKind
 }
 
 // Run follows the log and speaks until ctx ends, the session ends or the owner leaves.
@@ -196,7 +201,7 @@ func (v *Voice) speakLoop(ctx context.Context) {
 		}
 		v.mu.Unlock()
 
-		err := v.Engine.Speak(sctx, it.text)
+		err := v.speak(sctx, it.text)
 
 		v.mu.Lock()
 		cut()
@@ -209,6 +214,23 @@ func (v *Voice) speakLoop(ctx context.Context) {
 			v.report(err.Error())
 		}
 	}
+}
+
+// speak speaks one text with the speech program. If the program fails and there is a fallback,
+// the user hears the text from the fallback, and so does every later text of this join: a wrong
+// voice name or a broken script is a setting to fix, so the voice does not try it again for
+// each sentence.
+func (v *Voice) speak(ctx context.Context, text string) error {
+	if v.fellBack {
+		return v.Fallback.Speak(ctx, text)
+	}
+	err := v.Engine.Speak(ctx, text)
+	if err == nil || ctx.Err() != nil || len(v.Fallback.Command) == 0 {
+		return err
+	}
+	v.fellBack = true
+	v.report(fmt.Sprintf("%s; speaking with %s instead", err, v.Fallback.Label))
+	return v.Fallback.Speak(ctx, text)
 }
 
 // clean makes the text of an utterance fit for a speech program: no control characters, one line.
