@@ -296,7 +296,8 @@ func cmdAgentRun(e *env, fs *flag.FlagSet) func([]string) error {
 		}
 		keyEnv := s.str(keyKeyEnv)
 		key := os.Getenv(keyEnv)
-		if key == "" && s[keyKeyEnv].Source.Kind != sourceDefault && s.has(keyURL) {
+		// A run with a task has no wake strategy, so it needs no key for one.
+		if key == "" && !taskMode && s[keyKeyEnv].Source.Kind != sourceDefault && s.has(keyURL) {
 			return usagef("%s names the environment variable %s, which is not set", s.name(keyKeyEnv), keyEnv)
 		}
 		if RunAgent == nil {
