@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.16](https://github.com/mrsimpson/agentic-office/compare/v0.4.15...v0.4.16) (2026-12-11)
+
+
+### Features
+
+* **agent:** name the kind of harness and start each kind the way the sandbox can confine it ([f6af2a0](https://github.com/mrsimpson/agentic-office/commit/f6af2a0535d3ae0922455e911f51a6396d7d35b4))
+* **agent:** start the harness of an agent in a nono sandbox ([c00e297](https://github.com/mrsimpson/agentic-office/commit/c00e297e3e475af43f7d7978f84dab1c2229d0f7))
+* **portal:** show the session ID in the details next to the minutes ([#451](https://github.com/mrsimpson/agentic-office/issues/451)) ([d90ab0f](https://github.com/mrsimpson/agentic-office/commit/d90ab0f770798ae758405b4fc868f26691f53f37))
+* **portal:** show the session ID in the More panel of a titled session ([#450](https://github.com/mrsimpson/agentic-office/issues/450)) ([696f210](https://github.com/mrsimpson/agentic-office/commit/696f21089f3a752577d1929fa9fd8317da1437b8))
+* **portal:** show the title of an imported session ([#445](https://github.com/mrsimpson/agentic-office/issues/445)) ([3df1943](https://github.com/mrsimpson/agentic-office/commit/3df1943cbe9f61d802ac6b5a08a6e867b58df5ca))
+* **records:** the ingest state of a session decides the ingest queue ([#449](https://github.com/mrsimpson/agentic-office/issues/449)) ([f41c3ed](https://github.com/mrsimpson/agentic-office/commit/f41c3ed9ec6f454424277f989ca92c03d0044b64))
+* **team-agents:** add office team-agent update ([7c9896e](https://github.com/mrsimpson/agentic-office/commit/7c9896e45b0d4ddb99ac7fc78df7dfa98517c9d8)), closes [#452](https://github.com/mrsimpson/agentic-office/issues/452)
+* **voice:** speak agent utterances on the participant's device ([#456](https://github.com/mrsimpson/agentic-office/issues/456)) ([dea5e69](https://github.com/mrsimpson/agentic-office/commit/dea5e693d64cf3062fedad8d0b0a0532fa721266))
+
+
+### Bug fixes
+
+* **identity:** show a team agent without the version of its definition ([8e25608](https://github.com/mrsimpson/agentic-office/commit/8e25608c01dde8a579300d294e3957c1beaded44)), closes [#453](https://github.com/mrsimpson/agentic-office/issues/453)
+
+
+### Documentation
+
+* **architecture:** propose an ingest mark for sources that add nothing new ([#448](https://github.com/mrsimpson/agentic-office/issues/448)) ([360bf81](https://github.com/mrsimpson/agentic-office/commit/360bf81b83bbfb6e91ea0abe7c3e8ab3670bcf8a)), closes [#447](https://github.com/mrsimpson/agentic-office/issues/447)
+
 ## [0.4.15](https://github.com/mrsimpson/agentic-office/compare/v0.4.14...v0.4.15) (2026-12-07)
 
 
