@@ -90,7 +90,7 @@ func runTask(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
-	h, err := acpclient.Start(command, o.Stderr, logf, acpclient.Rule{Globs: o.Allow, Also: o.AlsoAllow})
+	h, err := acpclient.Start(command, o.Stderr, logf, acpclient.Rule{Globs: o.Allow, Also: o.AlsoAllow, Read: []string{filepath.Join(o.Cwd, skillsDir)}, Cwd: o.Cwd})
 	if err != nil {
 		return err
 	}

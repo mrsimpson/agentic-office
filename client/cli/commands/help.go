@@ -1120,7 +1120,8 @@ start, ask nono: nono why --path <path> --op read.
 
 Permission: the runner offers the harness no file system and no terminal. By default it allows
 a call of an office tool unless its kind is execute, edit, delete or move, and rejects every
-other call. With --allow it allows exactly the calls whose title matches one of the patterns
+other call. A read of the skills that the runner hands to the harness (.agent/skills in the working
+directory) is always allowed. With --allow it allows exactly the calls whose title matches one of the patterns
 (* is any text, case is ignored; --allow '*' allows everything).
 
 More MCP servers and a startup command: the keys agent.mcp and agent.startup of the configuration
