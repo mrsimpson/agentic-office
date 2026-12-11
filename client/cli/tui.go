@@ -387,7 +387,7 @@ func copyCmd(text, banner string) tea.Cmd {
 
 // runSessionTUI runs the session view in the foreground until the member quits or leaves, or the
 // session ends. With ears it also runs the ears. If the ears fail, join stops with their error.
-func runSessionTUI(e *env, c coreapi.Client, j *coreapi.Joined, eo EarsOptions, ears bool, rep *replicatorProc) error {
+func runSessionTUI(e *env, c coreapi.Client, j *coreapi.Joined, eo EarsOptions, ears bool, sp speakOptions, rep *replicatorProc) error {
 	ctx, cancel := context.WithCancel(e.ctx)
 	defer cancel()
 	opts := []tea.ProgramOption{tea.WithContext(ctx), tea.WithInput(e.stdin), tea.WithOutput(e.stdout)}
@@ -445,6 +445,7 @@ func runSessionTUI(e *env, c coreapi.Client, j *coreapi.Joined, eo EarsOptions, 
 			p.Send(tuiStoppedMsg{err})
 		}
 	}()
+	earsPaused := startVoice(ctx, j, sp, func(text string) { p.Send(tuiEarsMsg("voice: " + text)) }, m.paused.Load)
 	if ears {
 		eo.Report = func(text string, _ any) { p.Send(tuiEarsMsg(text)) }
 		eo.Signal = func(ok bool, source string) { p.Send(tuiSignalMsg{ok, source}) }
@@ -452,7 +453,7 @@ func runSessionTUI(e *env, c coreapi.Client, j *coreapi.Joined, eo EarsOptions, 
 		go func() {
 			err := StartEars(ctx, c, j.SessionID, eo, func(cmdID, text string, s coreapi.Status) {
 				p.Send(tuiLocalMsg{cmdID, text, s})
-			}, m.paused.Load)
+			}, earsPaused)
 			if err != nil && ctx.Err() == nil {
 				p.Send(tuiFatalMsg{fmt.Errorf("ears: %w", err)})
 			}

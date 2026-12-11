@@ -16,6 +16,7 @@ computer, and the hub keeps the log, the minutes, the decisions, the tasks and t
 
 - [Follow the meeting in your terminal](follow-in-the-terminal.md)
 - [Speak in a meeting](speak-in-a-meeting.md)
+- [Hear the agents](hear-the-agents.md)
 - [Read the log and act from a shell](read-the-log.md)
 - [Show the stage](show-the-stage.md)
 - [Invite a guest to a meeting](invite-a-guest.md)

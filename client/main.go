@@ -1,6 +1,6 @@
 // Command office is the participant client (bb-participant-client): the office CLI, the log
 // replicator ("office replicator run", started by "office meeting join"), the ears
-// ("office meeting join --mic" or "--wav"), the MCP server ("office mcp", client/mcp) and the
+// ("office meeting join --mic" or "--wav"), the voice ("office meeting join --speak"), the MCP server ("office mcp", client/mcp) and the
 // agent runner ("office agent run", client/agentrunner). See
 // client/cli, "office help" and docs/how-to/.
 //
@@ -22,6 +22,8 @@ import (
 	"github.com/mrsimpson/agentic-office/client/ears"
 	"github.com/mrsimpson/agentic-office/client/mcp"
 	"github.com/mrsimpson/agentic-office/client/update"
+	"github.com/mrsimpson/agentic-office/client/voice"
+	voiceaudio "github.com/mrsimpson/agentic-office/client/voice/audio"
 )
 
 func main() {
@@ -80,6 +82,25 @@ func main() {
 			}
 		}
 		return e.Run(ctx)
+	}
+	cli.CheckVoice = func(name string, command []string) error {
+		_, err := voiceaudio.FindEngine(name, command)
+		return err
+	}
+	cli.StartVoice = func(ctx context.Context, o cli.VoiceOptions) error {
+		eng, err := voiceaudio.FindEngine(o.Voice, o.Command)
+		if err != nil {
+			return err
+		}
+		// A command of the user may fail, for example with a voice that it does not know. The
+		// speech program of the system, with its default voice, is the fallback.
+		var fallback voiceaudio.Engine
+		if len(o.Command) > 0 {
+			fallback, _ = voiceaudio.FindEngine("", nil)
+		}
+		v := &voice.Voice{Config: voice.Config{Log: o.Log, Self: o.Self, JoinEventID: o.JoinEventID, Engine: eng,
+			Fallback: fallback, Speaking: o.Speaking, Report: o.Report}}
+		return v.Run(ctx)
 	}
 	cli.ExtractVocabulary = func(ctx context.Context, o cli.VocabularyOptions, progress func(string)) (cli.VocabularyResult, error) {
 		x, err := ears.ExtractVocabulary(ctx, ears.ExtractOptions{Dir: o.Dir, Max: o.Max, NoModel: o.NoModel}, progress)

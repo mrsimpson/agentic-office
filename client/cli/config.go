@@ -63,6 +63,18 @@ type fileConfig struct {
 	HubProfile string                 `yaml:"hub-profile"`
 	Hubs       map[string]profileFile `yaml:"hubs"`
 	Agent      agentFile              `yaml:"agent"`
+	Speak      speakFile              `yaml:"speak"`
+}
+
+// speakFile is the mapping speak: how "office meeting join --speak" speaks. Without it, the
+// speech program of the system speaks with the voice of the system.
+type speakFile struct {
+	// Voice is the name of the voice, which the speech program understands.
+	Voice string `yaml:"voice"`
+	// Command replaces the speech program of the system: a program and its arguments, never a
+	// shell string. It gets the text on standard input and the voice in OFFICE_SPEAK_VOICE. It
+	// comes from the user file only: a project must not start a program when a user joins.
+	Command []string `yaml:"command"`
 }
 
 // profileFile is one entry of the mapping hubs: a named hub profile.
@@ -164,6 +176,8 @@ const (
 	keyThreshold  = "agent.wake.threshold"
 	keyTimeout    = "agent.wake.timeout"
 	keyKeyEnv     = "agent.wake.key-env"
+	keySpeakVoice = "speak.voice"
+	keySpeakCmd   = "speak.command"
 )
 
 // alternatives are keys that exclude each other. One layer may set only one key of a group. A
@@ -502,6 +516,14 @@ func (l layer) check() error {
 			if _, ok := l.values[k]; ok && !contains(fit, k) {
 				return fmt.Errorf("key %s does not go with %s = %q", k, keyStrategy, v)
 			}
+		}
+	}
+	if c, ok := l.values[keySpeakCmd].([]string); ok {
+		if l.src.Kind == sourceProject {
+			return fmt.Errorf("key %s is not allowed in a project file: it starts a program, so put it in your user file", keySpeakCmd)
+		}
+		if len(c) == 0 || strings.TrimSpace(c[0]) == "" {
+			return fmt.Errorf("key %s: want a program and its arguments as a list, for example [%q]", keySpeakCmd, "/usr/local/bin/speak")
 		}
 	}
 	if v, ok := l.values[keyHarness].(string); ok && !contains(HarnessKinds, v) {

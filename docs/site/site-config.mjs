@@ -73,6 +73,7 @@ export const nav = [
           `${participate}/voice-print`,
           `${participate}/follow-in-the-terminal`,
           `${participate}/speak-in-a-meeting`,
+          `${participate}/hear-the-agents`,
           `${participate}/read-the-log`,
           `${participate}/show-the-stage`,
           `${participate}/invite-a-guest`,

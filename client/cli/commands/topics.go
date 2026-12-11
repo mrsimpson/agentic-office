@@ -59,11 +59,13 @@ Configuration files (YAML, strict)
     4. environment variables
     5. command-line flags
   The connection keys (hub, tenant, ca-cert, key, hub-profile and the mapping hubs) are at the
-  top level; the options of the agent runner are in the section agent. A few keys exclude each
+  top level; the options of the agent runner are in the section agent, and those of "join --speak" in the section speak. A few keys exclude each
   other: role and role-file, and wake.command and wake.url. When a higher source sets one of
   them, the other one from a lower source no longer counts.
 
   Key                     Flag                         Default
+  speak.voice             --voice                      the voice of the system (join --speak)
+  speak.command           (none)                       the speech program of the system; user file only
   agent.session           --session                    none
   agent.harness           --harness                    none; kiro, opencode or claude
   agent.role              --role                       none
@@ -288,6 +290,41 @@ What the hub supports:
 What the hub refuses, with the number of the slide in the error: HTML, scripts and Vue components
 such as <v-click>, "{{ }}" outside code, images, an unknown layout, and a deck over 1 MiB. Comments
 are allowed. A deck has at least one slide. The same deck always gives the same output.
+`, "\n"),
+
+	"speech": strings.TrimLeft(`
+Speech: hear the agents
+
+"office meeting join <session> --speak" speaks the text of agent utterances aloud on your computer.
+It works with or without a microphone. Only text is used; the hub and the network know nothing of
+it.
+
+- It speaks what agents say after you joined, one sentence at a time, in the order of the log.
+  Sentences of people, your own sentences and sentences off the record are never spoken. A
+  correction replaces the text of a sentence that still waits.
+- When a person speaks, or you pause, the speech stops and what waits is dropped. At most 5
+  sentences wait; the oldest are dropped first, and the client says so on stderr.
+- While the speech runs, the ears do not capture, so the microphone does not hear the loudspeaker.
+  This is not a pause: nobody sees it. Because of it, your own voice cannot stop the speech; type
+  or press m.
+- --speak is not available for a guest, who has no local log.
+
+The speech program runs as your user. The client tries, in this order, say (macOS), spd-say and
+espeak-ng. If none is installed, join fails and you do not join. --voice NAME or the key
+speak.voice chooses the voice: for say a name from "say -v ?", for spd-say a synthesis voice, for
+espeak-ng a voice or language such as de. --voice wins over the file.
+Choose another program with the key speak.command in your user file. It is a program and its
+arguments as a list, never a shell string, and the project file may not set it. The program reads
+the text from stdin, speaks it, ends when it has finished, and must be able to stop at any time.
+It gets the voice in OFFICE_SPEAK_VOICE. If it fails, for example with a voice that it does not
+know, the client says so and speaks with the speech program of the system from then on. Piper and
+similar engines only write sound, so put the pipeline into a small script and name the script:
+  speak:
+    voice: de_DE-thorsten-medium
+    command: [/home/ada/bin/speak-piper.sh]
+Samples for Piper and Kokoro are in the folder scripts/voice-out of the repository. The how-to
+"Hear the agents" explains them and how to listen to all voices of a language.
+A command that sends the text to a cloud service sends the text of the meeting to that service.
 `, "\n"),
 
 	"ears": strings.TrimLeft(`
