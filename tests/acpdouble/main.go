@@ -16,7 +16,9 @@
 //     (kind execute) and never runs it; `please reply "TEXT"` streams TEXT as the agent's reply
 //     in its chat; `please always reply "TEXT"` streams TEXT at the end of this and every later
 //     prompt; `please read "PATH"` and `please write "PATH"` read or create that file itself, as a
-//     harness does with its own tools, and record whether it could; `please dial "HOST:PORT"` opens
+//     harness does with its own tools, and record whether it could; `please look "PATH"` asks for
+//     permission for a read tool of the harness (kind read, the path in its raw input as Kiro
+//     sends it) and records the answer; `please dial "HOST:PORT"` opens
 //     a TCP connection to that address and records whether it could; `please fetch "URL"` sends
 //     a GET request with the HTTP client of Go, which uses the proxy of the environment as the
 //     harnesses do, and records whether any answer came back (also an error status or a redirect, which it does not follow); `please call TOOL {JSON}` asks for permission for the office tool TOOL and, if
@@ -46,6 +48,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -263,7 +266,7 @@ func (d *double) handle(m message) {
 	}
 }
 
-var instruction = regexp.MustCompile(`please (say|run|reply|always reply|read|write|dial|fetch) "([^"]*)"|please wait ([0-9a-z.]+)|please (hold|crash)|please call ([a-z_]+) (\{[^\n]*\})`)
+var instruction = regexp.MustCompile(`please (say|run|reply|always reply|read|write|dial|fetch|look) "([^"]*)"|please wait ([0-9a-z.]+)|please (hold|crash)|please call ([a-z_]+) (\{[^\n]*\})`)
 
 func (d *double) prompt(m message) {
 	var p struct {
@@ -322,6 +325,8 @@ func (d *double) prompt(m message) {
 				_ = resp.Body.Close()
 			}
 			d.record(map[string]any{"kind": "fetch", "url": in[2], "ok": err == nil, "status": status, "error": errText(err)})
+		case in[1] == "look":
+			d.tool(n, "Reading "+filepath.Base(in[2]), "read", map[string]any{"operations": []any{map[string]any{"mode": "Line", "path": in[2]}}})
 		case in[1] == "run":
 			d.tool(n, "Run "+in[2], "execute", map[string]any{"command": in[2]})
 		case in[1] == "always reply":

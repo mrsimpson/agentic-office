@@ -99,8 +99,10 @@ ask, because its own settings allow a tool, follows its own settings.
 
 More exactly, the runner offers the harness no file system and no terminal of its own. By default it
 allows the call of an office tool, such as `mcp__office__utterance_say`, unless its kind is
-`execute`, `edit`, `delete` or `move`, and rejects every other call. With `--allow` it allows
-exactly the calls whose title matches one of the patterns; case does not matter. Configure the
+`execute`, `edit`, `delete` or `move`, and rejects every other call. It always allows the harness
+to read the skills that it hands to it, in `.agent/skills` of the working directory, and nothing
+outside that folder. With `--allow` it allows exactly the calls whose title matches one of the
+patterns; case does not matter. Configure the
 harness itself for what it may do without asking.
 
 `--cwd DIR` sets the folder of the agent's session; the default is the current folder.
