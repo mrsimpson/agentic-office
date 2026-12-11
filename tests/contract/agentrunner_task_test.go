@@ -5,6 +5,7 @@ package contract
 // that the double starts are real. The tests check what the runner does, never how long it takes.
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -271,5 +272,37 @@ func TestAgentTaskNeedsNoWakeKey(t *testing.T) {
 	}
 	if len(kinds(contracttest.ReadACPRecords(t, rec), "prompt")) != 1 {
 		t.Error("the task did not reach the harness")
+	}
+}
+
+// The default permission rule allows every tool that the office MCP server offers: a new tool must
+// not be rejected because the rule does not know its name.
+func TestAgentTaskDefaultRuleAllowsEveryOfficeTool(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	curator := m.user("curator", "Curator", "agent")
+	srv := startMCP(t, curator)
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
+	defer cancel()
+	list, err := srv.cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var task strings.Builder
+	for _, tool := range list.Tools {
+		task.WriteString("please call " + tool.Name + " {}\n")
+	}
+	errOut, code, rec := curator.agentTask(t, "--task", task.String())
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, errOut)
+	}
+	perms := kinds(contracttest.ReadACPRecords(t, rec), "permission")
+	if len(perms) != len(list.Tools) {
+		t.Fatalf("%d permission requests for %d tools", len(perms), len(list.Tools))
+	}
+	for _, p := range perms {
+		if p["outcome"] != "selected:allow" {
+			t.Errorf("%s: %v", p["title"], p["outcome"])
+		}
 	}
 }
