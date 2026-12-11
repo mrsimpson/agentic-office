@@ -255,3 +255,21 @@ func TestAgentTaskDefaultRuleAllowsDocumentTools(t *testing.T) {
 		t.Errorf("the page was not written with the default rule:\n%s\n%s", files, errOut)
 	}
 }
+
+// A run with a task has no wake strategy, so a user file with a decision model and a key-env whose
+// variable is not set does not stop it.
+func TestAgentTaskNeedsNoWakeKey(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	curator := m.user("curator", "Curator", "agent")
+	home := userConfig(t, "agent:\n  wake:\n    strategy: decision-model\n    url: http://127.0.0.1:1/v1/systemone\n    model: jev-1.14.0\n    key-env: MY_DECIDE_KEY\n", nil)
+	rec := filepath.Join(t.TempDir(), "acp-record.jsonl")
+	env := append(append([]string(nil), curator.env...), "XDG_CONFIG_HOME="+home, "MY_DECIDE_KEY=", "ACP_DOUBLE_RECORD="+rec)
+	_, errOut, code := contracttest.RunIn(t, t.TempDir(), "office", env, nil, "agent", "run", "--task", "Lint the wiki.", "--harness", "kiro")
+	if code != 0 {
+		t.Fatalf("exit %d, want 0:\n%s", code, errOut)
+	}
+	if len(kinds(contracttest.ReadACPRecords(t, rec), "prompt")) != 1 {
+		t.Error("the task did not reach the harness")
+	}
+}
