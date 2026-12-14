@@ -30,6 +30,7 @@ computer, and the hub keeps the log, the minutes, the decisions, the tasks and t
 - [Work on files in a local directory](local-files.md)
 - [Release what a session created](release-a-session.md)
 - [Bring in an old conversation](import-a-conversation.md)
+- [Record a conversation in the room](record-a-conversation.md)
 
 ## Find out more
 

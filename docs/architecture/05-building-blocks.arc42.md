@@ -1990,7 +1990,9 @@ language and speed (`dec-model-download`). They give Whisper the vocabulary of t
 names of the participants as a prompt (`dec-vocabulary-prompt`); the CLI reads the names from the
 local log and passes them on. On request, the ears also build the vocabulary from the documents of
 a project: a model for named-entity recognition finds persons, organisations and places, and simple
-rules find other terms (`dec-ner-model`).
+rules find other terms (`dec-ner-model`). Apart from a session, the ears also record a conversation
+in the room: they name the owner by the voice print, tell the other voices apart on the device and
+write the text as a file for the session import; nothing is sent (`dec-local-recording`).
 
 ```arc42
 :::building-block

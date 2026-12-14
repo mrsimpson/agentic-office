@@ -54,6 +54,16 @@ type Verdict struct {
 	ForeignSamples int
 	// Windows are the similarities that the decision rests on, for debugging.
 	Windows []Window
+	// Others are the stretches of other voices, in order, each with the embedding of its voice.
+	// Only a local recording uses them (dec-local-recording); the ears drop them.
+	Others []Other
+}
+
+// Other is a stretch of a sentence that is not the owner's voice, as sample indexes, with the
+// embedding of its voice (EmbeddingSize values, length 1).
+type Other struct {
+	Run
+	Embedding []float32
 }
 
 // Window is the similarity of one stretch of about 1.5 s to the voice print. AtMs is the middle
@@ -107,7 +117,8 @@ func (g *Gate) Judge(samples []float32) Verdict {
 		}
 		s := Similarity(e, g.print)
 		if s < Threshold {
-			return Verdict{Score: s, ForeignSamples: count(v0, v1) * frameSamples, Windows: []Window{win(v0, v1, s)}}
+			return Verdict{Score: s, ForeignSamples: count(v0, v1) * frameSamples, Windows: []Window{win(v0, v1, s)},
+				Others: []Other{{Run: toRun(v0, v1), Embedding: e}}}
 		}
 		return Verdict{Runs: []Run{toRun(v0, v1)}, Overlap: s < Doubt, Score: s, Windows: []Window{win(v0, v1, s)}}
 	}
@@ -184,9 +195,25 @@ func (g *Gate) Judge(samples []float32) Verdict {
 		}
 	}
 	foreign := 0
+	var others []span
 	for f := v0; f < v1; f++ {
-		if voiced[f] && !inRun[f] {
-			foreign++
+		if !voiced[f] || inRun[f] {
+			continue
+		}
+		foreign++
+		// Speech of other voices: stretches outside the owner's, a short gap does not split one.
+		if k := len(others) - 1; k >= 0 && f-others[k].to <= hopFrames && !inRunBetween(inRun, others[k].to, f) {
+			others[k].to = f + 1
+		} else {
+			others = append(others, span{f, f + 1})
+		}
+	}
+	for _, s := range others {
+		if s.to-s.from < minRun {
+			continue
+		}
+		if e := g.model.Embed(mp, s.from, s.to); e != nil {
+			v.Others = append(v.Others, Other{Run: toRun(s.from, s.to), Embedding: e})
 		}
 	}
 	v.ForeignSamples = foreign * frameSamples
@@ -194,6 +221,16 @@ func (g *Gate) Judge(samples []float32) Verdict {
 		v.Overlap = foreign >= foreignMin || filled || (keptVoiced > 0 && float64(keptDoubt)/float64(keptVoiced) > doubtShare)
 	}
 	return v
+}
+
+// inRunBetween reports whether a frame in [from, to) belongs to a stretch of the owner.
+func inRunBetween(inRun []bool, from, to int) bool {
+	for f := from; f < to; f++ {
+		if inRun[f] {
+			return true
+		}
+	}
+	return false
 }
 
 // voicedFrames marks the frames of the map that hold speech: those that are not much quieter

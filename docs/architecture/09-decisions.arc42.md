@@ -726,6 +726,42 @@ addresses: risk-agent-rewrites-speech, risk-retraction-leak, qg-confidentiality
 :::
 ```
 
+## A local recording tells the voices apart on the device and becomes an import
+
+**Context:** Many conversations happen without a session: in a meeting room, or in a call that
+the office does not take part in. The owner wants to keep them and use them later like an imported
+conversation. In a session the ears transcribe only their owner (`con-own-voice-only`), so they
+cannot capture such a conversation. **Decision:** The client has a local recording apart from any
+session. It uses the same audio input, voice activity detection and Whisper as the ears. The voice
+print names the owner. The other voices are told apart on the device: each stretch of speech that
+is not the owner's joins the most similar voice heard before, or becomes a new one, named
+"Speaker 1" to "Speaker n" in the order in which they first speak. Audio stays in memory for one
+sentence at a time and is never stored or sent. The result is a file in the import format
+(`dec-import-format`) that the owner checks and imports with the session import
+(`dec-session-import`). The owner confirms at the start that everyone present agreed; the source
+of the file says so. Without a voice print, the recording does not start. **Consequences:** A
+conversation in a room becomes a session without a room ear and without a central model
+(`con-no-intelligence`). The recording sends nothing, so it is the owner's own file until the
+import; the hub sees it only as an imported conversation. Telling other voices apart is a guess:
+two similar voices may become one speaker, and one voice may split into two, mostly after short
+sentences. The owner corrects the names in the file. The consent of the others rests on the
+confirmation of the owner, not on a step of their own. **Rejected:** recording raw audio first and
+telling the voices apart afterwards (more accurate, but a file with the voices of everyone would
+lie on the device); recording without a voice print (the owner would be one of the numbered
+speakers); sending the recording directly to the hub (the owner could not check the speakers
+first); speaker recognition in the hub (`dec-local-single-ear`, raw audio would leave the device).
+OPEN: How well does it tell real voices apart? Measured so far only with two synthetic voices.
+
+```arc42
+:::decision
+id: dec-local-recording
+title: A local recording tells the voices apart on the device and becomes an import
+status: proposed
+date: 2026-12-14
+addresses: con-privacy-law, qg-confidentiality, qg-usability, risk-consent
+:::
+```
+
 ## Consent by joining with the microphone
 
 **Context:** Capture and storage of speech need consent (GDPR, § 201 German Criminal Code).

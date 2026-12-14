@@ -577,6 +577,32 @@ uses the voice print if there is one; see "office help ears".
 
 --json prints {"file", "seconds", "model"}.`,
 		Examples: []string{"office voice enrol", "office voice enrol --wav my-voice.wav"}},
+	{Name: "record", Group: groupEars, Summary: "record a conversation in the room and write it for an import",
+		Usage: "record <conversation.json> [--mic [--mic-device NAME] | --wav FILE] [--name N] [--title T] [--all-agreed] [--force] " +
+			"[--language L] [--fast] [--model NAME|FILE] [--vocabulary FILE] [--voice-print FILE]",
+		Details: `Records a conversation outside a session, for example in a meeting room or a call that the office
+does not take part in, and writes it in the import format ("office help import-format"). Nothing
+goes to the hub: check the file, give the speakers their names, then run "office session import".
+
+You need a voice print ("office voice enrol"): the recording tells you from the others by it. You
+are the participant "owner" with your registered name (or --name). Every other voice becomes
+"Speaker 1", "Speaker 2" and so on, in the order in which it first speaks: the recording compares
+each stretch of speech with the voices that it heard before. This is a guess. Two similar voices
+may become one speaker, and one voice may become two, mostly after short sentences. Fix the
+speakers in the file before the import.
+
+Everyone present must agree to the recording. The command asks before it starts; --all-agreed
+confirms it without the question, and a call without a terminal needs it. The source of the file
+says that you confirmed it.
+
+The audio stays in memory, one sentence at a time, and is never written: the file holds only text,
+the speakers and the times. The file is rewritten after every sentence and only you can read it.
+Ctrl+C ends the recording; the sentences that were already heard are still transcribed. With
+--wav FILE the command transcribes a recording as fast as it can instead.
+
+--json prints {"file", "participants", "utterances"}.`,
+		Examples: []string{"office record workshop.json --title \"Workshop with the customer\"",
+			"office session import workshop.json"}},
 	{Name: "voice show", Group: groupEars, Summary: "say whether there is a voice print and what it was made of",
 		Usage: "voice show [--file FILE]",
 		Details: `Prints the file of the voice print, when it was made, from how many seconds of speech and with which
