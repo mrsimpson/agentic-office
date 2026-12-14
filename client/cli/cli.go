@@ -78,6 +78,7 @@ func init() {
 		"voice enrol":               cmdVoiceEnrol,
 		"voice show":                cmdVoiceShow,
 		"voice delete":              cmdVoiceDelete,
+		"record":                    cmdRecord,
 		"meeting log":               cmdLogPath,
 		"meeting events":            cmdEvents,
 		"meeting leave":             cmdLeave,

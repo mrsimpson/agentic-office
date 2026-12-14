@@ -104,7 +104,9 @@ Each human transcribes only themselves, locally. Raw audio never leaves the devi
 metadata are sent. With a headset, the single ear comes for free. With loudspeakers, a voice print
 of the owner keeps it: it stays on the device, and the ears drop the speech of other voices
 (`dec-voice-print`). Where voices overlap, the ears mark the utterance (`dec-overlap-hint`). The
-room ear (speaker recognition for several people at one microphone) comes later. Voice prints are
+room ear (speaker recognition for several people at one microphone) comes later. Outside a session,
+a local recording tells the voices in a room apart on the device and leaves only a text file
+(`dec-local-recording`). Voice prints are
 biometric data (Art. 9 GDPR) and need explicit consent.
 
 ```arc42

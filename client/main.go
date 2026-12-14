@@ -125,6 +125,13 @@ func main() {
 		return cli.VoicePrintInfo(i), err
 	}
 	cli.DeleteVoicePrint = ears.DeleteVoicePrint
+	cli.Record = func(ctx context.Context, o cli.RecordOptions, progress func(string)) (*coreapi.Conversation, error) {
+		cfg := earsConfig(o.Ears)
+		if err := cfg.Prepare(ctx, progress); err != nil {
+			return nil, err
+		}
+		return ears.Record(ctx, ears.RecordOptions{Config: cfg, Owner: o.Owner, Source: o.Source, Title: o.Title, Write: o.Write}, progress)
+	}
 	os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
 }
 

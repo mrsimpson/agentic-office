@@ -84,6 +84,7 @@ export const nav = [
           `${participate}/local-files`,
           `${participate}/release-a-session`,
           `${participate}/import-a-conversation`,
+          `${participate}/record-a-conversation`,
         ],
       },
       {

@@ -60,7 +60,9 @@ The ears transcribe one person: the owner of the device. Two things make sure of
 headset, nobody else is near the microphone. Without a headset, the owner needs a voice print,
 and the ears drop everything that is not the owner's voice (`dec-voice-print`). There is no echo
 cancellation. Without a voice print and without a headset, the ears would transcribe the other
-participants too, so the ears do not offer that setup.
+participants too, so the ears do not offer that setup. A local recording outside a session is the
+one exception: it transcribes everyone present, after they agreed, and sends nothing
+(`dec-local-recording`).
 
 ```arc42
 :::constraint
