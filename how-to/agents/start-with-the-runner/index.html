@@ -122,8 +122,10 @@ patterns replace the default, so include the office tools, for example
 ask, because its own settings allow a tool, follows its own settings.</p>
 <p>More exactly, the runner offers the harness no file system and no terminal of its own. By default it
 allows the call of an office tool, such as <code dir="auto">mcp__office__utterance_say</code>, unless its kind is
-<code dir="auto">execute</code>, <code dir="auto">edit</code>, <code dir="auto">delete</code> or <code dir="auto">move</code>, and rejects every other call. With <code dir="auto">--allow</code> it allows
-exactly the calls whose title matches one of the patterns; case does not matter. Configure the
+<code dir="auto">execute</code>, <code dir="auto">edit</code>, <code dir="auto">delete</code> or <code dir="auto">move</code>, and rejects every other call. It always allows the harness
+to read the skills that it hands to it, in <code dir="auto">.agent/skills</code> of the working directory, and nothing
+outside that folder. With <code dir="auto">--allow</code> it allows exactly the calls whose title matches one of the
+patterns; case does not matter. Configure the
 harness itself for what it may do without asking.</p>
 <p><code dir="auto">--cwd DIR</code> sets the folder of the agent’s session; the default is the current folder.</p>
 <p><strong>Where the harness runs.</strong> The runner starts the harness in a sandbox by default. It needs the
