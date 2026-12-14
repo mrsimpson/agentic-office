@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.17](https://github.com/mrsimpson/agentic-office/compare/v0.4.16...v0.4.17) (2026-12-14)
+
+
+### Features
+
+* **agent:** let the harness read the skills that the runner hands to it ([d29c7ac](https://github.com/mrsimpson/agentic-office/commit/d29c7acc96a518f69bba143accc8e065fb8aa233))
+* **ears:** record a conversation in the room for a later import ([a500aed](https://github.com/mrsimpson/agentic-office/commit/a500aedb8e97a41ff1ceb29be1769b24bb6acc13))
+
+
+### Bug fixes
+
+* **agent:** allow the ingest tools under the default permission rule ([d7f4fee](https://github.com/mrsimpson/agentic-office/commit/d7f4fee001ea1ea1a38dc80a9c505001d21a95c9))
+* **agent:** do not check the wake key in a run with a task ([254a492](https://github.com/mrsimpson/agentic-office/commit/254a492597a37e09e049b807d1dd8697380cbeae))
+
 ## [0.4.16](https://github.com/mrsimpson/agentic-office/compare/v0.4.15...v0.4.16) (2026-12-11)
 
 
