@@ -600,6 +600,12 @@ the speakers and the times. The file is rewritten after every sentence and only 
 Ctrl+C ends the recording; the sentences that were already heard are still transcribed. With
 --wav FILE the command transcribes a recording as fast as it can instead.
 
+--debug (or OFFICE_EARS_DEBUG=1) adds one line for each stretch of another voice: its length, its
+similarity to each speaker heard before, and the speaker it went to, for example "voices: 2.4 s
+of another voice; similarity Speaker 1 0.62, Speaker 2 0.18 (same voice from 0.45): Speaker 1".
+A stretch joins the most similar speaker from 0.45; below that it becomes a new speaker. The lines
+contain no text and no audio. Use them to judge whether voices were merged or split.
+
 --json prints {"file", "participants", "utterances"}.`,
 		Examples: []string{"office record workshop.json --title \"Workshop with the customer\"",
 			"office session import workshop.json"}},

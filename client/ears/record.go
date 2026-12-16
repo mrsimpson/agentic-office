@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/mrsimpson/agentic-office/client/ears/audio"
@@ -131,8 +132,11 @@ func Record(ctx context.Context, o RecordOptions, progress func(string)) (*corea
 				parts = append(parts, stretch{samples: s.samples[r.Start:r.End], at: offset(s.speechStart, r.Start)})
 			}
 			for _, x := range v.Others {
-				parts = append(parts, stretch{samples: s.samples[x.Start:x.End], at: offset(s.speechStart, x.Start),
-					voice: voices.Assign(x.Embedding)})
+				voice, scores := voices.Assign(x.Embedding)
+				if o.Debug {
+					say("%s", voiceDebug(x.End-x.Start, voice, scores))
+				}
+				parts = append(parts, stretch{samples: s.samples[x.Start:x.End], at: offset(s.speechStart, x.Start), voice: voice})
 			}
 			sort.SliceStable(parts, func(i, j int) bool { return parts[i].at.Before(parts[j].at) })
 			for _, x := range parts {
@@ -189,6 +193,25 @@ func Record(ctx context.Context, o RecordOptions, progress func(string)) (*corea
 		return conv, err
 	}
 	return conv, write()
+}
+
+// voiceDebug is the --debug line of a stretch of another voice: its length, its similarity to
+// each voice heard before, and the speaker it went to. It holds no text and no audio.
+func voiceDebug(samples, voice int, scores []float32) string {
+	var w []string
+	for i, s := range scores {
+		w = append(w, fmt.Sprintf("Speaker %d %.2f", i+1, s))
+	}
+	known := "none heard before"
+	if len(w) > 0 {
+		known = strings.Join(w, ", ")
+	}
+	verdict := fmt.Sprintf("Speaker %d", voice)
+	if voice > len(scores) {
+		verdict = fmt.Sprintf("new voice, Speaker %d", voice)
+	}
+	return fmt.Sprintf("voices: %.1f s of another voice; similarity %s (same voice from %.2f): %s",
+		float64(samples)/audio.SampleRate, known, speaker.SameVoice, verdict)
 }
 
 // offset is the time of the sample i of a sentence that started at start.
