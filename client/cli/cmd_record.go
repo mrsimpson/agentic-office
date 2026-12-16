@@ -43,6 +43,7 @@ func cmdRecord(e *env, fs *flag.FlagSet) func([]string) error {
 	fs.DurationVar(&eo.EndSilence, "end-silence", 0, "silence that ends a sentence (env OFFICE_EARS_END_SILENCE, default 500ms)")
 	fs.StringVar(&eo.Vocabulary, "vocabulary", "", "file with terms for Whisper, one per line (default .office/vocabulary.txt, if it is there)")
 	fs.StringVar(&eo.VoicePrint, "voice-print", "", "voice print file (env OFFICE_VOICE_PRINT, default <data dir>/voiceprint.json)")
+	fs.BoolVar(&eo.Debug, "debug", false, "report how each stretch of another voice was assigned to a speaker (env OFFICE_EARS_DEBUG)")
 	name := fs.String("name", "", "your name in the conversation (default: your registered name)")
 	title := fs.String("title", "", "title of the conversation")
 	agreed := fs.Bool("all-agreed", false, "confirm that everyone present agreed to the recording (else the command asks)")
@@ -50,7 +51,7 @@ func cmdRecord(e *env, fs *flag.FlagSet) func([]string) error {
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("usage: office record <conversation.json> [--mic [--mic-device NAME] | --wav FILE] [--name N] [--title T] " +
-				"[--all-agreed] [--force] [--language L] [--fast] [--model NAME|FILE] [--vocabulary FILE] [--voice-print FILE]")
+				"[--all-agreed] [--force] [--language L] [--fast] [--model NAME|FILE] [--vocabulary FILE] [--voice-print FILE] [--debug]")
 		}
 		out := args[0]
 		if *mic && eo.WAV != "" {

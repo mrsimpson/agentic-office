@@ -81,6 +81,27 @@ func TestRecordTellsOwnerFromOthers(t *testing.T) {
 		}
 	}
 
+	if strings.Contains(errOut, "voices:") {
+		t.Fatalf("without --debug the recording must not report the voices: %q", errOut)
+	}
+
+	// --debug reports how each stretch of the other voice was assigned: the first one is a new
+	// voice, the second one joins it.
+	_, errOut, code = contracttest.Run(t, earsBinary(env), env, "record", file, "--wav", meetingWAV, "--all-agreed", "--force", "--debug")
+	if code != 0 {
+		t.Fatalf("record --debug: exit %d, %q", code, errOut)
+	}
+	var lines []string
+	for _, l := range strings.Split(errOut, "\n") {
+		if strings.HasPrefix(l, "voices: ") {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) != 2 || !strings.Contains(lines[0], "none heard before") || !strings.Contains(lines[0], "new voice, Speaker 1") ||
+		!strings.Contains(lines[1], "similarity Speaker 1 0.") || !strings.HasSuffix(lines[1], ": Speaker 1") {
+		t.Fatalf("--debug must report both stretches of the other voice and their assignment: %q", lines)
+	}
+
 	// The file is in the import format.
 	if _, errOut, code := contracttest.Run(t, "office", env, "session", "import", file); code != 0 {
 		t.Fatalf("session import: exit %d, %q", code, errOut)
