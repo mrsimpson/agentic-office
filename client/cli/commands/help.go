@@ -620,7 +620,8 @@ VAD counted, the best similarity to your voice print, the part that would go to 
 the gate drops as another voice, and the outcome:
   transcribed          the sentence goes to Whisper
   dropped by the VAD   less than 0.25 s of speech: the ears take it for a click or a cough
-  dropped by the gate  the similarity is below the limit for your voice (0.50): the ears take it for another voice
+  dropped by the gate  the similarity is below the limit for your voice: the ears take it for another voice.
+                       The limit is 0.25 for a very short sentence and rises to 0.45 for 1.5 s of speech
 The lines hold no text and no audio, and nothing is stored or sent. The command needs a voice print
 ("office voice enrol").
 
