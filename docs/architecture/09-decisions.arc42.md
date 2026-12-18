@@ -292,7 +292,13 @@ needs a headset.
 speak near the microphone. No playback signal is needed, so the same rule works on every
 operating system. Where the owner and another voice speak at once, the louder voice wins: words
 of the owner may be missing, or words of someone else may stay in (`dec-overlap-hint`). A very
-short sentence has little voice to compare. The ears have one more local model, which they
+short sentence has little voice to compare, and the owner's own voice matches the print less
+closely there. The limit for a match therefore depends on the length of the speech: it is low
+for a very short sentence and rises evenly to its full value for a sentence of about one and a
+half seconds. Missing words of the owner cost more than words that are attributed wrongly,
+because the overlap hint tells the agent about the second case and nothing tells it about the
+first; so when the measurements allow a choice, the limit lies closer to the other voices than
+to the owner. A short sentence that passes with a weak match carries the hint. The ears have one more local model, which they
 download like the other models (`dec-model-download`) and run in plain Go, as the model for
 named-entity recognition (`dec-ner-model`). A voice print is biometric data (Art. 9 GDPR).
 **Rejected:** echo cancellation (removes what the computer plays, but not people in the same

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mrsimpson/agentic-office/tests/contracttest"
 )
@@ -317,5 +318,58 @@ func TestVoiceDebugShowsEachSentence(t *testing.T) {
 	out, _, code = contracttest.Run(t, earsBinary(env), env, "voice", "debug", "--wav", meetingWAV)
 	if lines := strings.Split(strings.TrimSpace(out), "\n"); code != 0 || len(lines) != 5 || !strings.Contains(lines[1], "dropped by the gate") {
 		t.Fatalf("voice debug: exit %d, %q", code, out)
+	}
+}
+
+// TestVoicePrintShortSentencesOfOthers: a short sentence has little voice to compare, so the gate
+// lets a lower similarity pass for it (dec-voice-print). The other voice must still be dropped at
+// every length. The synthetic owner does not score like a real one on short stretches (0.04 to 0.2
+// at 1 s, where a real voice scores 0.33 to 0.44), so this test cannot show that the owner is
+// kept; that rests on recordings with "office voice debug".
+func TestVoicePrintShortSentencesOfOthers(t *testing.T) {
+	t.Parallel()
+	models := voicePrintModels(t)
+	m := newMeeting(t)
+	env, _ := voiceEnv(t, append(m.user("ada", "human", m.srv.URL), models...))
+	if _, errOut, code := contracttest.Run(t, "office", env, "voice", "enrol", "--wav", enrolWAV); code != 0 {
+		t.Fatalf("voice enrol: %d %q", code, errOut)
+	}
+	// The full recording tells where each sentence starts: the owner speaks the first, the third
+	// and the fifth, the other voice the second and the fourth (meeting.txt).
+	out, errOut, code := contracttest.Run(t, earsBinary(env), env, "voice", "debug", "--wav", meetingWAV, "--json")
+	if code != 0 {
+		t.Fatalf("voice debug: exit %d, %q, %q", code, out, errOut)
+	}
+	var starts []struct{ AtMs int64 }
+	if err := json.Unmarshal([]byte(out), &starts); err != nil || len(starts) != 5 {
+		t.Fatalf("voice debug --json: %q (%v)", out, err)
+	}
+	full := readPCM(t, meetingWAV)
+	for _, ms := range []int{400, 700, 1000, 1400} {
+		var cuts []pcm
+		for _, i := range []int{1, 3} {
+			from := int(starts[i].AtMs) * full.rate / 1000
+			cuts = append(cuts, pcm{rate: full.rate, samples: full.samples[from : from+full.rate*ms/1000]})
+		}
+		wav := filepath.Join(t.TempDir(), "short.wav")
+		join(full.rate, 1400*time.Millisecond, cuts...).writeWAV(t, wav)
+		out, errOut, code := contracttest.Run(t, earsBinary(env), env, "voice", "debug", "--wav", wav, "--json")
+		if code != 0 {
+			t.Fatalf("voice debug at %d ms: exit %d, %q, %q", ms, code, out, errOut)
+		}
+		var got []struct {
+			SpeechMs int64
+			Score    float64
+			Outcome  string
+		}
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatalf("voice debug --json: %q (%v)", out, err)
+		}
+		for _, g := range got {
+			t.Logf("other voice, %d ms: %d ms of speech, best %.2f, %s", ms, g.SpeechMs, g.Score, g.Outcome)
+			if g.Outcome == "transcribed" {
+				t.Errorf("the other voice passed the gate at %d ms of audio: %+v", ms, g)
+			}
+		}
 	}
 }

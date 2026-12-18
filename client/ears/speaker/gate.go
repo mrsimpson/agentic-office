@@ -10,11 +10,17 @@ import (
 // of the spike (WeSpeaker ResNet34 on German speech through simulated loudspeakers and one real
 // voice); they are constants of the model and not settings.
 const (
-	// Threshold is the similarity from which a window counts as the owner's voice. In the
-	// measurements, windows of the owner scored 0.5 or more in 100% of single sentences and
-	// 97% of the owner's part in a merged one; windows of other voices scored 0.5 or more in
-	// 0%.
-	Threshold = 0.5
+	// Threshold is the similarity from which a window counts as the owner's voice, for a sentence
+	// with 1.5 s of speech or more. Real speech on a laptop microphone: the owner's windows scored
+	// 0.4 to 0.7, and windows of other voices through loudspeakers 0.3 or less (97 windows, one
+	// above 0.25). Missing words of the owner cost more than words that are attributed wrongly,
+	// because the overlap hint covers the second case (dec-voice-print), so the limit lies
+	// closer to the other voices than to the owner.
+	Threshold = 0.45
+	// ShortThreshold is the limit for a sentence of ShortSpeech: a short stretch has little voice
+	// to compare, and the owner's own voice scored 0.33 to 0.44 there. The limit rises evenly from
+	// ShortThreshold at ShortSpeech to Threshold at 1.5 s of speech.
+	ShortThreshold = 0.25
 	// Doubt is the similarity below which a kept window counts as doubtful: the owner's
 	// windows were below it in 3% of the cases, windows where two voices overlap in 73%.
 	Doubt = 0.6
@@ -22,6 +28,7 @@ const (
 	windowFrames = 19 // 1.5 s of speech per window
 	hopFrames    = 6  // the windows start every 0.5 s
 	minRun       = 6  // a kept stretch shorter than this is dropped (0.5 s)
+	shortFrames  = 3  // the speech from which the limit of a short sentence is ShortThreshold (0.25 s)
 	foreignMin   = 6  // other speech of at least this length in a sentence sets the hint
 	doubtShare   = 0.3
 	frameSamples = frameStep * frameShift // samples that one frame of the map covers
@@ -76,6 +83,16 @@ type Window struct {
 // msPerFrame is the time that one frame of the feature map covers.
 const msPerFrame = int64(frameSamples) * 1000 / sampleRate
 
+// limitFor is the similarity from which a sentence with this many frames of speech counts as the
+// owner's voice: ShortThreshold up to shortFrames, then evenly more to Threshold at windowFrames.
+func limitFor(frames int) float32 {
+	if frames >= windowFrames {
+		return Threshold
+	}
+	frames = max(frames, shortFrames)
+	return ShortThreshold + (Threshold-ShortThreshold)*float32(frames-shortFrames)/float32(windowFrames-shortFrames)
+}
+
 // Judge compares the speech of one sentence (16 kHz mono, floats in -1..1) with the voice print.
 func (g *Gate) Judge(samples []float32) Verdict {
 	mp := g.model.Map(samples)
@@ -116,7 +133,7 @@ func (g *Gate) Judge(samples []float32) Verdict {
 			return Verdict{}
 		}
 		s := Similarity(e, g.print)
-		if s < Threshold {
+		if s < limitFor(count(v0, v1)) {
 			return Verdict{Score: s, ForeignSamples: count(v0, v1) * frameSamples, Windows: []Window{win(v0, v1, s)},
 				Others: []Other{{Run: toRun(v0, v1), Embedding: e}}}
 		}
