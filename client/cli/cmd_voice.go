@@ -41,9 +41,43 @@ type VoicePrintInfo struct {
 	Seconds   float64   `json:"seconds,omitempty"`
 }
 
-// EnrolVoice, ShowVoicePrint and DeleteVoicePrint are the hooks for "office voice". Nil means the
-// ears are not built in.
+// VoiceDebugOptions are the options of "office voice debug".
+type VoiceDebugOptions struct {
+	// WAV is a recording to judge instead of the microphone.
+	WAV string
+	// VoicePrint is the voice print file. Empty means the default file of the ears.
+	VoicePrint string
+	// VADModel is the path of the VAD model; MicDevice is the input to record.
+	VADModel, MicDevice string
+	// Seconds is how long the microphone listens.
+	Seconds int
+}
+
+// VoiceDebugSentence is what the ears do with one sentence. It holds no text and no audio.
+type VoiceDebugSentence struct {
+	AtMs      int64        `json:"atMs"`
+	AudioMs   int64        `json:"audioMs"`
+	SpeechMs  int64        `json:"speechMs"`
+	Score     float64      `json:"score"`
+	Windows   []GateWindow `json:"windows,omitempty"`
+	KeptMs    [][2]int64   `json:"keptMs,omitempty"`
+	DroppedMs int64        `json:"droppedMs"`
+	Overlap   bool         `json:"overlap,omitempty"`
+	Outcome   string       `json:"outcome"`
+	// Text is the line for the terminal.
+	Text string `json:"-"`
+}
+
+// GateWindow is the similarity of one window of a sentence to the voice print.
+type GateWindow struct {
+	AtMs  int64   `json:"atMs"`
+	Score float64 `json:"score"`
+}
+
+// EnrolVoice, ShowVoicePrint, DeleteVoicePrint and DebugVoice are the hooks for "office voice".
+// Nil means the ears are not built in.
 var (
+	DebugVoice       func(ctx context.Context, o VoiceDebugOptions, progress func(string)) ([]VoiceDebugSentence, error)
 	EnrolVoice       func(ctx context.Context, o VoiceEnrolOptions, progress func(string)) (VoicePrintResult, error)
 	ShowVoicePrint   func(file string) (VoicePrintInfo, error)
 	DeleteVoicePrint func(file string) (bool, error)
@@ -138,6 +172,50 @@ func cmdVoiceDelete(e *env, fs *flag.FlagSet) func([]string) error {
 			e.progress("voice print deleted")
 		} else {
 			e.progress("there was no voice print")
+		}
+		return nil
+	}
+}
+
+// cmdVoiceDebug shows how the ears treat each sentence of a recording: the VAD, then the voice
+// print. It is for judging the limits of the voice print on real speech.
+func cmdVoiceDebug(e *env, fs *flag.FlagSet) func([]string) error {
+	var o VoiceDebugOptions
+	fs.StringVar(&o.WAV, "wav", "", "judge a recording instead of the microphone")
+	fs.StringVar(&o.VoicePrint, "voice-print", "", "voice print file (env OFFICE_VOICE_PRINT, default <data dir>/voiceprint.json)")
+	fs.StringVar(&o.VADModel, "vad-model", "", "Silero VAD model (env OFFICE_VAD_MODEL)")
+	fs.StringVar(&o.MicDevice, "mic-device", "", "input for the microphone (env OFFICE_MIC_DEVICE, default the input of the system)")
+	fs.IntVar(&o.Seconds, "seconds", 30, "seconds to listen to the microphone")
+	return func(args []string) error {
+		if err := noArgs(args); err != nil {
+			return err
+		}
+		if DebugVoice == nil {
+			return errEarsNotImplemented
+		}
+		if o.VoicePrint == "" {
+			o.VoicePrint = voicePrintEnv()
+		}
+		if o.MicDevice == "" {
+			o.MicDevice = os.Getenv("OFFICE_MIC_DEVICE")
+		}
+		progress := e.progress
+		if e.json {
+			progress = nil
+		}
+		list, err := DebugVoice(e.ctx, o, progress)
+		if err != nil {
+			return err
+		}
+		if e.json {
+			e.printJSON(list)
+			return nil
+		}
+		for _, d := range list {
+			fmt.Fprintln(e.stdout, d.Text)
+		}
+		if len(list) == 0 {
+			e.progress("no speech was heard")
 		}
 		return nil
 	}

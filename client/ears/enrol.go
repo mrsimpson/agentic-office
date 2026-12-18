@@ -111,7 +111,7 @@ func Enrol(ctx context.Context, o EnrolOptions, progress func(string)) (EnrolRes
 	}
 
 	seg := &segmenter{vad: vad, threshold: DefaultVADThreshold, negThresh: DefaultVADThreshold - 0.15,
-		endSilence: DefaultEndSilence, turnSilence: DefaultTurnSilence, minSpeech: 250 * time.Millisecond,
+		endSilence: DefaultEndSilence, turnSilence: DefaultTurnSilence, minSpeech: minSentenceSpeech,
 		maxSpeech: 25 * time.Second, preRoll: 100 * time.Millisecond}
 
 	rctx, stop := context.WithCancel(ctx)

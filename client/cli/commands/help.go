@@ -609,6 +609,23 @@ contain no text and no audio. Use them to judge whether voices were merged or sp
 --json prints {"file", "participants", "utterances"}.`,
 		Examples: []string{"office record workshop.json --title \"Workshop with the customer\"",
 			"office session import workshop.json"}},
+	{Name: "voice debug", Group: groupEars, Summary: "show how the ears treat each sentence: the VAD, then your voice print",
+		Usage: "voice debug [--wav FILE | --seconds N] [--mic-device NAME] [--voice-print FILE] [--vad-model FILE]",
+		Details: `Cuts the audio into sentences like the ears do, and judges each one against your voice print. Use it
+to find out why a sentence did not arrive, mostly a short one. It listens to the microphone for --seconds
+(default 30), or reads a recording with --wav. Say short and long sentences, with a pause between them.
+
+For each sentence it prints where the speech starts, the length of the audio and of the speech that the
+VAD counted, the best similarity to your voice print, the part that would go to Whisper, the speech that
+the gate drops as another voice, and the outcome:
+  transcribed          the sentence goes to Whisper
+  dropped by the VAD   less than 0.25 s of speech: the ears take it for a click or a cough
+  dropped by the gate  the similarity is below the limit for your voice (0.50): the ears take it for another voice
+The lines hold no text and no audio, and nothing is stored or sent. The command needs a voice print
+("office voice enrol").
+
+--json prints a list of {"atMs", "audioMs", "speechMs", "score", "windows", "keptMs", "droppedMs", "overlap", "outcome"}.`,
+		Examples: []string{"office voice debug", "office voice debug --seconds 60", "office voice debug --wav talk.wav --json"}},
 	{Name: "voice show", Group: groupEars, Summary: "say whether there is a voice print and what it was made of",
 		Usage: "voice show [--file FILE]",
 		Details: `Prints the file of the voice print, when it was made, from how many seconds of speech and with which

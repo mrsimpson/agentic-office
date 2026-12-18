@@ -265,3 +265,57 @@ func TestVoicePrintOverlapHint(t *testing.T) {
 		t.Fatal("the ears must report the hint with the final sentence")
 	}
 }
+
+// TestVoiceDebugShowsEachSentence: "office voice debug" judges every sentence of a recording like
+// the ears do and says why a sentence would be dropped. The lines hold no text.
+func TestVoiceDebugShowsEachSentence(t *testing.T) {
+	t.Parallel()
+	models := voicePrintModels(t)
+	m := newMeeting(t)
+	env, _ := voiceEnv(t, append(m.user("ada", "human", m.srv.URL), models...))
+
+	// Without a voice print there is nothing to judge against.
+	if _, errOut, code := contracttest.Run(t, earsBinary(env), env, "voice", "debug", "--wav", meetingWAV); code == 0 || !strings.Contains(errOut, "voice enrol") {
+		t.Fatalf("voice debug without a voice print: exit %d, %q", code, errOut)
+	}
+	if _, errOut, code := contracttest.Run(t, "office", env, "voice", "enrol", "--wav", enrolWAV); code != 0 {
+		t.Fatalf("voice enrol: %d %q", code, errOut)
+	}
+
+	out, errOut, code := contracttest.Run(t, earsBinary(env), env, "voice", "debug", "--wav", meetingWAV, "--json")
+	if code != 0 {
+		t.Fatalf("voice debug: exit %d, %q, %q", code, out, errOut)
+	}
+	var got []struct {
+		AtMs, AudioMs, SpeechMs int64
+		Score                   float64
+		Outcome                 string
+		DroppedMs               int64
+		KeptMs                  [][2]int64
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("voice debug --json: %q (%v)", out, err)
+	}
+	// The owner speaks the first, the third and the fifth sentence (meeting.txt).
+	want := []string{"transcribed", "dropped by the gate", "transcribed", "dropped by the gate", "transcribed"}
+	if len(got) != len(want) {
+		t.Fatalf("voice debug found %d sentences, want %d: %q", len(got), len(want), out)
+	}
+	for i, w := range want {
+		g := got[i]
+		if g.Outcome != w || g.AudioMs <= 0 || g.SpeechMs <= 0 || (w == "transcribed") != (len(g.KeptMs) > 0) || (w != "transcribed") != (g.DroppedMs > 0) {
+			t.Errorf("sentence %d: %+v, want the outcome %q", i, g, w)
+		}
+	}
+	for _, s := range meetingSentences(t) {
+		if strings.Contains(out, s) {
+			t.Fatalf("voice debug must not show the text of a sentence: %q", out)
+		}
+	}
+
+	// The text form has one line for each sentence, and the reason for a drop.
+	out, _, code = contracttest.Run(t, earsBinary(env), env, "voice", "debug", "--wav", meetingWAV)
+	if lines := strings.Split(strings.TrimSpace(out), "\n"); code != 0 || len(lines) != 5 || !strings.Contains(lines[1], "dropped by the gate") {
+		t.Fatalf("voice debug: exit %d, %q", code, out)
+	}
+}

@@ -77,7 +77,7 @@ func Record(ctx context.Context, o RecordOptions, progress func(string)) (*corea
 	}
 	defer vad.close()
 	seg := &segmenter{vad: vad, threshold: float32(o.VADThreshold), negThresh: float32(max(o.VADThreshold-0.15, 0.01)),
-		endSilence: o.EndSilence, turnSilence: max(o.TurnSilence, o.EndSilence), minSpeech: 250 * time.Millisecond,
+		endSilence: o.EndSilence, turnSilence: max(o.TurnSilence, o.EndSilence), minSpeech: minSentenceSpeech,
 		maxSpeech: 25 * time.Second, preRoll: 300 * time.Millisecond}
 
 	var src audio.Source

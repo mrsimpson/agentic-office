@@ -141,6 +141,10 @@ type segmenter struct {
 	inTurn bool
 }
 
+// minSentenceSpeech is the speech that a sentence needs; a shorter one is a click or a cough and is
+// dropped.
+const minSentenceSpeech = 250 * time.Millisecond
+
 const windowDur = time.Duration(vadWindow) * time.Second / audio.SampleRate
 
 // push adds samples whose last sample was captured at "at". It returns the sentences that

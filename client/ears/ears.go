@@ -538,7 +538,7 @@ func (e *Ears) Run(ctx context.Context) error {
 	}
 	defer vad.close()
 	seg := &segmenter{vad: vad, threshold: float32(e.VADThreshold), negThresh: float32(max(e.VADThreshold-0.15, 0.01)),
-		endSilence: e.EndSilence, turnSilence: max(e.TurnSilence, e.EndSilence), minSpeech: 250 * time.Millisecond, maxSpeech: 25 * time.Second, preRoll: 300 * time.Millisecond}
+		endSilence: e.EndSilence, turnSilence: max(e.TurnSilence, e.EndSilence), minSpeech: minSentenceSpeech, maxSpeech: 25 * time.Second, preRoll: 300 * time.Millisecond}
 
 	var src audio.Source
 	name := "the microphone"
