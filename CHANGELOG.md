@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.18](https://github.com/mrsimpson/agentic-office/compare/v0.4.17...v0.4.18) (2026-12-18)
+
+
+### Features
+
+* **ears:** show with --debug how a recording tells the voices apart ([#465](https://github.com/mrsimpson/agentic-office/issues/465)) ([b4baefb](https://github.com/mrsimpson/agentic-office/commit/b4baefb382e764d520099ce4a342e5075239647e))
+* **ears:** show with voice debug how the ears judge each sentence ([59a44fb](https://github.com/mrsimpson/agentic-office/commit/59a44fb6d999fcf99be16cd01778fd79dd266ca5)), closes [#467](https://github.com/mrsimpson/agentic-office/issues/467)
+
+
+### Bug fixes
+
+* **ears:** let the voice print gate accept a lower match for short sentences ([bf418b9](https://github.com/mrsimpson/agentic-office/commit/bf418b9e9a567f3161b6302751bdb07788ea26af)), closes [#467](https://github.com/mrsimpson/agentic-office/issues/467)
+
 ## [0.4.17](https://github.com/mrsimpson/agentic-office/compare/v0.4.16...v0.4.17) (2026-12-14)
 
 
