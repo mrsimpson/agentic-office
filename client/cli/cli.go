@@ -76,6 +76,7 @@ func init() {
 		"models list":               cmdModelsList,
 		"vocabulary extract":        cmdVocabularyExtract,
 		"voice enrol":               cmdVoiceEnrol,
+		"voice debug":               cmdVoiceDebug,
 		"voice show":                cmdVoiceShow,
 		"voice delete":              cmdVoiceDelete,
 		"record":                    cmdRecord,

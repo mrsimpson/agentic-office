@@ -22,3 +22,7 @@ sentence with your voice print and drops the parts that are not your voice. It r
   missing, or words of someone else may stay in. The client then marks the sentence, and agents
   that see the mark ask before they act on it.
 - `--debug` shows, for each sentence, how close each part was to your voice print.
+- Short sentences of yours are not transcribed? Run `office voice debug` and say a few short and
+  long sentences. It prints, for each sentence, the speech that the VAD counted, the best match
+  with your voice print and whether the sentence is `transcribed`, `dropped by the VAD` or
+  `dropped by the gate`. Use `--wav FILE` to judge a recording. The lines hold no text.

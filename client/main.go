@@ -120,6 +120,19 @@ func main() {
 		r, err := ears.Enrol(ctx, ears.EnrolOptions{WAV: o.WAV, Out: o.Out, VADModel: o.VADModel, Seconds: o.Seconds, Replace: o.Replace}, progress)
 		return cli.VoicePrintResult(r), err
 	}
+	cli.DebugVoice = func(ctx context.Context, o cli.VoiceDebugOptions, progress func(string)) ([]cli.VoiceDebugSentence, error) {
+		list, err := ears.DebugVoice(ctx, ears.DebugVoiceOptions{WAV: o.WAV, VoicePrint: o.VoicePrint, VADModel: o.VADModel,
+			MicDevice: o.MicDevice, Seconds: o.Seconds}, progress)
+		out := make([]cli.VoiceDebugSentence, len(list))
+		for i, d := range list {
+			out[i] = cli.VoiceDebugSentence{AtMs: d.AtMs, AudioMs: d.AudioMs, SpeechMs: d.SpeechMs, Score: d.Score, KeptMs: d.KeptMs,
+				DroppedMs: d.DroppedMs, Overlap: d.Overlap, Outcome: d.Outcome, Text: d.String()}
+			for _, w := range d.Windows {
+				out[i].Windows = append(out[i].Windows, cli.GateWindow(w))
+			}
+		}
+		return out, err
+	}
 	cli.ShowVoicePrint = func(file string) (cli.VoicePrintInfo, error) {
 		i, err := ears.ShowVoicePrint(file)
 		return cli.VoicePrintInfo(i), err
